@@ -166,7 +166,7 @@ class _MiniPlayerState extends State<MiniPlayer>
       ),
       child: LinearProgressIndicator(
         value: progress,
-        backgroundColor: Colors.white.withOpacity(0.1),
+        backgroundColor: Colors.white.withValues(alpha: 0.1),
         valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6C5CE7)),
         minHeight: 3,
       ),
@@ -180,7 +180,7 @@ class _MiniPlayerState extends State<MiniPlayer>
       height: 48,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
-        color: AppUtils.getGenreColor(song.genre).withOpacity(0.3),
+        color: AppUtils.getGenreColor(song.genre).withValues(alpha: 0.3),
       ),
       child: Stack(
         children: [
@@ -383,7 +383,7 @@ class CompactMiniPlayer extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -403,7 +403,7 @@ class CompactMiniPlayer extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(6),
                       color: AppUtils.getGenreColor(playerState.currentSong!.genre)
-                          .withOpacity(0.3),
+                          .withValues(alpha: 0.3),
                     ),
                     child: Icon(
                       AppUtils.getGenreIcon(playerState.currentSong!.genre),

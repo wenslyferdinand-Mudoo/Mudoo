@@ -123,12 +123,12 @@ class _AudioCardState extends State<AudioCard>
                   boxShadow: [
                     if (_isHovered || _isPressed)
                       BoxShadow(
-                        color: AppUtils.getGenreColor(widget.song.genre).withOpacity(0.3),
+                        color: AppUtils.getGenreColor(widget.song.genre).withValues(alpha: 0.3),
                         blurRadius: 12,
                         spreadRadius: 2,
                       ),
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
+                      color: Colors.black.withValues(alpha: 0.2),
                       blurRadius: 8,
                       offset: const Offset(0, 4),
                     ),
@@ -136,7 +136,7 @@ class _AudioCardState extends State<AudioCard>
                   border: Border.all(
                     color: widget.isPlaying
                         ? const Color(0xFF6C5CE7)
-                        : Colors.white.withOpacity(0.1),
+                        : Colors.white.withValues(alpha: 0.1),
                     width: widget.isPlaying ? 2 : 1,
                   ),
                 ),
@@ -200,7 +200,7 @@ class _AudioCardState extends State<AudioCard>
                                 child: Container(
                                   padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.5),
+                                    color: Colors.black.withValues(alpha: 0.5),
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
@@ -243,7 +243,7 @@ class _AudioCardState extends State<AudioCard>
                             Text(
                               widget.song.artist,
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 12,
                               ),
                               maxLines: 1,
@@ -254,7 +254,7 @@ class _AudioCardState extends State<AudioCard>
                               Text(
                                 widget.song.album,
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.5),
+                                  color: Colors.white.withValues(alpha: 0.5),
                                   fontSize: 10,
                                 ),
                                 maxLines: 1,
@@ -267,7 +267,7 @@ class _AudioCardState extends State<AudioCard>
                               Text(
                                 AppUtils.formatDuration(widget.song.duration),
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   fontSize: 10,
                                 ),
                               ),
@@ -307,12 +307,12 @@ class _AudioCardState extends State<AudioCard>
                   boxShadow: [
                     if (_isHovered || _isPressed)
                       BoxShadow(
-                        color: AppUtils.getGenreColor(widget.song.genre).withOpacity(0.3),
+                        color: AppUtils.getGenreColor(widget.song.genre).withValues(alpha: 0.3),
                         blurRadius: 8,
                         spreadRadius: 1,
                       ),
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.1),
+                      color: Colors.black.withValues(alpha: 0.1),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -337,7 +337,7 @@ class _AudioCardState extends State<AudioCard>
                           height: 40,
                           decoration: BoxDecoration(
                             color: AppUtils.getGenreColor(widget.song.genre)
-                                .withOpacity(0.2),
+                                .withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Center(
@@ -363,7 +363,7 @@ class _AudioCardState extends State<AudioCard>
                               colors: [
                                 AppUtils.getGenreColor(widget.song.genre),
                                 AppUtils.getGenreColor(widget.song.genre)
-                                    .withOpacity(0.7),
+                                    .withValues(alpha: 0.7),
                               ],
                             ),
                           ),
@@ -372,7 +372,7 @@ class _AudioCardState extends State<AudioCard>
                               Center(
                                 child: Icon(
                                   AppUtils.getGenreIcon(widget.song.genre),
-                                  color: Colors.white.withOpacity(0.8),
+                                  color: Colors.white.withValues(alpha: 0.8),
                                   size: 24,
                                 ),
                               ),
@@ -381,7 +381,7 @@ class _AudioCardState extends State<AudioCard>
                                   child: Container(
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
-                                      color: Colors.black.withOpacity(0.3),
+                                      color: Colors.black.withValues(alpha: 0.3),
                                     ),
                                     child: const Center(
                                       child: Icon(
@@ -418,7 +418,7 @@ class _AudioCardState extends State<AudioCard>
                             Text(
                               widget.song.artist,
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.7),
+                                color: Colors.white.withValues(alpha: 0.7),
                                 fontSize: 14,
                               ),
                               maxLines: 1,
@@ -429,7 +429,7 @@ class _AudioCardState extends State<AudioCard>
                               Text(
                                 widget.song.album,
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.5),
+                                  color: Colors.white.withValues(alpha: 0.5),
                                   fontSize: 12,
                                 ),
                                 maxLines: 1,
@@ -449,7 +449,7 @@ class _AudioCardState extends State<AudioCard>
                             Text(
                               AppUtils.formatDuration(widget.song.duration),
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.6),
+                                color: Colors.white.withValues(alpha: 0.6),
                                 fontSize: 12,
                               ),
                             ),
@@ -503,7 +503,7 @@ class _AudioCardState extends State<AudioCard>
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 decoration: BoxDecoration(
                   color: widget.isPlaying
-                      ? const Color(0xFF6C5CE7).withOpacity(0.1)
+                      ? const Color(0xFF6C5CE7).withAlpha(25)
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -518,7 +518,7 @@ class _AudioCardState extends State<AudioCard>
                           style: TextStyle(
                             color: widget.isPlaying
                                 ? const Color(0xFF6C5CE7)
-                                : Colors.white.withOpacity(0.6),
+                                : Colors.white.withValues(alpha: 0.6),
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
@@ -561,7 +561,7 @@ class _AudioCardState extends State<AudioCard>
                           Text(
                             AppUtils.formatDuration(widget.song.duration),
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.5),
+                              color: Colors.white.withValues(alpha: 0.5),
                               fontSize: 12,
                             ),
                           ),
@@ -605,7 +605,7 @@ class _AudioCardState extends State<AudioCard>
           end: Alignment.bottomRight,
           colors: [
             AppUtils.getGenreColor(widget.song.genre),
-            AppUtils.getGenreColor(widget.song.genre).withOpacity(0.7),
+            AppUtils.getGenreColor(widget.song.genre).withValues(alpha: 0.7),
           ],
         ),
       ),
@@ -615,7 +615,7 @@ class _AudioCardState extends State<AudioCard>
           Center(
             child: Icon(
               AppUtils.getGenreIcon(widget.song.genre),
-              color: Colors.white.withOpacity(0.8),
+              color: Colors.white.withValues(alpha: 0.8),
               size: 40,
             ),
           ),
@@ -629,7 +629,7 @@ class _AudioCardState extends State<AudioCard>
                   radius: 0.8,
                   colors: [
                     Colors.transparent,
-                    Colors.black.withOpacity(0.2),
+                    Colors.black.withValues(alpha: 0.2),
                   ],
                 ),
               ),
@@ -655,7 +655,7 @@ class _AudioCardState extends State<AudioCard>
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF6C5CE7).withOpacity(0.3),
+                color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
                 blurRadius: 8,
                 spreadRadius: 1,
               ),
@@ -681,12 +681,12 @@ class _AudioCardState extends State<AudioCard>
         decoration: BoxDecoration(
           color: widget.isPlaying
               ? const Color(0xFF6C5CE7)
-              : Colors.white.withOpacity(0.1),
+              : Colors.white.withValues(alpha: 0.1),
           shape: BoxShape.circle,
           border: Border.all(
             color: widget.isPlaying
                 ? const Color(0xFF6C5CE7)
-                : Colors.white.withOpacity(0.3),
+                : Colors.white.withValues(alpha: 0.3),
             width: 1,
           ),
         ),

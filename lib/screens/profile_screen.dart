@@ -101,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           children: [
             Icon(
               Icons.account_circle,
-              color: Colors.white.withOpacity(0.5),
+              color: Colors.white.withValues(alpha: 0.5),
               size: 120,
             ),
             const SizedBox(height: 24),
@@ -185,7 +185,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               // Avatar
               CircleAvatar(
                 radius: 30,
-                backgroundColor: Colors.white.withOpacity(0.2),
+                backgroundColor: Colors.white.withValues(alpha: 0.2),
                 backgroundImage: const AssetImage('assets/images/default_avatar.png'),
                 child: user.avatar.isEmpty
                     ? Text(
@@ -391,7 +391,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -517,7 +517,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               children: user.favoriteGenres.map((genre) {
                 return Chip(
                   label: Text(genre),
-                  backgroundColor: AppUtils.getGenreColor(genre).withOpacity(0.2),
+                  backgroundColor: AppUtils.getGenreColor(genre).withValues(alpha: 0.2),
                   labelStyle: const TextStyle(color: Colors.white),
                   deleteIcon: const Icon(Icons.close, color: Colors.white70, size: 16),
                   onDeleted: () => _removeFavoriteGenre(genre),
@@ -565,7 +565,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               children: user.favoriteArtists.map((artist) {
                 return Chip(
                   label: Text(artist),
-                  backgroundColor: const Color(0xFF6C5CE7).withOpacity(0.2),
+                  backgroundColor: const Color(0xFF6C5CE7).withValues(alpha: 0.2),
                   labelStyle: const TextStyle(color: Colors.white),
                   deleteIcon: const Icon(Icons.close, color: Colors.white70, size: 16),
                   onDeleted: () => _removeFavoriteArtist(artist),
@@ -924,7 +924,7 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// Construire la zone dangereuse
   Widget _buildDangerZone() {
     return Card(
-      color: const Color(0xFFE74C3C).withOpacity(0.1),
+      color: const Color(0xFFE74C3C).withValues(alpha: 0.1),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

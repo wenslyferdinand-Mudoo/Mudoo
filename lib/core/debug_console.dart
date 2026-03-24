@@ -47,6 +47,22 @@ extension LogLevelExtension on LogLevel {
         return Icons.dangerous;
     }
   }
+
+  /// Obtenir le nom du niveau
+  String get levelName {
+    switch (this) {
+      case LogLevel.debug:
+        return 'DEBUG';
+      case LogLevel.info:
+        return 'INFO';
+      case LogLevel.warning:
+        return 'WARNING';
+      case LogLevel.error:
+        return 'ERROR';
+      case LogLevel.critical:
+        return 'CRITICAL';
+    }
+  }
 }
 
 /// Entrée de log

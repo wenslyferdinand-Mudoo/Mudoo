@@ -150,7 +150,7 @@ class _HomeScreenState extends State<HomeScreen>
                           Text(
                             'Bonjour, Utilisateur',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(fadeAnimation.value),
+                              color: Colors.white.withValues(alpha: fadeAnimation.value),
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
                             ),
@@ -159,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen>
                           Text(
                             'Prêt à découvrir de la musique ?',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.7 * fadeAnimation.value),
+                              color: Colors.white.withValues(alpha: 0.7 * fadeAnimation.value),
                               fontSize: 14,
                             ),
                           ),
@@ -173,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen>
                           onPressed: _showSearch,
                           icon: Icon(
                             Icons.search,
-                            color: Colors.white.withOpacity(0.8),
+                            color: Colors.white.withValues(alpha: 0.8),
                             size: 28,
                           ),
                           style: IconButton.styleFrom(
@@ -214,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen>
         Text(
           'Comment vous sentez-vous ?',
           style: TextStyle(
-            color: Colors.white.withOpacity(fadeAnimation.value),
+            color: Colors.white.withValues(alpha: fadeAnimation.value),
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),
@@ -240,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen>
                         mood['icon'] as IconData,
                         color: isSelected 
                             ? Colors.white 
-                            : (mood['color'] as Color).withOpacity(0.7),
+                            : (mood['color'] as Color).withValues(alpha: 0.7),
                         size: 16,
                       ),
                       const SizedBox(width: 6),
@@ -556,7 +556,7 @@ class _HomeScreenState extends State<HomeScreen>
           color: const Color(0xFF2D2D44),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: const Color(0xFF6C5CE7).withOpacity(0.3),
+            color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
             width: 1,
           ),
         ),
@@ -576,8 +576,8 @@ class _HomeScreenState extends State<HomeScreen>
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      const Color(0xFF6C5CE7).withOpacity(0.8),
-                      const Color(0xFFA29BFE).withOpacity(0.6),
+                      const Color(0xFF6C5CE7).withValues(alpha: 0.8),
+                      const Color(0xFFA29BFE).withValues(alpha: 0.6),
                     ],
                   ),
                 ),
@@ -586,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen>
                     Center(
                       child: Icon(
                         Icons.playlist_play,
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                         size: 32,
                       ),
                     ),
@@ -600,7 +600,7 @@ class _HomeScreenState extends State<HomeScreen>
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.7),
+                          color: Colors.black.withValues(alpha: 0.7),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
@@ -671,10 +671,10 @@ class _HomeScreenState extends State<HomeScreen>
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.2),
+            color: color.withValues(alpha: 0.2),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: color.withOpacity(0.3),
+              color: color.withValues(alpha: 0.3),
               width: 1,
             ),
           ),

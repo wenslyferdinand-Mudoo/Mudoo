@@ -159,20 +159,20 @@ class _MiniPlayerState extends State<MiniPlayer>
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
+                    color: Colors.black.withValues(alpha: 0.3),
                     blurRadius: 20,
                     spreadRadius: 5,
                     offset: const Offset(0, 5),
                   ),
                   BoxShadow(
                     color: AppUtils.getGenreColor(_currentSong?.genre ?? 'Pop')
-                        .withOpacity(0.2),
+                        .withValues(alpha: 0.2),
                     blurRadius: 15,
                     spreadRadius: 2,
                   ),
                 ],
                 border: Border.all(
-                  color: const Color(0xFF6C5CE7).withOpacity(0.3),
+                  color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
                   width: 1,
                 ),
               ),
@@ -229,7 +229,7 @@ class _MiniPlayerState extends State<MiniPlayer>
         builder: (context, child) {
           return LinearProgressIndicator(
             value: _currentPosition.inMilliseconds / _totalDuration.inMilliseconds,
-            backgroundColor: Colors.white.withOpacity(0.1),
+            backgroundColor: Colors.white.withValues(alpha: 0.1),
             valueColor: AlwaysStoppedAnimation<Color>(
               const Color(0xFF6C5CE7),
             ),
@@ -258,12 +258,12 @@ class _MiniPlayerState extends State<MiniPlayer>
                 colors: [
                   AppUtils.getGenreColor(_currentSong?.genre ?? 'Pop'),
                   AppUtils.getGenreColor(_currentSong?.genre ?? 'Pop')
-                      .withOpacity(0.7),
+                      .withValues(alpha: 0.7),
                 ],
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
+                  color: Colors.black.withValues(alpha: 0.2),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -275,7 +275,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                 Center(
                   child: Icon(
                     AppUtils.getGenreIcon(_currentSong?.genre ?? 'Pop'),
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withValues(alpha: 0.8),
                     size: 20,
                   ),
                 ),
@@ -285,7 +285,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                     child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.withValues(alpha: 0.2),
                       ),
                       child: const Center(
                         child: Icon(
@@ -359,7 +359,7 @@ class _MiniPlayerState extends State<MiniPlayer>
             _currentSong?.artist ?? '',
             key: ValueKey('${_currentSong?.id ?? 'empty'}_artist'),
             style: TextStyle(
-              color: Colors.white.withOpacity(0.7),
+              color: Colors.white.withValues(alpha: 0.7),
               fontSize: 12,
             ),
             maxLines: 1,
@@ -374,7 +374,7 @@ class _MiniPlayerState extends State<MiniPlayer>
             child: Text(
               '${AppUtils.formatDuration(_currentPosition.inMilliseconds)} / ${AppUtils.formatDuration(_totalDuration.inMilliseconds)}',
               style: TextStyle(
-                color: Colors.white.withOpacity(0.5),
+                color: Colors.white.withValues(alpha: 0.5),
                 fontSize: 10,
               ),
             ),
@@ -425,7 +425,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF6C5CE7).withOpacity(0.3),
+                        color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
                         blurRadius: 8,
                         spreadRadius: 1,
                       ),
@@ -546,14 +546,14 @@ class CompactMiniPlayer extends StatelessWidget {
                 borderRadius: BorderRadius.circular(25),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.3),
+                    color: Colors.black.withValues(alpha: 0.3),
                     blurRadius: 15,
                     spreadRadius: 3,
                     offset: const Offset(0, 3),
                   ),
                 ],
                 border: Border.all(
-                  color: const Color(0xFF6C5CE7).withOpacity(0.3),
+                  color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
                   width: 1,
                 ),
               ),
@@ -571,14 +571,14 @@ class CompactMiniPlayer extends StatelessWidget {
                         colors: [
                           AppUtils.getGenreColor(currentSong.genre),
                           AppUtils.getGenreColor(currentSong.genre)
-                              .withOpacity(0.7),
+                              .withValues(alpha: 0.7),
                         ],
                       ),
                     ),
                     child: Center(
                       child: Icon(
                         AppUtils.getGenreIcon(currentSong.genre),
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                         size: 14,
                       ),
                     ),
@@ -605,7 +605,7 @@ class CompactMiniPlayer extends StatelessWidget {
                         Text(
                           currentSong.artist,
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.7),
+                            color: Colors.white.withValues(alpha: 0.7),
                             fontSize: 10,
                           ),
                           maxLines: 1,

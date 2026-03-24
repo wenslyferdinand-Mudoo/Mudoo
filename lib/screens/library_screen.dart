@@ -497,7 +497,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 width: double.infinity,
                 decoration: BoxDecoration(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                  color: AppUtils.getGenreColor(album.genre).withOpacity(0.3),
+                  color: AppUtils.getGenreColor(album.genre).withValues(alpha: 0.3),
                 ),
                 child: Stack(
                   children: [
@@ -516,7 +516,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       child: Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.7),
+                          color: Colors.black.withValues(alpha: 0.7),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -577,7 +577,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   Widget _buildArtistCard(Artist artist) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: AppUtils.generateColorFromString(artist.name).withOpacity(0.3),
+        backgroundColor: AppUtils.generateColorFromString(artist.name).withValues(alpha: 0.3),
         child: Text(
           artist.name.substring(0, 1).toUpperCase(),
           style: const TextStyle(
@@ -607,7 +607,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         height: 48,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
-          color: const Color(0xFF6C5CE7).withOpacity(0.3),
+          color: const Color(0xFF6C5CE7).withValues(alpha: 0.3),
         ),
         child: const Icon(
           Icons.playlist_play,
