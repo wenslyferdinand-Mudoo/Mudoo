@@ -562,8 +562,8 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                   onSelected: (selected) {
                     _debugConsole.setLevelFilter(level, selected);
                   },
-                  backgroundColor: Colors.white.withOpacity(0.1),
-                  selectedColor: level.levelColor.withOpacity(0.8),
+                  backgroundColor: Colors.white.withValues(alpha: 0.1),
+                  selectedColor: level.levelColor.withValues(alpha: 0.8),
                   checkmarkColor: Colors.white,
                 ),
               )),
@@ -637,7 +637,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
       margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: log.level.levelColor.withOpacity(0.1),
+        color: log.level.levelColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
         border: Border(
           left: BorderSide(
@@ -668,7 +668,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -710,7 +710,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.3),
+                color: Colors.black.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
@@ -737,7 +737,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.3),
+                    color: Colors.black.withValues(alpha: 0.3),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(

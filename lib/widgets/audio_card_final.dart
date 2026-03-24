@@ -545,7 +545,7 @@ class _AudioCardState extends State<AudioCard>
                           Text(
                             '${widget.song.artist} • ${widget.song.album}',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                               fontSize: 12,
                             ),
                             maxLines: 1,

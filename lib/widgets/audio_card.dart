@@ -84,7 +84,7 @@ class AudioCard extends StatelessWidget {
         color: const Color(0xFF1C1C2E),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
+            color: Colors.black.withValues(alpha: 0.3),
             blurRadius: 4,
             offset: const Offset(0, 2),
           ),
@@ -96,7 +96,7 @@ class AudioCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: Container(
-              color: AppUtils.getGenreColor(song.genre).withOpacity(0.3),
+              color: AppUtils.getGenreColor(song.genre).withValues(alpha: 0.3),
               child: Icon(
                 AppUtils.getGenreIcon(song.genre),
                 color: AppUtils.getGenreColor(song.genre),
@@ -111,7 +111,7 @@ class AudioCard extends StatelessWidget {
               child: Container(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
-                  color: Colors.black.withOpacity(0.5),
+                  color: Colors.black.withValues(alpha: 0.5),
                 ),
                 child: const Icon(
                   Icons.play_arrow,
@@ -309,7 +309,7 @@ class CompactAudioCard extends StatelessWidget {
               height: 40,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
-                color: AppUtils.getGenreColor(song.genre).withOpacity(0.3),
+                color: AppUtils.getGenreColor(song.genre).withValues(alpha: 0.3),
               ),
               child: Icon(
                 AppUtils.getGenreIcon(song.genre),
