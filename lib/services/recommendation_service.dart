@@ -1,59 +1,72 @@
 import '../models/audio_model.dart';
+import '../core/logger.dart';
 
 /// Service de recommandation basé sur l'IA pour Mudoo
 /// Analyse les préférences utilisateur et suggère de la musique
 class RecommendationService {
-  static final RecommendationService _instance = RecommendationService._internal();
+  static final RecommendationService _instance =
+      RecommendationService._internal();
   factory RecommendationService() => _instance;
   RecommendationService._internal();
 
   /// Obtenir des recommandations basées sur l'historique d'écoute
-  Future<List<Song>> getRecommendationsBasedOnHistory(List<Song> listeningHistory) async {
+  Future<List<Song>> getRecommendationsBasedOnHistory(
+    List<Song> listeningHistory,
+  ) async {
     try {
       // Simuler un algorithme de recommandation
       // En réalité, ceci utiliserait un modèle de machine learning
-      
+
       final Map<String, int> genreCounts = {};
       final Map<String, int> artistCounts = {};
-      
+
       // Analyser l'historique pour extraire les préférences
       for (final song in listeningHistory) {
         genreCounts[song.genre] = (genreCounts[song.genre] ?? 0) + 1;
         artistCounts[song.artist] = (artistCounts[song.artist] ?? 0) + 1;
       }
-      
+
       // Générer des recommandations basées sur les genres et artistes préférés
       final recommendations = <Song>[];
       final sampleSongs = _generateSampleSongs();
-      
+
       // Trier les genres par popularité
       final sortedGenres = genreCounts.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
-      
+
       // Ajouter des chansons des genres préférés
       for (final genreEntry in sortedGenres.take(3)) {
         final genreSongs = sampleSongs
-            .where((song) => song.genre.toLowerCase() == genreEntry.key.toLowerCase())
+            .where(
+              (song) =>
+                  song.genre.toLowerCase() == genreEntry.key.toLowerCase(),
+            )
             .toList();
-        
+
         recommendations.addAll(genreSongs.take(2));
       }
-      
+
       // Ajouter des chansons des artistes préférés
       final sortedArtists = artistCounts.entries.toList()
         ..sort((a, b) => b.value.compareTo(a.value));
-      
+
       for (final artistEntry in sortedArtists.take(2)) {
         final artistSongs = sampleSongs
-            .where((song) => song.artist.toLowerCase() == artistEntry.key.toLowerCase())
+            .where(
+              (song) =>
+                  song.artist.toLowerCase() == artistEntry.key.toLowerCase(),
+            )
             .toList();
-        
+
         recommendations.addAll(artistSongs.take(1));
       }
-      
+
       return recommendations.take(10).toList();
     } catch (e) {
-      print('Erreur lors de la génération des recommandations: $e');
+      Logger.info(
+        'Erreur lors de la génération des recommandations: $e',
+        'lib\services\recommendation_service',
+      );
       return [];
     }
   }
@@ -62,25 +75,27 @@ class RecommendationService {
   Future<List<Song>> getSimilarSongs(Song currentSong) async {
     try {
       final sampleSongs = _generateSampleSongs();
-      
+
       // Filtrer par genre et artiste similaires
       final similarSongs = sampleSongs.where((song) {
-        return song.id != currentSong.id && (
-          song.genre.toLowerCase() == currentSong.genre.toLowerCase() ||
-          song.artist.toLowerCase() == currentSong.artist.toLowerCase()
-        );
+        return song.id != currentSong.id &&
+            (song.genre.toLowerCase() == currentSong.genre.toLowerCase() ||
+                song.artist.toLowerCase() == currentSong.artist.toLowerCase());
       }).toList();
-      
+
       // Trier par rating et playCount
       similarSongs.sort((a, b) {
         final scoreA = a.rating * 100 + a.playCount / 100;
         final scoreB = b.rating * 100 + b.playCount / 100;
         return scoreB.compareTo(scoreA);
       });
-      
+
       return similarSongs.take(5).toList();
     } catch (e) {
-      print('Erreur lors de la recherche de chansons similaires: $e');
+      Logger.info(
+        'Erreur lors de la recherche de chansons similaires: $e',
+        'lib\services\recommendation_service',
+      );
       return [];
     }
   }
@@ -89,7 +104,7 @@ class RecommendationService {
   Future<List<Song>> getMoodBasedRecommendations(String mood) async {
     try {
       final sampleSongs = _generateSampleSongs();
-      
+
       // Mapper les humeurs aux genres
       final Map<String, List<String>> moodToGenres = {
         'happy': ['Pop', 'Electronic', 'Dance'],
@@ -98,17 +113,21 @@ class RecommendationService {
         'relaxed': ['Ambient', 'Jazz', 'Classical'],
         'focused': ['Classical', 'Ambient', 'Electronic'],
       };
-      
+
       final targetGenres = moodToGenres[mood.toLowerCase()] ?? ['Pop'];
-      
+
       final moodSongs = sampleSongs.where((song) {
-        return targetGenres.any((genre) => 
-          song.genre.toLowerCase() == genre.toLowerCase());
+        return targetGenres.any(
+          (genre) => song.genre.toLowerCase() == genre.toLowerCase(),
+        );
       }).toList();
-      
+
       return moodSongs.take(8).toList();
     } catch (e) {
-      print('Erreur lors des recommandations par humeur: $e');
+      Logger.info(
+        'Erreur lors des recommandations par humeur: $e',
+        'lib\services\recommendation_service',
+      );
       return [];
     }
   }
@@ -118,9 +137,9 @@ class RecommendationService {
     try {
       final hour = DateTime.now().hour;
       final sampleSongs = _generateSampleSongs();
-      
+
       List<String> targetGenres;
-      
+
       if (hour >= 6 && hour < 12) {
         // Matin: musique énergique
         targetGenres = ['Pop', 'Electronic', 'Rock'];
@@ -134,59 +153,67 @@ class RecommendationService {
         // Nuit: musique calme
         targetGenres = ['Ambient', 'Classical', 'Jazz'];
       }
-      
+
       final timeSongs = sampleSongs.where((song) {
-        return targetGenres.any((genre) => 
-          song.genre.toLowerCase() == genre.toLowerCase());
+        return targetGenres.any(
+          (genre) => song.genre.toLowerCase() == genre.toLowerCase(),
+        );
       }).toList();
-      
+
       return timeSongs.take(10).toList();
     } catch (e) {
-      print('Erreur lors des recommandations temporelles: $e');
+      Logger.info(
+        'Erreur lors des recommandations temporelles: $e',
+        'lib\services\recommendation_service',
+      );
       return [];
     }
   }
 
   /// Analyser les préférences utilisateur
-  Future<Map<String, dynamic>> analyzeUserPreferences(List<Song> listeningHistory) async {
+  Future<Map<String, dynamic>> analyzeUserPreferences(
+    List<Song> listeningHistory,
+  ) async {
     try {
       final Map<String, int> genreCounts = {};
       final Map<String, int> artistCounts = {};
       final Map<String, int> albumCounts = {};
-      
+
       int totalPlayTime = 0;
       double totalRating = 0;
       int favoriteCount = 0;
-      
+
       // Analyser les données
       for (final song in listeningHistory) {
         genreCounts[song.genre] = (genreCounts[song.genre] ?? 0) + 1;
         artistCounts[song.artist] = (artistCounts[song.artist] ?? 0) + 1;
         albumCounts[song.album] = (albumCounts[song.album] ?? 0) + 1;
-        
+
         totalPlayTime += song.duration;
         totalRating += song.rating;
-        
+
         if (song.isFavorite) favoriteCount++;
       }
-      
+
       // Trouver les favoris
       final topGenre = genreCounts.entries.isNotEmpty
           ? genreCounts.entries.reduce((a, b) => a.value > b.value ? a : b).key
           : 'Unknown';
-          
+
       final topArtist = artistCounts.entries.isNotEmpty
           ? artistCounts.entries.reduce((a, b) => a.value > b.value ? a : b).key
           : 'Unknown';
-          
+
       final topAlbum = albumCounts.entries.isNotEmpty
           ? albumCounts.entries.reduce((a, b) => a.value > b.value ? a : b).key
           : 'Unknown';
-      
+
       return {
         'totalSongs': listeningHistory.length,
         'totalPlayTime': totalPlayTime,
-        'averageRating': listeningHistory.isNotEmpty ? totalRating / listeningHistory.length : 0.0,
+        'averageRating': listeningHistory.isNotEmpty
+            ? totalRating / listeningHistory.length
+            : 0.0,
         'favoriteCount': favoriteCount,
         'topGenre': topGenre,
         'topArtist': topArtist,
@@ -196,7 +223,10 @@ class RecommendationService {
         'listeningHabits': _analyzeListeningHabits(listeningHistory),
       };
     } catch (e) {
-      print('Erreur lors de l\'analyse des préférences: $e');
+      Logger.debug(
+        "Erreur lors de l'analyse des préférences: $e",
+        'recommendation_service',
+      );
       return {};
     }
   }
@@ -205,24 +235,36 @@ class RecommendationService {
   Map<String, dynamic> _analyzeListeningHabits(List<Song> listeningHistory) {
     final Map<int, int> hourDistribution = {};
     final Map<String, int> dayDistribution = {};
-    
+
     for (final song in listeningHistory) {
       final hour = song.lastPlayed.hour;
-      final day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][song.lastPlayed.weekday - 1];
-      
+      final day = [
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+        'Sun',
+      ][song.lastPlayed.weekday - 1];
+
       hourDistribution[hour] = (hourDistribution[hour] ?? 0) + 1;
       dayDistribution[day] = (dayDistribution[day] ?? 0) + 1;
     }
-    
+
     // Trouver l'heure et le jour préférés
     final peakHour = hourDistribution.entries.isNotEmpty
-        ? hourDistribution.entries.reduce((a, b) => a.value > b.value ? a : b).key
+        ? hourDistribution.entries
+              .reduce((a, b) => a.value > b.value ? a : b)
+              .key
         : 12;
-        
+
     final peakDay = dayDistribution.entries.isNotEmpty
-        ? dayDistribution.entries.reduce((a, b) => a.value > b.value ? a : b).key
+        ? dayDistribution.entries
+              .reduce((a, b) => a.value > b.value ? a : b)
+              .key
         : 'Mon';
-    
+
     return {
       'peakHour': peakHour,
       'peakDay': peakDay,

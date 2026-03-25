@@ -15,9 +15,9 @@ class _ProfileScreenState extends State<ProfileScreen>
     with SingleTickerProviderStateMixin {
   late AuthService _authService;
   late TabController _tabController;
-  
+
   bool _isLoading = true;
-  
+
   // Form controllers
   final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -42,10 +42,10 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   Future<void> _loadUserData() async {
     setState(() => _isLoading = true);
-    
+
     // Simuler le chargement des données utilisateur
     await Future.delayed(const Duration(milliseconds: 500));
-    
+
     setState(() => _isLoading = false);
   }
 
@@ -55,24 +55,24 @@ class _ProfileScreenState extends State<ProfileScreen>
       stream: _authService.userStream,
       builder: (context, snapshot) {
         final user = snapshot.data;
-        
+
         if (_isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
-        
+
         if (user == null) {
           return _buildLoginPrompt();
         }
-        
+
         return Scaffold(
           body: CustomScrollView(
             slivers: [
               // Header with profile info
               _buildProfileHeader(user),
-              
+
               // Tab bar
               _buildTabBar(),
-              
+
               // Tab content
               SliverFillRemaining(
                 child: TabBarView(
@@ -116,11 +116,8 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
             const SizedBox(height: 16),
             const Text(
-              'Sauvegardez vos préférences, accédez à vos playlists partout et profitez d\'une expérience personnalisée.',
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 16,
-              ),
+              "Sauvegardez vos préférences, accédez à vos playlists partout et profitez d'une expérience personnalisée.",
+              style: TextStyle(color: Colors.white70, fontSize: 16),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
@@ -128,7 +125,10 @@ class _ProfileScreenState extends State<ProfileScreen>
               onPressed: _showLoginDialog,
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF6C5CE7),
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(25),
                 ),
@@ -186,7 +186,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               CircleAvatar(
                 radius: 30,
                 backgroundColor: Colors.white.withValues(alpha: 0.2),
-                backgroundImage: const AssetImage('assets/images/default_avatar.png'),
+                backgroundImage: const AssetImage(
+                  'assets/images/default_avatar.png',
+                ),
                 child: user.avatar.isEmpty
                     ? Text(
                         user.username.substring(0, 1).toUpperCase(),
@@ -198,9 +200,9 @@ class _ProfileScreenState extends State<ProfileScreen>
                       )
                     : null,
               ),
-              
+
               const SizedBox(width: 16),
-              
+
               // User info
               Expanded(
                 child: Column(
@@ -301,19 +303,19 @@ class _ProfileScreenState extends State<ProfileScreen>
         children: [
           // Quick stats
           _buildQuickStats(),
-          
+
           const SizedBox(height: 24),
-          
+
           // Listening habits
           _buildListeningHabits(),
-          
+
           const SizedBox(height: 24),
-          
+
           // Favorite genres
           _buildFavoriteGenres(user),
-          
+
           const SizedBox(height: 24),
-          
+
           // Favorite artists
           _buildFavoriteArtists(user),
         ],
@@ -351,7 +353,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 ),
                 Expanded(
                   child: _buildStatItem(
-                    'Temps d\'écoute',
+                    "Temps d'écoute",
                     '45h 32m',
                     Icons.access_time,
                     Colors.green,
@@ -387,7 +389,12 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   /// Construire un élément de statistique
-  Widget _buildStatItem(String label, String value, IconData icon, Color color) {
+  Widget _buildStatItem(
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -409,10 +416,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           const SizedBox(height: 4),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-            ),
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
             textAlign: TextAlign.center,
           ),
         ],
@@ -430,7 +434,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Habitudes d\'écoute',
+              "Habitudes d'écoute",
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -438,31 +442,19 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Peak hour
-            _buildHabitItem(
-              'Heure préférée',
-              '18h - 20h',
-              Icons.access_time,
-            ),
-            
+            _buildHabitItem('Heure préférée', '18h - 20h', Icons.access_time),
+
             const SizedBox(height: 12),
-            
+
             // Peak day
-            _buildHabitItem(
-              'Jour préféré',
-              'Vendredi',
-              Icons.calendar_today,
-            ),
-            
+            _buildHabitItem('Jour préféré', 'Vendredi', Icons.calendar_today),
+
             const SizedBox(height: 12),
-            
+
             // Average session
-            _buildHabitItem(
-              'Session moyenne',
-              '45 minutes',
-              Icons.timer,
-            ),
+            _buildHabitItem('Session moyenne', '45 minutes', Icons.timer),
           ],
         ),
       ),
@@ -476,10 +468,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         Icon(icon, color: const Color(0xFF6C5CE7), size: 20),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(color: Colors.white70),
-          ),
+          child: Text(label, style: const TextStyle(color: Colors.white70)),
         ),
         Text(
           value,
@@ -510,23 +499,29 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: user.favoriteGenres.map((genre) {
                 return Chip(
                   label: Text(genre),
-                  backgroundColor: AppUtils.getGenreColor(genre).withValues(alpha: 0.2),
+                  backgroundColor: AppUtils.getGenreColor(
+                    genre,
+                  ).withValues(alpha: 0.2),
                   labelStyle: const TextStyle(color: Colors.white),
-                  deleteIcon: const Icon(Icons.close, color: Colors.white70, size: 16),
+                  deleteIcon: const Icon(
+                    Icons.close,
+                    color: Colors.white70,
+                    size: 16,
+                  ),
                   onDeleted: () => _removeFavoriteGenre(genre),
                 );
               }).toList(),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             TextButton(
               onPressed: _addFavoriteGenre,
               child: const Text(
@@ -558,23 +553,29 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: user.favoriteArtists.map((artist) {
                 return Chip(
                   label: Text(artist),
-                  backgroundColor: const Color(0xFF6C5CE7).withValues(alpha: 0.2),
+                  backgroundColor: const Color(
+                    0xFF6C5CE7,
+                  ).withValues(alpha: 0.2),
                   labelStyle: const TextStyle(color: Colors.white),
-                  deleteIcon: const Icon(Icons.close, color: Colors.white70, size: 16),
+                  deleteIcon: const Icon(
+                    Icons.close,
+                    color: Colors.white70,
+                    size: 16,
+                  ),
                   onDeleted: () => _removeFavoriteArtist(artist),
                 );
               }).toList(),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             TextButton(
               onPressed: _addFavoriteArtist,
               child: const Text(
@@ -597,14 +598,14 @@ class _ProfileScreenState extends State<ProfileScreen>
         children: [
           // Audio preferences
           _buildAudioPreferences(user),
-          
+
           const SizedBox(height: 24),
-          
+
           // Display preferences
           _buildDisplayPreferences(user),
-          
+
           const SizedBox(height: 24),
-          
+
           // Notification preferences
           _buildNotificationPreferences(user),
         ],
@@ -630,25 +631,26 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Audio quality
             _buildPreferenceSwitch(
               'Qualité audio élevée',
               user.preferences['audioQuality'] == 'high',
-              (value) => _updatePreference('audioQuality', value ? 'high' : 'normal'),
+              (value) =>
+                  _updatePreference('audioQuality', value ? 'high' : 'normal'),
             ),
-            
+
             const SizedBox(height: 12),
-            
+
             // Auto play
             _buildPreferenceSwitch(
               'Lecture automatique',
               user.preferences['autoPlay'] ?? true,
               (value) => _updatePreference('autoPlay', value),
             ),
-            
+
             const SizedBox(height: 12),
-            
+
             // Crossfade
             _buildPreferenceSwitch(
               'Fondu enchaîné',
@@ -679,16 +681,16 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Theme
             _buildPreferenceSwitch(
               'Mode sombre',
               user.preferences['theme'] == 'dark',
               (value) => _updatePreference('theme', value ? 'dark' : 'light'),
             ),
-            
+
             const SizedBox(height: 12),
-            
+
             // Show lyrics
             _buildPreferenceSwitch(
               'Afficher les paroles',
@@ -719,16 +721,16 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Push notifications
             _buildPreferenceSwitch(
               'Notifications push',
               user.preferences['notifications'] ?? true,
               (value) => _updatePreference('notifications', value),
             ),
-            
+
             const SizedBox(height: 12),
-            
+
             // New music
             _buildPreferenceSwitch(
               'Nouvelles musiques',
@@ -742,14 +744,15 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   /// Construire un interrupteur de préférence
-  Widget _buildPreferenceSwitch(String label, bool value, Function(bool) onChanged) {
+  Widget _buildPreferenceSwitch(
+    String label,
+    bool value,
+    Function(bool) onChanged,
+  ) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white),
-        ),
+        Text(label, style: const TextStyle(color: Colors.white)),
         Switch(
           value: value,
           onChanged: onChanged,
@@ -768,19 +771,19 @@ class _ProfileScreenState extends State<ProfileScreen>
         children: [
           // Account settings
           _buildAccountSettings(user),
-          
+
           const SizedBox(height: 24),
-          
+
           // Privacy settings
           _buildPrivacySettings(user),
-          
+
           const SizedBox(height: 24),
-          
+
           // About
           _buildAboutSection(),
-          
+
           const SizedBox(height: 24),
-          
+
           // Danger zone
           _buildDangerZone(),
         ],
@@ -806,19 +809,19 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             _buildSettingItem(
               'Modifier le profil',
               Icons.person,
               () => _showEditProfileDialog(),
             ),
-            
+
             _buildSettingItem(
               'Changer le mot de passe',
               Icons.lock,
               () => _showChangePasswordDialog(),
             ),
-            
+
             _buildSettingItem(
               'Premium',
               Icons.star,
@@ -848,19 +851,19 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             _buildSettingItem(
               'Données personnelles',
               Icons.data_usage,
               () => _showPrivacyDialog(),
             ),
-            
+
             _buildSettingItem(
-              'Historique d\'écoute',
+              "Historique d'écoute",
               Icons.history,
               () => _showHistoryDialog(),
             ),
-            
+
             _buildSettingItem(
               'Téléchargements',
               Icons.download,
@@ -890,26 +893,21 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
+            _buildSettingItem('Version', Icons.info, () {}, trailing: '1.0.0'),
+
             _buildSettingItem(
-              'Version',
-              Icons.info,
-              () {},
-              trailing: '1.0.0',
-            ),
-            
-            _buildSettingItem(
-              'Conditions d\'utilisation',
+              "Conditions d'utilisation",
               Icons.description,
               () => _showTermsDialog(),
             ),
-            
+
             _buildSettingItem(
               'Politique de confidentialité',
               Icons.privacy_tip,
               () => _showPrivacyPolicyDialog(),
             ),
-            
+
             _buildSettingItem(
               'Support',
               Icons.help,
@@ -939,14 +937,14 @@ class _ProfileScreenState extends State<ProfileScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             _buildSettingItem(
               'Supprimer le compte',
               Icons.delete_forever,
               () => _showDeleteAccountDialog(),
               color: const Color(0xFFE74C3C),
             ),
-            
+
             _buildSettingItem(
               'Se déconnecter',
               Icons.logout,
@@ -969,15 +967,9 @@ class _ProfileScreenState extends State<ProfileScreen>
   }) {
     return ListTile(
       leading: Icon(icon, color: color),
-      title: Text(
-        title,
-        style: TextStyle(color: color),
-      ),
+      title: Text(title, style: TextStyle(color: color)),
       trailing: trailing != null
-          ? Text(
-              trailing,
-              style: const TextStyle(color: Colors.white70),
-            )
+          ? Text(trailing, style: const TextStyle(color: Colors.white70))
           : const Icon(Icons.chevron_right, color: Colors.white70),
       onTap: onTap,
     );
@@ -986,8 +978,18 @@ class _ProfileScreenState extends State<ProfileScreen>
   /// Formater une date
   String _formatDate(DateTime date) {
     final months = [
-      'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-      'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'
+      'janvier',
+      'février',
+      'mars',
+      'avril',
+      'mai',
+      'juin',
+      'juillet',
+      'août',
+      'septembre',
+      'octobre',
+      'novembre',
+      'décembre',
     ];
     return '${months[date.month - 1]} ${date.year}';
   }
@@ -1022,20 +1024,14 @@ class _ProfileScreenState extends State<ProfileScreen>
 
   /// Afficher le dialogue de connexion
   void _showLoginDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => _buildLoginDialog(),
-    );
+    showDialog(context: context, builder: (context) => _buildLoginDialog());
   }
 
   /// Construire le dialogue de connexion
   Widget _buildLoginDialog() {
     return AlertDialog(
       backgroundColor: const Color(0xFF2D2D44),
-      title: const Text(
-        'Connexion',
-        style: TextStyle(color: Colors.white),
-      ),
+      title: const Text('Connexion', style: TextStyle(color: Colors.white)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

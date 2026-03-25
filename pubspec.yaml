@@ -15,9 +15,14 @@ dependencies:
   cupertino_icons: ^1.0.8
   
   # Audio et musique
-  on_audio_query: ^2.9.0
+  on_audio_query: ^2.7.0
   just_audio: ^0.9.36
   audio_service: ^0.18.12
+  audio_session: ^0.1.21
+  
+  # Firebase
+  firebase_core: ^2.24.2
+  firebase_auth: ^4.15.3
   
   # Stockage et fichiers
   path_provider: ^2.0.15
@@ -26,6 +31,7 @@ dependencies:
   # Réseau et API
   http: ^1.1.0
   dio: ^5.3.2
+  connectivity_plus: ^6.0.5
   
   # État et gestion
   provider: ^6.1.1
@@ -43,6 +49,12 @@ dependencies:
   
   # Images et cache
   cached_network_image: ^3.3.0
+  image_picker: ^1.0.7
+  
+  # UI modernes
+  flutter_svg: ^2.0.9
+  flutter_staggered_grid_view: ^0.7.0
+  shimmer: ^3.0.0
   
   # Notifications
   flutter_local_notifications: ^16.3.0
@@ -58,6 +70,7 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  build_runner: ^2.4.12
 
 flutter:
   uses-material-design: true

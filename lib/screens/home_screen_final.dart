@@ -4,6 +4,7 @@ import '../services/audio_service_final.dart';
 import '../services/recommendation_service_final.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/audio_card.dart';
+import '../core/logger.dart';
 
 /// Écran principal de l'application Mudoo
 /// Affiche les recommandations, playlists et navigation principale
@@ -78,7 +79,7 @@ class _HomeScreenState extends State<HomeScreen>
       setState(() => _isLoading = false);
     } catch (e) {
       setState(() => _isLoading = false);
-      print('Erreur lors du chargement des données: $e');
+      Logger.info('Erreur lors du chargement des données: $e', 'lib\screens\home_screen_final');
     }
   }
 
@@ -726,17 +727,17 @@ class _HomeScreenState extends State<HomeScreen>
 
   void _showSearch() {
     // Navigation vers l'écran de recherche
-    print('Navigation vers la recherche');
+    Logger.info('Navigation vers la recherche', 'lib\screens\home_screen_final');
   }
 
   void _showAllRecommendations() {
     // Navigation vers toutes les recommandations
-    print('Afficher toutes les recommandations');
+    Logger.info('Afficher toutes les recommandations', 'lib\screens\home_screen_final');
   }
 
   void _showAllPlaylists() {
     // Navigation vers toutes les playlists
-    print('Afficher toutes les playlists');
+    Logger.info('Afficher toutes les playlists', 'lib\screens\home_screen_final');
   }
 
   void _navigateToLibrary() {
@@ -744,15 +745,15 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showFavorites() {
-    print('Afficher les favoris');
+    Logger.info('Afficher les favoris', 'lib\screens\home_screen_final');
   }
 
   void _showDownloads() {
-    print('Afficher les téléchargements');
+    Logger.info('Afficher les téléchargements', 'lib\screens\home_screen_final');
   }
 
   void _openPlaylist(Playlist playlist) {
-    print('Ouverture de la playlist: ${playlist.name}');
+    Logger.info('Ouverture de la playlist: ${playlist.name}', 'lib\screens\home_screen_final');
   }
 
   /// Générer des chansons de démonstration

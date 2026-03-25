@@ -21,7 +21,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   late AnimationController _albumArtController;
   late AnimationController _progressController;
   late Animation<double> _albumArtRotation;
-  
+
   List<Song> _upNextSongs = [];
   bool _isLyricsVisible = false;
   bool _isQueueVisible = false;
@@ -31,7 +31,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     super.initState();
     _audioService = AudioService();
     _recommendationService = RecommendationService();
-    
+
     // Animation de rotation de l'album art
     _albumArtController = AnimationController(
       duration: const Duration(seconds: 20),
@@ -41,13 +41,13 @@ class _PlayerScreenState extends State<PlayerScreen>
       begin: 0.0,
       end: 1.0,
     ).animate(_albumArtController);
-    
+
     // Animation de progression
     _progressController = AnimationController(
       duration: const Duration(milliseconds: 200),
       vsync: this,
     );
-    
+
     _loadUpNextSongs();
   }
 
@@ -60,7 +60,9 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _loadUpNextSongs() async {
     if (_audioService.currentSong != null) {
-      final similarSongs = await _recommendationService.getSimilarSongs(_audioService.currentSong!);
+      final similarSongs = await _recommendationService.getSimilarSongs(
+        _audioService.currentSong!,
+      );
       setState(() {
         _upNextSongs = similarSongs.take(5).toList();
       });
@@ -75,7 +77,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         stream: _audioService.stateStream,
         builder: (context, snapshot) {
           final playerState = snapshot.data;
-          
+
           if (playerState?.currentSong == null) {
             return const Center(
               child: Text(
@@ -96,7 +98,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             children: [
               // Top bar
               _buildTopBar(),
-              
+
               // Main content
               Expanded(
                 child: SingleChildScrollView(
@@ -104,16 +106,16 @@ class _PlayerScreenState extends State<PlayerScreen>
                     children: [
                       // Album art
                       _buildAlbumArt(playerState.currentSong!),
-                      
+
                       // Song info
                       _buildSongInfo(playerState.currentSong!),
-                      
+
                       // Progress bar
                       _buildProgressBar(playerState),
-                      
+
                       // Controls
                       _buildControls(playerState),
-                      
+
                       // Bottom sections
                       if (_isLyricsVisible)
                         _buildLyrics(playerState.currentSong!)
@@ -149,7 +151,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 size: 32,
               ),
             ),
-            
+
             // Now playing text
             const Text(
               'EN LECTURE',
@@ -160,14 +162,11 @@ class _PlayerScreenState extends State<PlayerScreen>
                 letterSpacing: 2,
               ),
             ),
-            
+
             // More options
             IconButton(
               onPressed: _showMoreOptions,
-              icon: const Icon(
-                Icons.more_vert,
-                color: Colors.white,
-              ),
+              icon: const Icon(Icons.more_vert, color: Colors.white),
             ),
           ],
         ),
@@ -190,7 +189,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: AppUtils.getGenreColor(song.genre).withValues(alpha: 0.3),
+                    color: AppUtils.getGenreColor(
+                      song.genre,
+                    ).withValues(alpha: 0.3),
                     blurRadius: 20,
                     spreadRadius: 5,
                   ),
@@ -205,7 +206,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                       end: Alignment.bottomRight,
                       colors: [
                         AppUtils.getGenreColor(song.genre),
-                        AppUtils.getGenreColor(song.genre).withValues(alpha: 0.7),
+                        AppUtils.getGenreColor(
+                          song.genre,
+                        ).withValues(alpha: 0.7),
                       ],
                     ),
                   ),
@@ -219,7 +222,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                           size: 80,
                         ),
                       ),
-                      
+
                       // Overlay effect
                       Positioned.fill(
                         child: Container(
@@ -265,30 +268,24 @@ class _PlayerScreenState extends State<PlayerScreen>
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
           ),
-          
+
           const SizedBox(height: 8),
-          
+
           // Artist
           Text(
             song.artist,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 16,
-            ),
+            style: const TextStyle(color: Colors.white70, fontSize: 16),
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          
+
           const SizedBox(height: 4),
-          
+
           // Album and year
           Text(
-            '${song.album} • ${song.year > 0 ? song.year.toString() : ''}',
-            style: const TextStyle(
-              color: Colors.white54,
-              fontSize: 14,
-            ),
+            '${song.album}',
+            style: const TextStyle(color: Colors.white54, fontSize: 14),
             textAlign: TextAlign.center,
           ),
         ],
@@ -305,7 +302,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         final progress = state.duration > 0
             ? state.currentPosition / state.duration
             : 0.0;
-        
+
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
           child: Column(
@@ -328,24 +325,18 @@ class _PlayerScreenState extends State<PlayerScreen>
                   inactiveColor: Colors.white.withValues(alpha: 0.2),
                 ),
               ),
-              
+
               // Time labels
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     AppUtils.formatDuration(state.currentPosition),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                   Text(
                     AppUtils.formatDuration(state.duration),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                   ),
                 ],
               ),
@@ -378,7 +369,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   : Colors.white70,
             ),
           ),
-          
+
           // Previous
           IconButton(
             onPressed: () => _audioService.previous(),
@@ -388,7 +379,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               size: 32,
             ),
           ),
-          
+
           // Play/Pause
           Container(
             decoration: BoxDecoration(
@@ -420,17 +411,13 @@ class _PlayerScreenState extends State<PlayerScreen>
               splashRadius: 30,
             ),
           ),
-          
+
           // Next
           IconButton(
             onPressed: () => _audioService.next(),
-            icon: const Icon(
-              Icons.skip_next,
-              color: Colors.white,
-              size: 32,
-            ),
+            icon: const Icon(Icons.skip_next, color: Colors.white, size: 32),
           ),
-          
+
           // Repeat
           IconButton(
             onPressed: () {
@@ -461,7 +448,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   Widget _buildRepeatIcon(PlaybackMode mode) {
     IconData icon;
     Color color;
-    
+
     switch (mode) {
       case PlaybackMode.repeatOne:
         icon = Icons.repeat_one;
@@ -475,7 +462,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         icon = Icons.repeat;
         color = Colors.white70;
     }
-    
+
     return Icon(icon, color: color);
   }
 
@@ -500,7 +487,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               );
             },
           ),
-          
+
           // Lyrics
           IconButton(
             onPressed: () {
@@ -511,10 +498,12 @@ class _PlayerScreenState extends State<PlayerScreen>
             },
             icon: Icon(
               Icons.lyrics,
-              color: _isLyricsVisible ? const Color(0xFF6C5CE7) : Colors.white70,
+              color: _isLyricsVisible
+                  ? const Color(0xFF6C5CE7)
+                  : Colors.white70,
             ),
           ),
-          
+
           // Queue
           IconButton(
             onPressed: () {
@@ -528,14 +517,11 @@ class _PlayerScreenState extends State<PlayerScreen>
               color: _isQueueVisible ? const Color(0xFF6C5CE7) : Colors.white70,
             ),
           ),
-          
+
           // Share
           IconButton(
             onPressed: _shareSong,
-            icon: const Icon(
-              Icons.share,
-              color: Colors.white70,
-            ),
+            icon: const Icon(Icons.share, color: Colors.white70),
           ),
         ],
       ),
@@ -579,7 +565,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'File d\'attente',
+            "File d'attente",
             style: TextStyle(
               color: Colors.white,
               fontSize: 20,
@@ -594,7 +580,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             itemBuilder: (context, index) {
               final song = _audioService.queue[index];
               final isCurrent = index == _audioService.queueIndex;
-              
+
               return ListTile(
                 leading: Text(
                   '${index + 1}',
@@ -622,9 +608,10 @@ class _PlayerScreenState extends State<PlayerScreen>
                       )
                     : null,
                 onTap: () {
-                  _audioService.playSong(song, 
-                    queue: _audioService.queue, 
-                    startIndex: index
+                  _audioService.playSong(
+                    song,
+                    queue: _audioService.queue,
+                    startIndex: index,
                   );
                 },
               );
@@ -692,14 +679,14 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _playNextSong(Song song) {
     final currentQueue = List<Song>.from(_audioService.queue);
     final currentIndex = _audioService.queueIndex;
-    
+
     // Ajouter la chanson à la position suivante
     if (currentIndex < currentQueue.length) {
       currentQueue.insert(currentIndex + 1, song);
     } else {
       currentQueue.add(song);
     }
-    
+
     _audioService.addToQueue([song]);
   }
 
@@ -732,11 +719,11 @@ class _PlayerScreenState extends State<PlayerScreen>
             ),
           ),
           const SizedBox(height: 20),
-          
+
           // Options
           ListTile(
             leading: const Icon(Icons.add_to_queue, color: Color(0xFF6C5CE7)),
-            title: const Text('Ajouter à la file d\'attente'),
+            title: const Text("Ajouter à la file d'attente"),
             onTap: () {
               Navigator.pop(context);
               // Add to queue logic

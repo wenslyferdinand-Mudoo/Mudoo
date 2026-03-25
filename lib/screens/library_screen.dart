@@ -17,13 +17,13 @@ class _LibraryScreenState extends State<LibraryScreen>
     with SingleTickerProviderStateMixin {
   late AudioService _audioService;
   late TabController _tabController;
-  
+
   List<Song> _allSongs = [];
   List<Album> _albums = [];
   List<Artist> _artists = [];
   List<Playlist> _playlists = [];
   List<Song> _favorites = [];
-  
+
   bool _isLoading = true;
   String _searchQuery = '';
   String _selectedFilter = 'all';
@@ -45,19 +45,19 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Future<void> _loadLibraryData() async {
     setState(() => _isLoading = true);
-    
+
     try {
       // Charger les chansons
       final songs = await _audioService.scanLocalFiles();
-      
+
       // Créer des albums et artistes simulés
       final albums = _createAlbumsFromSongs(songs);
       final artists = _createArtistsFromSongs(songs);
       final playlists = _createSamplePlaylists();
-      
+
       // Filtrer les favoris
       final favorites = songs.where((song) => song.isFavorite).toList();
-      
+
       setState(() {
         _allSongs = songs;
         _albums = albums;
@@ -73,12 +73,12 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   List<Album> _createAlbumsFromSongs(List<Song> songs) {
     final Map<String, List<Song>> albumMap = {};
-    
+
     for (final song in songs) {
       final albumKey = '${song.album}-${song.artist}';
       albumMap.putIfAbsent(albumKey, () => []).add(song);
     }
-    
+
     return albumMap.entries.map((entry) {
       final songs = entry.value;
       final firstSong = songs.first;
@@ -87,11 +87,13 @@ class _LibraryScreenState extends State<LibraryScreen>
         title: firstSong.album,
         artist: firstSong.artist,
         albumArt: firstSong.albumArt,
-        year: firstSong.year,
+        year: 0,
         totalTracks: songs.length,
         totalDuration: songs.fold<int>(0, (sum, song) => sum + song.duration),
         genre: firstSong.genre,
-        rating: songs.fold<double>(0, (sum, song) => sum + song.rating) / songs.length,
+        rating:
+            songs.fold<double>(0, (sum, song) => sum + song.rating) /
+            songs.length,
         songs: songs,
         addedDate: firstSong.addedDate,
       );
@@ -100,16 +102,16 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   List<Artist> _createArtistsFromSongs(List<Song> songs) {
     final Map<String, List<Song>> artistMap = {};
-    
+
     for (final song in songs) {
       artistMap.putIfAbsent(song.artist, () => []).add(song);
     }
-    
+
     return artistMap.entries.map((entry) {
       final songs = entry.value;
       final albums = _createAlbumsFromSongs(songs);
       final genres = songs.map((song) => song.genre).toSet().toList();
-      
+
       return Artist(
         id: 'artist_${entry.key}',
         name: entry.key,
@@ -134,7 +136,10 @@ class _LibraryScreenState extends State<LibraryScreen>
         coverImage: 'assets/images/playlist_favorites.jpg',
         songs: _favorites,
         totalSongs: _favorites.length,
-        totalDuration: _favorites.fold<int>(0, (sum, song) => sum + song.duration),
+        totalDuration: _favorites.fold<int>(
+          0,
+          (sum, song) => sum + song.duration,
+        ),
         createdDate: now.subtract(const Duration(days: 30)),
         modifiedDate: now,
         createdBy: 'Moi',
@@ -146,7 +151,9 @@ class _LibraryScreenState extends State<LibraryScreen>
         coverImage: 'assets/images/playlist_trending.jpg',
         songs: _allSongs.take(20).toList(),
         totalSongs: 20,
-        totalDuration: _allSongs.take(20).fold<int>(0, (sum, song) => sum + song.duration),
+        totalDuration: _allSongs
+            .take(20)
+            .fold<int>(0, (sum, song) => sum + song.duration),
         createdDate: now.subtract(const Duration(days: 7)),
         modifiedDate: now,
         createdBy: 'Mudoo',
@@ -156,9 +163,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         name: 'Chill Vibes',
         description: 'Musique relaxante pour se détendre',
         coverImage: 'assets/images/playlist_chill.jpg',
-        songs: _allSongs.where((song) => 
-          ['Ambient', 'Jazz', 'Classical'].contains(song.genre)
-        ).toList(),
+        songs: _allSongs
+            .where(
+              (song) => ['Ambient', 'Jazz', 'Classical'].contains(song.genre),
+            )
+            .toList(),
         totalSongs: 15,
         totalDuration: 0,
         createdDate: now.subtract(const Duration(days: 14)),
@@ -175,13 +184,13 @@ class _LibraryScreenState extends State<LibraryScreen>
         children: [
           // Header with search
           _buildHeader(),
-          
+
           // Filter chips
           _buildFilterChips(),
-          
+
           // Tab bar
           _buildTabBar(),
-          
+
           // Tab content
           Expanded(
             child: TabBarView(
@@ -217,7 +226,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
             ),
             const SizedBox(height: 16),
-            
+
             // Search bar
             Container(
               decoration: BoxDecoration(
@@ -233,7 +242,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                   hintStyle: TextStyle(color: Colors.white70),
                   prefixIcon: Icon(Icons.search, color: Colors.white70),
                   border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  contentPadding: EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                 ),
                 style: const TextStyle(color: Colors.white),
               ),
@@ -255,7 +267,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         itemBuilder: (context, index) {
           final filter = _filters[index];
           final isSelected = _selectedFilter == filter;
-          
+
           return Container(
             margin: const EdgeInsets.only(right: 8),
             child: FilterChip(
@@ -310,11 +322,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Construire l'onglet des chansons
   Widget _buildSongsTab() {
     final filteredSongs = _filterSongs(_allSongs);
-    
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (filteredSongs.isEmpty) {
       return const Center(
         child: Text(
@@ -323,7 +335,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         ),
       );
     }
-    
+
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: filteredSongs.length,
@@ -346,11 +358,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Construire l'onglet des albums
   Widget _buildAlbumsTab() {
     final filteredAlbums = _filterAlbums(_albums);
-    
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (filteredAlbums.isEmpty) {
       return const Center(
         child: Text(
@@ -359,7 +371,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         ),
       );
     }
-    
+
     return GridView.builder(
       padding: const EdgeInsets.all(16),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -379,11 +391,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Construire l'onglet des artistes
   Widget _buildArtistsTab() {
     final filteredArtists = _filterArtists(_artists);
-    
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (filteredArtists.isEmpty) {
       return const Center(
         child: Text(
@@ -392,7 +404,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         ),
       );
     }
-    
+
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: filteredArtists.length,
@@ -406,11 +418,11 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Construire l'onglet des playlists
   Widget _buildPlaylistsTab() {
     final filteredPlaylists = _filterPlaylists(_playlists);
-    
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (filteredPlaylists.isEmpty) {
       return const Center(
         child: Text(
@@ -419,7 +431,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         ),
       );
     }
-    
+
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: filteredPlaylists.length,
@@ -433,31 +445,24 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Construire l'onglet des favoris
   Widget _buildFavoritesTab() {
     final filteredFavorites = _filterSongs(_favorites);
-    
+
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
-    
+
     if (filteredFavorites.isEmpty) {
       return const Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.favorite_border,
-              color: Colors.white70,
-              size: 64,
-            ),
+            Icon(Icons.favorite_border, color: Colors.white70, size: 64),
             SizedBox(height: 16),
-            Text(
-              'Aucun favori',
-              style: TextStyle(color: Colors.white70),
-            ),
+            Text('Aucun favori', style: TextStyle(color: Colors.white70)),
           ],
         ),
       );
     }
-    
+
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: filteredFavorites.length,
@@ -496,8 +501,12 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-                  color: AppUtils.getGenreColor(album.genre).withValues(alpha: 0.3),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(12),
+                  ),
+                  color: AppUtils.getGenreColor(
+                    album.genre,
+                  ).withValues(alpha: 0.3),
                 ),
                 child: Stack(
                   children: [
@@ -533,7 +542,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
               ),
             ),
-            
+
             // Album info
             Expanded(
               flex: 1,
@@ -577,7 +586,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   Widget _buildArtistCard(Artist artist) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: AppUtils.generateColorFromString(artist.name).withValues(alpha: 0.3),
+        backgroundColor: AppUtils.generateColorFromString(
+          artist.name,
+        ).withValues(alpha: 0.3),
         child: Text(
           artist.name.substring(0, 1).toUpperCase(),
           style: const TextStyle(
@@ -588,7 +599,10 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
       title: Text(
         artist.name,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       subtitle: Text(
         '${artist.totalAlbums} albums • ${artist.totalSongs} chansons',
@@ -617,7 +631,10 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
       title: Text(
         playlist.name,
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w600,
+        ),
       ),
       subtitle: Text(
         '${playlist.totalSongs} chansons • ${AppUtils.formatDuration(playlist.totalDuration)}',
@@ -631,13 +648,17 @@ class _LibraryScreenState extends State<LibraryScreen>
   /// Filtrer les chansons
   List<Song> _filterSongs(List<Song> songs) {
     var filtered = songs;
-    
+
     // Appliquer le filtre
     switch (_selectedFilter) {
       case 'recent':
-        filtered = filtered.where((song) => 
-          song.addedDate.isAfter(DateTime.now().subtract(const Duration(days: 30)))
-        ).toList();
+        filtered = filtered
+            .where(
+              (song) => song.addedDate.isAfter(
+                DateTime.now().subtract(const Duration(days: 30)),
+              ),
+            )
+            .toList();
         break;
       case 'favorites':
         filtered = filtered.where((song) => song.isFavorite).toList();
@@ -647,46 +668,64 @@ class _LibraryScreenState extends State<LibraryScreen>
         filtered = filtered.take(10).toList();
         break;
     }
-    
+
     // Appliquer la recherche
     if (_searchQuery.isNotEmpty) {
-      filtered = filtered.where((song) =>
-        song.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-        song.artist.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-        song.album.toLowerCase().contains(_searchQuery.toLowerCase())
-      ).toList();
+      filtered = filtered
+          .where(
+            (song) =>
+                song.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                song.artist.toLowerCase().contains(
+                  _searchQuery.toLowerCase(),
+                ) ||
+                song.album.toLowerCase().contains(_searchQuery.toLowerCase()),
+          )
+          .toList();
     }
-    
+
     return filtered;
   }
 
   /// Filtrer les albums
   List<Album> _filterAlbums(List<Album> albums) {
     if (_searchQuery.isEmpty) return albums;
-    
-    return albums.where((album) =>
-      album.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-      album.artist.toLowerCase().contains(_searchQuery.toLowerCase())
-    ).toList();
+
+    return albums
+        .where(
+          (album) =>
+              album.title.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              album.artist.toLowerCase().contains(_searchQuery.toLowerCase()),
+        )
+        .toList();
   }
 
   /// Filtrer les artistes
   List<Artist> _filterArtists(List<Artist> artists) {
     if (_searchQuery.isEmpty) return artists;
-    
-    return artists.where((artist) =>
-      artist.name.toLowerCase().contains(_searchQuery.toLowerCase())
-    ).toList();
+
+    return artists
+        .where(
+          (artist) =>
+              artist.name.toLowerCase().contains(_searchQuery.toLowerCase()),
+        )
+        .toList();
   }
 
   /// Filtrer les playlists
   List<Playlist> _filterPlaylists(List<Playlist> playlists) {
     if (_searchQuery.isEmpty) return playlists;
-    
-    return playlists.where((playlist) =>
-      playlist.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-      playlist.description.toLowerCase().contains(_searchQuery.toLowerCase())
-    ).toList();
+
+    return playlists
+        .where(
+          (playlist) =>
+              playlist.name.toLowerCase().contains(
+                _searchQuery.toLowerCase(),
+              ) ||
+              playlist.description.toLowerCase().contains(
+                _searchQuery.toLowerCase(),
+              ),
+        )
+        .toList();
   }
 
   /// Obtenir le label du filtre

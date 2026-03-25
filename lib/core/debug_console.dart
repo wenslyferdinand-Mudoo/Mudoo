@@ -262,7 +262,7 @@ class DebugConsole {
       final logLine = '${entry.toJson()}\n';
       logFile.writeAsStringSync(logLine, mode: FileMode.append);
     } catch (e) {
-      debugPrint('Impossible d\'écrire dans le fichier de log: $e');
+      debugPrint('Impossible d'écrire dans le fichier de log: $e');
     }
   }
 
@@ -336,7 +336,7 @@ class DebugConsole {
       _logsController.add(List.from(_logs));
       info('Logs importés: ${logsData.length}', category: 'DebugConsole');
     } catch (e) {
-      error('Erreur lors de l\'import des logs', category: 'DebugConsole', error: e);
+      error('Erreur lors de l'import des logs', category: 'DebugConsole', error: e);
     }
   }
 

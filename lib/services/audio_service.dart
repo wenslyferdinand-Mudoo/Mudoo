@@ -40,7 +40,7 @@ class AudioService {
       developer.log('AudioService initialisé');
       _updateState();
     } catch (e) {
-      developer.log('Erreur lors de l\'initialisation d\'AudioService: $e');
+      developer.log('Erreur lors de l\'initialisation d'AudioService: $e');
     }
   }
 

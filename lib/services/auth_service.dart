@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/logger.dart';
 
 /// Utilisateur de l'application Mudoo
 class User {
@@ -103,9 +104,9 @@ class AuthService {
     try {
       // Charger l'utilisateur depuis le stockage local
       await _loadCurrentUser();
-      print('AuthService initialisé');
+      Logger.info('AuthService initialisé', 'lib\services\auth_service');
     } catch (e) {
-      print('Erreur lors de l\'initialisation d\'AuthService: $e');
+      Logger.debug('Erreur lors de l\'initialisation d'AuthService: $e', 'lib\services\auth_service');
     }
   }
 
@@ -149,10 +150,10 @@ class AuthService {
       _currentUser = newUser;
       _userController.add(newUser);
 
-      print('Utilisateur inscrit: $username');
+      Logger.info('Utilisateur inscrit: $username', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      print('Erreur lors de l\'inscription: $e');
+      Logger.debug('Erreur lors de l'inscription: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -192,13 +193,13 @@ class AuthService {
         _currentUser = user;
         _userController.add(user);
 
-        print('Utilisateur connecté: $email');
+        Logger.info('Utilisateur connecté: $email', 'lib\services\auth_service');
         return true;
       } else {
         throw Exception('Mot de passe incorrect');
       }
     } catch (e) {
-      print('Erreur lors de la connexion: $e');
+      Logger.info('Erreur lors de la connexion: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -209,9 +210,9 @@ class AuthService {
       await _clearCurrentUser();
       _currentUser = null;
       _userController.add(null);
-      print('Utilisateur déconnecté');
+      Logger.info('Utilisateur déconnecté', 'lib\services\auth_service');
     } catch (e) {
-      print('Erreur lors de la déconnexion: $e');
+      Logger.info('Erreur lors de la déconnexion: $e', 'lib\services\auth_service');
     }
   }
 
@@ -234,10 +235,10 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      print('Profil mis à jour');
+      Logger.info('Profil mis à jour', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      print('Erreur lors de la mise à jour du profil: $e');
+      Logger.info('Erreur lors de la mise à jour du profil: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -258,10 +259,10 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      print('Préférences mises à jour');
+      Logger.info('Préférences mises à jour', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      print('Erreur lors de la mise à jour des préférences: $e');
+      Logger.info('Erreur lors de la mise à jour des préférences: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -283,11 +284,11 @@ class AuthService {
         _currentUser = updatedUser;
         _userController.add(updatedUser);
 
-        print('Genre favori ajouté: $genre');
+        Logger.info('Genre favori ajouté: $genre', 'lib\services\auth_service');
       }
       return true;
     } catch (e) {
-      print('Erreur lors de l\'ajout du genre favori: $e');
+      Logger.debug('Erreur lors de l'ajout du genre favori: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -308,10 +309,10 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      print('Genre favori supprimé: $genre');
+      Logger.info('Genre favori supprimé: $genre', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      print('Erreur lors de la suppression du genre favori: $e');
+      Logger.info('Erreur lors de la suppression du genre favori: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -333,11 +334,11 @@ class AuthService {
         _currentUser = updatedUser;
         _userController.add(updatedUser);
 
-        print('Artiste favori ajouté: $artist');
+        Logger.info('Artiste favori ajouté: $artist', 'lib\services\auth_service');
       }
       return true;
     } catch (e) {
-      print('Erreur lors de l\'ajout de l\'artiste favori: $e');
+      Logger.debug('Erreur lors de l\'ajout de l'artiste favori: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -358,10 +359,10 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      print('Artiste favori supprimé: $artist');
+      Logger.info('Artiste favori supprimé: $artist', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      print('Erreur lors de la suppression de l\'artiste favori: $e');
+      Logger.debug('Erreur lors de la suppression de l'artiste favori: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -376,10 +377,10 @@ class AuthService {
       // Simuler l'envoi d'email de réinitialisation
       await Future.delayed(const Duration(seconds: 1));
       
-      print('Email de réinitialisation envoyé à: $email');
+      Logger.info('Email de réinitialisation envoyé à: $email', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      print('Erreur lors de la réinitialisation du mot de passe: $e');
+      Logger.info('Erreur lors de la réinitialisation du mot de passe: $e', 'lib\services\auth_service');
       return false;
     }
   }
@@ -392,20 +393,20 @@ class AuthService {
   /// Sauvegarder l'utilisateur courant (simulation)
   Future<void> _saveCurrentUser(User user) async {
     // En réalité, ceci utiliserait SharedPreferences ou un stockage sécurisé
-    print('Utilisateur sauvegardé: ${user.username}');
+    Logger.info('Utilisateur sauvegardé: ${user.username}', 'lib\services\auth_service');
   }
 
   /// Charger l'utilisateur courant (simulation)
   Future<void> _loadCurrentUser() async {
     // En réalité, ceci chargerait depuis SharedPreferences
     // Pour la démo, on ne charge aucun utilisateur automatiquement
-    print('Chargement de l\'utilisateur...');
+    Logger.debug('Chargement de l'utilisateur...', 'lib\services\auth_service');
   }
 
   /// Effacer l'utilisateur courant (simulation)
   Future<void> _clearCurrentUser() async {
     // En réalité, ceci effacerait depuis SharedPreferences
-    print('Utilisateur effacé du stockage');
+    Logger.info('Utilisateur effacé du stockage', 'lib\services\auth_service');
   }
 
   /// Libérer les ressources

@@ -3,6 +3,7 @@ import '../models/audio_model.dart';
 import '../services/audio_service.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/audio_card.dart';
+import '../core/logger.dart';
 
 /// Écran principal de l'application Mudoo
 /// Affiche les recommandations, playlists et navigation principale
@@ -69,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen>
       setState(() => _isLoading = false);
     } catch (e) {
       setState(() => _isLoading = false);
-      print('Erreur lors du chargement des données: $e');
+      Logger.info('Erreur lors du chargement des données: $e', 'lib\screens\home_screen_optimized');
     }
   }
 
@@ -716,15 +717,15 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showSearch() {
-    print('Navigation vers la recherche');
+    Logger.info('Navigation vers la recherche', 'lib\screens\home_screen_optimized');
   }
 
   void _showAllRecommendations() {
-    print('Afficher toutes les recommandations');
+    Logger.info('Afficher toutes les recommandations', 'lib\screens\home_screen_optimized');
   }
 
   void _showAllPlaylists() {
-    print('Afficher toutes les playlists');
+    Logger.info('Afficher toutes les playlists', 'lib\screens\home_screen_optimized');
   }
 
   void _navigateToLibrary() {
@@ -732,15 +733,15 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showFavorites() {
-    print('Afficher les favoris');
+    Logger.info('Afficher les favoris', 'lib\screens\home_screen_optimized');
   }
 
   void _showDownloads() {
-    print('Afficher les téléchargements');
+    Logger.info('Afficher les téléchargements', 'lib\screens\home_screen_optimized');
   }
 
   void _openPlaylist(Playlist playlist) {
-    print('Ouverture de la playlist: ${playlist.name}');
+    Logger.info('Ouverture de la playlist: ${playlist.name}', 'lib\screens\home_screen_optimized');
   }
 
   /// Générer des chansons de démonstration

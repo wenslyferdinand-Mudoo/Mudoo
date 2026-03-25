@@ -3,6 +3,7 @@ import '../models/audio_model.dart';
 import '../services/audio_service.dart';
 import '../core/utils.dart';
 import '../widgets/audio_card.dart';
+import '../core/logger.dart';
 
 /// Écran de la bibliothèque musicale
 /// Affiche toute la musique de l'utilisateur avec recherche et filtres
@@ -114,7 +115,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       setState(() => _isLoading = false);
     } catch (e) {
       setState(() => _isLoading = false);
-      print('Erreur lors du chargement de la bibliothèque: $e');
+      Logger.info('Erreur lors du chargement de la bibliothèque: $e', 'lib\screens\library_screen_optimized');
     }
   }
 

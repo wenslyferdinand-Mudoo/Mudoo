@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/logger.dart';
 
 /// Modèle utilisateur pour Mudoo
 class User {
@@ -37,10 +38,10 @@ class User {
       lastLogin: DateTime.parse(json['lastLogin'] as String),
       isPremium: json['isPremium'] as bool? ?? false,
       preferences: Map<String, dynamic>.from(json['preferences'] ?? {}),
-      favoriteGenres: (json['favoriteGenres'] as List<dynamic>?)
-          ?.cast<String>() ?? [],
-      favoriteArtists: (json['favoriteArtists'] as List<dynamic>?)
-          ?.cast<String>() ?? [],
+      favoriteGenres:
+          (json['favoriteGenres'] as List<dynamic>?)?.cast<String>() ?? [],
+      favoriteArtists:
+          (json['favoriteArtists'] as List<dynamic>?)?.cast<String>() ?? [],
     );
   }
 
@@ -129,19 +130,11 @@ class AuthResult {
   });
 
   factory AuthResult.success([User? user, String message = '']) {
-    return AuthResult(
-      success: true,
-      user: user,
-      message: message,
-    );
+    return AuthResult(success: true, user: user, message: message);
   }
 
   factory AuthResult.failure(AuthError error, String message) {
-    return AuthResult(
-      success: false,
-      error: error,
-      message: message,
-    );
+    return AuthResult(success: false, error: error, message: message);
   }
 }
 
@@ -157,9 +150,9 @@ class AuthService {
   bool _isInitialized = false;
 
   // Contrôleurs de stream
-  final StreamController<User?> _userController = 
+  final StreamController<User?> _userController =
       StreamController<User?>.broadcast();
-  final StreamController<String> _notificationController = 
+  final StreamController<String> _notificationController =
       StreamController<String>.broadcast();
 
   // Stockage local simulé (remplacé par Firebase/Firestore)
@@ -180,17 +173,21 @@ class AuthService {
     try {
       // Simuler une initialisation
       await Future.delayed(const Duration(milliseconds: 500));
-      
+
       // Vérifier s'il y a un utilisateur persistant (remplacé par Firebase Auth)
       await _checkPersistedUser();
-      
+
       _isInitialized = true;
       _sendNotification('AuthService initialisé avec succès');
-      
-      print('AuthService initialisé');
+
+      Logger.info('AuthService initialisé', 'AuthService');
     } catch (e) {
-      _sendNotification('Erreur lors de l\'initialisation: $e');
-      print('Erreur d\'initialisation AuthService: $e');
+      _sendNotification('Erreur lors de l'initialisation: $e');
+      Logger.error(
+        'Erreur d'initialisation AuthService: $e',
+        'AuthService',
+        e,
+      );
     }
   }
 
@@ -251,9 +248,11 @@ class AuthService {
       // Simuler la persistance (remplacé par Firebase Auth)
       await _persistUser(updatedUser);
 
-      print('Utilisateur connecté: ${updatedUser.email}');
+      Logger.info(
+        'Utilisateur connecté: ${updatedUser.email}',
+        'lib\services\auth_service_final',
+      );
       return AuthResult.success(updatedUser, 'Connexion réussie');
-
     } catch (e) {
       final error = _mapExceptionToError(e);
       _sendNotification('Erreur de connexion: ${error.message}');
@@ -262,7 +261,11 @@ class AuthService {
   }
 
   /// Inscription utilisateur
-  Future<AuthResult> register(String email, String password, {String? username}) async {
+  Future<AuthResult> register(
+    String email,
+    String password, {
+    String? username,
+  }) async {
     try {
       _sendNotification('Création du compte en cours...');
 
@@ -275,7 +278,10 @@ class AuthService {
         );
       }
 
-      final passwordValidation = _validatePassword(password, isRegistration: true);
+      final passwordValidation = _validatePassword(
+        password,
+        isRegistration: true,
+      );
       if (!passwordValidation.isValid) {
         return AuthResult.failure(
           AuthError.weakPassword,
@@ -315,17 +321,21 @@ class AuthService {
 
       // Notifier les changements
       _userController.add(_currentUser);
-      _sendNotification('Compte créé avec succès! Bienvenue ${newUser.username}');
+      _sendNotification(
+        'Compte créé avec succès! Bienvenue ${newUser.username}',
+      );
 
       // Simuler la persistance (remplacé par Firebase Auth)
       await _persistUser(newUser);
 
-      print('Nouvel utilisateur créé: ${newUser.email}');
+      Logger.info(
+        'Nouvel utilisateur créé: ${newUser.email}',
+        'lib\services\auth_service_final',
+      );
       return AuthResult.success(newUser, 'Inscription réussie');
-
     } catch (e) {
       final error = _mapExceptionToError(e);
-      _sendNotification('Erreur d\'inscription: ${error.message}');
+      _sendNotification('Erreur d'inscription: ${error.message}');
       return AuthResult.failure(error.error, error.message);
     }
   }
@@ -341,7 +351,7 @@ class AuthService {
       }
 
       final userEmail = _currentUser!.email;
-      
+
       // Simuler un délai réseau
       await Future.delayed(const Duration(milliseconds: 500));
 
@@ -353,10 +363,12 @@ class AuthService {
       await _clearPersistedUser();
 
       _sendNotification('Déconnexion réussie');
-      print('Utilisateur déconnecté: $userEmail');
+      Logger.info(
+        'Utilisateur déconnecté: $userEmail',
+        'lib\services\auth_service_final',
+      );
 
       return AuthResult.success(null, 'Déconnexion réussie');
-
     } catch (e) {
       final error = _mapExceptionToError(e);
       _sendNotification('Erreur de déconnexion: ${error.message}');
@@ -403,7 +415,6 @@ class AuthService {
 
       _sendNotification('Profil mis à jour avec succès');
       return AuthResult.success(updatedUser, 'Profil mis à jour');
-
     } catch (e) {
       final error = _mapExceptionToError(e);
       _sendNotification('Erreur de mise à jour: ${error.message}');
@@ -427,7 +438,6 @@ class AuthService {
 
       _sendNotification('Email de réinitialisation envoyé à $email');
       return AuthResult.success(null, 'Email de réinitialisation envoyé');
-
     } catch (e) {
       final error = _mapExceptionToError(e);
       _sendNotification('Erreur de réinitialisation: ${error.message}');
@@ -456,7 +466,6 @@ class AuthService {
 
       _sendNotification('Compte supprimé avec succès');
       return AuthResult.success(null, 'Compte supprimé');
-
     } catch (e) {
       final error = _mapExceptionToError(e);
       _sendNotification('Erreur de suppression: ${error.message}');
@@ -467,38 +476,55 @@ class AuthService {
   /// Validation d'email
   ValidationResult _validateEmail(String email) {
     if (email.isEmpty) {
-      return ValidationResult(false, 'L\'email ne peut pas être vide');
+      return ValidationResult(false, 'L'email ne peut pas être vide');
     }
 
-    final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+    final emailRegex = RegExp(
+      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+    );
     if (!emailRegex.hasMatch(email)) {
-      return ValidationResult(false, 'Format d\'email invalide');
+      return ValidationResult(false, 'Format d'email invalide');
     }
 
     return ValidationResult(true, 'Email valide');
   }
 
   /// Validation de mot de passe
-  ValidationResult _validatePassword(String password, {bool isRegistration = false}) {
+  ValidationResult _validatePassword(
+    String password, {
+    bool isRegistration = false,
+  }) {
     if (password.isEmpty) {
       return ValidationResult(false, 'Le mot de passe ne peut pas être vide');
     }
 
     if (isRegistration) {
       if (password.length < 6) {
-        return ValidationResult(false, 'Le mot de passe doit contenir au moins 6 caractères');
+        return ValidationResult(
+          false,
+          'Le mot de passe doit contenir au moins 6 caractères',
+        );
       }
 
       if (!password.contains(RegExp(r'[A-Z]'))) {
-        return ValidationResult(false, 'Le mot de passe doit contenir au moins une majuscule');
+        return ValidationResult(
+          false,
+          'Le mot de passe doit contenir au moins une majuscule',
+        );
       }
 
       if (!password.contains(RegExp(r'[a-z]'))) {
-        return ValidationResult(false, 'Le mot de passe doit contenir au moins une minuscule');
+        return ValidationResult(
+          false,
+          'Le mot de passe doit contenir au moins une minuscule',
+        );
       }
 
       if (!password.contains(RegExp(r'[0-9]'))) {
-        return ValidationResult(false, 'Le mot de passe doit contenir au moins un chiffre');
+        return ValidationResult(
+          false,
+          'Le mot de passe doit contenir au moins un chiffre',
+        );
       }
     }
 
@@ -509,20 +535,29 @@ class AuthService {
   AuthErrorResult _mapExceptionToError(dynamic exception) {
     // Simulation de différents types d'erreurs
     if (exception.toString().contains('network')) {
-      return AuthErrorResult(AuthError.networkError, 'Erreur de connexion réseau');
-    }
-    
-    if (exception.toString().contains('timeout')) {
-      return AuthErrorResult(AuthError.tooManyRequests, 'Délai d\'attente dépassé');
+      return AuthErrorResult(
+        AuthError.networkError,
+        'Erreur de connexion réseau',
+      );
     }
 
-    return AuthErrorResult(AuthError.unknownError, 'Erreur inconnue: $exception');
+    if (exception.toString().contains('timeout')) {
+      return AuthErrorResult(
+        AuthError.tooManyRequests,
+        'Délai d'attente dépassé',
+      );
+    }
+
+    return AuthErrorResult(
+      AuthError.unknownError,
+      'Erreur inconnue: $exception',
+    );
   }
 
   /// Envoyer une notification
   void _sendNotification(String message) {
     _notificationController.add(message);
-    print('Notification: $message');
+    Logger.info('Notification: $message', 'lib\services\auth_service_final');
   }
 
   /// Générer un ID utilisateur unique
@@ -541,11 +576,11 @@ class AuthService {
     const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
     final random = DateTime.now().millisecondsSinceEpoch;
     String result = '';
-    
+
     for (int i = 0; i < length; i++) {
       result += chars[(random + i) % chars.length];
     }
-    
+
     return result;
   }
 
@@ -580,7 +615,7 @@ class AuthService {
   void dispose() {
     _userController.close();
     _notificationController.close();
-    print('AuthService disposé');
+    Logger.info('AuthService disposé', 'lib\services\auth_service_final');
   }
 
   /// Méthodes Firebase Auth à implémenter dans le futur

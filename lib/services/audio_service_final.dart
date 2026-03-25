@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:just_audio/just_audio.dart';
 import '../models/audio_model.dart';
+import '../core/logger.dart';
 
 /// Service de gestion audio pour la lecture de fichiers audio
 /// Utilise just_audio pour la lecture et des streams pour l'état
@@ -11,30 +12,30 @@ class AudioService {
 
   // Instance du lecteur audio
   final AudioPlayer _player = AudioPlayer();
-  
+
   // Playlist actuelle
   List<Song> _playlist = [];
   int _currentIndex = 0;
-  
+
   // États du lecteur
   Song? _currentSong;
   bool _isPlaying = false;
   bool _isLoading = false;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
-  
+
   // Contrôleurs de stream
-  final StreamController<Song?> _currentSongController = 
+  final StreamController<Song?> _currentSongController =
       StreamController<Song?>.broadcast();
-  final StreamController<bool> _playingController = 
+  final StreamController<bool> _playingController =
       StreamController<bool>.broadcast();
-  final StreamController<bool> _loadingController = 
+  final StreamController<bool> _loadingController =
       StreamController<bool>.broadcast();
-  final StreamController<Duration> _positionController = 
+  final StreamController<Duration> _positionController =
       StreamController<Duration>.broadcast();
-  final StreamController<Duration> _durationController = 
+  final StreamController<Duration> _durationController =
       StreamController<Duration>.broadcast();
-  final StreamController<String> _errorController = 
+  final StreamController<String> _errorController =
       StreamController<String>.broadcast();
 
   // Getters pour les streams
@@ -61,7 +62,7 @@ class AudioService {
       _player.playerStateStream.listen((state) {
         _isPlaying = state.playing;
         _playingController.add(_isPlaying);
-        
+
         if (state.processingState == ProcessingState.loading ||
             state.processingState == ProcessingState.buffering) {
           _isLoading = true;
@@ -88,16 +89,22 @@ class AudioService {
 
       // Écouter les erreurs
       _player.playerStateStream.listen((state) {
-        if (state.processingState == ProcessingState.idle && 
+        if (state.processingState == ProcessingState.idle &&
             _currentSong != null) {
           _errorController.add('Erreur lors de la lecture audio');
         }
       });
 
-      print('AudioService initialisé avec succès');
+      Logger.info(
+        'AudioService initialisé avec succès',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _errorController.add('Erreur d\'initialisation: $e');
-      print('Erreur lors de l\'initialisation d\'AudioService: $e');
+      Logger.debug(
+        'Erreur lors de l\'initialisation d\'AudioService: $e',
+        'audio_service_final',
+      );
     }
   }
 
@@ -109,22 +116,28 @@ class AudioService {
 
       // Créer une source audio depuis le chemin du fichier
       final source = AudioSource.uri(Uri.parse(song.filePath));
-      
+
       // Jouer l'audio
       await _player.setAudioSource(source);
-      
+
       // Mettre à jour l'état
       _currentSong = song;
       _currentSongController.add(_currentSong);
-      
+
       await _player.play();
-      
-      print('Lecture de: ${song.title}');
+
+      Logger.info(
+        'Lecture de: ${song.title}',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _isLoading = false;
       _loadingController.add(_isLoading);
       _errorController.add('Erreur de lecture: $e');
-      print('Erreur lors de la lecture de ${song.title}: $e');
+      Logger.info(
+        'Erreur lors de la lecture de ${song.title}: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -132,10 +145,13 @@ class AudioService {
   Future<void> pauseAudio() async {
     try {
       await _player.pause();
-      print('Audio mis en pause');
+      Logger.info('Audio mis en pause', 'lib\services\audio_service_final');
     } catch (e) {
       _errorController.add('Erreur lors de la pause: $e');
-      print('Erreur lors de la pause: $e');
+      Logger.info(
+        'Erreur lors de la pause: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -147,10 +163,10 @@ class AudioService {
       _currentSongController.add(_currentSong);
       _position = Duration.zero;
       _positionController.add(_position);
-      print('Audio arrêté');
+      Logger.info('Audio arrêté', 'lib\services\audio_service_final');
     } catch (e) {
       _errorController.add('Erreur lors de l\'arrêt: $e');
-      print('Erreur lors de l\'arrêt: $e');
+      Logger.debug('Erreur lors de l\'arrêt: $e', 'audio_service_final');
     }
   }
 
@@ -158,10 +174,13 @@ class AudioService {
   Future<void> resumeAudio() async {
     try {
       await _player.play();
-      print('Reprise de la lecture');
+      Logger.info('Reprise de la lecture', 'lib\services\audio_service_final');
     } catch (e) {
       _errorController.add('Erreur lors de la reprise: $e');
-      print('Erreur lors de la reprise: $e');
+      Logger.info(
+        'Erreur lors de la reprise: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -179,11 +198,17 @@ class AudioService {
       } else {
         // Fin de la playlist, arrêter la lecture
         await stopAudio();
-        print('Fin de la playlist atteinte');
+        Logger.info(
+          'Fin de la playlist atteinte',
+          'lib\services\audio_service_final',
+        );
       }
     } catch (e) {
       _errorController.add('Erreur lors du passage suivant: $e');
-      print('Erreur lors du passage suivant: $e');
+      Logger.info(
+        'Erreur lors du passage suivant: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -206,7 +231,10 @@ class AudioService {
       }
     } catch (e) {
       _errorController.add('Erreur lors du passage précédent: $e');
-      print('Erreur lors du passage précédent: $e');
+      Logger.info(
+        'Erreur lors du passage précédent: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -225,22 +253,31 @@ class AudioService {
     try {
       _playlist = List.from(playlist);
       _currentIndex = startIndex.clamp(0, _playlist.length - 1);
-      
+
       if (_playlist.isNotEmpty) {
         await playAudio(_playlist[_currentIndex]);
       }
-      
-      print('Playlist définie avec ${_playlist.length} chansons');
+
+      Logger.info(
+        'Playlist définie avec ${_playlist.length} chansons',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _errorController.add('Erreur lors de la définition de la playlist: $e');
-      print('Erreur lors de la définition de la playlist: $e');
+      Logger.info(
+        'Erreur lors de la définition de la playlist: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
   /// Ajouter des chansons à la playlist
   void addToPlaylist(List<Song> songs) {
     _playlist.addAll(songs);
-    print('${songs.length} chansons ajoutées à la playlist');
+    Logger.info(
+      '${songs.length} chansons ajoutées à la playlist',
+      'lib\services\audio_service_final',
+    );
   }
 
   /// Supprimer une chanson de la playlist
@@ -248,15 +285,18 @@ class AudioService {
     if (index >= 0 && index < _playlist.length) {
       final removedSong = _playlist[index];
       _playlist.removeAt(index);
-      
+
       // Ajuster l'index courant si nécessaire
       if (index < _currentIndex) {
         _currentIndex--;
       } else if (index == _currentIndex && _playlist.isNotEmpty) {
         _currentIndex = _currentIndex.clamp(0, _playlist.length - 1);
       }
-      
-      print('Chanson supprimée: ${removedSong.title}');
+
+      Logger.info(
+        'Chanson supprimée: ${removedSong.title}',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -264,17 +304,23 @@ class AudioService {
   void clearPlaylist() {
     _playlist.clear();
     _currentIndex = 0;
-    print('Playlist vidée');
+    Logger.info('Playlist vidée', 'lib\services\audio_service_final');
   }
 
   /// Changer la position de lecture
   Future<void> seekTo(Duration position) async {
     try {
       await _player.seek(position);
-      print('Position changée à: ${position.inSeconds}s');
+      Logger.info(
+        'Position changée à: ${position.inSeconds}s',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _errorController.add('Erreur lors du changement de position: $e');
-      print('Erreur lors du changement de position: $e');
+      Logger.info(
+        'Erreur lors du changement de position: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -283,10 +329,16 @@ class AudioService {
     try {
       final clampedVolume = volume.clamp(0.0, 1.0);
       await _player.setVolume(clampedVolume);
-      print('Volume défini à: ${(clampedVolume * 100).toInt()}%');
+      Logger.info(
+        'Volume défini à: ${(clampedVolume * 100).toInt()}%',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _errorController.add('Erreur lors du changement de volume: $e');
-      print('Erreur lors du changement de volume: $e');
+      Logger.info(
+        'Erreur lors du changement de volume: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -294,10 +346,16 @@ class AudioService {
   Future<void> setLoopMode(LoopMode mode) async {
     try {
       await _player.setLoopMode(mode);
-      print('Mode boucle défini à: $mode');
+      Logger.info(
+        'Mode boucle défini à: $mode',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _errorController.add('Erreur lors du changement du mode boucle: $e');
-      print('Erreur lors du changement du mode boucle: $e');
+      Logger.info(
+        'Erreur lors du changement du mode boucle: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -305,10 +363,16 @@ class AudioService {
   Future<void> setShuffleModeEnabled(bool enabled) async {
     try {
       await _player.setShuffleModeEnabled(enabled);
-      print('Mode aléatoire: ${enabled ? "activé" : "désactivé"}');
+      Logger.info(
+        'Mode aléatoire: ${enabled ? "activé" : "désactivé"}',
+        'lib\services\audio_service_final',
+      );
     } catch (e) {
       _errorController.add('Erreur lors du changement du mode aléatoire: $e');
-      print('Erreur lors du changement du mode aléatoire: $e');
+      Logger.info(
+        'Erreur lors du changement du mode aléatoire: $e',
+        'lib\services\audio_service_final',
+      );
     }
   }
 
@@ -336,11 +400,11 @@ class AudioService {
 
     if (hours > 0) {
       return '${hours.toString().padLeft(2, '0')}:'
-             '${minutes.toString().padLeft(2, '0')}:'
-             '${seconds.toString().padLeft(2, '0')}';
+          '${minutes.toString().padLeft(2, '0')}:'
+          '${seconds.toString().padLeft(2, '0')}';
     } else {
       return '${minutes.toString().padLeft(2, '0')}:'
-             '${seconds.toString().padLeft(2, '0')}';
+          '${seconds.toString().padLeft(2, '0')}';
     }
   }
 
@@ -353,6 +417,6 @@ class AudioService {
     _positionController.close();
     _durationController.close();
     _errorController.close();
-    print('AudioService disposé');
+    Logger.info('AudioService disposé', 'lib\services\audio_service_final');
   }
 }

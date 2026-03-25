@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/audio_model.dart';
 import '../services/audio_service.dart';
 import '../core/utils.dart';
+import '../core/logger.dart';
 
 /// Écran du lecteur audio complet
 /// Affiche la chanson en cours avec contrôles avancés et animations fluides
@@ -629,7 +630,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _toggleLike() {
     // Implémenter la logique de like
-    print('Toggle like');
+    Logger.info('Toggle like', 'lib\screens\player_screen_optimized');
   }
 
   void _toggleLyrics() {
@@ -648,7 +649,7 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _shareSong() {
     // Implémenter le partage
-    print('Share song');
+    Logger.info('Share song', 'lib\screens\player_screen_optimized');
   }
 
   void _showMoreOptions() {
@@ -683,7 +684,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           // Options
           ListTile(
             leading: const Icon(Icons.add_to_queue, color: Color(0xFF6C5CE7)),
-            title: const Text('Ajouter à la file d\'attente'),
+            title: const Text('Ajouter à la file d'attente'),
             onTap: () {
               Navigator.pop(context);
               // Ajouter à la file d'attente
