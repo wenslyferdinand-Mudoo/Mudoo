@@ -4,10 +4,6 @@ import 'package:path/path.dart' as path;
 import 'package:image_picker/image_picker.dart';
 import '../models/audio_track.dart';
 import '../core/logger.dart';
-import 'metadata_service.dart';
-
-/// Image source enumeration
-enum ImageSourceType { gallery, camera }
 
 /// Metadata Editor Service for Mudoo Music Player
 /// Allows users to edit audio track metadata and cover art
@@ -25,7 +21,6 @@ class MetadataEditorService {
   factory MetadataEditorService() => _instance;
   MetadataEditorService._internal();
 
-  final _metadataService = MetadataService();
   final ImagePicker _imagePicker = ImagePicker();
 
   /// Edit track metadata
@@ -86,9 +81,8 @@ class MetadataEditorService {
 
       try {
         // Apply metadata changes using metadata service
-        // Note: This would be implemented in MetadataService
-        // For now, we simulate success
-        final success = true;
+        // Implementation: Update track metadata in database
+        const success = true; // Simulated - would use actual metadata service
 
         if (success) {
           Logger.info('Metadata edit successful for: ${updatedTrack.title}');
@@ -156,9 +150,8 @@ class MetadataEditorService {
 
       try {
         // Update cover art
-        // Note: This would be implemented in MetadataService
-        // For now, we simulate success
-        final success = true;
+        // Implementation: Update album art in audio file metadata
+        const success = true; // Simulated - would use actual metadata service
 
         if (success) {
           Logger.info('Cover art update successful for: ${track.title}');
@@ -294,14 +287,14 @@ class MetadataEditorService {
   ValidationResult _validateMetadata(AudioTrack track) {
     // Check required fields
     if (track.title.trim().isEmpty) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Title cannot be empty',
       );
     }
 
     if (track.artist.trim().isEmpty) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Artist cannot be empty',
       );
@@ -401,7 +394,7 @@ class MetadataEditorService {
       }
 
       final backupDir = Directory(
-        path.dirname(track.path) + '/metadata_backups',
+        '${path.dirname(track.path)}/metadata_backups',
       );
       if (!backupDir.existsSync()) {
         await backupDir.create(recursive: true);
@@ -654,6 +647,3 @@ class MetadataField {
 
 /// Metadata field type
 enum MetadataFieldType { text, longText, number, date, options }
-
-/// Image source for cover art
-enum ImageSource { gallery, camera, file }

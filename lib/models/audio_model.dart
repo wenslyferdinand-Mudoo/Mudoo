@@ -183,9 +183,11 @@ class Album {
       totalDuration: json['totalDuration'] as int,
       genre: json['genre'] as String? ?? 'Unknown',
       rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
-      songs: (json['songs'] as List<dynamic>?)
-          ?.map((song) => Song.fromJson(song as Map<String, dynamic>))
-          .toList() ?? [],
+      songs:
+          (json['songs'] as List<dynamic>?)
+              ?.map((song) => Song.fromJson(song as Map<String, dynamic>))
+              .toList() ??
+          [],
       addedDate: DateTime.parse(json['addedDate'] as String),
     );
   }
@@ -282,9 +284,11 @@ class Artist {
       totalAlbums: json['totalAlbums'] as int,
       totalSongs: json['totalSongs'] as int,
       genres: (json['genres'] as List<dynamic>?)?.cast<String>() ?? [],
-      albums: (json['albums'] as List<dynamic>?)
-          ?.map((album) => Album.fromJson(album as Map<String, dynamic>))
-          .toList() ?? [],
+      albums:
+          (json['albums'] as List<dynamic>?)
+              ?.map((album) => Album.fromJson(album as Map<String, dynamic>))
+              .toList() ??
+          [],
       addedDate: DateTime.parse(json['addedDate'] as String),
     );
   }
@@ -318,127 +322,11 @@ class Artist {
   }
 }
 
-/// Représente une playlist
-class Playlist {
-  final String id;
-  final String name;
-  final String description;
-  final String coverImage;
-  final List<Song> songs;
-  final int totalSongs;
-  final int totalDuration; // en millisecondes
-  final bool isPublic;
-  final DateTime createdDate;
-  final DateTime modifiedDate;
-  final String createdBy;
-
-  const Playlist({
-    required this.id,
-    required this.name,
-    this.description = '',
-    required this.coverImage,
-    this.songs = const [],
-    required this.totalSongs,
-    required this.totalDuration,
-    this.isPublic = false,
-    required this.createdDate,
-    required this.modifiedDate,
-    required this.createdBy,
-  });
-
-  factory Playlist.fromJson(Map<String, dynamic> json) {
-    return Playlist(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      description: json['description'] as String? ?? '',
-      coverImage: json['coverImage'] as String,
-      songs: (json['songs'] as List<dynamic>?)
-          ?.map((song) => Song.fromJson(song as Map<String, dynamic>))
-          .toList() ?? [],
-      totalSongs: json['totalSongs'] as int,
-      totalDuration: json['totalDuration'] as int,
-      isPublic: json['isPublic'] as bool? ?? false,
-      createdDate: DateTime.parse(json['createdDate'] as String),
-      modifiedDate: DateTime.parse(json['modifiedDate'] as String),
-      createdBy: json['createdBy'] as String,
-    );
-  }
-
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'name': name,
-      'description': description,
-      'coverImage': coverImage,
-      'songs': songs.map((song) => song.toJson()).toList(),
-      'totalSongs': totalSongs,
-      'totalDuration': totalDuration,
-      'isPublic': isPublic,
-      'createdDate': createdDate.toIso8601String(),
-      'modifiedDate': modifiedDate.toIso8601String(),
-      'createdBy': createdBy,
-    };
-  }
-
-  Playlist copyWith({
-    String? id,
-    String? name,
-    String? description,
-    String? coverImage,
-    List<Song>? songs,
-    int? totalSongs,
-    int? totalDuration,
-    bool? isPublic,
-    DateTime? createdDate,
-    DateTime? modifiedDate,
-    String? createdBy,
-  }) {
-    return Playlist(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      description: description ?? this.description,
-      coverImage: coverImage ?? this.coverImage,
-      songs: songs ?? this.songs,
-      totalSongs: totalSongs ?? this.totalSongs,
-      totalDuration: totalDuration ?? this.totalDuration,
-      isPublic: isPublic ?? this.isPublic,
-      createdDate: createdDate ?? this.createdDate,
-      modifiedDate: modifiedDate ?? this.modifiedDate,
-      createdBy: createdBy ?? this.createdBy,
-    );
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is Playlist && other.id == id;
-  }
-
-  @override
-  int get hashCode => id.hashCode;
-
-  @override
-  String toString() {
-    return 'Playlist{id: $id, name: $name}';
-  }
-}
-
 /// État de lecture actuel
-enum PlaybackState {
-  stopped,
-  playing,
-  paused,
-  buffering,
-  error,
-}
+enum PlaybackState { stopped, playing, paused, buffering, error }
 
 /// Mode de lecture
-enum PlaybackMode {
-  normal,
-  repeatOne,
-  repeatAll,
-  shuffle,
-}
+enum PlaybackMode { normal, repeatOne, repeatAll, shuffle }
 
 /// Représente l'état actuel du lecteur audio
 class PlayerState {

@@ -3,7 +3,7 @@ import '../core/debug_console.dart';
 
 /// Widget pour afficher la Debug Console
 class DebugConsoleWidget extends StatefulWidget {
-  const DebugConsoleWidget({Key? key}) : super(key: key);
+  const DebugConsoleWidget({super.key});
 
   @override
   State<DebugConsoleWidget> createState() => _DebugConsoleWidgetState();
@@ -75,7 +75,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
           _buildSearchBar(),
           _buildFilterChips(),
           _buildOptions(),
-          
+
           // Liste des logs
           Expanded(
             child: StreamBuilder<List<LogEntry>>(
@@ -84,15 +84,17 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                 if (!snapshot.hasData || snapshot.data!.isEmpty) {
                   return _buildEmptyState();
                 }
-                
+
                 final logs = _filterLogs(snapshot.data!);
-                
+
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (_autoScroll && _scrollController.hasClients) {
-                    _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+                    _scrollController.jumpTo(
+                      _scrollController.position.maxScrollExtent,
+                    );
                   }
                 });
-                
+
                 return ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.all(8),
@@ -150,10 +152,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
             selected: _debugConsole.logs.any((l) => l.level == level),
             label: Text(
               level.levelName,
-              style: TextStyle(
-                color: level.levelColor,
-                fontSize: 12,
-              ),
+              style: TextStyle(color: level.levelColor, fontSize: 12),
             ),
             backgroundColor: const Color(0xFF2D2D44),
             selectedColor: level.levelColor.withValues(alpha: 0.2),
@@ -196,7 +195,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
               ),
             ],
           ),
-          
+
           // Afficher données
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -216,7 +215,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
               ),
             ],
           ),
-          
+
           // Afficher timestamp
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -269,7 +268,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   Widget _buildLogEntry(LogEntry log) {
     final category = log.category ?? 'General';
     final String message = log.message;
-    if (_searchQuery.isNotEmpty && 
+    if (_searchQuery.isNotEmpty &&
         !message.toLowerCase().contains(_searchQuery) &&
         !category.toLowerCase().contains(_searchQuery)) {
       return const SizedBox.shrink();
@@ -300,7 +299,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                
+
                 // Timestamp
                 if (_showTimestamp)
                   Text(
@@ -310,12 +309,15 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                       fontSize: 11,
                     ),
                   ),
-                
+
                 const SizedBox(width: 8),
-                
+
                 // Catégorie
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFF6C5CE7).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
@@ -329,9 +331,9 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                     ),
                   ),
                 ),
-                
+
                 const Spacer(),
-                
+
                 // Niveau
                 Text(
                   log.level.levelName,
@@ -343,18 +345,15 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                 ),
               ],
             ),
-            
+
             const SizedBox(height: 8),
-            
+
             // Message
             Text(
               log.message,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-              ),
+              style: const TextStyle(color: Colors.white, fontSize: 13),
             ),
-            
+
             // Données supplémentaires
             if (_showData && log.data != null) ...[
               const SizedBox(height: 8),
@@ -374,7 +373,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
                 ),
               ),
             ],
-            
+
             // Stack trace
             if (log.stackTrace != null) ...[
               const SizedBox(height: 8),
@@ -420,10 +419,10 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   /// Filtrer les logs
   List<LogEntry> _filterLogs(List<LogEntry> logs) {
     if (_searchQuery.isEmpty) return logs;
-    
+
     return logs.where((log) {
       return log.message.toLowerCase().contains(_searchQuery) ||
-             (log.category?.toLowerCase().contains(_searchQuery) ?? false);
+          (log.category?.toLowerCase().contains(_searchQuery) ?? false);
     }).toList();
   }
 
@@ -448,9 +447,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
               _debugConsole.clearLogs();
               Navigator.of(context).pop();
             },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             child: const Text('Effacer'),
           ),
         ],
@@ -461,7 +458,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   /// Exporter les logs
   void _exportLogs() {
     final logsJson = _debugConsole.exportLogs();
-    
+
     // TODO: Implémenter le partage de fichier
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -474,7 +471,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   /// Afficher les statistiques
   void _showStatistics() {
     final stats = _debugConsole.getStatistics();
-    
+
     showDialog(
       context: context,
       builder: (context) => AlertDialog(

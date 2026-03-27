@@ -37,8 +37,10 @@ class User {
       lastLogin: DateTime.parse(json['lastLogin'] as String),
       isPremium: json['isPremium'] as bool? ?? false,
       preferences: json['preferences'] as Map<String, dynamic>? ?? {},
-      favoriteGenres: (json['favoriteGenres'] as List<dynamic>?)?.cast<String>() ?? [],
-      favoriteArtists: (json['favoriteArtists'] as List<dynamic>?)?.cast<String>() ?? [],
+      favoriteGenres:
+          (json['favoriteGenres'] as List<dynamic>?)?.cast<String>() ?? [],
+      favoriteArtists:
+          (json['favoriteArtists'] as List<dynamic>?)?.cast<String>() ?? [],
     );
   }
 
@@ -92,8 +94,9 @@ class AuthService {
   AuthService._internal();
 
   User? _currentUser;
-  final StreamController<User?> _userController = StreamController<User?>.broadcast();
-  
+  final StreamController<User?> _userController =
+      StreamController<User?>.broadcast();
+
   // Getters
   User? get currentUser => _currentUser;
   Stream<User?> get userStream => _userController.stream;
@@ -106,7 +109,10 @@ class AuthService {
       await _loadCurrentUser();
       Logger.info('AuthService initialisé', 'lib\services\auth_service');
     } catch (e) {
-      Logger.debug('Erreur lors de l\'initialisation d'AuthService: $e', 'lib\services\auth_service');
+      Logger.debug(
+        'Erreur lors de l\'initialisation d\'AuthService: $e',
+        'auth_service',
+      );
     }
   }
 
@@ -121,14 +127,14 @@ class AuthService {
       if (!_validateEmail(email)) {
         throw Exception('Email invalide');
       }
-      
+
       if (password.length < 6) {
         throw Exception('Le mot de passe doit contenir au moins 6 caractères');
       }
 
       // Simuler l'inscription (remplacer par appel API réel)
       await Future.delayed(const Duration(seconds: 1));
-      
+
       // Créer le nouvel utilisateur
       final newUser = User(
         id: 'user_${DateTime.now().millisecondsSinceEpoch}',
@@ -150,19 +156,19 @@ class AuthService {
       _currentUser = newUser;
       _userController.add(newUser);
 
-      Logger.info('Utilisateur inscrit: $username', 'lib\services\auth_service');
+      Logger.info(
+        'Utilisateur inscrit: $username',
+        'lib\services\auth_service',
+      );
       return true;
     } catch (e) {
-      Logger.debug('Erreur lors de l'inscription: $e', 'lib\services\auth_service');
+      Logger.debug('Erreur lors de l\'inscription: $e', 'auth_service');
       return false;
     }
   }
 
   /// Connecter un utilisateur
-  Future<bool> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> signIn({required String email, required String password}) async {
     try {
       // Valider les entrées
       if (!_validateEmail(email)) {
@@ -171,7 +177,7 @@ class AuthService {
 
       // Simuler la connexion (remplacer par appel API réel)
       await Future.delayed(const Duration(seconds: 1));
-      
+
       // Pour la démo, accepter n'importe quel email valide avec mot de passe de 6+ caractères
       if (password.length >= 6) {
         final user = User(
@@ -193,13 +199,19 @@ class AuthService {
         _currentUser = user;
         _userController.add(user);
 
-        Logger.info('Utilisateur connecté: $email', 'lib\services\auth_service');
+        Logger.info(
+          'Utilisateur connecté: $email',
+          'lib\services\auth_service',
+        );
         return true;
       } else {
         throw Exception('Mot de passe incorrect');
       }
     } catch (e) {
-      Logger.info('Erreur lors de la connexion: $e', 'lib\services\auth_service');
+      Logger.info(
+        'Erreur lors de la connexion: $e',
+        'lib\services\auth_service',
+      );
       return false;
     }
   }
@@ -212,7 +224,10 @@ class AuthService {
       _userController.add(null);
       Logger.info('Utilisateur déconnecté', 'lib\services\auth_service');
     } catch (e) {
-      Logger.info('Erreur lors de la déconnexion: $e', 'lib\services\auth_service');
+      Logger.info(
+        'Erreur lors de la déconnexion: $e',
+        'lib\services\auth_service',
+      );
     }
   }
 
@@ -238,7 +253,10 @@ class AuthService {
       Logger.info('Profil mis à jour', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      Logger.info('Erreur lors de la mise à jour du profil: $e', 'lib\services\auth_service');
+      Logger.info(
+        'Erreur lors de la mise à jour du profil: $e',
+        'lib\services\auth_service',
+      );
       return false;
     }
   }
@@ -248,7 +266,9 @@ class AuthService {
     try {
       if (_currentUser == null) return false;
 
-      final updatedPreferences = Map<String, dynamic>.from(_currentUser!.preferences);
+      final updatedPreferences = Map<String, dynamic>.from(
+        _currentUser!.preferences,
+      );
       updatedPreferences.addAll(preferences);
 
       final updatedUser = _currentUser!.copyWith(
@@ -262,7 +282,10 @@ class AuthService {
       Logger.info('Préférences mises à jour', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      Logger.info('Erreur lors de la mise à jour des préférences: $e', 'lib\services\auth_service');
+      Logger.info(
+        'Erreur lors de la mise à jour des préférences: $e',
+        'lib\services\auth_service',
+      );
       return false;
     }
   }
@@ -275,10 +298,8 @@ class AuthService {
       final favorites = List<String>.from(_currentUser!.favoriteGenres);
       if (!favorites.contains(genre)) {
         favorites.add(genre);
-        
-        final updatedUser = _currentUser!.copyWith(
-          favoriteGenres: favorites,
-        );
+
+        final updatedUser = _currentUser!.copyWith(favoriteGenres: favorites);
 
         await _saveCurrentUser(updatedUser);
         _currentUser = updatedUser;
@@ -288,7 +309,10 @@ class AuthService {
       }
       return true;
     } catch (e) {
-      Logger.debug('Erreur lors de l'ajout du genre favori: $e', 'lib\services\auth_service');
+      Logger.debug(
+        'Erreur lors de l\'ajout du genre favori: $e',
+        'auth_service',
+      );
       return false;
     }
   }
@@ -300,10 +324,8 @@ class AuthService {
 
       final favorites = List<String>.from(_currentUser!.favoriteGenres);
       favorites.remove(genre);
-      
-      final updatedUser = _currentUser!.copyWith(
-        favoriteGenres: favorites,
-      );
+
+      final updatedUser = _currentUser!.copyWith(favoriteGenres: favorites);
 
       await _saveCurrentUser(updatedUser);
       _currentUser = updatedUser;
@@ -312,7 +334,10 @@ class AuthService {
       Logger.info('Genre favori supprimé: $genre', 'lib\services\auth_service');
       return true;
     } catch (e) {
-      Logger.info('Erreur lors de la suppression du genre favori: $e', 'lib\services\auth_service');
+      Logger.info(
+        'Erreur lors de la suppression du genre favori: $e',
+        'lib\services\auth_service',
+      );
       return false;
     }
   }
@@ -325,20 +350,24 @@ class AuthService {
       final favorites = List<String>.from(_currentUser!.favoriteArtists);
       if (!favorites.contains(artist)) {
         favorites.add(artist);
-        
-        final updatedUser = _currentUser!.copyWith(
-          favoriteArtists: favorites,
-        );
+
+        final updatedUser = _currentUser!.copyWith(favoriteArtists: favorites);
 
         await _saveCurrentUser(updatedUser);
         _currentUser = updatedUser;
         _userController.add(updatedUser);
 
-        Logger.info('Artiste favori ajouté: $artist', 'lib\services\auth_service');
+        Logger.info(
+          'Artiste favori ajouté: $artist',
+          'lib\services\auth_service',
+        );
       }
       return true;
     } catch (e) {
-      Logger.debug('Erreur lors de l\'ajout de l'artiste favori: $e', 'lib\services\auth_service');
+      Logger.debug(
+        'Erreur lors de l\'ajout de l\'artiste favori: $e',
+        'auth_service',
+      );
       return false;
     }
   }
@@ -350,19 +379,23 @@ class AuthService {
 
       final favorites = List<String>.from(_currentUser!.favoriteArtists);
       favorites.remove(artist);
-      
-      final updatedUser = _currentUser!.copyWith(
-        favoriteArtists: favorites,
-      );
+
+      final updatedUser = _currentUser!.copyWith(favoriteArtists: favorites);
 
       await _saveCurrentUser(updatedUser);
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      Logger.info('Artiste favori supprimé: $artist', 'lib\services\auth_service');
+      Logger.info(
+        'Artiste favori supprimé: $artist',
+        'lib\services\auth_service',
+      );
       return true;
     } catch (e) {
-      Logger.debug('Erreur lors de la suppression de l'artiste favori: $e', 'lib\services\auth_service');
+      Logger.debug(
+        'Erreur lors de la suppression de l\'artiste favori: $e',
+        'auth_service',
+      );
       return false;
     }
   }
@@ -376,11 +409,17 @@ class AuthService {
 
       // Simuler l'envoi d'email de réinitialisation
       await Future.delayed(const Duration(seconds: 1));
-      
-      Logger.info('Email de réinitialisation envoyé à: $email', 'lib\services\auth_service');
+
+      Logger.info(
+        'Email de réinitialisation envoyé à: $email',
+        'lib\services\auth_service',
+      );
       return true;
     } catch (e) {
-      Logger.info('Erreur lors de la réinitialisation du mot de passe: $e', 'lib\services\auth_service');
+      Logger.info(
+        'Erreur lors de la réinitialisation du mot de passe: $e',
+        'lib\services\auth_service',
+      );
       return false;
     }
   }
@@ -393,14 +432,17 @@ class AuthService {
   /// Sauvegarder l'utilisateur courant (simulation)
   Future<void> _saveCurrentUser(User user) async {
     // En réalité, ceci utiliserait SharedPreferences ou un stockage sécurisé
-    Logger.info('Utilisateur sauvegardé: ${user.username}', 'lib\services\auth_service');
+    Logger.info(
+      'Utilisateur sauvegardé: ${user.username}',
+      'lib\services\auth_service',
+    );
   }
 
   /// Charger l'utilisateur courant (simulation)
   Future<void> _loadCurrentUser() async {
     // En réalité, ceci chargerait depuis SharedPreferences
     // Pour la démo, on ne charge aucun utilisateur automatiquement
-    Logger.debug('Chargement de l'utilisateur...', 'lib\services\auth_service');
+    Logger.debug('Chargement de l\'utilisateur...', 'auth_service');
   }
 
   /// Effacer l'utilisateur courant (simulation)

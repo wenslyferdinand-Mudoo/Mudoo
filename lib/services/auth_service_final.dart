@@ -182,9 +182,9 @@ class AuthService {
 
       Logger.info('AuthService initialisé', 'AuthService');
     } catch (e) {
-      _sendNotification('Erreur lors de l'initialisation: $e');
+      _sendNotification('Erreur lors de l\'initialisation: $e');
       Logger.error(
-        'Erreur d'initialisation AuthService: $e',
+        'Erreur d\'initialisation AuthService: $e',
         'AuthService',
         e,
       );
@@ -335,7 +335,7 @@ class AuthService {
       return AuthResult.success(newUser, 'Inscription réussie');
     } catch (e) {
       final error = _mapExceptionToError(e);
-      _sendNotification('Erreur d'inscription: ${error.message}');
+      _sendNotification('Erreur d\'inscription: ${error.message}');
       return AuthResult.failure(error.error, error.message);
     }
   }
@@ -476,14 +476,14 @@ class AuthService {
   /// Validation d'email
   ValidationResult _validateEmail(String email) {
     if (email.isEmpty) {
-      return ValidationResult(false, 'L'email ne peut pas être vide');
+      return ValidationResult(false, 'L\'email ne peut pas être vide');
     }
 
     final emailRegex = RegExp(
       r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
     );
     if (!emailRegex.hasMatch(email)) {
-      return ValidationResult(false, 'Format d'email invalide');
+      return ValidationResult(false, 'Format d\'email invalide');
     }
 
     return ValidationResult(true, 'Email valide');
@@ -544,7 +544,7 @@ class AuthService {
     if (exception.toString().contains('timeout')) {
       return AuthErrorResult(
         AuthError.tooManyRequests,
-        'Délai d'attente dépassé',
+        'Délai d\'attente dépassé',
       );
     }
 

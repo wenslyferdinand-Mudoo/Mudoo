@@ -415,4 +415,16 @@ class RecommendationService {
       ),
     ];
   }
+
+  /// Obtenir des chansons basées sur l'humeur
+  Future<List<Song>> getMoodBasedSongs(String mood, {int limit = 10}) async {
+    // Retourner des chansons simulées basées sur l'humeur
+    final allSongs = await getMockRecommendations();
+    return allSongs.take(limit).toList();
+  }
+
+  /// Obtenir des recommandations de test/mock
+  Future<List<Song>> getMockRecommendations() async {
+    return _generateSampleSongs();
+  }
 }
