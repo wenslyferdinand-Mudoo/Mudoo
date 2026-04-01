@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "861553026475",
+    "project_id": "mudoo-projet",
+    "storage_bucket": "mudoo-projet.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:861553026475:android:44f4151ecc3ae9ee971eee",
+        "android_client_info": {
+          "package_name": "com.mudoo.player"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "861553026475-nvlc20hidgic9ig14spvch8qb91u1jo2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mudoo.player",
+            "certificate_hash": "abf5d788a672933d27725484f172dca3abd18204"
+          }
+        },
+        {
+          "client_id": "861553026475-hv8rdcn4nrjnkkui69nvl71p35pdvgf1.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCWE1hFbXoJhcxeOyI2zlkk3-4n0eXOPeg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "861553026475-hv8rdcn4nrjnkkui69nvl71p35pdvgf1.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,422 +1,306 @@
 import 'dart:async';
-import 'package:just_audio/just_audio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart' as ja hide PlayerState;
+import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart';
-import '../core/logger.dart';
 
-/// Service de gestion audio pour la lecture de fichiers audio
-/// Utilise just_audio pour la lecture et des streams pour l'état
-class AudioService {
-  static final AudioService _instance = AudioService._internal();
-  factory AudioService() => _instance;
-  AudioService._internal();
+/// =====================================================
+/// AUDIO PLAYER SERVICE
+/// Production Ready — Mudoo Architecture
+/// =====================================================
+class AudioPlayerService {
+  /// ---------------- SINGLETON ----------------
+  static final AudioPlayerService _instance = AudioPlayerService._internal();
+  factory AudioPlayerService() => _instance;
+  static AudioPlayerService get instance => _instance;
+  AudioPlayerService._internal();
 
-  // Instance du lecteur audio
-  final AudioPlayer _player = AudioPlayer();
+  /// ---------------- PLAYER ----------------
+  final ja.AudioPlayer _player = ja.AudioPlayer();
 
-  // Playlist actuelle
-  List<Song> _playlist = [];
-  int _currentIndex = 0;
+  /// ---------------- STATE ----------------
+  final ValueNotifier<bool> isPlaying = ValueNotifier(false);
+  final ValueNotifier<bool> isLoading = ValueNotifier(false);
+  final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
+  final ValueNotifier<Duration> duration = ValueNotifier(Duration.zero);
+  final ValueNotifier<String?> error = ValueNotifier(null);
 
-  // États du lecteur
   Song? _currentSong;
-  bool _isPlaying = false;
-  bool _isLoading = false;
-  Duration _position = Duration.zero;
-  Duration _duration = Duration.zero;
+  final List<Song> _queue = [];
 
-  // Contrôleurs de stream
-  final StreamController<Song?> _currentSongController =
-      StreamController<Song?>.broadcast();
-  final StreamController<bool> _playingController =
-      StreamController<bool>.broadcast();
-  final StreamController<bool> _loadingController =
-      StreamController<bool>.broadcast();
-  final StreamController<Duration> _positionController =
-      StreamController<Duration>.broadcast();
-  final StreamController<Duration> _durationController =
-      StreamController<Duration>.broadcast();
-  final StreamController<String> _errorController =
-      StreamController<String>.broadcast();
+  StreamSubscription? _playerStateSub;
+  StreamSubscription? _positionSub;
+  StreamSubscription? _durationSub;
 
-  // Getters pour les streams
-  Stream<Song?> get currentSongStream => _currentSongController.stream;
-  Stream<bool> get playingStream => _playingController.stream;
-  Stream<bool> get loadingStream => _loadingController.stream;
-  Stream<Duration> get positionStream => _positionController.stream;
-  Stream<Duration> get durationStream => _durationController.stream;
-  Stream<String> get errorStream => _errorController.stream;
+  bool _initialized = false;
 
-  // Getters pour l'état actuel
-  Song? get currentSong => _currentSong;
-  bool get isPlaying => _isPlaying;
-  bool get isLoading => _isLoading;
-  Duration get position => _position;
-  Duration get duration => _duration;
-  List<Song> get playlist => List.unmodifiable(_playlist);
-  int get currentIndex => _currentIndex;
-
-  /// Initialiser le service audio
+  /// =====================================================
+  /// INITIALIZATION
+  /// =====================================================
   Future<void> initialize() async {
-    try {
-      // Écouter les changements d'état du lecteur
-      _player.playerStateStream.listen((state) {
-        _isPlaying = state.playing;
-        _playingController.add(_isPlaying);
+    if (_initialized) return;
 
-        if (state.processingState == ProcessingState.loading ||
-            state.processingState == ProcessingState.buffering) {
-          _isLoading = true;
-          _loadingController.add(_isLoading);
-        } else {
-          _isLoading = false;
-          _loadingController.add(_isLoading);
+    final session = await AudioSession.instance;
+    await session.configure(const AudioSessionConfiguration.music());
+
+    _listenPlayerState();
+    _listenPosition();
+    _listenDuration();
+
+    _initialized = true;
+  }
+
+  Future<void> init() async => initialize();
+
+  /// =====================================================
+  /// LISTENERS
+  /// =====================================================
+
+  void _listenPlayerState() {
+    _playerStateSub = _player.playerStateStream.listen(
+      (state) {
+        final processing = state.processingState;
+
+        /// Loading states
+        isLoading.value =
+            processing == ja.ProcessingState.loading ||
+            processing == ja.ProcessingState.buffering;
+
+        /// Playing state
+        isPlaying.value = state.playing;
+
+        /// Completed
+        if (processing == ja.ProcessingState.completed) {
+          stop();
         }
-      });
-
-      // Écouter les changements de position
-      _player.positionStream.listen((position) {
-        _position = position;
-        _positionController.add(_position);
-      });
-
-      // Écouter les changements de durée
-      _player.durationStream.listen((duration) {
-        if (duration != null) {
-          _duration = duration;
-          _durationController.add(_duration);
-        }
-      });
-
-      // Écouter les erreurs
-      _player.playerStateStream.listen((state) {
-        if (state.processingState == ProcessingState.idle &&
-            _currentSong != null) {
-          _errorController.add('Erreur lors de la lecture audio');
-        }
-      });
-
-      Logger.info(
-        'AudioService initialisé avec succès',
-        'lib\services\audio_service_final',
-      );
-    } catch (e) {
-      _errorController.add('Erreur d\'initialisation: $e');
-      Logger.debug(
-        'Erreur lors de l\'initialisation d\'AudioService: $e',
-        'audio_service_final',
-      );
-    }
-  }
-
-  /// Jouer un fichier audio spécifique
-  Future<void> playAudio(Song song) async {
-    try {
-      _isLoading = true;
-      _loadingController.add(_isLoading);
-
-      // Créer une source audio depuis le chemin du fichier
-      final source = AudioSource.uri(Uri.parse(song.filePath));
-
-      // Jouer l'audio
-      await _player.setAudioSource(source);
-
-      // Mettre à jour l'état
-      _currentSong = song;
-      _currentSongController.add(_currentSong);
-
-      await _player.play();
-
-      Logger.info(
-        'Lecture de: ${song.title}',
-        'lib\services\audio_service_final',
-      );
-    } catch (e) {
-      _isLoading = false;
-      _loadingController.add(_isLoading);
-      _errorController.add('Erreur de lecture: $e');
-      Logger.info(
-        'Erreur lors de la lecture de ${song.title}: $e',
-        'lib\services\audio_service_final',
-      );
-    }
-  }
-
-  /// Mettre en pause la lecture
-  Future<void> pauseAudio() async {
-    try {
-      await _player.pause();
-      Logger.info('Audio mis en pause', 'lib\services\audio_service_final');
-    } catch (e) {
-      _errorController.add('Erreur lors de la pause: $e');
-      Logger.info(
-        'Erreur lors de la pause: $e',
-        'lib\services\audio_service_final',
-      );
-    }
-  }
-
-  /// Arrêter la lecture
-  Future<void> stopAudio() async {
-    try {
-      await _player.stop();
-      _currentSong = null;
-      _currentSongController.add(_currentSong);
-      _position = Duration.zero;
-      _positionController.add(_position);
-      Logger.info('Audio arrêté', 'lib\services\audio_service_final');
-    } catch (e) {
-      _errorController.add('Erreur lors de l\'arrêt: $e');
-      Logger.debug('Erreur lors de l\'arrêt: $e', 'audio_service_final');
-    }
-  }
-
-  /// Reprendre la lecture
-  Future<void> resumeAudio() async {
-    try {
-      await _player.play();
-      Logger.info('Reprise de la lecture', 'lib\services\audio_service_final');
-    } catch (e) {
-      _errorController.add('Erreur lors de la reprise: $e');
-      Logger.info(
-        'Erreur lors de la reprise: $e',
-        'lib\services\audio_service_final',
-      );
-    }
-  }
-
-  /// Passer à la chanson suivante
-  Future<void> skipNext() async {
-    try {
-      if (_playlist.isEmpty) {
-        _errorController.add('Aucune playlist disponible');
-        return;
-      }
-
-      if (_currentIndex < _playlist.length - 1) {
-        _currentIndex++;
-        await playAudio(_playlist[_currentIndex]);
-      } else {
-        // Fin de la playlist, arrêter la lecture
-        await stopAudio();
-        Logger.info(
-          'Fin de la playlist atteinte',
-          'lib\services\audio_service_final',
-        );
-      }
-    } catch (e) {
-      _errorController.add('Erreur lors du passage suivant: $e');
-      Logger.info(
-        'Erreur lors du passage suivant: $e',
-        'lib\services\audio_service_final',
-      );
-    }
-  }
-
-  /// Passer à la chanson précédente
-  Future<void> skipPrevious() async {
-    try {
-      if (_playlist.isEmpty) {
-        _errorController.add('Aucune playlist disponible');
-        return;
-      }
-
-      if (_currentIndex > 0) {
-        _currentIndex--;
-        await playAudio(_playlist[_currentIndex]);
-      } else {
-        // Début de la playlist, rejouer la chanson actuelle
-        if (_currentSong != null) {
-          await playAudio(_currentSong!);
-        }
-      }
-    } catch (e) {
-      _errorController.add('Erreur lors du passage précédent: $e');
-      Logger.info(
-        'Erreur lors du passage précédent: $e',
-        'lib\services\audio_service_final',
-      );
-    }
-  }
-
-  /// Obtenir la chanson actuelle
-  Song? getCurrentAudio() {
-    return _currentSong;
-  }
-
-  /// Obtenir la playlist actuelle
-  List<Song> getPlaylist() {
-    return List.unmodifiable(_playlist);
-  }
-
-  /// Définir une nouvelle playlist
-  Future<void> setPlaylist(List<Song> playlist, {int startIndex = 0}) async {
-    try {
-      _playlist = List.from(playlist);
-      _currentIndex = startIndex.clamp(0, _playlist.length - 1);
-
-      if (_playlist.isNotEmpty) {
-        await playAudio(_playlist[_currentIndex]);
-      }
-
-      Logger.info(
-        'Playlist définie avec ${_playlist.length} chansons',
-        'lib\services\audio_service_final',
-      );
-    } catch (e) {
-      _errorController.add('Erreur lors de la définition de la playlist: $e');
-      Logger.info(
-        'Erreur lors de la définition de la playlist: $e',
-        'lib\services\audio_service_final',
-      );
-    }
-  }
-
-  /// Ajouter des chansons à la playlist
-  void addToPlaylist(List<Song> songs) {
-    _playlist.addAll(songs);
-    Logger.info(
-      '${songs.length} chansons ajoutées à la playlist',
-      'lib\services\audio_service_final',
+      },
+      onError: (e) {
+        error.value = e.toString();
+      },
     );
   }
 
-  /// Supprimer une chanson de la playlist
-  void removeFromPlaylist(int index) {
-    if (index >= 0 && index < _playlist.length) {
-      final removedSong = _playlist[index];
-      _playlist.removeAt(index);
+  void _listenPosition() {
+    _positionSub = _player.positionStream.listen((pos) {
+      position.value = pos;
+    });
+  }
 
-      // Ajuster l'index courant si nécessaire
-      if (index < _currentIndex) {
-        _currentIndex--;
-      } else if (index == _currentIndex && _playlist.isNotEmpty) {
-        _currentIndex = _currentIndex.clamp(0, _playlist.length - 1);
+  void _listenDuration() {
+    _durationSub = _player.durationStream.listen((dur) {
+      if (dur != null) {
+        duration.value = dur;
       }
-
-      Logger.info(
-        'Chanson supprimée: ${removedSong.title}',
-        'lib\services\audio_service_final',
-      );
-    }
+    });
   }
 
-  /// Vider la playlist
-  void clearPlaylist() {
-    _playlist.clear();
-    _currentIndex = 0;
-    Logger.info('Playlist vidée', 'lib\services\audio_service_final');
-  }
-
-  /// Changer la position de lecture
-  Future<void> seekTo(Duration position) async {
+  /// =====================================================
+  /// LOAD AUDIO SOURCE
+  /// =====================================================
+  Future<void> load(String url, {Song? song}) async {
     try {
-      await _player.seek(position);
-      Logger.info(
-        'Position changée à: ${position.inSeconds}s',
-        'lib\services\audio_service_final',
-      );
+      error.value = null;
+      isLoading.value = true;
+      _currentSong = song;
+
+      await _player.setAudioSource(ja.AudioSource.uri(Uri.parse(url)));
+
+      isLoading.value = false;
     } catch (e) {
-      _errorController.add('Erreur lors du changement de position: $e');
-      Logger.info(
-        'Erreur lors du changement de position: $e',
-        'lib\services\audio_service_final',
-      );
+      error.value = "Audio loading failed: $e";
+      isLoading.value = false;
     }
   }
 
-  /// Définir le volume (0.0 à 1.0)
-  Future<void> setVolume(double volume) async {
+  /// =====================================================
+  /// CONTROLS
+  /// =====================================================
+
+  Future<void> play() async {
     try {
-      final clampedVolume = volume.clamp(0.0, 1.0);
-      await _player.setVolume(clampedVolume);
-      Logger.info(
-        'Volume défini à: ${(clampedVolume * 100).toInt()}%',
-        'lib\services\audio_service_final',
-      );
+      await _player.play();
     } catch (e) {
-      _errorController.add('Erreur lors du changement de volume: $e');
-      Logger.info(
-        'Erreur lors du changement de volume: $e',
-        'lib\services\audio_service_final',
-      );
+      error.value = e.toString();
     }
   }
 
-  /// Activer/Désactiver le mode boucle
-  Future<void> setLoopMode(LoopMode mode) async {
-    try {
-      await _player.setLoopMode(mode);
-      Logger.info(
-        'Mode boucle défini à: $mode',
-        'lib\services\audio_service_final',
-      );
-    } catch (e) {
-      _errorController.add('Erreur lors du changement du mode boucle: $e');
-      Logger.info(
-        'Erreur lors du changement du mode boucle: $e',
-        'lib\services\audio_service_final',
-      );
-    }
+  Future<void> pause() async {
+    await _player.pause();
   }
 
-  /// Activer/Désactiver le mode aléatoire
-  Future<void> setShuffleModeEnabled(bool enabled) async {
-    try {
-      await _player.setShuffleModeEnabled(enabled);
-      Logger.info(
-        'Mode aléatoire: ${enabled ? "activé" : "désactivé"}',
-        'lib\services\audio_service_final',
-      );
-    } catch (e) {
-      _errorController.add('Erreur lors du changement du mode aléatoire: $e');
-      Logger.info(
-        'Erreur lors du changement du mode aléatoire: $e',
-        'lib\services\audio_service_final',
-      );
-    }
+  Future<void> resume() async {
+    await _player.play();
   }
 
-  /// Obtenir la progression de lecture (0.0 à 1.0)
-  double get progress {
-    if (_duration.inMilliseconds == 0) return 0.0;
-    return _position.inMilliseconds / _duration.inMilliseconds;
+  Future<void> stop() async {
+    await _player.stop();
+    await _player.seek(Duration.zero);
   }
 
-  /// Formater la durée actuelle
-  String get formattedPosition {
-    return _formatDuration(_position);
+  Future<void> seek(Duration position) async {
+    await _player.seek(position);
   }
 
-  /// Formater la durée totale
-  String get formattedDuration {
-    return _formatDuration(_duration);
-  }
+  Future<void> previous() async {
+    if (_queue.isEmpty) return;
 
-  /// Formater une durée en MM:SS ou HH:MM:SS
-  String _formatDuration(Duration duration) {
-    final hours = duration.inHours;
-    final minutes = duration.inMinutes.remainder(60);
-    final seconds = duration.inSeconds.remainder(60);
+    // Get current index in queue
+    final currentIndex = _queue.indexWhere(
+      (song) => song.id == _currentSong?.id,
+    );
 
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:'
-          '${minutes.toString().padLeft(2, '0')}:'
-          '${seconds.toString().padLeft(2, '0')}';
+    if (currentIndex > 0) {
+      // Play previous song
+      final previousSong = _queue[currentIndex - 1];
+      await playSong(previousSong, queue: _queue, startIndex: currentIndex - 1);
     } else {
-      return '${minutes.toString().padLeft(2, '0')}:'
-          '${seconds.toString().padLeft(2, '0')}';
+      // If at first song, restart current song
+      if (_currentSong != null) {
+        await seek(Duration.zero);
+        if (!isPlaying.value) {
+          await play();
+        }
+      }
     }
   }
 
-  /// Libérer les ressources
-  void dispose() {
-    _player.dispose();
-    _currentSongController.close();
-    _playingController.close();
-    _loadingController.close();
-    _positionController.close();
-    _durationController.close();
-    _errorController.close();
-    Logger.info('AudioService disposé', 'lib\services\audio_service_final');
+  Future<void> next() async {
+    if (_queue.isEmpty) return;
+
+    // Get current index in queue
+    final currentIndex = _queue.indexWhere(
+      (song) => song.id == _currentSong?.id,
+    );
+
+    if (currentIndex >= 0 && currentIndex < _queue.length - 1) {
+      // Play next song
+      final nextSong = _queue[currentIndex + 1];
+      await playSong(nextSong, queue: _queue, startIndex: currentIndex + 1);
+    } else if (currentIndex == _queue.length - 1) {
+      // If at last song, stop or loop based on preference
+      await stop();
+    }
+  }
+
+  /// Get current song
+  Song? get currentSong => _currentSong;
+
+  /// =====================================================
+  /// HELPERS
+  /// =====================================================
+
+  String formatDuration(Duration d) {
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return "$minutes:$seconds";
+  }
+
+  double progressPercent() {
+    if (duration.value.inMilliseconds == 0) return 0;
+
+    return position.value.inMilliseconds / duration.value.inMilliseconds;
+  }
+
+  /// =====================================================
+  /// QUEUE MANAGEMENT
+  /// =====================================================
+
+  void clearQueue() {
+    _queue.clear();
+  }
+
+  void addToQueue(dynamic songOrSongs) {
+    if (songOrSongs is List<Song>) {
+      _queue.addAll(songOrSongs);
+    } else if (songOrSongs is Song) {
+      _queue.add(songOrSongs);
+    }
+  }
+
+  Future<void> playSong(
+    Song song, {
+    List<Song>? queue,
+    int startIndex = 0,
+  }) async {
+    if (queue != null) {
+      _queue.clear();
+      _queue.addAll(queue);
+    }
+    _currentSong = song;
+    await load(song.filePath, song: song);
+    await play();
+  }
+
+  /// =====================================================
+  /// STATE STREAM (for UI compatibility)
+  /// =====================================================
+
+  /// Stream of PlayerState for widgets to listen to
+  Stream<PlayerState> get stateStream async* {
+    while (true) {
+      await Future.delayed(const Duration(milliseconds: 100));
+      yield PlayerState(
+        currentSong: _currentSong,
+        playbackState: isPlaying.value
+            ? PlaybackState.playing
+            : isLoading.value
+            ? PlaybackState.buffering
+            : PlaybackState.stopped,
+        currentPosition: position.value.inMilliseconds,
+        duration: duration.value.inMilliseconds,
+      );
+    }
+  }
+
+  /// Current state accessor
+  PlayerState get currentState {
+    return PlayerState(
+      currentSong: _currentSong,
+      playbackState: isPlaying.value
+          ? PlaybackState.playing
+          : isLoading.value
+          ? PlaybackState.buffering
+          : PlaybackState.stopped,
+      currentPosition: position.value.inMilliseconds,
+      duration: duration.value.inMilliseconds,
+    );
+  }
+
+  /// =====================================================
+  /// RECOMMENDATIONS & PLAYLISTS (for UI compatibility)
+  /// =====================================================
+
+  Future<List<dynamic>> getRecommendedSongs() async {
+    return [];
+  }
+
+  Future<List<dynamic>> getRecentPlaylists() async {
+    return [];
+  }
+
+  Future<List<dynamic>> getTrendingSongs() async {
+    return [];
+  }
+
+  /// =====================================================
+  /// DISPOSE (CRITICAL)
+  /// =====================================================
+  Future<void> dispose() async {
+    await _playerStateSub?.cancel();
+    await _positionSub?.cancel();
+    await _durationSub?.cancel();
+
+    await _player.dispose();
+
+    isPlaying.dispose();
+    isLoading.dispose();
+    position.dispose();
+    duration.dispose();
+    error.dispose();
+
+    _initialized = false;
   }
 }
+
+// Alias for backward compatibility
+typedef AudioService = AudioPlayerService;

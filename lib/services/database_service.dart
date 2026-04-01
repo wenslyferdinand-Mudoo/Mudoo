@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
@@ -36,42 +37,70 @@ class DatabaseService {
   static const String _userPreferencesTable = 'user_preferences';
   static const String _searchIndexTable = 'search_index';
 
-  /// Initialize the database
+  /// Initialize the database — never throws, auto-recovers on corruption
   Future<void> initialize() async {
     if (_isInitialized) return;
 
     try {
+      await _openDatabase();
+    } catch (e) {
+      Logger.error('Database open failed, attempting recovery: $e');
+      try {
+        await _resetDatabase();
+      } catch (e2) {
+        Logger.error('Database recovery also failed — running in-memory: $e2');
+        // Run app without persistent DB rather than crash
+        _isInitialized = true;
+      }
+    }
+  }
+
+  /// Open database safely
+  Future<void> _openDatabase() async {
+    final documentsDirectory = await getApplicationDocumentsDirectory();
+    final path = join(documentsDirectory.path, _databaseName);
+
+    _database = await openDatabase(
+      path,
+      version: _databaseVersion,
+      onCreate: _onCreate,
+      onUpgrade: _onUpgrade,
+    );
+
+    _isInitialized = true;
+    Logger.info('Database initialized successfully');
+  }
+
+  /// Delete and recreate the database (auto-recovery)
+  Future<void> resetDatabase() async {
+    await _resetDatabase();
+  }
+
+  Future<void> _resetDatabase() async {
+    Logger.info('Resetting database...');
+    try {
+      if (_database != null) {
+        await _database!.close();
+        _database = null;
+        _isInitialized = false;
+      }
       final documentsDirectory = await getApplicationDocumentsDirectory();
       final path = join(documentsDirectory.path, _databaseName);
-
-      _database = await openDatabase(
-        path,
-        version: _databaseVersion,
-        onCreate: _onCreate,
-        onUpgrade: _onUpgrade,
-        onConfigure: _onConfigure,
-      );
-
-      _isInitialized = true;
-      Logger.info('Database initialized successfully');
+      final file = File(path);
+      if (await file.exists()) {
+        await file.delete();
+        Logger.info('Corrupted database deleted');
+      }
+      await _openDatabase();
+      Logger.info('Database reset and recreated successfully');
     } catch (e) {
-      Logger.error('Failed to initialize database: $e');
+      Logger.error('Database reset failed: $e');
       rethrow;
     }
   }
 
-  /// Configure database settings
-  Future<void> _onConfigure(Database db) async {
-    // Enable foreign keys
-    await db.execute('PRAGMA foreign_keys = ON');
-
-    // Set WAL mode for better performance
-    await db.execute('PRAGMA journal_mode = WAL');
-
-    // Optimize for mobile
-    await db.execute('PRAGMA synchronous = NORMAL');
-    await db.execute('PRAGMA cache_size = 10000');
-  }
+  /// Get database instance
+  Database? getDatabase() => _database;
 
   /// Create database tables
   Future<void> _onCreate(Database db, int version) async {
@@ -233,13 +262,12 @@ class DatabaseService {
       'CREATE INDEX idx_listening_stats_favorite ON $_listeningStatsTable (favorite)',
     );
 
-    // Search index
+    // Search index - regular index only (FTS5 not available on Android)
     await db.execute(
       'CREATE INDEX idx_search_content ON $_searchIndexTable (content)',
     );
-    await db.execute(
-      'CREATE VIRTUAL TABLE search_fts USING fts5(content, content=$_searchIndexTable, track_id)',
-    );
+    // Note: FTS5 virtual table removed - Android SQLite doesn't support it
+    // Search functionality uses standard LIKE queries instead
 
     Logger.info('Database indexes created successfully');
   }

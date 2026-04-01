@@ -56,7 +56,7 @@ class MusicCard extends StatelessWidget {
                 AspectRatio(
                   aspectRatio: 1,
                   child: Container(
-                    decoration: BoxDecoration(
+                    decoration: const BoxDecoration(
                       gradient: MudooTheme.accentGradient,
                       borderRadius: BorderRadius.vertical(
                         top: Radius.circular(MudooTheme.radiusMd),
@@ -66,7 +66,7 @@ class MusicCard extends StatelessWidget {
                       child: Icon(
                         Icons.music_note_rounded,
                         size: 48,
-                        color: MudooTheme.onBackground.withOpacity(0.5),
+                        color: MudooTheme.onBackground.withValues(alpha: 0.5),
                       ),
                     ),
                   ),
@@ -115,7 +115,7 @@ class MusicCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: MudooTheme.background.withOpacity(0.8),
+                        color: MudooTheme.background.withValues(alpha: 0.8),
                         borderRadius: BorderRadius.circular(
                           MudooTheme.radiusSm,
                         ),
@@ -123,7 +123,7 @@ class MusicCard extends StatelessWidget {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.play_arrow_rounded,
                             size: 12,
                             color: MudooTheme.tertiaryAccent,
@@ -143,7 +143,7 @@ class MusicCard extends StatelessWidget {
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      borderRadius: BorderRadius.vertical(
+                      borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(MudooTheme.radiusMd),
                       ),
                       onTap: onPlay,
@@ -253,8 +253,11 @@ class MusicListTile extends StatelessWidget {
   final String title;
   final String artist;
   final String? album;
+  final String? duration;
   final bool isPlaying;
+  final bool isFavorite;
   final VoidCallback? onTap;
+  final VoidCallback? onFavorite;
   final VoidCallback? onMore;
 
   const MusicListTile({
@@ -262,45 +265,81 @@ class MusicListTile extends StatelessWidget {
     required this.title,
     required this.artist,
     this.album,
+    this.duration,
     this.isPlaying = false,
+    this.isFavorite = false,
     this.onTap,
+    this.onFavorite,
     this.onMore,
   });
 
   @override
   Widget build(BuildContext context) {
     return ListTile(
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceXs,
+      ),
       leading: Container(
         width: 48,
         height: 48,
         decoration: BoxDecoration(
           gradient: MudooTheme.accentGradient,
           borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+          boxShadow: isPlaying ? MudooTheme.glowAccent : null,
         ),
         child: Center(
           child: Icon(
             isPlaying ? Icons.equalizer_rounded : Icons.music_note_rounded,
             color: MudooTheme.onBackground,
+            size: 20,
           ),
         ),
       ),
       title: Text(
         title,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          fontWeight: isPlaying ? FontWeight.bold : FontWeight.normal,
+          fontWeight: isPlaying ? FontWeight.bold : FontWeight.w500,
           color: isPlaying ? MudooTheme.accent : MudooTheme.onBackground,
         ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
       subtitle: Text(
-        album != null ? '$artist • $album' : artist,
+        album != null && album!.isNotEmpty ? '$artist • $album' : artist,
         style: Theme.of(
           context,
         ).textTheme.bodySmall?.copyWith(color: MudooTheme.onSurfaceMuted),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-      trailing: IconButton(
-        icon: const Icon(Icons.more_vert_rounded),
-        color: MudooTheme.onSurfaceMuted,
-        onPressed: onMore,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (duration != null)
+            Text(
+              duration!,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: MudooTheme.onSurfaceMuted,
+              ),
+            ),
+          if (onFavorite != null)
+            IconButton(
+              icon: Icon(
+                isFavorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
+                size: 20,
+              ),
+              color: isFavorite ? MudooTheme.error : MudooTheme.onSurfaceMuted,
+              onPressed: onFavorite,
+            ),
+          IconButton(
+            icon: const Icon(Icons.more_vert_rounded, size: 20),
+            color: MudooTheme.onSurfaceMuted,
+            onPressed: onMore,
+          ),
+        ],
       ),
       onTap: onTap,
     );

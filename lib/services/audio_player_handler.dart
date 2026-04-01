@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../core/debug_console.dart';
 import 'package:audio_service/audio_service.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../models/audio_model.dart' show Song, PlaybackMode;
@@ -61,7 +62,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       }
     });
 
-    // Événement de complétion
+    // Événement de completion
     _player.processingStateStream.listen((state) {
       if (state == ProcessingState.completed) {
         _onSongComplete();
@@ -233,7 +234,7 @@ class AudioPlayerHandler extends BaseAudioHandler with SeekHandler {
       // Mettre à jour mediaItem pour les notifications
       mediaItem.add(_createMediaItem(song));
     } catch (e) {
-      print('Error setting song: $e');
+      DebugConsole().error('Error setting song: $e');
     }
   }
 

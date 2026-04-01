@@ -58,7 +58,7 @@ class FuturistTheme {
       cardTheme: CardThemeData(
         color: cardBackground,
         elevation: 8,
-        shadowColor: neonPurple.withOpacity(0.3),
+        shadowColor: neonPurple.withValues(alpha: 0.3),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
@@ -70,15 +70,15 @@ class FuturistTheme {
               backgroundColor: Colors.transparent,
               foregroundColor: Colors.white,
               elevation: 0,
-              shadowColor: neonBlue.withOpacity(0.5),
+              shadowColor: neonBlue.withValues(alpha: 0.5),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(25),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
             ).copyWith(
-              overlayColor: MaterialStateProperty.resolveWith((states) {
-                if (states.contains(MaterialState.pressed)) {
-                  return neonBlue.withOpacity(0.2);
+              overlayColor: WidgetStateProperty.resolveWith((states) {
+                if (states.contains(WidgetState.pressed)) {
+                  return neonBlue.withValues(alpha: 0.2);
                 }
                 return null;
               }),
@@ -148,7 +148,10 @@ class FuturistTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: neonPurple.withOpacity(0.3), width: 1),
+          borderSide: BorderSide(
+            color: neonPurple.withValues(alpha: 0.3),
+            width: 1,
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
@@ -189,19 +192,19 @@ class FuturistTheme {
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: (glowColor ?? neonPurple).withOpacity(0.3),
+            color: (glowColor ?? neonPurple).withValues(alpha: 0.3),
             blurRadius: 20,
             spreadRadius: 0,
             offset: const Offset(0, 8),
           ),
         ],
         gradient: const LinearGradient(
-          colors: [const Color(0xFF1A1A2E), const Color(0xFF16213E)],
+          colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         border: Border.all(
-          color: (glowColor ?? neonPurple).withOpacity(0.2),
+          color: (glowColor ?? neonPurple).withValues(alpha: 0.2),
           width: 1,
         ),
       ),
@@ -225,7 +228,7 @@ class FuturistTheme {
         borderRadius: BorderRadius.circular(25),
         boxShadow: [
           BoxShadow(
-            color: neonBlue.withOpacity(0.4),
+            color: neonBlue.withValues(alpha: 0.4),
             blurRadius: 15,
             spreadRadius: 0,
             offset: const Offset(0, 4),
@@ -266,10 +269,13 @@ class FuturistTheme {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: RadialGradient(
-          colors: [(color ?? neonBlue).withOpacity(0.3), Colors.transparent],
+          colors: [
+            (color ?? neonBlue).withValues(alpha: 0.3),
+            Colors.transparent,
+          ],
         ),
         border: Border.all(
-          color: (color ?? neonBlue).withOpacity(0.5),
+          color: (color ?? neonBlue).withValues(alpha: 0.5),
           width: 2,
         ),
       ),
@@ -296,11 +302,14 @@ class FuturistTheme {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(height / 2),
             gradient: LinearGradient(
-              colors: [color ?? neonBlue, (color ?? neonBlue).withOpacity(0.6)],
+              colors: [
+                color ?? neonBlue,
+                (color ?? neonBlue).withValues(alpha: 0.6),
+              ],
             ),
             boxShadow: [
               BoxShadow(
-                color: (color ?? neonBlue).withOpacity(0.6),
+                color: (color ?? neonBlue).withValues(alpha: 0.6),
                 blurRadius: 8,
                 spreadRadius: 0,
               ),
@@ -333,7 +342,7 @@ class FuturistTheme {
                 border: Border.all(color: const Color(0xFF0A0A0F), width: 2),
                 boxShadow: [
                   BoxShadow(
-                    color: neonPink.withOpacity(0.6),
+                    color: neonPink.withValues(alpha: 0.6),
                     blurRadius: 8,
                     spreadRadius: 0,
                   ),
@@ -363,7 +372,7 @@ class FuturistTheme {
                 borderRadius: BorderRadius.circular(4),
                 boxShadow: [
                   BoxShadow(
-                    color: neonGreen.withOpacity(0.8),
+                    color: neonGreen.withValues(alpha: 0.8),
                     blurRadius: 6,
                     spreadRadius: 0,
                   ),

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/haptic_service.dart';
+import '../../providers/audio_provider.dart';
 import '../theme/app_theme.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
+import 'now_playing_screen.dart';
 import 'profile_screen.dart';
-import '../widgets/common/section_header_widget.dart';
 
 /// ============================================
 /// MAIN SCREEN - NAVIGATION MUDOO
@@ -12,16 +15,15 @@ import '../widgets/common/section_header_widget.dart';
 /// Conteneur principal avec navigation inférieure
 /// Intègre: Home, Library, Profile + Mini Player
 
-class MainScreen extends StatefulWidget {
+class MainScreen extends ConsumerStatefulWidget {
   const MainScreen({super.key});
 
   @override
-  State<MainScreen> createState() => _MainScreenState();
+  ConsumerState<MainScreen> createState() => _MainScreenState();
 }
 
-class _MainScreenState extends State<MainScreen> {
+class _MainScreenState extends ConsumerState<MainScreen> {
   int _currentIndex = 0;
-  bool _showMiniPlayer = true;
 
   final List<Widget> _screens = [
     const HomeScreen(),
@@ -56,19 +58,15 @@ class _MainScreenState extends State<MainScreen> {
         body: Stack(
           children: [
             // Écran actif
-            IndexedStack(
-              index: _currentIndex,
-              children: _screens,
-            ),
+            IndexedStack(index: _currentIndex, children: _screens),
 
-            // Mini Player
-            if (_showMiniPlayer)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 64,
-                child: _buildMiniPlayer(),
-              ),
+            // Mini Player (visible uniquement si une chanson est en cours)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 64,
+              child: _buildMiniPlayer(),
+            ),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -77,8 +75,17 @@ class _MainScreenState extends State<MainScreen> {
   }
 
   Widget _buildMiniPlayer() {
+    final audioState = ref.watch(audioStateProvider);
+    final currentSong = audioState.currentSong;
+    final isPlaying = audioState.isPlaying;
+
+    if (currentSong == null) return const SizedBox.shrink();
+
     return GestureDetector(
-      onTap: () => _openFullPlayer(),
+      onTap: () {
+        HapticService().tap();
+        _openFullPlayer(currentSong);
+      },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -86,13 +93,13 @@ class _MainScreenState extends State<MainScreen> {
           color: MudooTheme.surfaceElevated,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           border: Border.all(
-            color: MudooTheme.accent.withOpacity(0.3),
+            color: MudooTheme.accent.withValues(alpha: 0.3),
             width: 1,
           ),
           boxShadow: [
             ...MudooTheme.shadowLg,
             BoxShadow(
-              color: MudooTheme.accent.withOpacity(0.1),
+              color: MudooTheme.accent.withValues(alpha: 0.1),
               blurRadius: 20,
               spreadRadius: 2,
             ),
@@ -122,7 +129,7 @@ class _MainScreenState extends State<MainScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Lanmou San Fin',
+                    currentSong.title,
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: MudooTheme.onBackground,
@@ -132,7 +139,7 @@ class _MainScreenState extends State<MainScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    "Kassav'",
+                    currentSong.artist,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: MudooTheme.onSurfaceMuted,
                     ),
@@ -149,25 +156,42 @@ class _MainScreenState extends State<MainScreen> {
                 IconButton(
                   icon: const Icon(Icons.skip_previous_rounded),
                   color: MudooTheme.onSurface,
-                  onPressed: _previous,
+                  onPressed: () {
+                    HapticService().tap();
+                    ref.read(audioStateProvider.notifier).previous();
+                  },
                 ),
                 Container(
                   width: 44,
                   height: 44,
-                  decoration: BoxDecoration(
+                  decoration: const BoxDecoration(
                     gradient: MudooTheme.accentGradient,
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
-                    icon: const Icon(Icons.pause_rounded),
+                    icon: Icon(
+                      isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
                     color: MudooTheme.onBackground,
-                    onPressed: _playPause,
+                    onPressed: () {
+                      HapticService().action();
+                      if (isPlaying) {
+                        ref.read(audioStateProvider.notifier).pause();
+                      } else {
+                        ref.read(audioStateProvider.notifier).play();
+                      }
+                    },
                   ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.skip_next_rounded),
                   color: MudooTheme.onSurface,
-                  onPressed: _next,
+                  onPressed: () {
+                    HapticService().tap();
+                    ref.read(audioStateProvider.notifier).next();
+                  },
                 ),
               ],
             ),
@@ -179,14 +203,9 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _buildBottomNav() {
     return Container(
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: MudooTheme.surface,
-        border: Border(
-          top: BorderSide(
-            color: MudooTheme.outline,
-            width: 1,
-          ),
-        ),
+        border: Border(top: BorderSide(color: MudooTheme.outline, width: 1)),
       ),
       child: SafeArea(
         top: false,
@@ -201,16 +220,20 @@ class _MainScreenState extends State<MainScreen> {
 
               return GestureDetector(
                 onTap: () {
+                  HapticService().tap();
                   setState(() {
                     _currentIndex = index;
                   });
                 },
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? MudooTheme.accent.withOpacity(0.1)
+                        ? MudooTheme.accent.withValues(alpha: 0.1)
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
                   ),
@@ -231,7 +254,9 @@ class _MainScreenState extends State<MainScreen> {
                           color: isSelected
                               ? MudooTheme.accent
                               : MudooTheme.onSurfaceMuted,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                          fontWeight: isSelected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                       ),
                     ],
@@ -245,20 +270,17 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
-  void _openFullPlayer() {
-    debugPrint('Opening full player...');
-  }
-
-  void _playPause() {
-    debugPrint('Play/Pause');
-  }
-
-  void _previous() {
-    debugPrint('Previous track');
-  }
-
-  void _next() {
-    debugPrint('Next track');
+  void _openFullPlayer(dynamic song) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NowPlayingScreen(
+          song: song != null
+              ? {'title': song.title, 'artist': song.artist}
+              : null,
+        ),
+      ),
+    );
   }
 }
 

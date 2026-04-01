@@ -72,15 +72,9 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: Column(
               children: [
                 _buildHeader(context),
-                Expanded(
-                  flex: 5,
-                  child: _buildCoverSection(),
-                ),
+                Expanded(flex: 5, child: _buildCoverSection()),
                 _buildSongInfo(context),
-                Expanded(
-                  flex: 4,
-                  child: _buildControlsSection(context),
-                ),
+                Expanded(flex: 4, child: _buildControlsSection(context)),
               ],
             ),
           ),
@@ -97,9 +91,9 @@ class _PlayerScreenState extends State<PlayerScreen>
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            MudooTheme.accent.withOpacity(0.05),
+            MudooTheme.accent.withValues(alpha: 0.05),
             MudooTheme.background,
-            MudooTheme.accent.withOpacity(0.05),
+            MudooTheme.accent.withValues(alpha: 0.05),
           ],
         ),
       ),
@@ -166,12 +160,12 @@ class _PlayerScreenState extends State<PlayerScreen>
           boxShadow: _isPlaying
               ? [
                   BoxShadow(
-                    color: MudooTheme.accent.withOpacity(0.3),
+                    color: MudooTheme.accent.withValues(alpha: 0.3),
                     blurRadius: 40,
                     spreadRadius: 10,
                   ),
                   BoxShadow(
-                    color: MudooTheme.secondaryAccent.withOpacity(0.2),
+                    color: MudooTheme.secondaryAccent.withValues(alpha: 0.2),
                     blurRadius: 60,
                     spreadRadius: 20,
                   ),
@@ -189,9 +183,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      MudooTheme.accent.withOpacity(0.3),
-                      MudooTheme.secondaryAccent.withOpacity(0.3),
-                      MudooTheme.tertiaryAccent.withOpacity(0.2),
+                      MudooTheme.accent.withValues(alpha: 0.3),
+                      MudooTheme.secondaryAccent.withValues(alpha: 0.3),
+                      MudooTheme.tertiaryAccent.withValues(alpha: 0.2),
                     ],
                   ),
                 ),
@@ -199,7 +193,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   child: Icon(
                     Icons.music_note_rounded,
                     size: 80,
-                    color: MudooTheme.onSurfaceMuted.withOpacity(0.5),
+                    color: MudooTheme.onSurfaceMuted.withValues(alpha: 0.5),
                   ),
                 ),
               ),
@@ -207,7 +201,9 @@ class _PlayerScreenState extends State<PlayerScreen>
               Container(
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: MudooTheme.accent.withOpacity(_isPlaying ? 0.5 : 0.2),
+                    color: MudooTheme.accent.withValues(
+                      alpha: _isPlaying ? 0.5 : 0.2,
+                    ),
                     width: 2,
                   ),
                   borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
@@ -229,7 +225,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: MudooTheme.background.withOpacity(0.8),
+          color: MudooTheme.background.withValues(alpha: 0.8),
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         ),
         child: Row(
@@ -276,9 +272,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                 const SizedBox(height: 8),
                 Text(
                   artistName,
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: MudooTheme.accent,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyLarge?.copyWith(color: MudooTheme.accent),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -302,7 +298,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: _isFavorite
-                    ? MudooTheme.error.withOpacity(0.2)
+                    ? MudooTheme.error.withValues(alpha: 0.2)
                     : MudooTheme.surface,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
@@ -314,9 +310,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 _isFavorite
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
-                color: _isFavorite
-                    ? MudooTheme.error
-                    : MudooTheme.onSurface,
+                color: _isFavorite ? MudooTheme.error : MudooTheme.onSurface,
                 size: 24,
               ),
             ),
@@ -399,11 +393,9 @@ class _PlayerScreenState extends State<PlayerScreen>
             activeTrackColor: MudooTheme.accent,
             inactiveTrackColor: MudooTheme.surfaceVariant,
             thumbColor: MudooTheme.accent,
-            overlayColor: MudooTheme.accent.withOpacity(0.2),
+            overlayColor: MudooTheme.accent.withValues(alpha: 0.2),
             trackHeight: 4,
-            thumbShape: const RoundSliderThumbShape(
-              enabledThumbRadius: 6,
-            ),
+            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
           ),
           child: Slider(
             value: _progress,
@@ -455,7 +447,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         height: buttonSize,
         decoration: BoxDecoration(
           color: isActive
-              ? MudooTheme.accent.withOpacity(0.2)
+              ? MudooTheme.accent.withValues(alpha: 0.2)
               : MudooTheme.surface,
           shape: BoxShape.circle,
           border: Border.all(
@@ -509,7 +501,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: isActive
-                  ? MudooTheme.secondaryAccent.withOpacity(0.2)
+                  ? MudooTheme.secondaryAccent.withValues(alpha: 0.2)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
             ),
@@ -540,7 +532,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
         child: Container(
-          color: MudooTheme.background.withOpacity(0.9),
+          color: MudooTheme.background.withValues(alpha: 0.9),
           child: SafeArea(
             child: Column(
               children: [
@@ -577,25 +569,27 @@ class _PlayerScreenState extends State<PlayerScreen>
                           children: [
                             Text(
                               line['time']!,
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                                color: isCurrent
-                                    ? MudooTheme.accent
-                                    : MudooTheme.onSurfaceMuted,
-                              ),
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(
+                                    color: isCurrent
+                                        ? MudooTheme.accent
+                                        : MudooTheme.onSurfaceMuted,
+                                  ),
                             ),
                             const SizedBox(width: 16),
                             Expanded(
                               child: Text(
                                 line['text']!,
-                                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                                  color: isCurrent
-                                      ? MudooTheme.onBackground
-                                      : MudooTheme.onSurface,
-                                  fontWeight: isCurrent
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  height: 1.5,
-                                ),
+                                style: Theme.of(context).textTheme.bodyLarge
+                                    ?.copyWith(
+                                      color: isCurrent
+                                          ? MudooTheme.onBackground
+                                          : MudooTheme.onSurface,
+                                      fontWeight: isCurrent
+                                          ? FontWeight.w600
+                                          : FontWeight.w400,
+                                      height: 1.5,
+                                    ),
                               ),
                             ),
                           ],
@@ -616,7 +610,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: MudooTheme.surface,
-      shape: RoundedRectangleBorder(
+      shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(MudooTheme.radiusLg),
         ),
@@ -670,9 +664,9 @@ class _PlayerScreenState extends State<PlayerScreen>
       leading: Icon(icon, color: MudooTheme.onSurface),
       title: Text(
         label,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: MudooTheme.onBackground,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
       ),
       onTap: onTap,
     );
@@ -702,9 +696,9 @@ class _PlayerScreenState extends State<PlayerScreen>
             onPressed: () => Navigator.pop(context),
             child: Text(
               'Annuler',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: MudooTheme.onSurface,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: MudooTheme.onSurface),
             ),
           ),
           ElevatedButton(
@@ -722,14 +716,14 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   Widget _buildTextField(BuildContext context, {required String label}) {
     return TextField(
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: MudooTheme.onBackground,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: MudooTheme.onSurface,
-        ),
+        labelStyle: Theme.of(
+          context,
+        ).textTheme.labelMedium?.copyWith(color: MudooTheme.onSurface),
         filled: true,
         fillColor: MudooTheme.surfaceVariant,
         border: OutlineInputBorder(
@@ -738,10 +732,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          borderSide: const BorderSide(
-            color: MudooTheme.accent,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: MudooTheme.accent, width: 1.5),
         ),
       ),
     );

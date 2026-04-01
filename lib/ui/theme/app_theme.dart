@@ -85,7 +85,7 @@ class MudooTheme {
 
   static List<BoxShadow> get shadowSm => [
     BoxShadow(
-      color: Colors.black.withOpacity(0.3),
+      color: Colors.black.withValues(alpha: 0.3),
       blurRadius: 6,
       offset: const Offset(0, 2),
     ),
@@ -93,7 +93,7 @@ class MudooTheme {
 
   static List<BoxShadow> get shadowMd => [
     BoxShadow(
-      color: Colors.black.withOpacity(0.4),
+      color: Colors.black.withValues(alpha: 0.4),
       blurRadius: 12,
       offset: const Offset(0, 4),
     ),
@@ -101,19 +101,23 @@ class MudooTheme {
 
   static List<BoxShadow> get shadowLg => [
     BoxShadow(
-      color: Colors.black.withOpacity(0.5),
+      color: Colors.black.withValues(alpha: 0.5),
       blurRadius: 24,
       offset: const Offset(0, 8),
     ),
   ];
 
   static List<BoxShadow> get glowAccent => [
-    BoxShadow(color: accent.withOpacity(0.4), blurRadius: 20, spreadRadius: 2),
+    BoxShadow(
+      color: accent.withValues(alpha: 0.4),
+      blurRadius: 20,
+      spreadRadius: 2,
+    ),
   ];
 
   static List<BoxShadow> get glowSecondary => [
     BoxShadow(
-      color: secondaryAccent.withOpacity(0.4),
+      color: secondaryAccent.withValues(alpha: 0.4),
       blurRadius: 20,
       spreadRadius: 2,
     ),
@@ -121,6 +125,28 @@ class MudooTheme {
 
   // ==========================================
   // THÈME FLUTTER (Material 3)
+  // ==========================================
+
+  // ==========================================
+  // COULEURS THÈME CLAIR
+  // ==========================================
+
+  static const Color lightBackground = Color(0xFFF5F5FA);
+  static const Color lightBackgroundDark = Color(0xFFECECF4);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightSurfaceElevated = Color(0xFFF0F0F8);
+  static const Color lightSurfaceVariant = Color(0xFFE8E8F0);
+
+  static const Color lightOnBackground = Color(0xFF0B0B1A);
+  static const Color lightOnSurface = Color(0xFF1A1A2E);
+  static const Color lightOnSurfaceVariant = Color(0xFF4A4A6A);
+  static const Color lightOnSurfaceMuted = Color(0xFF7A7A9A);
+
+  static const Color lightOutline = Color(0xFFD0D0E0);
+  static const Color lightOutlineVariant = Color(0xFFE0E0EE);
+
+  // ==========================================
+  // THÈME FLUTTER SOMBRE (Material 3)
   // ==========================================
 
   static ThemeData get darkTheme {
@@ -144,8 +170,6 @@ class MudooTheme {
         outline: outline,
         error: error,
         onError: onBackground,
-        background: background,
-        onBackground: onBackground,
       ),
       scaffoldBackgroundColor: background,
       appBarTheme: const AppBarTheme(
@@ -162,7 +186,7 @@ class MudooTheme {
           borderRadius: BorderRadius.circular(radiusMd),
         ),
       ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: surface,
         selectedItemColor: accent,
         unselectedItemColor: onSurfaceMuted,
@@ -192,7 +216,85 @@ class MudooTheme {
         activeTrackColor: accent,
         inactiveTrackColor: outline,
         thumbColor: accent,
-        overlayColor: accent.withOpacity(0.2),
+        overlayColor: accent.withValues(alpha: 0.2),
+        trackHeight: 4,
+      ),
+    );
+  }
+
+  // ==========================================
+  // THÈME FLUTTER CLAIR (Material 3)
+  // ==========================================
+
+  static ThemeData get lightTheme {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      colorScheme: const ColorScheme.light(
+        primary: accent,
+        onPrimary: Color(0xFFFFFFFF),
+        primaryContainer: lightSurfaceElevated,
+        onPrimaryContainer: lightOnSurface,
+        secondary: secondaryAccent,
+        onSecondary: Color(0xFFFFFFFF),
+        secondaryContainer: lightSurfaceVariant,
+        onSecondaryContainer: lightOnSurface,
+        tertiary: tertiaryAccent,
+        surface: lightSurface,
+        onSurface: lightOnSurface,
+        surfaceContainerHighest: lightSurfaceVariant,
+        onSurfaceVariant: lightOnSurfaceVariant,
+        outline: lightOutline,
+        error: error,
+        onError: Color(0xFFFFFFFF),
+      ),
+      scaffoldBackgroundColor: lightBackground,
+      appBarTheme: const AppBarTheme(
+        centerTitle: true,
+        elevation: 0,
+        backgroundColor: Colors.transparent,
+        foregroundColor: lightOnBackground,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
+      ),
+      cardTheme: CardThemeData(
+        elevation: 0,
+        color: lightSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusMd),
+          side: const BorderSide(color: lightOutline),
+        ),
+      ),
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+        backgroundColor: lightSurface,
+        selectedItemColor: accent,
+        unselectedItemColor: lightOnSurfaceMuted,
+        type: BottomNavigationBarType.fixed,
+        elevation: 8,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accent,
+          foregroundColor: const Color(0xFFFFFFFF),
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(radiusFull),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
+      ),
+      iconTheme: const IconThemeData(color: lightOnSurface, size: 24),
+      dividerTheme: const DividerThemeData(color: lightOutline, thickness: 1),
+      sliderTheme: SliderThemeData(
+        activeTrackColor: accent,
+        inactiveTrackColor: lightOutline,
+        thumbColor: accent,
+        overlayColor: accent.withValues(alpha: 0.15),
         trackHeight: 4,
       ),
     );

@@ -239,31 +239,34 @@ class MudooTheme {
   // ==========================================
 
   static BoxShadow get shadowSm => BoxShadow(
-    color: Colors.black.withOpacity(0.2),
+    color: Colors.black.withValues(alpha: 0.2),
     blurRadius: 4,
     offset: const Offset(0, 2),
   );
 
   static BoxShadow get shadowMd => BoxShadow(
-    color: Colors.black.withOpacity(0.3),
+    color: Colors.black.withValues(alpha: 0.3),
     blurRadius: 8,
     offset: const Offset(0, 4),
   );
 
   static BoxShadow get shadowLg => BoxShadow(
-    color: Colors.black.withOpacity(0.4),
+    color: Colors.black.withValues(alpha: 0.4),
     blurRadius: 16,
     offset: const Offset(0, 8),
   );
 
   static BoxShadow get shadowNeonBlue =>
-      BoxShadow(color: neonBlueGlow, blurRadius: 20, spreadRadius: 2);
+      const BoxShadow(color: neonBlueGlow, blurRadius: 20, spreadRadius: 2);
 
   static BoxShadow get shadowNeonPurple =>
-      BoxShadow(color: neonPurpleGlow, blurRadius: 20, spreadRadius: 2);
+      const BoxShadow(color: neonPurpleGlow, blurRadius: 20, spreadRadius: 2);
 
-  static BoxShadow get shadowNeonTurquoise =>
-      BoxShadow(color: neonTurquoiseGlow, blurRadius: 20, spreadRadius: 2);
+  static BoxShadow get shadowNeonTurquoise => const BoxShadow(
+    color: neonTurquoiseGlow,
+    blurRadius: 20,
+    spreadRadius: 2,
+  );
 
   // ==========================================
   // THÈMES FLUTTER
@@ -306,7 +309,7 @@ class MudooTheme {
         labelSmall: labelSmall,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: backgroundDark.withOpacity(0.8),
+        backgroundColor: backgroundDark.withValues(alpha: 0.8),
         foregroundColor: textPrimary,
         elevation: 0,
         centerTitle: true,
@@ -320,7 +323,7 @@ class MudooTheme {
           borderRadius: BorderRadius.circular(radiusMd),
         ),
       ),
-      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+      bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: backgroundElevated,
         selectedItemColor: neonBlue,
         unselectedItemColor: grey500,
@@ -331,14 +334,14 @@ class MudooTheme {
         backgroundColor: neonBlue,
         foregroundColor: backgroundDark,
       ),
-      sliderTheme: SliderThemeData(
+      sliderTheme: const SliderThemeData(
         activeTrackColor: neonBlue,
         inactiveTrackColor: grey700,
         thumbColor: neonBlue,
         overlayColor: neonBlueGlow,
         trackHeight: 4,
       ),
-      dividerTheme: DividerThemeData(color: grey700, thickness: 1),
+      dividerTheme: const DividerThemeData(color: grey700, thickness: 1),
     );
   }
 

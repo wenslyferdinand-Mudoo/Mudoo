@@ -6,7 +6,7 @@ import '../core/utils.dart';
 /// MiniPlayer flottant persistant
 /// Toujours visible en bas de l'écran avec navigation vers PlayerScreen
 class MiniPlayer extends StatefulWidget {
-  const MiniPlayer({Key? key}) : super(key: key);
+  const MiniPlayer({super.key});
 
   @override
   State<MiniPlayer> createState() => _MiniPlayerState();
@@ -18,7 +18,7 @@ class _MiniPlayerState extends State<MiniPlayer>
   late AnimationController _slideController;
   late Animation<Offset> _slideAnimation;
   late Animation<double> _fadeAnimation;
-  
+
   Song? _currentSong;
   bool _isPlaying = false;
   bool _isVisible = false;
@@ -27,30 +27,23 @@ class _MiniPlayerState extends State<MiniPlayer>
   void initState() {
     super.initState();
     _audioService = AudioService();
-    
+
     // Animation controller
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
     );
-    
+
     // Animations
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 1),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
-    
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeInCubic,
-    ));
-    
+    _slideAnimation = Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
+        );
+
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _slideController, curve: Curves.easeInCubic),
+    );
+
     _initializePlayer();
   }
 
@@ -66,15 +59,15 @@ class _MiniPlayerState extends State<MiniPlayer>
       if (mounted) {
         setState(() {
           final newSong = playerState.currentSong;
-          
+
           _currentSong = newSong;
           _isPlaying = playerState.playbackState == PlaybackState.playing;
-          
+
           // Animation de changement de chanson
           if (newSong != null && newSong.id != _currentSong?.id) {
             _animateSongChange();
           }
-          
+
           // Gérer la visibilité
           _updateVisibility();
         });
@@ -128,8 +121,9 @@ class _MiniPlayerState extends State<MiniPlayer>
                     offset: const Offset(0, 5),
                   ),
                   BoxShadow(
-                    color: AppUtils.getGenreColor(_currentSong?.genre ?? 'Pop')
-                        .withValues(alpha: 0.2),
+                    color: AppUtils.getGenreColor(
+                      _currentSong?.genre ?? 'Pop',
+                    ).withValues(alpha: 0.2),
                     blurRadius: 15,
                     spreadRadius: 2,
                   ),
@@ -145,16 +139,14 @@ class _MiniPlayerState extends State<MiniPlayer>
                   children: [
                     // Cover art
                     _buildCoverArt(),
-                    
+
                     const SizedBox(width: 12),
-                    
+
                     // Informations
-                    Expanded(
-                      child: _buildSongInfo(),
-                    ),
-                    
+                    Expanded(child: _buildSongInfo()),
+
                     const SizedBox(width: 12),
-                    
+
                     // Boutons de contrôle
                     _buildControls(),
                   ],
@@ -179,8 +171,9 @@ class _MiniPlayerState extends State<MiniPlayer>
           end: Alignment.bottomRight,
           colors: [
             AppUtils.getGenreColor(_currentSong?.genre ?? 'Pop'),
-            AppUtils.getGenreColor(_currentSong?.genre ?? 'Pop')
-                .withValues(alpha: 0.7),
+            AppUtils.getGenreColor(
+              _currentSong?.genre ?? 'Pop',
+            ).withValues(alpha: 0.7),
           ],
         ),
         boxShadow: [
@@ -256,9 +249,9 @@ class _MiniPlayerState extends State<MiniPlayer>
             overflow: TextOverflow.ellipsis,
           ),
         ),
-        
+
         const SizedBox(height: 2),
-        
+
         // Artiste avec animation si changement
         AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
@@ -304,9 +297,9 @@ class _MiniPlayerState extends State<MiniPlayer>
           ),
           splashRadius: 20,
         ),
-        
+
         const SizedBox(width: 4),
-        
+
         // Bouton play/pause principal
         GestureDetector(
           onTap: _togglePlayPause,
@@ -331,17 +324,13 @@ class _MiniPlayerState extends State<MiniPlayer>
             ),
           ),
         ),
-        
+
         const SizedBox(width: 4),
-        
+
         // Bouton suivant
         IconButton(
           onPressed: _nextTrack,
-          icon: const Icon(
-            Icons.skip_next,
-            color: Colors.white70,
-            size: 24,
-          ),
+          icon: const Icon(Icons.skip_next, color: Colors.white70, size: 24),
           splashRadius: 20,
         ),
       ],
@@ -361,17 +350,14 @@ class _MiniPlayerState extends State<MiniPlayer>
         transitionDuration: const Duration(milliseconds: 300),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(CurvedAnimation(
-              parent: animation,
-              curve: Curves.easeOutCubic,
-            )),
-            child: FadeTransition(
-              opacity: animation,
-              child: child,
-            ),
+            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
+                .animate(
+                  CurvedAnimation(
+                    parent: animation,
+                    curve: Curves.easeOutCubic,
+                  ),
+                ),
+            child: FadeTransition(opacity: animation, child: child),
           );
         },
       ),
@@ -397,7 +383,7 @@ class _MiniPlayerState extends State<MiniPlayer>
 
 /// Version compacte du MiniPlayer pour les écrans avec peu d'espace
 class CompactMiniPlayer extends StatelessWidget {
-  const CompactMiniPlayer({Key? key}) : super(key: key);
+  const CompactMiniPlayer({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -406,7 +392,7 @@ class CompactMiniPlayer extends StatelessWidget {
       builder: (context, snapshot) {
         final playerState = snapshot.data;
         final currentSong = playerState?.currentSong;
-        
+
         if (currentSong == null) {
           return const SizedBox.shrink();
         }
@@ -452,8 +438,9 @@ class CompactMiniPlayer extends StatelessWidget {
                         end: Alignment.bottomRight,
                         colors: [
                           AppUtils.getGenreColor(currentSong.genre),
-                          AppUtils.getGenreColor(currentSong.genre)
-                              .withValues(alpha: 0.7),
+                          AppUtils.getGenreColor(
+                            currentSong.genre,
+                          ).withValues(alpha: 0.7),
                         ],
                       ),
                     ),
@@ -465,9 +452,9 @@ class CompactMiniPlayer extends StatelessWidget {
                       ),
                     ),
                   ),
-                  
+
                   const SizedBox(width: 12),
-                  
+
                   // Informations
                   Expanded(
                     child: Column(
@@ -496,7 +483,7 @@ class CompactMiniPlayer extends StatelessWidget {
                       ],
                     ),
                   ),
-                  
+
                   // Bouton play/pause
                   GestureDetector(
                     onTap: () {
@@ -509,8 +496,8 @@ class CompactMiniPlayer extends StatelessWidget {
                     child: Container(
                       width: 32,
                       height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6C5CE7),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF6C5CE7),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -538,10 +525,10 @@ class MiniPlayerWrapper extends StatelessWidget {
   final bool useCompactVersion;
 
   const MiniPlayerWrapper({
-    Key? key,
+    super.key,
     required this.child,
     this.useCompactVersion = false,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -550,17 +537,19 @@ class MiniPlayerWrapper extends StatelessWidget {
         children: [
           // Contenu principal de l'écran
           child,
-          
+
           // MiniPlayer en bas
           if (useCompactVersion)
             const CompactMiniPlayer()
           else
             const MiniPlayer(),
-          
+
           // Padding pour éviter que le contenu ne soit caché par le MiniPlayer
           if (!useCompactVersion)
             const Padding(
-              padding: EdgeInsets.only(bottom: 100), // Hauteur du MiniPlayer + marge
+              padding: EdgeInsets.only(
+                bottom: 100,
+              ), // Hauteur du MiniPlayer + marge
               child: SizedBox.shrink(),
             ),
         ],

@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../../localization/app_localizations.dart';
 import '../../ui/theme/app_theme.dart';
 
 /// ============================================
@@ -64,19 +63,13 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
 
   void _showErrorSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: MudooTheme.error,
-      ),
+      SnackBar(content: Text(message), backgroundColor: MudooTheme.error),
     );
   }
 
   void _showSuccessSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: MudooTheme.success,
-      ),
+      SnackBar(content: Text(message), backgroundColor: MudooTheme.success),
     );
   }
 
@@ -102,8 +95,6 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-
     return Scaffold(
       backgroundColor: MudooTheme.background,
       appBar: AppBar(
@@ -231,7 +222,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
               ? Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.add_photo_alternate_rounded,
                       size: 48,
                       color: MudooTheme.onSurfaceMuted,
@@ -250,12 +241,13 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                   children: [
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.3),
-                        borderRadius:
-                            BorderRadius.circular(MudooTheme.radiusLg),
+                        color: Colors.black.withValues(alpha: 0.3),
+                        borderRadius: BorderRadius.circular(
+                          MudooTheme.radiusLg,
+                        ),
                       ),
                     ),
-                    Icon(
+                    const Icon(
                       Icons.edit_rounded,
                       size: 48,
                       color: MudooTheme.onBackground,
@@ -278,9 +270,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
       controller: controller,
       maxLines: maxLines,
       validator: validator,
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: MudooTheme.onBackground,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, color: MudooTheme.accent),
@@ -292,14 +284,11 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          borderSide: const BorderSide(
-            color: MudooTheme.accent,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: MudooTheme.accent, width: 1.5),
         ),
-        labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: MudooTheme.onSurfaceMuted,
-        ),
+        labelStyle: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
       ),
     );
   }
@@ -319,10 +308,15 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
     ];
 
     return DropdownButtonFormField<String>(
-      value: _genreController.text.isEmpty ? null : _genreController.text,
+      initialValue: _genreController.text.isEmpty
+          ? null
+          : _genreController.text,
       decoration: InputDecoration(
         labelText: 'Genre',
-        prefixIcon: const Icon(Icons.category_rounded, color: MudooTheme.accent),
+        prefixIcon: const Icon(
+          Icons.category_rounded,
+          color: MudooTheme.accent,
+        ),
         filled: true,
         fillColor: MudooTheme.surface,
         border: OutlineInputBorder(
@@ -331,24 +325,18 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          borderSide: const BorderSide(
-            color: MudooTheme.accent,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: MudooTheme.accent, width: 1.5),
         ),
-        labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: MudooTheme.onSurfaceMuted,
-        ),
+        labelStyle: Theme.of(
+          context,
+        ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
       ),
       dropdownColor: MudooTheme.surface,
-      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-        color: MudooTheme.onBackground,
-      ),
+      style: Theme.of(
+        context,
+      ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
       items: genres.map((String genre) {
-        return DropdownMenuItem<String>(
-          value: genre,
-          child: Text(genre),
-        );
+        return DropdownMenuItem<String>(value: genre, child: Text(genre));
       }).toList(),
       onChanged: (String? newValue) {
         if (newValue != null) {

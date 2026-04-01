@@ -19,6 +19,12 @@
     <!-- Support Android 13+ pour les notifications -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY"/>
     
+    <!-- Boot completed - Reprendre lecture après redémarrage -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    
+    <!-- Android 14+ - Type de foreground service pour la lecture audio -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    
     <application
         android:label="Mudoo"
         android:name="${applicationName}"

@@ -13,11 +13,13 @@ class AppLocalizations {
     Locale('fr', 'Français'),
   ];
 
-  static const LocalizationsDelegate<AppLocalizations> delegate =
-      _AppLocalizationsDelegate();
+  /// Delegate for the localizations
+  static LocalizationsDelegate<AppLocalizations> get delegate =>
+      const _AppLocalizationsDelegate();
 
   static AppLocalizations of(BuildContext context) {
-    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+    return Localizations.of<AppLocalizations>(context, AppLocalizations) ??
+        AppLocalizations(const Locale('en'));
   }
 
   static AppLocalizations? maybeOf(BuildContext context) {

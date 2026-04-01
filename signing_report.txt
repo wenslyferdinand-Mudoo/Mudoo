@@ -1,0 +1,291 @@
+> Task :gradle:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :gradle:compileKotlin UP-TO-DATE
+> Task :gradle:compileJava NO-SOURCE
+> Task :gradle:compileGroovy NO-SOURCE
+> Task :gradle:pluginDescriptors UP-TO-DATE
+> Task :gradle:processResources UP-TO-DATE
+> Task :gradle:classes UP-TO-DATE
+> Task :gradle:jar UP-TO-DATE
+
+> Task :app:signingReport
+Variant: debug
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+Variant: release
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+Variant: profile
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :audio_service:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :audio_session:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :cloud_firestore:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :connectivity_plus:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :device_info_plus:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :firebase_analytics:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :firebase_auth:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :firebase_core:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :firebase_remote_config:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :flutter_local_notifications:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :flutter_native_splash:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :flutter_plugin_android_lifecycle:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :google_sign_in_android:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :image_picker_android:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :just_audio:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :package_info_plus:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :path_provider_android:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :permission_handler_android:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :share_plus:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :shared_preferences_android:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :sign_in_with_apple:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+> Task :sqflite_android:signingReport
+Variant: debugAndroidTest
+Config: debug
+Store: C:\Users\Wensly Ferdinand\.android\debug.keystore
+Alias: AndroidDebugKey
+MD5: 6E:9C:66:79:2C:B6:28:F4:C0:E9:61:A9:12:0D:6B:E8
+SHA1: AB:F5:D7:88:A6:72:93:3D:27:72:54:84:F1:72:DC:A3:AB:D1:82:04
+SHA-256: 2C:94:6F:12:04:FB:B8:16:18:A5:CE:11:51:61:91:50:22:DA:32:E9:42:E6:B2:6F:A5:4E:88:DA:A2:9B:C0:4E
+Valid until: Saturday, August 16, 2053
+----------
+
+BUILD SUCCESSFUL in 40s
+27 actionable tasks: 23 executed, 4 up-to-date

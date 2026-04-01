@@ -20,7 +20,7 @@ class AudioCard extends StatefulWidget {
   final bool showAlbum;
 
   const AudioCard({
-    Key? key,
+    super.key,
     required this.song,
     required this.onTap,
     this.onPlay,
@@ -34,7 +34,7 @@ class AudioCard extends StatefulWidget {
     this.cardType = CardType.list,
     this.showDuration = true,
     this.showAlbum = true,
-  }) : super(key: key);
+  });
 
   @override
   State<AudioCard> createState() => _AudioCardState();
@@ -46,7 +46,7 @@ class _AudioCardState extends State<AudioCard>
   late Animation<double> _scaleAnimation;
   late Animation<double> _opacityAnimation;
   late Animation<double> _playButtonScale;
-  bool _isHovered = false;
+  final bool _isHovered = false;
   bool _isPressed = false;
 
   @override
@@ -57,29 +57,17 @@ class _AudioCardState extends State<AudioCard>
       vsync: this,
     );
 
-    _scaleAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.95,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
 
-    _opacityAnimation = Tween<double>(
-      begin: 1.0,
-      end: 0.8,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeInOut,
-    ));
+    _opacityAnimation = Tween<double>(begin: 1.0, end: 0.8).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.easeInOut),
+    );
 
-    _playButtonScale = Tween<double>(
-      begin: 0.8,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.elasticOut,
-    ));
+    _playButtonScale = Tween<double>(begin: 0.8, end: 1.0).animate(
+      CurvedAnimation(parent: _animationController, curve: Curves.elasticOut),
+    );
   }
 
   @override
@@ -123,7 +111,9 @@ class _AudioCardState extends State<AudioCard>
                   boxShadow: [
                     if (_isHovered || _isPressed)
                       BoxShadow(
-                        color: AppUtils.getGenreColor(widget.song.genre).withValues(alpha: 0.3),
+                        color: AppUtils.getGenreColor(
+                          widget.song.genre,
+                        ).withValues(alpha: 0.3),
                         blurRadius: 12,
                         spreadRadius: 2,
                       ),
@@ -307,7 +297,9 @@ class _AudioCardState extends State<AudioCard>
                   boxShadow: [
                     if (_isHovered || _isPressed)
                       BoxShadow(
-                        color: AppUtils.getGenreColor(widget.song.genre).withValues(alpha: 0.3),
+                        color: AppUtils.getGenreColor(
+                          widget.song.genre,
+                        ).withValues(alpha: 0.3),
                         blurRadius: 8,
                         spreadRadius: 1,
                       ),
@@ -336,15 +328,18 @@ class _AudioCardState extends State<AudioCard>
                           width: 40,
                           height: 40,
                           decoration: BoxDecoration(
-                            color: AppUtils.getGenreColor(widget.song.genre)
-                                .withValues(alpha: 0.2),
+                            color: AppUtils.getGenreColor(
+                              widget.song.genre,
+                            ).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Center(
                             child: Text(
                               '${widget.index}',
                               style: TextStyle(
-                                color: AppUtils.getGenreColor(widget.song.genre),
+                                color: AppUtils.getGenreColor(
+                                  widget.song.genre,
+                                ),
                                 fontSize: 16,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -362,8 +357,9 @@ class _AudioCardState extends State<AudioCard>
                               end: Alignment.bottomRight,
                               colors: [
                                 AppUtils.getGenreColor(widget.song.genre),
-                                AppUtils.getGenreColor(widget.song.genre)
-                                    .withValues(alpha: 0.7),
+                                AppUtils.getGenreColor(
+                                  widget.song.genre,
+                                ).withValues(alpha: 0.7),
                               ],
                             ),
                           ),
@@ -381,7 +377,9 @@ class _AudioCardState extends State<AudioCard>
                                   child: Container(
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
-                                      color: Colors.black.withValues(alpha: 0.3),
+                                      color: Colors.black.withValues(
+                                        alpha: 0.3,
+                                      ),
                                     ),
                                     child: const Center(
                                       child: Icon(
@@ -623,7 +621,9 @@ class _AudioCardState extends State<AudioCard>
           Positioned.fill(
             child: Container(
               decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(12),
+                ),
                 gradient: RadialGradient(
                   center: Alignment.center,
                   radius: 0.8,
@@ -661,8 +661,8 @@ class _AudioCardState extends State<AudioCard>
               ),
             ],
           ),
-          child: const Icon(
-            Icons.play_arrow,
+          child: Icon(
+            widget.isPlaying ? Icons.pause : Icons.play_arrow,
             color: Colors.white,
             size: 20,
           ),
@@ -734,11 +734,7 @@ class _AudioCardState extends State<AudioCard>
 }
 
 /// Types de cartes disponibles
-enum CardType {
-  grid,
-  list,
-  compact,
-}
+enum CardType { grid, list, compact }
 
 /// Widget spécialisé pour GridView
 class GridAudioCard extends StatelessWidget {
@@ -752,7 +748,7 @@ class GridAudioCard extends StatelessWidget {
   final double? height;
 
   const GridAudioCard({
-    Key? key,
+    super.key,
     required this.song,
     required this.onTap,
     this.onPlay,
@@ -761,7 +757,7 @@ class GridAudioCard extends StatelessWidget {
     this.isFavorite = false,
     this.width,
     this.height,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -792,7 +788,7 @@ class ListAudioCard extends StatelessWidget {
   final double? width;
 
   const ListAudioCard({
-    Key? key,
+    super.key,
     required this.song,
     required this.onTap,
     this.onPlay,
@@ -800,7 +796,7 @@ class ListAudioCard extends StatelessWidget {
     this.isPlaying = false,
     this.isFavorite = false,
     this.width,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -831,7 +827,7 @@ class CompactAudioCard extends StatelessWidget {
   final double? width;
 
   const CompactAudioCard({
-    Key? key,
+    super.key,
     required this.song,
     required this.onTap,
     this.onPlay,
@@ -840,7 +836,7 @@ class CompactAudioCard extends StatelessWidget {
     this.isFavorite = false,
     this.index,
     this.width,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

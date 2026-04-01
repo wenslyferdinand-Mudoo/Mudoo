@@ -78,15 +78,15 @@ class _SearchScreenState extends State<SearchScreen> {
             child: TextField(
               controller: _searchController,
               autofocus: true,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: MudooTheme.onBackground,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
               decoration: InputDecoration(
                 hintText: 'Rechercher musique, artiste, album...',
                 hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: MudooTheme.onSurfaceMuted,
                 ),
-                prefixIcon: Icon(
+                prefixIcon: const Icon(
                   Icons.search_rounded,
                   color: MudooTheme.accent,
                 ),
@@ -148,13 +148,17 @@ class _SearchScreenState extends State<SearchScreen> {
               avatar: Icon(
                 filter['icon'] as IconData,
                 size: 18,
-                color: isSelected ? MudooTheme.onBackground : MudooTheme.onSurface,
+                color: isSelected
+                    ? MudooTheme.onBackground
+                    : MudooTheme.onSurface,
               ),
               selectedColor: MudooTheme.accent,
               backgroundColor: MudooTheme.surface,
               checkmarkColor: MudooTheme.onBackground,
               labelStyle: TextStyle(
-                color: isSelected ? MudooTheme.onBackground : MudooTheme.onSurface,
+                color: isSelected
+                    ? MudooTheme.onBackground
+                    : MudooTheme.onSurface,
               ),
               onSelected: (selected) {
                 setState(() {
@@ -201,7 +205,7 @@ class _SearchScreenState extends State<SearchScreen> {
               return ActionChip(
                 label: Text(suggestion),
                 backgroundColor: MudooTheme.surface,
-                labelStyle: TextStyle(color: MudooTheme.onSurface),
+                labelStyle: const TextStyle(color: MudooTheme.onSurface),
                 onPressed: () {
                   setState(() {
                     _searchController.text = suggestion;
@@ -218,12 +222,15 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Widget _buildRecentSearchItem(String search) {
     return ListTile(
-      leading: const Icon(Icons.history_rounded, color: MudooTheme.onSurfaceMuted),
+      leading: const Icon(
+        Icons.history_rounded,
+        color: MudooTheme.onSurfaceMuted,
+      ),
       title: Text(
         search,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: MudooTheme.onSurface,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onSurface),
       ),
       trailing: IconButton(
         icon: const Icon(Icons.north_west_rounded),
@@ -249,7 +256,7 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
+          const Icon(
             Icons.search_off_rounded,
             size: 64,
             color: MudooTheme.onSurfaceMuted,
@@ -257,16 +264,16 @@ class _SearchScreenState extends State<SearchScreen> {
           const SizedBox(height: MudooTheme.spaceMd),
           Text(
             'Aucun résultat pour "$_searchQuery"',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: MudooTheme.onSurfaceMuted,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
           ),
           const SizedBox(height: MudooTheme.spaceSm),
           Text(
             'Essayez avec d\'autres mots-clés',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: MudooTheme.onSurfaceMuted,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
           ),
         ],
       ),

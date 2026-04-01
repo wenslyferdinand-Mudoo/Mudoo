@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 /// Modèle représentant une piste audio avec ses métadonnées
-/// 
+///
 /// Supporte les formats : .mp3, .m4a, .wav, .aac, .flac
 /// Compatible Android et iOS uniquement
 class AudioTrack {
@@ -33,6 +33,8 @@ class AudioTrack {
     '.wav',
     '.aac',
     '.flac',
+    '.ogg',
+    '.opus',
   ];
 
   AudioTrack({
@@ -90,7 +92,30 @@ class AudioTrack {
     }
     // Extraire le nom de fichier sans extension
     final fileName = path.split('/').last.split('\\').last;
-    return fileName.substring(0, fileName.lastIndexOf('.') == -1 ? fileName.length : fileName.lastIndexOf('.'));
+    return fileName.substring(
+      0,
+      fileName.lastIndexOf('.') == -1
+          ? fileName.length
+          : fileName.lastIndexOf('.'),
+    );
+  }
+
+  /// Vérifie que le modèle est exploitable
+  bool get isValid => id.isNotEmpty && path.isNotEmpty && durationMs > 0;
+
+  /// Taille du fichier formatée (KB / MB)
+  String get fileSizeFormatted {
+    if (fileSize == null || fileSize! <= 0) return '—';
+    if (fileSize! < 1024 * 1024) {
+      return '${(fileSize! / 1024).toStringAsFixed(1)} KB';
+    }
+    return '${(fileSize! / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// Extension du fichier (ex: ".mp3")
+  String get extension {
+    final dot = path.lastIndexOf('.');
+    return dot != -1 ? path.substring(dot).toLowerCase() : '';
   }
 
   /// Convertir en Map pour stockage

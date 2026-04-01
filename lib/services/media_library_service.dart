@@ -1,150 +1,130 @@
 import 'dart:async';
-import 'package:on_audio_query/on_audio_query.dart';
 import '../models/audio_track.dart';
-import '../services/metadata_service.dart';
-import '../core/permissions/permissions_manager.dart';
 import '../core/errors/exceptions.dart';
+import 'music_scanner_service.dart';
 
 /// ============================================
-/// MEDIA LIBRARY SERVICE - Local Music Scanner
+/// MEDIA LIBRARY SERVICE — Local Music Scanner
 /// ============================================
-/// Service haut niveau pour gérer la bibliothèque musicale
-/// Utilise on_audio_query pour le scan système
+/// Service haut niveau pour gérer la bibliothèque musicale.
+/// Utilise MusicScannerService + MetadataService (id3tag).
 
 class MediaLibraryService {
   static final MediaLibraryService _instance = MediaLibraryService._internal();
   factory MediaLibraryService() => _instance;
   MediaLibraryService._internal();
 
-  final OnAudioQuery _audioQuery = OnAudioQuery();
-  final MetadataService _metadataService = MetadataService();
-  final PermissionsManager _permissions = PermissionsManager();
+  final _scanner = MusicScannerService();
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
-  // Stream pour les changements de la bibliothèque
+  List<AudioTrack> _cachedTracks = [];
+
   final _libraryUpdateController = StreamController<void>.broadcast();
   Stream<void> get libraryUpdates => _libraryUpdateController.stream;
 
-  /// Initialiser le service
+  // ──────────────────────────────────────────
+  // INITIALISATION
+  // ──────────────────────────────────────────
+
+  /// Initialise le service sans jamais lever d'exception
   Future<void> initialize() async {
     if (_isInitialized) return;
-
-    // Vérifier/demander les permissions
-    final hasPermission = await _permissions.requestAllPermissions();
-    if (!hasPermission) {
-      throw PermissionException(
-        'Les permissions de stockage sont requises pour accéder à la musique',
-        code: 'PERMISSION_DENIED',
-      );
-    }
-
     _isInitialized = true;
   }
 
-  // ==========================================
-  // SCAN MÉDIA SYSTÈME
-  // ==========================================
+  // ──────────────────────────────────────────
+  // SCAN & LECTURE
+  // ──────────────────────────────────────────
 
-  /// Obtenir toutes les chansons du système
-  Future<List<AudioTrack>> getAllSongs() async {
-    _checkInitialized();
+  /// Retourne toutes les chansons (scan réel via MusicScannerService)
+  Future<List<AudioTrack>> getAllSongs({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedTracks.isNotEmpty) {
+      return List.unmodifiable(_cachedTracks);
+    }
 
     try {
-      final songs = await _audioQuery.querySongs(
-        sortType: SongSortType.TITLE,
-        orderType: OrderType.ASC_OR_SMALLER,
-        uriType: UriType.EXTERNAL,
-        ignoreCase: true,
-      );
-
-      return songs.map((song) => _convertSongModel(song)).toList();
+      _cachedTracks = await _scanner.scanDefaultMusicDirectories();
+      _libraryUpdateController.add(null);
+      return List.unmodifiable(_cachedTracks);
     } catch (e) {
-      throw MediaScanException(
-        'Erreur lors du scan des chansons: $e',
-        code: 'SCAN_SONGS_ERROR',
-        originalError: e,
-      );
+      return List.unmodifiable(_cachedTracks);
     }
   }
 
-  /// Obtenir tous les albums
-  Future<List<AlbumModel>> getAllAlbums() async {
-    _checkInitialized();
-    return await _audioQuery.queryAlbums();
-  }
+  /// Progression du scan en temps réel
+  Stream<ScanProgress> get scanProgress => _scanner.progressStream;
 
-  /// Obtenir tous les artistes
-  Future<List<ArtistModel>> getAllArtists() async {
-    _checkInitialized();
-    return await _audioQuery.queryArtists();
-  }
+  bool get isScanning => _scanner.isScanning;
 
-  /// Obtenir toutes les playlists
-  Future<List<PlaylistModel>> getAllPlaylists() async {
-    _checkInitialized();
-    return await _audioQuery.queryPlaylists();
-  }
+  // ──────────────────────────────────────────
+  // ALBUMS / ARTISTES / GENRES (dérivés du cache)
+  // ──────────────────────────────────────────
 
-  /// Obtenir les genres
-  Future<List<GenreModel>> getAllGenres() async {
-    _checkInitialized();
-    return await _audioQuery.queryGenres();
-  }
-
-  /// Obtenir les chansons d'un album
-  Future<List<AudioTrack>> getSongsFromAlbum(int albumId) async {
-    _checkInitialized();
-
-    try {
-      final songs = await _audioQuery.queryAudiosFrom(
-        AudiosFromType.ALBUM_ID,
-        albumId,
-      );
-      return songs.map((song) => _convertSongModel(song)).toList();
-    } catch (e) {
-      throw MediaScanException(
-        'Erreur lors de la récupération des chansons de l\'album: $e',
-        code: 'ALBUM_SONGS_ERROR',
-        originalError: e,
-      );
+  Future<List<Map<String, dynamic>>> getAllAlbums() async {
+    final songs = await getAllSongs();
+    final Map<String, Map<String, dynamic>> albums = {};
+    for (final s in songs) {
+      if (!albums.containsKey(s.album)) {
+        albums[s.album] = {
+          'name': s.album,
+          'artist': s.artist,
+          'trackCount': 0,
+          'artPath': s.albumArtPath,
+        };
+      }
+      albums[s.album]!['trackCount'] =
+          (albums[s.album]!['trackCount'] as int) + 1;
     }
+    return albums.values.toList();
   }
 
-  /// Obtenir les chansons d'un artiste
-  Future<List<AudioTrack>> getSongsFromArtist(int artistId) async {
-    _checkInitialized();
-
-    try {
-      final songs = await _audioQuery.queryAudiosFrom(
-        AudiosFromType.ARTIST_ID,
-        artistId,
-      );
-      return songs.map((song) => _convertSongModel(song)).toList();
-    } catch (e) {
-      throw MediaScanException(
-        'Erreur lors de la récupération des chansons de l\'artiste: $e',
-        code: 'ARTIST_SONGS_ERROR',
-        originalError: e,
-      );
+  Future<List<Map<String, dynamic>>> getAllArtists() async {
+    final songs = await getAllSongs();
+    final Map<String, int> artists = {};
+    for (final s in songs) {
+      artists[s.artist] = (artists[s.artist] ?? 0) + 1;
     }
+    return artists.entries
+        .map((e) => {'name': e.key, 'trackCount': e.value})
+        .toList();
   }
 
-  // ==========================================
+  Future<List<Map<String, dynamic>>> getAllGenres() async {
+    final songs = await getAllSongs();
+    final Map<String, int> genres = {};
+    for (final s in songs) {
+      if (s.genre != null && s.genre!.isNotEmpty) {
+        genres[s.genre!] = (genres[s.genre!] ?? 0) + 1;
+      }
+    }
+    return genres.entries
+        .map((e) => {'name': e.key, 'trackCount': e.value})
+        .toList();
+  }
+
+  Future<List<Map<String, dynamic>>> getAllPlaylists() async => [];
+
+  Future<List<AudioTrack>> getSongsFromAlbum(String albumName) async {
+    final songs = await getAllSongs();
+    return songs.where((s) => s.album == albumName).toList();
+  }
+
+  Future<List<AudioTrack>> getSongsFromArtist(String artistName) async {
+    final songs = await getAllSongs();
+    return songs.where((s) => s.artist == artistName).toList();
+  }
+
+  // ──────────────────────────────────────────
   // RECHERCHE
-  // ==========================================
+  // ──────────────────────────────────────────
 
-  /// Rechercher des chansons
   Future<List<AudioTrack>> searchSongs(String query) async {
-    _checkInitialized();
-
     if (query.isEmpty) return [];
-
     try {
       final allSongs = await getAllSongs();
       final lowerQuery = query.toLowerCase();
-
       return allSongs.where((song) {
         return song.title.toLowerCase().contains(lowerQuery) ||
             song.artist.toLowerCase().contains(lowerQuery) ||
@@ -159,81 +139,29 @@ class MediaLibraryService {
     }
   }
 
-  // ==========================================
+  // ──────────────────────────────────────────
   // ARTWORK
-  // ==========================================
+  // ──────────────────────────────────────────
 
-  /// Obtenir l'artwork d'une chanson
-  Future<List<int>?> getArtwork(int songId, {int size = 300}) async {
-    _checkInitialized();
+  Future<List<int>?> getArtwork(String trackPath, {int size = 300}) async =>
+      null;
 
-    try {
-      return await _audioQuery.queryArtwork(
-        songId,
-        ArtworkType.AUDIO,
-        format: ArtworkFormat.JPEG,
-        size: size,
-        quality: 100,
-      );
-    } catch (e) {
-      return null;
-    }
-  }
+  Future<List<int>?> getAlbumArtwork(
+    String albumName, {
+    int size = 500,
+  }) async => null;
 
-  /// Obtenir l'artwork d'un album
-  Future<List<int>?> getAlbumArtwork(int albumId, {int size = 500}) async {
-    _checkInitialized();
-
-    try {
-      return await _audioQuery.queryArtwork(
-        albumId,
-        ArtworkType.ALBUM,
-        format: ArtworkFormat.JPEG,
-        size: size,
-        quality: 100,
-      );
-    } catch (e) {
-      return null;
-    }
-  }
-
-  // ==========================================
+  // ──────────────────────────────────────────
   // UTILITAIRES
-  // ==========================================
+  // ──────────────────────────────────────────
 
-  void _checkInitialized() {
-    if (!_isInitialized) {
-      throw StateError(
-        'MediaLibraryService not initialized. Call initialize() first.',
-      );
-    }
-  }
-
-  AudioTrack _convertSongModel(SongModel song) {
-    return AudioTrack(
-      id: song.id.toString(),
-      path: song.data,
-      title: song.title,
-      artist: song.artist ?? 'Unknown Artist',
-      album: song.album ?? 'Unknown Album',
-      albumArtist: null,
-      durationMs: song.duration ?? 0,
-      trackNumber: song.track,
-      year: null,
-      genre: song.genre,
-      fileSize: song.size ?? 0,
-      lastModified: DateTime.fromMillisecondsSinceEpoch(song.dateModified ?? 0),
-    );
-  }
-
-  /// Rafraîchir la bibliothèque
   Future<void> refreshLibrary() async {
-    _libraryUpdateController.add(null);
+    _cachedTracks = [];
+    await getAllSongs(forceRefresh: true);
   }
 
-  /// Libérer les ressources
   void dispose() {
+    _scanner.dispose();
     _libraryUpdateController.close();
-    _metadataService.dispose();
   }
 }

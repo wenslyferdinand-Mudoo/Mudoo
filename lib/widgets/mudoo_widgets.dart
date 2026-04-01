@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import '../core/mudoo_theme.dart';
 
@@ -319,7 +321,7 @@ class _MusicCardState extends State<MusicCard>
                     AspectRatio(
                       aspectRatio: 1,
                       child: Container(
-                        decoration: BoxDecoration(
+                        decoration: const BoxDecoration(
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -434,7 +436,7 @@ class _MusicCardState extends State<MusicCard>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
+                              const Icon(
                                 Icons.play_arrow_rounded,
                                 size: 12,
                                 color: MudooTheme.neonTurquoise,
@@ -513,7 +515,7 @@ class _MusicCardState extends State<MusicCard>
           ],
         ),
       ),
-      child: Center(
+      child: const Center(
         child: Icon(
           Icons.music_note_rounded,
           size: 48,
@@ -825,7 +827,7 @@ class NeonHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -846,7 +848,7 @@ class NeonHeader extends StatelessWidget {
                     color: MudooTheme.grey800,
                     borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.arrow_back_rounded,
                     color: MudooTheme.textPrimary,
                     size: 20,
@@ -898,7 +900,9 @@ class NeonBottomNav extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: MudooTheme.backgroundElevated,
-        border: Border(top: BorderSide(color: MudooTheme.grey800, width: 1)),
+        border: const Border(
+          top: BorderSide(color: MudooTheme.grey800, width: 1),
+        ),
         boxShadow: [
           BoxShadow(
             color: MudooTheme.backgroundDark.withOpacity(0.5),
@@ -1206,7 +1210,7 @@ class SectionTitle extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(
+                  const Icon(
                     Icons.arrow_forward_rounded,
                     size: 16,
                     color: MudooTheme.neonBlue,

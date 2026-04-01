@@ -65,7 +65,7 @@ class RecommendationService {
     } catch (e) {
       Logger.info(
         'Erreur lors de la génération des recommandations: $e',
-        'lib\services\recommendation_service',
+        'libservices\recommendation_service',
       );
       return [];
     }
@@ -94,7 +94,7 @@ class RecommendationService {
     } catch (e) {
       Logger.info(
         'Erreur lors de la recherche de chansons similaires: $e',
-        'lib\services\recommendation_service',
+        'libservices\recommendation_service',
       );
       return [];
     }
@@ -126,7 +126,7 @@ class RecommendationService {
     } catch (e) {
       Logger.info(
         'Erreur lors des recommandations par humeur: $e',
-        'lib\services\recommendation_service',
+        'libservices\recommendation_service',
       );
       return [];
     }
@@ -164,7 +164,7 @@ class RecommendationService {
     } catch (e) {
       Logger.info(
         'Erreur lors des recommandations temporelles: $e',
-        'lib\services\recommendation_service',
+        'libservices\recommendation_service',
       );
       return [];
     }

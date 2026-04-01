@@ -112,7 +112,6 @@ class _SplashScreenState extends State<SplashScreen>
         videos.isGranted;
 
     setState(() {
-      _permissionsGranted = allGranted;
       _statusMessage = allGranted
           ? AppLocalizations.of(context).welcomeMessage
           : 'Permissions requises';
@@ -213,8 +212,8 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: MudooTheme.accent.withOpacity(
-                                _glowAnimation.value * 0.5,
+                              color: MudooTheme.accent.withValues(
+                                alpha: _glowAnimation.value * 0.5,
                               ),
                               blurRadius: 8,
                               spreadRadius: 2,
@@ -242,12 +241,12 @@ class _SplashScreenState extends State<SplashScreen>
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
         boxShadow: [
           BoxShadow(
-            color: MudooTheme.accent.withOpacity(0.4),
+            color: MudooTheme.accent.withValues(alpha: 0.4),
             blurRadius: 30,
             spreadRadius: 5,
           ),
           BoxShadow(
-            color: MudooTheme.secondaryAccent.withOpacity(0.2),
+            color: MudooTheme.secondaryAccent.withValues(alpha: 0.2),
             blurRadius: 50,
             spreadRadius: 10,
           ),
@@ -258,7 +257,7 @@ class _SplashScreenState extends State<SplashScreen>
           alignment: Alignment.center,
           children: [
             // Icône play principale
-            Icon(
+            const Icon(
               Icons.play_arrow_rounded,
               size: 80,
               color: MudooTheme.onBackground,
@@ -275,7 +274,7 @@ class _SplashScreenState extends State<SplashScreen>
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: MudooTheme.tertiaryAccent.withOpacity(0.6),
+                      color: MudooTheme.tertiaryAccent.withValues(alpha: 0.6),
                       blurRadius: 8,
                     ),
                   ],
@@ -293,7 +292,7 @@ class _SplashScreenState extends State<SplashScreen>
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: MudooTheme.secondaryAccent.withOpacity(0.6),
+                      color: MudooTheme.secondaryAccent.withValues(alpha: 0.6),
                       blurRadius: 6,
                     ),
                   ],

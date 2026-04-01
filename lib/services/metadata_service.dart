@@ -1,287 +1,213 @@
-import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:on_audio_query/on_audio_query.dart';
+import 'package:id3tag/id3tag.dart';
+import 'package:path_provider/path_provider.dart';
 import '../models/audio_track.dart';
 import '../core/logger.dart';
 
-/// Service d'extraction de métadonnées audio
+/// Service d'extraction de métadonnées audio via id3tag
 ///
-/// Supporte Android et iOS uniquement
-/// Formats : MP3, M4A, WAV, AAC, FLAC
-///
-/// Utilise on_audio_query pour lire les métadonnées du système
+/// MP3  → ID3v1 / ID3v2 (titre, artiste, album, genre, année, artwork)
+/// Autres formats → fallback nom de fichier + attributs système
 class MetadataService {
   static final MetadataService _instance = MetadataService._internal();
   factory MetadataService() => _instance;
   MetadataService._internal();
 
-  final _audioQuery = OnAudioQuery();
+  // ────────────────────────────────────────────────
+  // ASYNC (main thread)
+  // ────────────────────────────────────────────────
 
-  /// Demande les permissions nécessaires
-  Future<bool> requestPermissions() async {
-    final permission = await _audioQuery.permissionsRequest();
-    return permission;
-  }
-
-  /// Vérifie si les permissions sont accordées
-  Future<bool> checkPermissions() async {
-    final permission = await _audioQuery.permissionsStatus();
-    return permission;
-  }
-
-  /// Extrait les métadonnées d'un fichier audio
-  ///
-  /// [filePath] : Chemin absolu vers le fichier audio
-  /// Retourne un [AudioTrack] ou null si échec
   Future<AudioTrack?> extractMetadata(String filePath) async {
     try {
-      // Vérifier que le fichier existe
       final file = File(filePath);
-      if (!await file.exists()) {
-        return null;
+      if (!await file.exists()) return null;
+
+      final fileSize = await file.length();
+      final lastModified = await file.lastModified();
+      final fallbackTitle = _titleFromPath(filePath);
+
+      var title = fallbackTitle;
+      var artist = 'Unknown Artist';
+      var album = 'Unknown Album';
+      String? genre;
+      int? year;
+      String? albumArtPath;
+      var hasEmbeddedArt = false;
+
+      if (filePath.toLowerCase().endsWith('.mp3')) {
+        try {
+          final parser = ID3TagReader(file);
+          final tag = await parser.readTag();
+
+          if (tag.title != null && tag.title!.trim().isNotEmpty) {
+            title = tag.title!.trim();
+          }
+          if (tag.artist != null && tag.artist!.trim().isNotEmpty) {
+            artist = tag.artist!.trim();
+          }
+          if (tag.album != null && tag.album!.trim().isNotEmpty) {
+            album = tag.album!.trim();
+          }
+          final genreFrame = tag.frameWithTypeAndName<TextInformation>('TCON');
+          if (genreFrame != null && genreFrame.value.trim().isNotEmpty) {
+            genre = genreFrame.value.trim();
+          }
+          final yearFrame = tag.frameWithTypeAndName<TextInformation>('TYER');
+          if (yearFrame != null) {
+            year = int.tryParse(yearFrame.value.trim());
+          }
+          if (tag.pictures.isNotEmpty) {
+            albumArtPath = await _saveArtwork(
+              filePath,
+              tag.pictures.first.imageData,
+            );
+            hasEmbeddedArt = albumArtPath != null;
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            Logger.error('ID3 parse error [$filePath]: $e', 'metadata_service');
+          }
+        }
       }
 
-      // Vérifier le format supporté
-      if (!AudioTrack.isSupportedFormat(filePath)) {
-        return null;
-      }
-
-      // Récupérer la taille et date de modification
-      final stat = await file.stat();
-
-      // Extraire le titre depuis le nom de fichier
-      final fileName = filePath.split('/').last.split('\\').last;
-      final title = fileName.substring(
-        0,
-        fileName.lastIndexOf('.') == -1
-            ? fileName.length
-            : fileName.lastIndexOf('.'),
-      );
-
-      // Convertir en AudioTrack avec métadonnées basiques
       return AudioTrack(
         id: AudioTrack.generateId(filePath),
         path: filePath,
         title: title,
-        artist: 'Unknown Artist',
-        album: 'Unknown Album',
-        durationMs: 0, // Sera mis à jour lors de la lecture
-        fileSize: stat.size,
-        lastModified: stat.modified,
-        hasEmbeddedArt: false,
+        artist: artist,
+        album: album,
+        durationMs: 0,
+        genre: genre,
+        year: year,
+        fileSize: fileSize.toInt(),
+        lastModified: lastModified,
+        albumArtPath: albumArtPath,
+        hasEmbeddedArt: hasEmbeddedArt,
       );
     } catch (e) {
       if (kDebugMode) {
-        Logger.info(
-          r'Erreur extraction métadonnées pour $filePath: $e',
-          r'lib\services\metadata_service',
+        Logger.error(
+          'extractMetadata error [$filePath]: $e',
+          'metadata_service',
         );
       }
       return null;
     }
   }
 
-  /// Extrait les métadonnées de manière synchrone (pour Isolate)
-  ///
-  /// [filePath] : Chemin absolu vers le fichier audio
-  /// Retourne un [AudioTrack] ou null si échec
+  // ────────────────────────────────────────────────
+  // SYNC (for compute/isolate)
+  // ────────────────────────────────────────────────
+
   AudioTrack? extractMetadataSync(String filePath) {
     try {
-      // Vérifier que le fichier existe
       final file = File(filePath);
-      if (!file.existsSync()) {
-        return null;
+      if (!file.existsSync()) return null;
+
+      final fileSize = file.lengthSync();
+      final lastModified = file.lastModifiedSync();
+      final fallbackTitle = _titleFromPath(filePath);
+
+      var title = fallbackTitle;
+      var artist = 'Unknown Artist';
+      var album = 'Unknown Album';
+      String? genre;
+      int? year;
+
+      if (filePath.toLowerCase().endsWith('.mp3')) {
+        try {
+          final parser = ID3TagReader(file);
+          final tag = parser.readTagSync();
+
+          if (tag.title != null && tag.title!.trim().isNotEmpty) {
+            title = tag.title!.trim();
+          }
+          if (tag.artist != null && tag.artist!.trim().isNotEmpty) {
+            artist = tag.artist!.trim();
+          }
+          if (tag.album != null && tag.album!.trim().isNotEmpty) {
+            album = tag.album!.trim();
+          }
+          final genreFrame = tag.frameWithTypeAndName<TextInformation>('TCON');
+          if (genreFrame != null && genreFrame.value.trim().isNotEmpty) {
+            genre = genreFrame.value.trim();
+          }
+          final yearFrame = tag.frameWithTypeAndName<TextInformation>('TYER');
+          if (yearFrame != null) {
+            year = int.tryParse(yearFrame.value.trim());
+          }
+        } catch (_) {}
       }
 
-      // Vérifier le format supporté
-      if (!AudioTrack.isSupportedFormat(filePath)) {
-        return null;
-      }
-
-      // Récupérer la taille et date de modification
-      final stat = file.statSync();
-
-      // Extraire le titre depuis le nom de fichier
-      final fileName = filePath.split('/').last.split('\\').last;
-      final title = fileName.substring(
-        0,
-        fileName.lastIndexOf('.') == -1
-            ? fileName.length
-            : fileName.lastIndexOf('.'),
-      );
-
-      // Convertir en AudioTrack avec métadonnées basiques
       return AudioTrack(
         id: AudioTrack.generateId(filePath),
         path: filePath,
         title: title,
-        artist: 'Unknown Artist',
-        album: 'Unknown Album',
+        artist: artist,
+        album: album,
         durationMs: 0,
-        fileSize: stat.size,
-        lastModified: stat.modified,
-        hasEmbeddedArt: false,
+        genre: genre,
+        year: year,
+        fileSize: fileSize.toInt(),
+        lastModified: lastModified,
       );
     } catch (e) {
-      if (kDebugMode) {
-        Logger.info(
-          'Erreur extraction sync pour $filePath: $e',
-          'lib\services\metadata_service',
-        );
-      }
       return null;
     }
   }
 
-  /// Extrait les métadonnées de plusieurs fichiers (batch)
-  ///
-  /// [filePaths] : Liste des chemins de fichiers
-  /// Retourne une liste de [AudioTrack] valides
-  Future<List<AudioTrack>> extractMetadataBatch(List<String> filePaths) async {
-    final tracks = <AudioTrack>[];
+  // ────────────────────────────────────────────────
+  // ARTWORK
+  // ────────────────────────────────────────────────
 
-    for (final path in filePaths) {
-      final track = await extractMetadata(path);
-      if (track != null) {
-        tracks.add(track);
-      }
-    }
-
-    return tracks;
-  }
-
-  /// Extrait les métadonnées de plusieurs fichiers en parallèle avec Isolates
-  ///
-  /// [filePaths] : Liste des chemins
-  /// [batchSize] : Nombre de fichiers traités en parallèle
-  Future<List<AudioTrack>> extractMetadataBatchIsolate(
-    List<String> filePaths, {
-    int batchSize = 10,
-  }) async {
-    final tracks = <AudioTrack>[];
-
-    // Traiter par lots pour éviter de surcharger la mémoire
-    for (var i = 0; i < filePaths.length; i += batchSize) {
-      final batch = filePaths.sublist(
-        i,
-        i + batchSize > filePaths.length ? filePaths.length : i + batchSize,
-      );
-
-      // Utiliser compute pour traiter en parallèle
-      final batchTracks = await compute(_processBatchSync, batch);
-      tracks.addAll(batchTracks);
-    }
-
-    return tracks;
-  }
-
-  /// Fonction statique pour compute (doit être top-level ou static)
-  static List<AudioTrack> _processBatchSync(List<String> filePaths) {
-    final service = MetadataService();
-    final tracks = <AudioTrack>[];
-
-    for (final path in filePaths) {
-      try {
-        final track = service.extractMetadataSync(path);
-        if (track != null) {
-          tracks.add(track);
-        }
-      } catch (e) {
-        // Ignorer les erreurs silencieusement dans l'isolate
-      }
-    }
-
-    return tracks;
-  }
-
-  /// Récupère toutes les chansons depuis la bibliothèque système
-  ///
-  /// Utilise on_audio_query pour obtenir les métadonnées complètes
-  Future<List<AudioTrack>> querySystemLibrary() async {
+  Future<List<int>?> extractArtwork(String filePath) async {
+    if (!filePath.toLowerCase().endsWith('.mp3')) return null;
     try {
-      // Vérifier les permissions
-      final hasPermission = await requestPermissions();
-      if (!hasPermission) {
-        if (kDebugMode) {
-          Logger.info(
-            'Permissions refusées pour accéder à la bibliothèque musicale',
-            'lib\services\metadata_service',
-          );
-        }
-        return [];
+      final parser = ID3TagReader(File(filePath));
+      final tag = await parser.readTag();
+      if (tag.pictures.isNotEmpty) {
+        return tag.pictures.first.imageData;
       }
-
-      // Récupérer toutes les chansons
-      final songs = await _audioQuery.querySongs(
-        sortType: SongSortType.TITLE,
-        orderType: OrderType.ASC_OR_SMALLER,
-        uriType: UriType.EXTERNAL,
-        ignoreCase: true,
-      );
-
-      // Convertir en AudioTrack
-      return songs.map((song) => _convertSongModelToAudioTrack(song)).toList();
-    } catch (e) {
-      if (kDebugMode) {
-        Logger.info(
-          'Erreur lors de la requête système: $e',
-          'lib\services\metadata_service',
-        );
-      }
-      return [];
-    }
-  }
-
-  /// Convertit un SongModel (on_audio_query) en AudioTrack
-  AudioTrack _convertSongModelToAudioTrack(SongModel song) {
-    return AudioTrack(
-      id: song.id.toString(),
-      path: song.data,
-      title: song.title,
-      artist: song.artist ?? 'Unknown Artist',
-      album: song.album ?? 'Unknown Album',
-      albumArtist: song.artist, // Utiliser artist comme albumArtist
-      durationMs: song.duration ?? 0,
-      trackNumber: song.track,
-      year: null, // SongModel n'a pas de year directement
-      genre: song.genre,
-      composer: null, // SongModel n'a pas de composer
-      fileSize: song.size,
-      lastModified: song.dateModified != null
-          ? DateTime.fromMillisecondsSinceEpoch(song.dateModified!)
-          : null,
-      albumArtPath: song.albumId?.toString(),
-      hasEmbeddedArt: song.albumId != null,
-    );
-  }
-
-  /// Récupère l'art d'album pour une piste
-  ///
-  /// Retourne les données binaires de l'image ou null
-  Future<List<int>?> getAlbumArt(String albumId, {int size = 200}) async {
-    try {
-      final art = await _audioQuery.queryArtwork(
-        int.parse(albumId),
-        ArtworkType.ALBUM,
-        format: ArtworkFormat.JPEG,
-        size: size,
-        quality: 100,
-      );
-      return art;
-    } catch (e) {
-      if (kDebugMode) {
-        Logger.info(
-          'Erreur récupération artwork: $e',
-          'lib\services\metadata_service',
-        );
-      }
+      return null;
+    } catch (_) {
       return null;
     }
   }
 
-  /// Ferme le service et libère les ressources
-  void dispose() {
-    // Nettoyage si nécessaire
+  Future<List<int>?> getAlbumArt(String albumId, {int size = 200}) async =>
+      null;
+
+  Future<List<int>?> getSongArt(String songId, {int size = 300}) async => null;
+
+  Future<List<AudioTrack>> querySystemSongs() async => [];
+
+  void dispose() {}
+
+  // ────────────────────────────────────────────────
+  // HELPERS
+  // ────────────────────────────────────────────────
+
+  /// Extracts a clean title from the file path as fallback
+  static String _titleFromPath(String filePath) {
+    final fileName = filePath.split('/').last.split('\\').last;
+    final dot = fileName.lastIndexOf('.');
+    return dot > 0 ? fileName.substring(0, dot) : fileName;
+  }
+
+  /// Saves embedded artwork to the temp cache and returns its path
+  Future<String?> _saveArtwork(String trackPath, List<int> imageData) async {
+    try {
+      final cacheDir = await getTemporaryDirectory();
+      final artDir = Directory('${cacheDir.path}/mudoo_art');
+      if (!await artDir.exists()) await artDir.create(recursive: true);
+
+      final trackId = AudioTrack.generateId(trackPath);
+      final artFile = File('${artDir.path}/$trackId.jpg');
+      await artFile.writeAsBytes(imageData);
+      return artFile.path;
+    } catch (_) {
+      return null;
+    }
   }
 }

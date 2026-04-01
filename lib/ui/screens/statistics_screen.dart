@@ -17,32 +17,23 @@ class StatisticsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: MudooTheme.background,
-      appBar: AppBar(
-        title: Text(l10n.listeningHabits),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: Text(l10n.listeningHabits), centerTitle: true),
       body: CustomScrollView(
         slivers: [
           // Summary cards
-          SliverToBoxAdapter(
-            child: _buildSummarySection(context, l10n),
-          ),
+          SliverToBoxAdapter(child: _buildSummarySection(context, l10n)),
 
           // Top 10 section
           SliverToBoxAdapter(
             child: _buildSectionHeader(context, 'Top 10 des plus écoutées'),
           ),
-          SliverToBoxAdapter(
-            child: _buildTop10Section(context),
-          ),
+          SliverToBoxAdapter(child: _buildTop10Section(context)),
 
           // Recently played
           SliverToBoxAdapter(
             child: _buildSectionHeader(context, l10n.recentlyPlayed),
           ),
-          SliverToBoxAdapter(
-            child: _buildRecentlyPlayedSection(context),
-          ),
+          SliverToBoxAdapter(child: _buildRecentlyPlayedSection(context)),
         ],
       ),
     );
@@ -117,17 +108,14 @@ class StatisticsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: MudooTheme.surface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: color.withOpacity(0.3),
-          width: 1,
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
       ),
       child: Column(
         children: [
           Container(
             padding: const EdgeInsets.all(MudooTheme.spaceSm),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
             ),
             child: Icon(icon, color: color, size: 24),
@@ -143,9 +131,9 @@ class StatisticsScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: MudooTheme.onSurfaceMuted,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: MudooTheme.onSurfaceMuted),
           ),
         ],
       ),
@@ -172,10 +160,30 @@ class StatisticsScreen extends StatelessWidget {
 
   Widget _buildTop10Section(BuildContext context) {
     final topSongs = [
-      {'rank': 1, 'title': 'Nouveau Départ', 'artist': 'Zenglen', 'plays': '234'},
-      {'rank': 2, 'title': 'Lanmou San Fin', 'artist': "Kassav'", 'plays': '198'},
-      {'rank': 3, 'title': 'Merci Jésus', 'artist': 'Sandra Mbuyi', 'plays': '156'},
-      {'rank': 4, 'title': 'Pou\'w ka konprann', 'artist': 'Michel Martelly', 'plays': '142'},
+      {
+        'rank': 1,
+        'title': 'Nouveau Départ',
+        'artist': 'Zenglen',
+        'plays': '234',
+      },
+      {
+        'rank': 2,
+        'title': 'Lanmou San Fin',
+        'artist': "Kassav'",
+        'plays': '198',
+      },
+      {
+        'rank': 3,
+        'title': 'Merci Jésus',
+        'artist': 'Sandra Mbuyi',
+        'plays': '156',
+      },
+      {
+        'rank': 4,
+        'title': 'Pou\'w ka konprann',
+        'artist': 'Michel Martelly',
+        'plays': '142',
+      },
       {'rank': 5, 'title': 'Loyal', 'artist': 'Chris Brown', 'plays': '128'},
     ];
 
@@ -224,7 +232,9 @@ class StatisticsScreen extends StatelessWidget {
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: rank <= 3 ? rankColor.withOpacity(0.2) : Colors.transparent,
+          color: rank <= 3
+              ? rankColor.withValues(alpha: 0.2)
+              : Colors.transparent,
           shape: BoxShape.circle,
         ),
         child: Center(
@@ -248,14 +258,14 @@ class StatisticsScreen extends StatelessWidget {
       ),
       subtitle: Text(
         artist,
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: MudooTheme.onSurfaceMuted,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: MudooTheme.onSurfaceMuted),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
+          const Icon(
             Icons.play_arrow_rounded,
             size: 16,
             color: MudooTheme.accent,
@@ -305,9 +315,9 @@ class StatisticsScreen extends StatelessWidget {
               ),
               title: Text(
                 song['title'] as String,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: MudooTheme.onBackground,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
               ),
               subtitle: Text(
                 song['artist'] as String,

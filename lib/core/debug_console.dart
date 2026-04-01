@@ -4,15 +4,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
 
 /// Niveaux de log
-enum LogLevel {
-  debug,
-  info,
-  warning,
-  error,
-  critical,
-}
+enum LogLevel { debug, info, warning, error, critical }
 
 /// Extension pour LogLevel
 extension LogLevelExtension on LogLevel {
@@ -94,7 +90,7 @@ class LogEntry {
       message: json['message'] as String,
       category: json['category'] as String?,
       data: json['data'] as Map<String, dynamic>?,
-      stackTrace: json['stackTrace'] != null 
+      stackTrace: json['stackTrace'] != null
           ? StackTrace.fromString(json['stackTrace'] as String)
           : null,
     );
@@ -133,11 +129,11 @@ class DebugConsole {
     for (var level in LogLevel.values) level: true,
   };
   final Set<String> _categoryFilters = {};
-  
+
   // Contrôleurs pour les streams
-  final StreamController<LogEntry> _logController = 
+  final StreamController<LogEntry> _logController =
       StreamController<LogEntry>.broadcast();
-  final StreamController<List<LogEntry>> _logsController = 
+  final StreamController<List<LogEntry>> _logsController =
       StreamController<List<LogEntry>>.broadcast();
 
   // Configuration
@@ -191,17 +187,45 @@ class DebugConsole {
   }
 
   /// Logger une erreur
-  void error(String message, {String? category, Map<String, dynamic>? data, Object? error, StackTrace? stackTrace}) {
-    _log(LogLevel.error, message, category: category, data: data, error: error, stackTrace: stackTrace);
+  void error(
+    String message, {
+    String? category,
+    Map<String, dynamic>? data,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    _log(
+      LogLevel.error,
+      message,
+      category: category,
+      data: data,
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   /// Logger une erreur critique
-  void critical(String message, {String? category, Map<String, dynamic>? data, Object? error, StackTrace? stackTrace}) {
-    _log(LogLevel.critical, message, category: category, data: data, error: error, stackTrace: stackTrace);
+  void critical(
+    String message, {
+    String? category,
+    Map<String, dynamic>? data,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    _log(
+      LogLevel.critical,
+      message,
+      category: category,
+      data: data,
+      error: error,
+      stackTrace: stackTrace,
+    );
   }
 
   /// Méthode interne de logging
-  void _log(LogLevel level, String message, {
+  void _log(
+    LogLevel level,
+    String message, {
     String? category,
     Map<String, dynamic>? data,
     Object? error,
@@ -262,7 +286,7 @@ class DebugConsole {
       final logLine = '${entry.toJson()}\n';
       logFile.writeAsStringSync(logLine, mode: FileMode.append);
     } catch (e) {
-      debugPrint('Impossible d'écrire dans le fichier de log: $e');
+      debugPrint('Cannot write to log file: \$e');
     }
   }
 
@@ -277,7 +301,7 @@ class DebugConsole {
   void clearLogs() {
     _logs.clear();
     _logsController.add([]);
-    info('Logs vidés', category: 'DebugConsole');
+    info('Logs cleared', category: 'DebugConsole');
   }
 
   /// Filtrer par niveau
@@ -310,13 +334,14 @@ class DebugConsole {
     return _logs.where((entry) {
       // Filtrer par niveau
       if (!_levelFilters[entry.level]!) return false;
-      
+
       // Filtrer par catégorie
-      if (_categoryFilters.isNotEmpty && 
-          (entry.category == null || !_categoryFilters.contains(entry.category!))) {
+      if (_categoryFilters.isNotEmpty &&
+          (entry.category == null ||
+              !_categoryFilters.contains(entry.category!))) {
         return false;
       }
-      
+
       return true;
     }).toList();
   }
@@ -326,17 +351,17 @@ class DebugConsole {
     try {
       final data = jsonDecode(jsonData) as Map<String, dynamic>;
       final logsData = data['logs'] as List<dynamic>;
-      
+
       for (final logData in logsData) {
         final entry = LogEntry.fromJson(logData as Map<String, dynamic>);
         _logs.add(entry);
       }
-      
+
       _trimLogs();
       _logsController.add(List.from(_logs));
-      info('Logs importés: ${logsData.length}', category: 'DebugConsole');
+      info('Logs imported: ${logsData.length}', category: 'DebugConsole');
     } catch (e) {
-      error('Erreur lors de l'import des logs', category: 'DebugConsole', error: e);
+      error('Failed to import logs', category: 'DebugConsole', error: e);
     }
   }
 
@@ -354,22 +379,26 @@ class DebugConsole {
   /// Obtenir des statistiques sur les logs
   Map<String, dynamic> getStatistics() {
     final stats = <String, dynamic>{};
-    
+
     // Compter par niveau
     for (var level in LogLevel.values) {
-      stats['count_${level.name}'] = _logs.where((log) => log.level == level).length;
+      stats['count_${level.name}'] = _logs
+          .where((log) => log.level == level)
+          .length;
     }
-    
+
     // Compter par catégorie
     for (var category in _categories) {
-      stats['count_category_$category'] = _logs.where((log) => log.category == category).length;
+      stats['count_category_$category'] = _logs
+          .where((log) => log.category == category)
+          .length;
     }
-    
+
     stats['total_logs'] = _logs.length;
     stats['total_categories'] = _categories.length;
     stats['oldest_log'] = _logs.isNotEmpty ? _logs.first.timestamp : null;
     stats['newest_log'] = _logs.isNotEmpty ? _logs.last.timestamp : null;
-    
+
     return stats;
   }
 
@@ -391,31 +420,47 @@ extension DebugExtension on Object {
   }
 
   void logWarning(String message, {Map<String, dynamic>? data}) {
-    DebugConsole().warning(message, category: runtimeType.toString(), data: data);
-  }
-
-  void logError(String message, {Map<String, dynamic>? data, Object? error, StackTrace? stackTrace}) {
-    DebugConsole().error(message, 
-      category: runtimeType.toString(), 
-      data: data, 
-      error: error, 
-      stackTrace: stackTrace
+    DebugConsole().warning(
+      message,
+      category: runtimeType.toString(),
+      data: data,
     );
   }
 
-  void logCritical(String message, {Map<String, dynamic>? data, Object? error, StackTrace? stackTrace}) {
-    DebugConsole().critical(message, 
-      category: runtimeType.toString(), 
-      data: data, 
-      error: error, 
-      stackTrace: stackTrace
+  void logError(
+    String message, {
+    Map<String, dynamic>? data,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    DebugConsole().error(
+      message,
+      category: runtimeType.toString(),
+      data: data,
+      error: error,
+      stackTrace: stackTrace,
+    );
+  }
+
+  void logCritical(
+    String message, {
+    Map<String, dynamic>? data,
+    Object? error,
+    StackTrace? stackTrace,
+  }) {
+    DebugConsole().critical(
+      message,
+      category: runtimeType.toString(),
+      data: data,
+      error: error,
+      stackTrace: stackTrace,
     );
   }
 }
 
 /// Widget pour afficher la console de debug
 class DebugConsoleWidget extends StatefulWidget {
-  const DebugConsoleWidget({Key? key}) : super(key: key);
+  const DebugConsoleWidget({super.key});
 
   @override
   State<DebugConsoleWidget> createState() => _DebugConsoleWidgetState();
@@ -425,7 +470,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   final DebugConsole _debugConsole = DebugConsole();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  
+
   List<LogEntry> _filteredLogs = [];
   bool _autoScroll = true;
   bool _showData = false;
@@ -454,6 +499,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   void dispose() {
     _searchController.dispose();
     _scrollController.dispose();
+    _debugConsole.dispose();
     super.dispose();
   }
 
@@ -468,12 +514,12 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
           IconButton(
             onPressed: _clearLogs,
             icon: const Icon(Icons.clear_all),
-            tooltip: 'Vider les logs',
+            tooltip: 'Clear logs',
           ),
           IconButton(
             onPressed: _exportLogs,
             icon: const Icon(Icons.download),
-            tooltip: 'Exporter les logs',
+            tooltip: 'Export logs',
           ),
           IconButton(
             onPressed: _showStatistics,
@@ -486,11 +532,9 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
         children: [
           // Barre de recherche et filtres
           _buildSearchAndFilters(),
-          
+
           // Liste des logs
-          Expanded(
-            child: _buildLogsList(),
-          ),
+          Expanded(child: _buildLogsList()),
         ],
       ),
     );
@@ -511,7 +555,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
             controller: _searchController,
             onChanged: _onSearchChanged,
             decoration: InputDecoration(
-              hintText: 'Rechercher dans les logs...',
+              hintText: 'Search in logs...',
               hintStyle: const TextStyle(color: Colors.white54),
               prefixIcon: const Icon(Icons.search, color: Colors.white70),
               suffixIcon: _searchController.text.isNotEmpty
@@ -538,63 +582,71 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
             ),
             style: const TextStyle(color: Colors.white),
           ),
-          
+
           const SizedBox(height: 12),
-          
+
           // Filtres de niveau
           Row(
             children: [
-              const Text('Niveaux:', style: TextStyle(color: Colors.white70)),
+              const Text('Levels:', style: TextStyle(color: Colors.white70)),
               const SizedBox(width: 8),
-              ...LogLevel.values.map((level) => Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text(
-                    level.name,
-                    style: TextStyle(
-                      color: _debugConsole.levelFilters[level] == true
-                          ? Colors.white
-                          : Colors.white70,
-                      fontSize: 12,
+              ...LogLevel.values.map(
+                (level) => Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(
+                      level.name,
+                      style: TextStyle(
+                        color: _debugConsole.levelFilters[level] == true
+                            ? Colors.white
+                            : Colors.white70,
+                        fontSize: 12,
+                      ),
                     ),
+                    selected: _debugConsole.levelFilters[level] == true,
+                    onSelected: (selected) {
+                      _debugConsole.setLevelFilter(level, selected);
+                    },
+                    backgroundColor: Colors.white.withValues(alpha: 0.1),
+                    selectedColor: level.levelColor.withValues(alpha: 0.8),
+                    checkmarkColor: Colors.white,
                   ),
-                  selected: _debugConsole.levelFilters[level] == true,
-                  onSelected: (selected) {
-                    _debugConsole.setLevelFilter(level, selected);
-                  },
-                  backgroundColor: Colors.white.withValues(alpha: 0.1),
-                  selectedColor: level.levelColor.withValues(alpha: 0.8),
-                  checkmarkColor: Colors.white,
                 ),
-              )),
+              ),
             ],
           ),
-          
+
           const SizedBox(height: 8),
-          
+
           // Options
           Row(
             children: [
               Switch(
                 value: _autoScroll,
                 onChanged: (value) => setState(() => _autoScroll = value),
-                activeColor: const Color(0xFF6C5CE7),
+                activeThumbColor: const Color(0xFF6C5CE7),
               ),
-              const Text('Auto-scroll', style: TextStyle(color: Colors.white70)),
+              const Text(
+                'Auto-scroll',
+                style: TextStyle(color: Colors.white70),
+              ),
               const SizedBox(width: 16),
               Switch(
                 value: _showData,
                 onChanged: (value) => setState(() => _showData = value),
-                activeColor: const Color(0xFF6C5CE7),
+                activeThumbColor: const Color(0xFF6C5CE7),
               ),
-              const Text('Afficher données', style: TextStyle(color: Colors.white70)),
+              const Text('Show data', style: TextStyle(color: Colors.white70)),
               const SizedBox(width: 16),
               Switch(
                 value: _showTimestamp,
                 onChanged: (value) => setState(() => _showTimestamp = value),
-                activeColor: const Color(0xFF6C5CE7),
+                activeThumbColor: const Color(0xFF6C5CE7),
               ),
-              const Text('Timestamp', style: TextStyle(color: Colors.white70)),
+              const Text(
+                'Show timestamp',
+                style: TextStyle(color: Colors.white70),
+              ),
             ],
           ),
         ],
@@ -612,7 +664,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
             Icon(Icons.search_off, color: Colors.white24, size: 64),
             SizedBox(height: 16),
             Text(
-              'Aucun log trouvé',
+              'No logs found',
               style: TextStyle(color: Colors.white70, fontSize: 16),
             ),
           ],
@@ -639,12 +691,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
       decoration: BoxDecoration(
         color: log.level.levelColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border(
-          left: BorderSide(
-            color: log.level.levelColor,
-            width: 3,
-          ),
-        ),
+        border: Border(left: BorderSide(color: log.level.levelColor, width: 3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -666,7 +713,10 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
               if (log.category != null) ...[
                 const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(4),
@@ -692,18 +742,15 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
               ),
             ],
           ),
-          
+
           const SizedBox(height: 4),
-          
+
           // Message
           Text(
             log.message,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 14,
-            ),
+            style: const TextStyle(color: Colors.white, fontSize: 14),
           ),
-          
+
           // Données additionnelles
           if (_showData && log.data != null) ...[
             const SizedBox(height: 8),
@@ -723,7 +770,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
               ),
             ),
           ],
-          
+
           // Stack trace
           if (log.stackTrace != null) ...[
             const SizedBox(height: 8),
@@ -774,7 +821,8 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
       } else {
         _filteredLogs = _debugConsole.logs.where((log) {
           return log.message.toLowerCase().contains(query.toLowerCase()) ||
-              (log.category?.toLowerCase().contains(query.toLowerCase()) ?? false);
+              (log.category?.toLowerCase().contains(query.toLowerCase()) ??
+                  false);
         }).toList();
       }
     });
@@ -785,37 +833,71 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF2D2D44),
-        title: const Text('Vider les logs?', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Clear all logs?',
+          style: TextStyle(color: Colors.white),
+        ),
         content: const Text(
-          'Êtes-vous sûr de vouloir vider tous les logs?',
+          'Are you sure you want to clear all logs?',
           style: TextStyle(color: Colors.white70),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
+            child: const Text('Cancel'),
           ),
           TextButton(
             onPressed: () {
               _debugConsole.clearLogs();
               Navigator.pop(context);
             },
-            child: const Text('Vider'),
+            child: const Text('Clear'),
           ),
         ],
       ),
     );
   }
 
-  void _exportLogs() {
-    final logsJson = _debugConsole.exportLogs();
-    // TODO: Implémenter le partage de fichier
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Logs exportés (${logsJson.length} caractères)'),
-        backgroundColor: const Color(0xFF6C5CE7),
-      ),
-    );
+  Future<void> _exportLogs() async {
+    try {
+      final logsJson = _debugConsole.exportLogs();
+
+      // Create a temporary file with the logs
+      final directory = await getTemporaryDirectory();
+      final timestamp = DateFormat(
+        'yyyy-MM-dd_HH-mm-ss',
+      ).format(DateTime.now());
+      final file = File('${directory.path}/mudoo_logs_$timestamp.json');
+      await file.writeAsString(logsJson);
+
+      // Share the file
+      await Share.shareXFiles(
+        [XFile(file.path, name: 'mudoo_logs_$timestamp.json')],
+        subject: 'Mudoo Debug Logs',
+        text:
+            'Debug logs exported from Mudoo app on ${DateTime.now().toString()}',
+      );
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Logs exported successfully (${logsJson.length} chars)',
+          ),
+          backgroundColor: const Color(0xFF6C5CE7),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to export logs: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   void _showStatistics() {
@@ -824,7 +906,10 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF2D2D44),
-        title: const Text('Statistiques des Logs', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Log Statistics',
+          style: TextStyle(color: Colors.white),
+        ),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -855,7 +940,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Fermer'),
+            child: const Text('Close'),
           ),
         ],
       ),

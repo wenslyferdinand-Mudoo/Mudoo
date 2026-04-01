@@ -307,6 +307,30 @@ class Artist {
     };
   }
 
+  Artist copyWith({
+    String? id,
+    String? name,
+    String? image,
+    String? bio,
+    int? totalAlbums,
+    int? totalSongs,
+    List<String>? genres,
+    List<Album>? albums,
+    DateTime? addedDate,
+  }) {
+    return Artist(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      image: image ?? this.image,
+      bio: bio ?? this.bio,
+      totalAlbums: totalAlbums ?? this.totalAlbums,
+      totalSongs: totalSongs ?? this.totalSongs,
+      genres: genres ?? this.genres,
+      albums: albums ?? this.albums,
+      addedDate: addedDate ?? this.addedDate,
+    );
+  }
+
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;

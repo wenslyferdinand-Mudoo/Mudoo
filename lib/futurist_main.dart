@@ -1,19 +1,23 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import 'core/futurist_theme.dart';
 import 'widgets/futurist_widgets.dart';
-import 'screens/futurist_home_screen.dart';
-import 'screens/futurist_library_screen.dart';
-import 'screens/futurist_player_screen.dart';
-import 'screens/futurist_profile_screen.dart';
+// NOTE: Futurist screens not implemented yet - using standard screens
+// import 'screens/futurist_home_screen.dart';
+// import 'screens/futurist_library_screen.dart';
+// import 'screens/futurist_player_screen.dart';
+// import 'screens/futurist_profile_screen.dart';
+import 'ui/screens/home_screen.dart';
+import 'ui/screens/library_screen.dart';
+import 'ui/screens/profile_screen.dart';
 import 'models/audio_model.dart';
-import 'services/audio_service.dart';
 import 'core/logger.dart';
+import 'services/audio_service.dart';
 
 /// Application principale Mudoo avec interface semi-futuriste
 /// Design moderne, néon, effets glow et animations fluides
 class MudooFuturistApp extends StatelessWidget {
-  const MudooFuturistApp({Key? key}) : super(key: key);
+  const MudooFuturistApp({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +43,7 @@ class MudooFuturistApp extends StatelessWidget {
 
 /// Page principale avec navigation semi-futuriste
 class MudooFuturistHomePage extends StatefulWidget {
-  const MudooFuturistHomePage({Key? key}) : super(key: key);
+  const MudooFuturistHomePage({super.key});
 
   @override
   State<MudooFuturistHomePage> createState() => _MudooFuturistHomePageState();
@@ -47,20 +51,23 @@ class MudooFuturistHomePage extends StatefulWidget {
 
 class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
     with TickerProviderStateMixin {
-  late AudioService _audioService;
   late AnimationController _splashController;
   late AnimationController _mainController;
 
-  int _currentIndex = 0;
+  final int _currentIndex = 0;
   bool _showSplash = true;
   Song? _currentPlayingSong;
 
-  // Écrans
+  // Audio service integration
+  final AudioPlayerService _audioService = AudioPlayerService.instance;
+  StreamSubscription<PlayerState>? _audioStateSubscription;
+
+  // Écrans - Utilisation des écrans standard pendant développement futurist
   final List<Widget> _screens = [
-    const FuturistHomeScreen(),
-    const FuturistLibraryScreen(),
+    const HomeScreen(),
+    const LibraryScreen(),
     const SearchScreen(),
-    const FuturistProfileScreen(),
+    const ProfileScreen(),
   ];
 
   // Animations
@@ -71,7 +78,6 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
   @override
   void initState() {
     super.initState();
-    _audioService = AudioService();
     _initializeAnimations();
     _startSplashAnimation();
     _initializeAudioListeners();
@@ -81,6 +87,10 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
   void dispose() {
     _splashController.dispose();
     _mainController.dispose();
+
+    // Cancel audio state subscription to prevent memory leaks
+    _audioStateSubscription?.cancel();
+
     super.dispose();
   }
 
@@ -129,11 +139,32 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
   }
 
   void _initializeAudioListeners() {
-    // TODO: Implémenter les écouteurs d'état audio
-    // Note: Vérifier l'API correcte de AudioService
-    // _audioService.stateStream.listen((state) {
-    //   setState(() => _currentPlayingSong = state.currentSong);
-    // });
+    // Initialize audio service if not already done
+    _audioService
+        .initialize()
+        .then((_) {
+          // Subscribe to audio state changes
+          _audioStateSubscription = _audioService.stateStream.listen((
+            playerState,
+          ) {
+            if (mounted) {
+              setState(() {
+                _currentPlayingSong = playerState.currentSong;
+              });
+            }
+          });
+
+          // Set initial current song if available
+          final currentState = _audioService.currentState;
+          if (currentState.currentSong != null && mounted) {
+            setState(() {
+              _currentPlayingSong = currentState.currentSong;
+            });
+          }
+        })
+        .catchError((error) {
+          Logger.error('Failed to initialize audio service: $error');
+        });
   }
 
   @override
@@ -158,8 +189,8 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                   center: Alignment.center,
                   radius: 1.5,
                   colors: [
-                    FuturistTheme.neonPurple.withOpacity(0.3),
-                    FuturistTheme.neonBlue.withOpacity(0.2),
+                    FuturistTheme.neonPurple.withValues(alpha: 0.3),
+                    FuturistTheme.neonBlue.withValues(alpha: 0.2),
                     const Color(0xFF0A0A0F),
                   ],
                 ),
@@ -182,8 +213,8 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                               gradient: FuturistTheme.primaryGradient,
                               boxShadow: [
                                 BoxShadow(
-                                  color: FuturistTheme.neonPurple.withOpacity(
-                                    _splashFadeAnimation.value * 0.6,
+                                  color: FuturistTheme.neonPurple.withValues(
+                                    alpha: _splashFadeAnimation.value * 0.6,
                                   ),
                                   blurRadius: 30,
                                   spreadRadius: 0,
@@ -238,8 +269,8 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                                 Text(
                                   'Lecteur Musical Intelligent',
                                   style: TextStyle(
-                                    color: FuturistTheme.neonBlue.withOpacity(
-                                      0.8,
+                                    color: FuturistTheme.neonBlue.withValues(
+                                      alpha: 0.8,
                                     ),
                                     fontSize: 16,
                                     fontWeight: FontWeight.w300,
@@ -265,8 +296,10 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                             width: 200,
                             child: LinearProgressIndicator(
                               value: _splashController.value,
-                              backgroundColor: Colors.white.withOpacity(0.1),
-                              valueColor: AlwaysStoppedAnimation<Color>(
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.1,
+                              ),
+                              valueColor: const AlwaysStoppedAnimation<Color>(
                                 FuturistTheme.neonBlue,
                               ),
                             ),
@@ -317,19 +350,19 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
         margin: const EdgeInsets.symmetric(horizontal: 20),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [const Color(0xFF1A1A2E), const Color(0xFF16213E)],
+          gradient: const LinearGradient(
+            colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: FuturistTheme.neonBlue.withOpacity(0.3),
+            color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
             width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: FuturistTheme.neonBlue.withOpacity(0.3),
+              color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
               blurRadius: 20,
               spreadRadius: 0,
               offset: const Offset(0, 8),
@@ -346,12 +379,12 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                 borderRadius: BorderRadius.circular(12),
                 gradient: LinearGradient(
                   colors: [
-                    FuturistTheme.neonPurple.withOpacity(0.3),
-                    FuturistTheme.neonBlue.withOpacity(0.3),
+                    FuturistTheme.neonPurple.withValues(alpha: 0.3),
+                    FuturistTheme.neonBlue.withValues(alpha: 0.3),
                   ],
                 ),
                 border: Border.all(
-                  color: FuturistTheme.neonBlue.withOpacity(0.3),
+                  color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
                   width: 1,
                 ),
               ),
@@ -363,7 +396,7 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                   errorBuilder: (context, error, stackTrace) {
                     return Icon(
                       Icons.music_note,
-                      color: FuturistTheme.neonBlue.withOpacity(0.7),
+                      color: FuturistTheme.neonBlue.withValues(alpha: 0.7),
                       size: 24,
                     );
                   },
@@ -392,7 +425,7 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                   Text(
                     _currentPlayingSong!.artist,
                     style: TextStyle(
-                      color: FuturistTheme.neonBlue.withOpacity(0.8),
+                      color: FuturistTheme.neonBlue.withValues(alpha: 0.8),
                       fontSize: 12,
                     ),
                     maxLines: 1,
@@ -416,14 +449,18 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                       gradient: FuturistTheme.primaryGradient,
                       boxShadow: [
                         BoxShadow(
-                          color: FuturistTheme.neonPurple.withOpacity(0.4),
+                          color: FuturistTheme.neonPurple.withValues(
+                            alpha: 0.4,
+                          ),
                           blurRadius: 12,
                           spreadRadius: 0,
                         ),
                       ],
                     ),
-                    child: const Icon(
-                      Icons.pause,
+                    child: Icon(
+                      _audioService.isPlaying.value
+                          ? Icons.pause
+                          : Icons.play_arrow,
                       color: Colors.white,
                       size: 20,
                     ),
@@ -442,18 +479,18 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
                         colors: [
-                          Colors.white.withOpacity(0.1),
-                          Colors.white.withOpacity(0.05),
+                          Colors.white.withValues(alpha: 0.1),
+                          Colors.white.withValues(alpha: 0.05),
                         ],
                       ),
                       border: Border.all(
-                        color: Colors.white.withOpacity(0.3),
+                        color: Colors.white.withValues(alpha: 0.3),
                         width: 1,
                       ),
                     ),
                     child: Icon(
                       Icons.skip_next,
-                      color: Colors.white.withOpacity(0.8),
+                      color: Colors.white.withValues(alpha: 0.8),
                       size: 20,
                     ),
                   ),
@@ -466,48 +503,36 @@ class _MudooFuturistHomePageState extends State<MudooFuturistHomePage>
     );
   }
 
-  void _onBottomNavTap(int index) {
-    setState(() => _currentIndex = index);
-  }
-
   void _openPlayer() {
-    Navigator.push(
-      context,
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) {
-          return FuturistPlayerScreen(
-            song: _currentPlayingSong,
-            playlist: [], // TODO: Passer la playlist actuelle
-          );
-        },
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return SlideTransition(
-            position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-                .animate(
-                  CurvedAnimation(parent: animation, curve: Curves.easeOutBack),
-                ),
-            child: child,
-          );
-        },
-        transitionDuration: const Duration(milliseconds: 600),
-      ),
-    );
+    // Navigate to player screen when implemented
+    // For now, show a placeholder navigation
+    Logger.info('Open player - Navigation to player screen');
+
+    // Future implementation:
+    // Navigator.push(
+    //   context,
+    //   MaterialPageRoute(builder: (context) => FuturistPlayerScreen()),
+    // );
   }
 
   void _togglePlayPause() {
-    // TODO: Implémenter la lecture/pause
+    if (_audioService.isPlaying.value) {
+      _audioService.pause();
+    } else {
+      _audioService.play();
+    }
     Logger.info('Toggle play/pause');
   }
 
   void _playNext() {
-    // TODO: Implémenter la chanson suivante
+    _audioService.next();
     Logger.info('Play next song');
   }
 }
 
 /// Écran de recherche semi-futuriste
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({Key? key}) : super(key: key);
+  const SearchScreen({super.key});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -566,9 +591,9 @@ class _SearchScreenState extends State<SearchScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
+        const Text(
           'Recherches populaires',
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
             fontSize: 20,
             fontWeight: FontWeight.w600,
@@ -604,13 +629,13 @@ class _SearchScreenState extends State<SearchScreen> {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          FuturistTheme.neonBlue.withOpacity(0.2),
-                          FuturistTheme.neonBlue.withOpacity(0.1),
+                          FuturistTheme.neonBlue.withValues(alpha: 0.2),
+                          FuturistTheme.neonBlue.withValues(alpha: 0.1),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: FuturistTheme.neonBlue.withOpacity(0.3),
+                        color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
                         width: 1,
                       ),
                     ),
@@ -631,22 +656,32 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildSearchResults() {
-    // TODO: Implémenter les résultats de recherche
+    // Placeholder for search results
+    // Future implementation: Connect to audio library for actual search
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
             Icons.search,
-            color: FuturistTheme.neonBlue.withOpacity(0.5),
+            color: FuturistTheme.neonBlue.withValues(alpha: 0.5),
             size: 64,
           ),
           const SizedBox(height: 16),
           Text(
-            'Recherche en cours...',
+            'Search functionality coming soon',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.6),
+              color: Colors.white.withValues(alpha: 0.6),
               fontSize: 18,
+              fontWeight: FontWeight.w300,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Connect to audio library to enable search',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.4),
+              fontSize: 14,
               fontWeight: FontWeight.w300,
             ),
           ),

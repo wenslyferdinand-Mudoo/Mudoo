@@ -2,6 +2,7 @@
 /// CORE - ERRORS & EXCEPTIONS
 /// ============================================
 /// Gestion centralisée des erreurs Mudoo
+library;
 
 /// Exception de base pour Mudoo
 class MudooException implements Exception {
@@ -24,61 +25,41 @@ class MudooException implements Exception {
 /// Erreurs audio
 class AudioException extends MudooException {
   const AudioException(
-    String message, {
+    super.message, {
     String? code,
-    dynamic originalError,
-    StackTrace? stackTrace,
-  }) : super(
-          message,
-          code: code ?? 'AUDIO_ERROR',
-          originalError: originalError,
-          stackTrace: stackTrace,
-        );
+    super.originalError,
+    super.stackTrace,
+  }) : super(code: code ?? 'AUDIO_ERROR');
 }
 
 /// Erreurs de permission
 class PermissionException extends MudooException {
   const PermissionException(
-    String message, {
+    super.message, {
     String? code,
-    dynamic originalError,
-    StackTrace? stackTrace,
-  }) : super(
-          message,
-          code: code ?? 'PERMISSION_ERROR',
-          originalError: originalError,
-          stackTrace: stackTrace,
-        );
+    super.originalError,
+    super.stackTrace,
+  }) : super(code: code ?? 'PERMISSION_ERROR');
 }
 
 /// Erreurs de base de données
 class DatabaseException extends MudooException {
   const DatabaseException(
-    String message, {
+    super.message, {
     String? code,
-    dynamic originalError,
-    StackTrace? stackTrace,
-  }) : super(
-          message,
-          code: code ?? 'DB_ERROR',
-          originalError: originalError,
-          stackTrace: stackTrace,
-        );
+    super.originalError,
+    super.stackTrace,
+  }) : super(code: code ?? 'DB_ERROR');
 }
 
 /// Erreurs de scan média
 class MediaScanException extends MudooException {
   const MediaScanException(
-    String message, {
+    super.message, {
     String? code,
-    dynamic originalError,
-    StackTrace? stackTrace,
-  }) : super(
-          message,
-          code: code ?? 'SCAN_ERROR',
-          originalError: originalError,
-          stackTrace: stackTrace,
-        );
+    super.originalError,
+    super.stackTrace,
+  }) : super(code: code ?? 'SCAN_ERROR');
 }
 
 /// Helper pour gérer les erreurs
@@ -95,8 +76,8 @@ class ErrorHandler {
 
     // Détecter le type d'erreur
     final errorString = error.toString().toLowerCase();
-    
-    if (errorString.contains('permission') || 
+
+    if (errorString.contains('permission') ||
         errorString.contains('denied') ||
         errorString.contains('access')) {
       return PermissionException(
@@ -106,7 +87,7 @@ class ErrorHandler {
       );
     }
 
-    if (errorString.contains('database') || 
+    if (errorString.contains('database') ||
         errorString.contains('sql') ||
         errorString.contains('sqlite')) {
       return DatabaseException(
@@ -116,7 +97,7 @@ class ErrorHandler {
       );
     }
 
-    if (errorString.contains('audio') || 
+    if (errorString.contains('audio') ||
         errorString.contains('player') ||
         errorString.contains('playback')) {
       return AudioException(

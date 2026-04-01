@@ -16,8 +16,8 @@ class RecommendationService {
   List<Song> _listeningHistory = [];
 
   /// Préférences utilisateur (genre, artiste)
-  Map<String, double> _genrePreferences = {};
-  Map<String, double> _artistPreferences = {};
+  final Map<String, double> _genrePreferences = {};
+  final Map<String, double> _artistPreferences = {};
 
   /// Initialiser le service avec une base de données de chansons
   void initialize(List<Song> songDatabase) {
@@ -25,7 +25,7 @@ class RecommendationService {
     _buildInitialPreferences();
     Logger.info(
       'RecommendationService initialisé avec ${_songDatabase.length} chansons',
-      'lib\services\recommendation_service_final',
+      'libservices\recommendation_service_final',
     );
   }
 
@@ -62,7 +62,7 @@ class RecommendationService {
     if (_songDatabase.isEmpty) {
       Logger.info(
         'Base de données vide, retour de recommandations vides',
-        'lib\services\recommendation_service_final',
+        'libservices\recommendation_service_final',
       );
       return [];
     }
@@ -119,7 +119,7 @@ class RecommendationService {
 
     Logger.info(
       'Recommandations générées: ${result.length} chansons pour "${currentAudio.title}"',
-      'lib\services\recommendation_service_final',
+      'libservices\recommendation_service_final',
     );
     return result;
   }
@@ -432,7 +432,7 @@ class RecommendationService {
     _buildInitialPreferences();
     Logger.info(
       'Préférences utilisateur réinitialisées',
-      'lib\services\recommendation_service_final',
+      'libservices\recommendation_service_final',
     );
   }
 
@@ -445,7 +445,7 @@ class RecommendationService {
     // Placeholder pour l'intégration IA future
     Logger.info(
       'Recommandations IA (placeholder) - utiliser getRecommendations() pour le moment',
-      'lib\services\recommendation_service_final',
+      'libservices\recommendation_service_final',
     );
 
     // Simuler un délai de traitement IA
@@ -459,7 +459,7 @@ class RecommendationService {
   Future<void> trainAIModel() async {
     Logger.info(
       'Entraînement du modèle IA (placeholder)',
-      'lib\services\recommendation_service_final',
+      'libservices\recommendation_service_final',
     );
 
     // Simuler un entraînement
@@ -473,7 +473,7 @@ class RecommendationService {
 
     Logger.info(
       'Modèle IA entraîné avec succès (simulation)',
-      'lib\services\recommendation_service_final',
+      'libservices\recommendation_service_final',
     );
   }
 }

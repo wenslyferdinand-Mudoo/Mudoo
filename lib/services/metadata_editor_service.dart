@@ -92,6 +92,7 @@ class MetadataEditorService {
             originalTrack: originalTrack,
             updatedTrack: updatedTrack,
           );
+          // ignore: dead_code
         } else {
           Logger.error('Metadata edit failed for: ${originalTrack.title}');
           return MetadataEditResult(
@@ -161,6 +162,7 @@ class MetadataEditorService {
             originalTrack: track,
             newImagePath: imageFile.path,
           );
+          // ignore: dead_code
         } else {
           Logger.error('Cover art update failed for: ${track.title}');
           return CoverArtEditResult(
@@ -302,21 +304,21 @@ class MetadataEditorService {
 
     // Check field lengths
     if (track.title.length > 255) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Title is too long (max 255 characters)',
       );
     }
 
     if (track.artist.length > 255) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Artist is too long (max 255 characters)',
       );
     }
 
     if (track.album.length > 255) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Album is too long (max 255 characters)',
       );
@@ -336,7 +338,7 @@ class MetadataEditorService {
     // Validate track numbers
     if (track.trackNumber != null &&
         (track.trackNumber! < 1 || track.trackNumber! > 9999)) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Track number must be between 1 and 9999',
       );
@@ -344,19 +346,19 @@ class MetadataEditorService {
 
     if (track.trackTotal != null &&
         (track.trackTotal! < 1 || track.trackTotal! > 9999)) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Track total must be between 1 and 9999',
       );
     }
 
-    return ValidationResult(isValid: true);
+    return const ValidationResult(isValid: true);
   }
 
   /// Validate image file
   ValidationResult _validateImageFile(File imageFile) {
     if (!imageFile.existsSync()) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Image file does not exist',
       );
@@ -365,7 +367,7 @@ class MetadataEditorService {
     // Check file size (max 10MB)
     final fileSize = imageFile.lengthSync();
     if (fileSize > 10 * 1024 * 1024) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Image file is too large (max 10MB)',
       );
@@ -376,13 +378,13 @@ class MetadataEditorService {
     final validExtensions = ['.jpg', '.jpeg', '.png', '.webp'];
 
     if (!validExtensions.contains(extension)) {
-      return ValidationResult(
+      return const ValidationResult(
         isValid: false,
         errorMessage: 'Invalid image format (supported: JPG, PNG, WebP)',
       );
     }
 
-    return ValidationResult(isValid: true);
+    return const ValidationResult(isValid: true);
   }
 
   /// Create backup of original file
@@ -457,35 +459,35 @@ class MetadataEditorService {
   /// Get supported metadata fields
   List<MetadataField> getSupportedMetadataFields() {
     return [
-      MetadataField(
+      const MetadataField(
         key: 'title',
         displayName: 'Title',
         type: MetadataFieldType.text,
         required: true,
         maxLength: 255,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'artist',
         displayName: 'Artist',
         type: MetadataFieldType.text,
         required: true,
         maxLength: 255,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'album',
         displayName: 'Album',
         type: MetadataFieldType.text,
         required: false,
         maxLength: 255,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'albumArtist',
         displayName: 'Album Artist',
         type: MetadataFieldType.text,
         required: false,
         maxLength: 255,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'genre',
         displayName: 'Genre',
         type: MetadataFieldType.text,
@@ -500,7 +502,7 @@ class MetadataEditorService {
         min: 1900,
         max: DateTime.now().year + 1,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'trackNumber',
         displayName: 'Track Number',
         type: MetadataFieldType.number,
@@ -508,7 +510,7 @@ class MetadataEditorService {
         min: 1,
         max: 9999,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'trackTotal',
         displayName: 'Total Tracks',
         type: MetadataFieldType.number,
@@ -516,21 +518,21 @@ class MetadataEditorService {
         min: 1,
         max: 9999,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'composer',
         displayName: 'Composer',
         type: MetadataFieldType.text,
         required: false,
         maxLength: 255,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'comment',
         displayName: 'Comment',
         type: MetadataFieldType.text,
         required: false,
         maxLength: 1000,
       ),
-      MetadataField(
+      const MetadataField(
         key: 'lyrics',
         displayName: 'Lyrics',
         type: MetadataFieldType.longText,

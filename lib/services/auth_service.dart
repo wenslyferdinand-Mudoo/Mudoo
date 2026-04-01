@@ -107,7 +107,7 @@ class AuthService {
     try {
       // Charger l'utilisateur depuis le stockage local
       await _loadCurrentUser();
-      Logger.info('AuthService initialisé', 'lib\services\auth_service');
+      Logger.info('AuthService initialisé', 'libservicesauth_service');
     } catch (e) {
       Logger.debug(
         'Erreur lors de l\'initialisation d\'AuthService: $e',
@@ -156,10 +156,7 @@ class AuthService {
       _currentUser = newUser;
       _userController.add(newUser);
 
-      Logger.info(
-        'Utilisateur inscrit: $username',
-        'lib\services\auth_service',
-      );
+      Logger.info('Utilisateur inscrit: $username', 'libservicesauth_service');
       return true;
     } catch (e) {
       Logger.debug('Erreur lors de l\'inscription: $e', 'auth_service');
@@ -199,19 +196,13 @@ class AuthService {
         _currentUser = user;
         _userController.add(user);
 
-        Logger.info(
-          'Utilisateur connecté: $email',
-          'lib\services\auth_service',
-        );
+        Logger.info('Utilisateur connecté: $email', 'libservicesauth_service');
         return true;
       } else {
         throw Exception('Mot de passe incorrect');
       }
     } catch (e) {
-      Logger.info(
-        'Erreur lors de la connexion: $e',
-        'lib\services\auth_service',
-      );
+      Logger.info('Erreur lors de la connexion: $e', 'libservicesauth_service');
       return false;
     }
   }
@@ -222,11 +213,11 @@ class AuthService {
       await _clearCurrentUser();
       _currentUser = null;
       _userController.add(null);
-      Logger.info('Utilisateur déconnecté', 'lib\services\auth_service');
+      Logger.info('Utilisateur déconnecté', 'libservicesauth_service');
     } catch (e) {
       Logger.info(
         'Erreur lors de la déconnexion: $e',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
     }
   }
@@ -250,12 +241,12 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      Logger.info('Profil mis à jour', 'lib\services\auth_service');
+      Logger.info('Profil mis à jour', 'libservicesauth_service');
       return true;
     } catch (e) {
       Logger.info(
         'Erreur lors de la mise à jour du profil: $e',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
       return false;
     }
@@ -279,12 +270,12 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      Logger.info('Préférences mises à jour', 'lib\services\auth_service');
+      Logger.info('Préférences mises à jour', 'libservicesauth_service');
       return true;
     } catch (e) {
       Logger.info(
         'Erreur lors de la mise à jour des préférences: $e',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
       return false;
     }
@@ -305,7 +296,7 @@ class AuthService {
         _currentUser = updatedUser;
         _userController.add(updatedUser);
 
-        Logger.info('Genre favori ajouté: $genre', 'lib\services\auth_service');
+        Logger.info('Genre favori ajouté: $genre', 'libservicesauth_service');
       }
       return true;
     } catch (e) {
@@ -331,12 +322,12 @@ class AuthService {
       _currentUser = updatedUser;
       _userController.add(updatedUser);
 
-      Logger.info('Genre favori supprimé: $genre', 'lib\services\auth_service');
+      Logger.info('Genre favori supprimé: $genre', 'libservicesauth_service');
       return true;
     } catch (e) {
       Logger.info(
         'Erreur lors de la suppression du genre favori: $e',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
       return false;
     }
@@ -359,7 +350,7 @@ class AuthService {
 
         Logger.info(
           'Artiste favori ajouté: $artist',
-          'lib\services\auth_service',
+          'libservicesauth_service',
         );
       }
       return true;
@@ -388,7 +379,7 @@ class AuthService {
 
       Logger.info(
         'Artiste favori supprimé: $artist',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
       return true;
     } catch (e) {
@@ -412,13 +403,13 @@ class AuthService {
 
       Logger.info(
         'Email de réinitialisation envoyé à: $email',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
       return true;
     } catch (e) {
       Logger.info(
         'Erreur lors de la réinitialisation du mot de passe: $e',
-        'lib\services\auth_service',
+        'libservicesauth_service',
       );
       return false;
     }
@@ -434,7 +425,7 @@ class AuthService {
     // En réalité, ceci utiliserait SharedPreferences ou un stockage sécurisé
     Logger.info(
       'Utilisateur sauvegardé: ${user.username}',
-      'lib\services\auth_service',
+      'libservicesauth_service',
     );
   }
 
@@ -448,7 +439,7 @@ class AuthService {
   /// Effacer l'utilisateur courant (simulation)
   Future<void> _clearCurrentUser() async {
     // En réalité, ceci effacerait depuis SharedPreferences
-    Logger.info('Utilisateur effacé du stockage', 'lib\services\auth_service');
+    Logger.info('Utilisateur effacé du stockage', 'libservicesauth_service');
   }
 
   /// Libérer les ressources

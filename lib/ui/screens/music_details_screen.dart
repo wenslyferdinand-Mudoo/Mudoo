@@ -28,7 +28,9 @@ class MusicDetailsScreen extends StatelessWidget {
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
-                decoration: BoxDecoration(gradient: MudooTheme.accentGradient),
+                decoration: const BoxDecoration(
+                  gradient: MudooTheme.accentGradient,
+                ),
                 child: const Center(
                   child: Icon(
                     Icons.music_note_rounded,

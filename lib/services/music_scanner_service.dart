@@ -7,7 +7,7 @@ import 'metadata_service.dart';
 import '../core/logger.dart';
 
 /// Service de scan récursif de musique avec support Isolate
-/// 
+///
 /// Compatible Android et iOS uniquement
 /// Supporte les formats : .mp3, .m4a, .wav, .aac, .flac
 class MusicScannerService {
@@ -16,7 +16,7 @@ class MusicScannerService {
   MusicScannerService._internal();
 
   final _metadataService = MetadataService();
-  
+
   /// Stream pour suivre la progression du scan
   final _progressController = StreamController<ScanProgress>.broadcast();
   Stream<ScanProgress> get progressStream => _progressController.stream;
@@ -25,7 +25,7 @@ class MusicScannerService {
   bool get isScanning => _isScanning;
 
   /// Scan récursif d'un répertoire
-  /// 
+  ///
   /// [directoryPath] : Chemin du répertoire à scanner
   /// [useIsolate] : Utiliser Isolate pour les gros dossiers (recommandé pour >100 fichiers)
   /// Retourne la liste des pistes trouvées
@@ -43,18 +43,22 @@ class MusicScannerService {
     try {
       // Collecter tous les chemins de fichiers audio
       final filePaths = await _collectAudioFiles(directoryPath);
-      
+
       if (filePaths.isEmpty) {
-        _progressController.add(ScanProgress(0, 0, 0, 'Aucun fichier audio trouvé'));
+        _progressController.add(
+          ScanProgress(0, 0, 0, 'Aucun fichier audio trouvé'),
+        );
         return [];
       }
 
-      _progressController.add(ScanProgress(
-        0,
-        filePaths.length,
-        0,
-        '${filePaths.length} fichiers trouvés, extraction des métadonnées...',
-      ));
+      _progressController.add(
+        ScanProgress(
+          0,
+          filePaths.length,
+          0,
+          '${filePaths.length} fichiers trouvés, extraction des métadonnées...',
+        ),
+      );
 
       // Extraire les métadonnées
       List<AudioTrack> tracks;
@@ -64,17 +68,22 @@ class MusicScannerService {
         tracks = await _scanNormally(filePaths);
       }
 
-      _progressController.add(ScanProgress(
-        filePaths.length,
-        filePaths.length,
-        tracks.length,
-        'Scan terminé : ${tracks.length} pistes chargées',
-      ));
+      _progressController.add(
+        ScanProgress(
+          filePaths.length,
+          filePaths.length,
+          tracks.length,
+          'Scan terminé : ${tracks.length} pistes chargées',
+        ),
+      );
 
       return tracks;
     } catch (e) {
       if (kDebugMode) {
-        Logger.info('Erreur lors du scan: $e', 'lib\services\music_scanner_service');
+        Logger.info(
+          'Erreur lors du scan: $e',
+          'libservicesmusic_scanner_service',
+        );
       }
       _progressController.add(ScanProgress(0, 0, 0, 'Erreur: $e'));
       rethrow;
@@ -84,21 +93,26 @@ class MusicScannerService {
   }
 
   /// Scan les répertoires musicaux par défaut du système
-  /// 
+  ///
   /// Android : /storage/emulated/0/Music, /sdcard/Music
   /// iOS : Documents/Music
-  Future<List<AudioTrack>> scanDefaultMusicDirectories() async {
+  Future<List<AudioTrack>> scanDefaultMusicDirectories({
+    bool useIsolate = true,
+  }) async {
     final directories = await _getDefaultMusicDirectories();
     final allTracks = <AudioTrack>[];
 
     for (final dir in directories) {
       if (await dir.exists()) {
         try {
-          final tracks = await scanDirectory(dir.path);
+          final tracks = await scanDirectory(dir.path, useIsolate: useIsolate);
           allTracks.addAll(tracks);
         } catch (e) {
           if (kDebugMode) {
-            Logger.info('Erreur scan ${dir.path}: $e', 'lib\services\music_scanner_service');
+            Logger.info(
+              'Erreur scan ${dir.path}: $e',
+              'libservicesmusic_scanner_service',
+            );
           }
         }
       }
@@ -115,8 +129,11 @@ class MusicScannerService {
     }
 
     final audioFiles = <String>[];
-    
-    await for (final entity in directory.list(recursive: true, followLinks: false)) {
+
+    await for (final entity in directory.list(
+      recursive: true,
+      followLinks: false,
+    )) {
       if (entity is File && AudioTrack.isSupportedFormat(entity.path)) {
         audioFiles.add(entity.path);
       }
@@ -138,18 +155,23 @@ class MusicScannerService {
         }
       } catch (e) {
         if (kDebugMode) {
-          Logger.info('Erreur extraction $path: $e', 'lib\services\music_scanner_service');
+          Logger.info(
+            'Erreur extraction $path: $e',
+            'libservicesmusic_scanner_service',
+          );
         }
       }
 
       processedCount++;
       if (processedCount % 10 == 0) {
-        _progressController.add(ScanProgress(
-          processedCount,
-          filePaths.length,
-          tracks.length,
-          'Traitement... ($processedCount/${filePaths.length})',
-        ));
+        _progressController.add(
+          ScanProgress(
+            processedCount,
+            filePaths.length,
+            tracks.length,
+            'Traitement... ($processedCount/${filePaths.length})',
+          ),
+        );
       }
     }
 
@@ -159,15 +181,17 @@ class MusicScannerService {
   /// Scan avec Isolate pour meilleure performance
   Future<List<AudioTrack>> _scanWithIsolate(List<String> filePaths) async {
     final results = <AudioTrack>[];
-    
+
     // Diviser les fichiers en lots
     const batchSize = 10;
     final batches = <List<String>>[];
     for (var i = 0; i < filePaths.length; i += batchSize) {
-      batches.add(filePaths.sublist(
-        i,
-        i + batchSize > filePaths.length ? filePaths.length : i + batchSize,
-      ));
+      batches.add(
+        filePaths.sublist(
+          i,
+          i + batchSize > filePaths.length ? filePaths.length : i + batchSize,
+        ),
+      );
     }
 
     var completedBatches = 0;
@@ -180,15 +204,20 @@ class MusicScannerService {
 
         completedBatches++;
         final processed = completedBatches * batchSize;
-        _progressController.add(ScanProgress(
-          processed > filePaths.length ? filePaths.length : processed,
-          filePaths.length,
-          results.length,
-          'Traitement en parallèle... (${results.length} pistes)',
-        ));
+        _progressController.add(
+          ScanProgress(
+            processed > filePaths.length ? filePaths.length : processed,
+            filePaths.length,
+            results.length,
+            'Traitement en parallèle... (${results.length} pistes)',
+          ),
+        );
       } catch (e) {
         if (kDebugMode) {
-          Logger.info('Erreur batch compute: $e', 'lib\services\music_scanner_service');
+          Logger.info(
+            'Erreur batch compute: $e',
+            'libservicesmusic_scanner_service',
+          );
         }
       }
     }
@@ -260,6 +289,6 @@ class ScanProgress {
   double get percentage => total > 0 ? (processed / total) * 100 : 0;
 
   @override
-  String toString() => 'ScanProgress($processed/$total, $found trouvés, $message)';
+  String toString() =>
+      'ScanProgress($processed/$total, $found trouvés, $message)';
 }
-

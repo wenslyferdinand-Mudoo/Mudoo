@@ -1,30 +1,37 @@
+// ARCHIVED — modèle utilisé uniquement par audio_service_new.dart (archivé)
+// Conservé pour historique. Ne pas importer.
+// ignore_for_file: unused_element
+
 /// Modèle de données pour représenter un fichier audio
 /// Compatible avec Flutter null safety et sérialisation JSON
 class AudioModel {
   /// Identifiant unique du fichier audio
   final String id;
-  
+
   /// Titre de la chanson
   final String title;
-  
+
   /// Nom de l'artiste
   final String artist;
-  
+
   /// Nom de l'album
   final String? album;
-  
+
+  /// La Langue de la musique
+  final String? langue;
+
   /// Durée en millisecondes
   final int duration;
-  
+
   /// URL du fichier audio
   final String url;
-  
+
   /// URL de l'image de couverture
   final String? coverImageUrl;
-  
+
   /// Genre musical
   final String? genre;
-  
+
   /// Indique si la chanson est en favori
   final bool isFavorite;
 
@@ -36,6 +43,7 @@ class AudioModel {
     required this.duration,
     required this.url,
     this.album,
+    this.langue,
     this.coverImageUrl,
     this.genre,
     this.isFavorite = false,
@@ -48,6 +56,7 @@ class AudioModel {
       title: json['title'] as String? ?? '',
       artist: json['artist'] as String? ?? '',
       album: json['album'] as String?,
+      langue: json['langue'] as String?,
       duration: json['duration'] as int? ?? 0,
       url: json['url'] as String? ?? '',
       coverImageUrl: json['coverImageUrl'] as String?,
@@ -63,6 +72,7 @@ class AudioModel {
       'title': title,
       'artist': artist,
       'album': album,
+      'langue': langue,
       'duration': duration,
       'url': url,
       'coverImageUrl': coverImageUrl,
@@ -77,6 +87,7 @@ class AudioModel {
     String? title,
     String? artist,
     String? album,
+    String? langue,
     int? duration,
     String? url,
     String? coverImageUrl,
@@ -88,6 +99,7 @@ class AudioModel {
       title: title ?? this.title,
       artist: artist ?? this.artist,
       album: album ?? this.album,
+      langue: langue ?? this.langue,
       duration: duration ?? this.duration,
       url: url ?? this.url,
       coverImageUrl: coverImageUrl ?? this.coverImageUrl,
@@ -105,6 +117,7 @@ class AudioModel {
         other.title == title &&
         other.artist == artist &&
         other.album == album &&
+        other.langue == langue &&
         other.duration == duration &&
         other.url == url &&
         other.coverImageUrl == coverImageUrl &&
@@ -120,6 +133,7 @@ class AudioModel {
       title,
       artist,
       album,
+      langue,
       duration,
       url,
       coverImageUrl,
@@ -132,8 +146,8 @@ class AudioModel {
   @override
   String toString() {
     return 'AudioModel(id: $id, title: $title, artist: $artist, album: $album, '
-        'duration: $duration, url: $url, coverImageUrl: $coverImageUrl, '
-        'genre: $genre, isFavorite: $isFavorite)';
+        'langue: $langue, duration: $duration, url: $url, '
+        'coverImageUrl: $coverImageUrl, genre: $genre, isFavorite: $isFavorite)';
   }
 
   /// Obtenir la durée formatée en MM:SS
@@ -148,7 +162,7 @@ class AudioModel {
     final hours = (duration ~/ 3600000).toString().padLeft(2, '0');
     final minutes = ((duration % 3600000) ~/ 60000).toString().padLeft(2, '0');
     final seconds = ((duration % 60000) ~/ 1000).toString().padLeft(2, '0');
-    
+
     if (duration >= 3600000) {
       return '$hours:$minutes:$seconds';
     }
@@ -157,11 +171,11 @@ class AudioModel {
 
   /// Vérifier si le modèle est valide
   bool get isValid {
-    return id.isNotEmpty && 
-           title.isNotEmpty && 
-           artist.isNotEmpty && 
-           duration > 0 && 
-           url.isNotEmpty;
+    return id.isNotEmpty &&
+        title.isNotEmpty &&
+        artist.isNotEmpty &&
+        duration > 0 &&
+        url.isNotEmpty;
   }
 
   /// Obtenir le nom d'affichage (titre + artiste)

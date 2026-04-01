@@ -21,8 +21,7 @@ class MiniPlayer extends StatefulWidget {
   State<MiniPlayer> createState() => _MiniPlayerState();
 }
 
-class _MiniPlayerState extends State<MiniPlayer>
-    with TickerProviderStateMixin {
+class _MiniPlayerState extends State<MiniPlayer> with TickerProviderStateMixin {
   late AudioService _audioService;
   late AnimationController _slideController;
   late AnimationController _progressController;
@@ -32,19 +31,16 @@ class _MiniPlayerState extends State<MiniPlayer>
   void initState() {
     super.initState();
     _audioService = AudioService();
-    
+
     // Animation de slide
     _slideController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
     );
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0.0, 1.0),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
+    _slideAnimation =
+        Tween<Offset>(begin: const Offset(0.0, 1.0), end: Offset.zero).animate(
+          CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic),
+        );
 
     // Animation de progression
     _progressController = AnimationController(
@@ -71,7 +67,7 @@ class _MiniPlayerState extends State<MiniPlayer>
       stream: _audioService.stateStream,
       builder: (context, snapshot) {
         final playerState = snapshot.data;
-        
+
         // Ne pas afficher si aucune chanson n'est en lecture
         if (playerState?.currentSong == null ||
             playerState!.playbackState == PlaybackState.stopped) {
@@ -114,7 +110,7 @@ class _MiniPlayerState extends State<MiniPlayer>
                   children: [
                     // Progress bar
                     _buildProgressBar(playerState),
-                    
+
                     // Main content
                     Container(
                       padding: const EdgeInsets.all(12),
@@ -122,17 +118,17 @@ class _MiniPlayerState extends State<MiniPlayer>
                         children: [
                           // Album art
                           _buildAlbumArt(playerState.currentSong!),
-                          
+
                           const SizedBox(width: 12),
-                          
+
                           // Song info
                           Expanded(
                             child: _buildSongInfo(playerState.currentSong!),
                           ),
-                          
+
                           // Controls
                           _buildControls(playerState),
-                          
+
                           // Close button
                           if (widget.showCloseButton) ...[
                             const SizedBox(width: 8),
@@ -160,9 +156,7 @@ class _MiniPlayerState extends State<MiniPlayer>
     return Container(
       height: 3,
       decoration: const BoxDecoration(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(16),
-        ),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       child: LinearProgressIndicator(
         value: progress,
@@ -192,7 +186,7 @@ class _MiniPlayerState extends State<MiniPlayer>
               size: 24,
             ),
           ),
-          
+
           // Playing indicator animation
           if (_audioService.currentState.playbackState == PlaybackState.playing)
             Positioned.fill(
@@ -232,9 +226,9 @@ class _MiniPlayerState extends State<MiniPlayer>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        
+
         const SizedBox(height: 2),
-        
+
         // Artist and progress
         Row(
           children: [
@@ -242,15 +236,12 @@ class _MiniPlayerState extends State<MiniPlayer>
             Expanded(
               child: Text(
                 song.artist,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            
+
             // Time
             StreamBuilder<PlayerState>(
               stream: _audioService.stateStream,
@@ -259,14 +250,11 @@ class _MiniPlayerState extends State<MiniPlayer>
                 if (state?.currentSong == null) {
                   return const SizedBox.shrink();
                 }
-                
+
                 return Text(
                   '${AppUtils.formatDuration(state!.currentPosition)} / '
                   '${AppUtils.formatDuration(state.duration)}',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 10,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
                 );
               },
             ),
@@ -291,7 +279,7 @@ class _MiniPlayerState extends State<MiniPlayer>
           ),
           splashRadius: 20,
         ),
-        
+
         // Play/Pause
         Container(
           decoration: BoxDecoration(
@@ -323,15 +311,11 @@ class _MiniPlayerState extends State<MiniPlayer>
             splashRadius: 20,
           ),
         ),
-        
+
         // Next
         IconButton(
           onPressed: () => _audioService.next(),
-          icon: const Icon(
-            Icons.skip_next,
-            color: Colors.white70,
-            size: 24,
-          ),
+          icon: const Icon(Icons.skip_next, color: Colors.white70, size: 24),
           splashRadius: 20,
         ),
       ],
@@ -342,11 +326,7 @@ class _MiniPlayerState extends State<MiniPlayer>
   Widget _buildCloseButton() {
     return IconButton(
       onPressed: widget.onClose,
-      icon: const Icon(
-        Icons.close,
-        color: Colors.white70,
-        size: 20,
-      ),
+      icon: const Icon(Icons.close, color: Colors.white70, size: 20),
       splashRadius: 16,
     );
   }
@@ -357,11 +337,7 @@ class CompactMiniPlayer extends StatelessWidget {
   final VoidCallback? onExpand;
   final VoidCallback? onClose;
 
-  const CompactMiniPlayer({
-    super.key,
-    this.onExpand,
-    this.onClose,
-  });
+  const CompactMiniPlayer({super.key, this.onExpand, this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +345,7 @@ class CompactMiniPlayer extends StatelessWidget {
       stream: AudioService().stateStream,
       builder: (context, snapshot) {
         final playerState = snapshot.data;
-        
+
         if (playerState?.currentSong == null ||
             playerState!.playbackState == PlaybackState.stopped) {
           return const SizedBox.shrink();
@@ -402,18 +378,21 @@ class CompactMiniPlayer extends StatelessWidget {
                     height: 32,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(6),
-                      color: AppUtils.getGenreColor(playerState.currentSong!.genre)
-                          .withValues(alpha: 0.3),
+                      color: AppUtils.getGenreColor(
+                        playerState.currentSong!.genre,
+                      ).withValues(alpha: 0.3),
                     ),
                     child: Icon(
                       AppUtils.getGenreIcon(playerState.currentSong!.genre),
-                      color: AppUtils.getGenreColor(playerState.currentSong!.genre),
+                      color: AppUtils.getGenreColor(
+                        playerState.currentSong!.genre,
+                      ),
                       size: 16,
                     ),
                   ),
-                  
+
                   const SizedBox(width: 8),
-                  
+
                   // Song info
                   Expanded(
                     child: Column(
@@ -442,16 +421,17 @@ class CompactMiniPlayer extends StatelessWidget {
                       ],
                     ),
                   ),
-                  
+
                   // Play/Pause button
                   Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6C5CE7),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF6C5CE7),
                       shape: BoxShape.circle,
                     ),
                     child: IconButton(
                       onPressed: () {
-                        if (playerState.playbackState == PlaybackState.playing) {
+                        if (playerState.playbackState ==
+                            PlaybackState.playing) {
                           AudioService().pause();
                         } else {
                           AudioService().resume();
@@ -498,7 +478,7 @@ class FloatingMiniPlayer extends StatelessWidget {
       children: [
         // Main content
         child,
-        
+
         // Mini player at bottom
         Positioned(
           bottom: MediaQuery.of(context).padding.bottom + 16,

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../localization/app_localizations.dart';
 import '../theme/app_theme.dart';
-import '../widgets/common/section_header_widget.dart';
 
 /// ============================================
 /// PROFILE SCREEN - MUDOO
@@ -86,7 +85,7 @@ class _ProfileScreenState extends State<ProfileScreen>
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                MudooTheme.accent.withOpacity(0.2),
+                MudooTheme.accent.withValues(alpha: 0.2),
                 MudooTheme.background,
               ],
             ),
@@ -103,7 +102,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     gradient: MudooTheme.accentGradient,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: MudooTheme.onBackground.withOpacity(0.3),
+                      color: MudooTheme.onBackground.withValues(alpha: 0.3),
                       width: 3,
                     ),
                     boxShadow: MudooTheme.glowAccent,
@@ -141,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.verified_rounded,
                         size: 14,
                         color: MudooTheme.tertiaryAccent,
@@ -186,10 +185,7 @@ class _ProfileScreenState extends State<ProfileScreen>
         decoration: BoxDecoration(
           color: MudooTheme.surface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(
-            color: MudooTheme.outline,
-            width: 1,
-          ),
+          border: Border.all(color: MudooTheme.outline, width: 1),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -234,14 +230,10 @@ class _ProfileScreenState extends State<ProfileScreen>
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: color.withOpacity(0.15),
+            color: color.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           ),
-          child: Icon(
-            icon,
-            color: color,
-            size: 24,
-          ),
+          child: Icon(icon, color: color, size: 24),
         ),
         const SizedBox(height: 12),
         Text(
@@ -254,9 +246,9 @@ class _ProfileScreenState extends State<ProfileScreen>
         const SizedBox(height: 4),
         Text(
           label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: MudooTheme.onSurfaceMuted,
-          ),
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: MudooTheme.onSurfaceMuted),
         ),
       ],
     );
@@ -278,9 +270,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           ),
           indicatorSize: TabBarIndicatorSize.tab,
           dividerColor: Colors.transparent,
-          labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+          labelStyle: Theme.of(
+            context,
+          ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
           unselectedLabelStyle: Theme.of(context).textTheme.labelLarge,
           labelColor: MudooTheme.onBackground,
           unselectedLabelColor: MudooTheme.onSurfaceMuted,
@@ -362,9 +354,9 @@ class _ProfileScreenState extends State<ProfileScreen>
             children: [
               Text(
                 name,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: MudooTheme.onSurface,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurface),
               ),
               Text(
                 '$percent%',
@@ -393,7 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     borderRadius: BorderRadius.circular(3),
                     boxShadow: [
                       BoxShadow(
-                        color: color.withOpacity(0.4),
+                        color: color.withValues(alpha: 0.4),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -477,10 +469,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       decoration: BoxDecoration(
         color: MudooTheme.surface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: color.withOpacity(0.3),
-          width: 1,
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -488,28 +477,24 @@ class _ProfileScreenState extends State<ProfileScreen>
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
             ),
-            child: Icon(
-              icon,
-              color: color,
-              size: 24,
-            ),
+            child: Icon(icon, color: color, size: 24),
           ),
           const SizedBox(height: 12),
           Text(
             name,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: MudooTheme.onBackground,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: MudooTheme.onBackground),
           ),
           const SizedBox(height: 4),
           Text(
             description,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: MudooTheme.onSurfaceMuted,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.labelSmall?.copyWith(color: MudooTheme.onSurfaceMuted),
           ),
         ],
       ),
@@ -551,12 +536,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: isFirst
-            ? MudooTheme.accent.withOpacity(0.1)
+            ? MudooTheme.accent.withValues(alpha: 0.1)
             : MudooTheme.surface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         border: Border.all(
           color: isFirst
-              ? MudooTheme.accent.withOpacity(0.3)
+              ? MudooTheme.accent.withValues(alpha: 0.3)
               : MudooTheme.outline,
           width: 1,
         ),
@@ -747,9 +732,7 @@ class _ProfileScreenState extends State<ProfileScreen>
             color: MudooTheme.surface,
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           ),
-          child: Column(
-            children: items,
-          ),
+          child: Column(children: items),
         ),
       ],
     );
@@ -766,26 +749,22 @@ class _ProfileScreenState extends State<ProfileScreen>
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: MudooTheme.accent.withOpacity(0.15),
+          color: MudooTheme.accent.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
         ),
-        child: Icon(
-          icon,
-          color: MudooTheme.accent,
-          size: 20,
-        ),
+        child: Icon(icon, color: MudooTheme.accent, size: 20),
       ),
       title: Text(
         title,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: MudooTheme.onBackground,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
       ),
       trailing: Switch.adaptive(
         value: value,
         onChanged: onChanged,
-        activeColor: MudooTheme.accent,
-        activeTrackColor: MudooTheme.accent.withOpacity(0.3),
+        activeThumbColor: MudooTheme.accent,
+        activeTrackColor: MudooTheme.accent.withValues(alpha: 0.3),
       ),
     );
   }
@@ -802,37 +781,30 @@ class _ProfileScreenState extends State<ProfileScreen>
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: MudooTheme.tertiaryAccent.withOpacity(0.15),
+          color: MudooTheme.tertiaryAccent.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
         ),
-        child: Icon(
-          icon,
-          color: MudooTheme.tertiaryAccent,
-          size: 20,
-        ),
+        child: Icon(icon, color: MudooTheme.tertiaryAccent, size: 20),
       ),
       title: Text(
         title,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: MudooTheme.onBackground,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
       ),
       trailing: DropdownButton<String>(
         value: value,
         dropdownColor: MudooTheme.surfaceElevated,
         underline: const SizedBox(),
-        icon: Icon(
+        icon: const Icon(
           Icons.arrow_drop_down_rounded,
           color: MudooTheme.onSurface,
         ),
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: MudooTheme.accent,
-        ),
+        style: Theme.of(
+          context,
+        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.accent),
         items: options.map((String option) {
-          return DropdownMenuItem<String>(
-            value: option,
-            child: Text(option),
-          );
+          return DropdownMenuItem<String>(value: option, child: Text(option));
         }).toList(),
         onChanged: onChanged,
       ),
@@ -850,14 +822,10 @@ class _ProfileScreenState extends State<ProfileScreen>
       leading: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
-          color: (color ?? MudooTheme.secondaryAccent).withOpacity(0.15),
+          color: (color ?? MudooTheme.secondaryAccent).withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
         ),
-        child: Icon(
-          icon,
-          color: color ?? MudooTheme.secondaryAccent,
-          size: 20,
-        ),
+        child: Icon(icon, color: color ?? MudooTheme.secondaryAccent, size: 20),
       ),
       title: Text(
         title,
@@ -865,7 +833,7 @@ class _ProfileScreenState extends State<ProfileScreen>
           color: color ?? MudooTheme.onBackground,
         ),
       ),
-      trailing: Icon(
+      trailing: const Icon(
         Icons.arrow_forward_ios_rounded,
         color: MudooTheme.onSurfaceMuted,
         size: 16,
@@ -883,7 +851,11 @@ class _ProfileScreenState extends State<ProfileScreen>
       {'song': 'Nouveau Départ', 'artist': 'Zenglen', 'time': 'Il y a 10 min'},
       {'song': 'Lanmou San Fin', 'artist': "Kassav'", 'time': 'Il y a 2h'},
       {'song': 'Merci Jésus', 'artist': 'Sandra Mbuyi', 'time': 'Il y a 5h'},
-      {'song': 'Pou\'w ka konprann', 'artist': 'Michel Martelly', 'time': 'Hier'},
+      {
+        'song': 'Pou\'w ka konprann',
+        'artist': 'Michel Martelly',
+        'time': 'Hier',
+      },
       {'song': 'Loyal', 'artist': 'Chris Brown', 'time': 'Hier'},
       {'song': 'Ti Mamou', 'artist': 'Tabou Combo', 'time': 'Il y a 2 jours'},
     ];
@@ -921,7 +893,10 @@ class _ProfileTabBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
     return Container(
       color: MudooTheme.background,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),

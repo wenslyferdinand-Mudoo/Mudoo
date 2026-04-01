@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import '../core/debug_console.dart';
 
 /// Widget pour afficher la Debug Console
@@ -17,6 +20,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   bool _showData = true;
   bool _showTimestamp = true;
   final ScrollController _scrollController = ScrollController();
+  final Set<LogLevel> _selectedLevels = {};
 
   @override
   void initState() {
@@ -149,7 +153,7 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
         spacing: 8,
         children: LogLevel.values.map((level) {
           return FilterChip(
-            selected: _debugConsole.logs.any((l) => l.level == level),
+            selected: _selectedLevels.contains(level),
             label: Text(
               level.levelName,
               style: TextStyle(color: level.levelColor, fontSize: 12),
@@ -160,7 +164,11 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
             side: BorderSide(color: level.levelColor.withValues(alpha: 0.3)),
             onSelected: (selected) {
               setState(() {
-                // Gérer le filtre de niveau
+                if (selected) {
+                  _selectedLevels.add(level);
+                } else {
+                  _selectedLevels.remove(level);
+                }
               });
             },
           );
@@ -418,9 +426,11 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
 
   /// Filtrer les logs
   List<LogEntry> _filterLogs(List<LogEntry> logs) {
-    if (_searchQuery.isEmpty) return logs;
-
     return logs.where((log) {
+      final matchesLevel =
+          _selectedLevels.isEmpty || _selectedLevels.contains(log.level);
+      if (!matchesLevel) return false;
+      if (_searchQuery.isEmpty) return true;
       return log.message.toLowerCase().contains(_searchQuery) ||
           (log.category?.toLowerCase().contains(_searchQuery) ?? false);
     }).toList();
@@ -456,16 +466,32 @@ class _DebugConsoleWidgetState extends State<DebugConsoleWidget> {
   }
 
   /// Exporter les logs
-  void _exportLogs() {
+  Future<void> _exportLogs() async {
     final logsJson = _debugConsole.exportLogs();
 
-    // TODO: Implémenter le partage de fichier
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Logs exportés (${logsJson.length} caractères)'),
-        backgroundColor: const Color(0xFF6C5CE7),
-      ),
-    );
+    try {
+      // Créer un fichier temporaire avec les logs
+      final tempDir = await getTemporaryDirectory();
+      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-');
+      final file = File('${tempDir.path}/mudoo_logs_$timestamp.txt');
+      await file.writeAsString(logsJson);
+
+      // Partager le fichier
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        subject: 'Mudoo - Logs de debug',
+        text: 'Logs exportés de Mudoo',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Erreur lors du partage: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
   }
 
   /// Afficher les statistiques

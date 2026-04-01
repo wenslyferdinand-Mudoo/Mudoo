@@ -9,11 +9,13 @@ class AudioCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onPlay;
   final VoidCallback? onMoreOptions;
+  final VoidCallback? onFavorite;
   final bool showAlbumArt;
   final bool showArtist;
   final bool showDuration;
   final bool showPlayCount;
   final bool isPlaying;
+  final bool isFavorite;
   final double? width;
   final double? height;
 
@@ -23,11 +25,13 @@ class AudioCard extends StatelessWidget {
     this.onTap,
     this.onPlay,
     this.onMoreOptions,
+    this.onFavorite,
     this.showAlbumArt = true,
     this.showArtist = true,
     this.showDuration = true,
     this.showPlayCount = false,
     this.isPlaying = false,
+    this.isFavorite = false,
     this.width,
     this.height,
   });
@@ -35,7 +39,7 @@ class AudioCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cardHeight = height ?? 80.0;
-    
+
     return Card(
       elevation: isPlaying ? 8 : 4,
       color: isPlaying ? const Color(0xFF3D3D5C) : const Color(0xFF2D2D44),
@@ -59,12 +63,10 @@ class AudioCard extends StatelessWidget {
                 _buildAlbumArt(),
                 const SizedBox(width: 12),
               ],
-              
+
               // Song Info
-              Expanded(
-                child: _buildSongInfo(),
-              ),
-              
+              Expanded(child: _buildSongInfo()),
+
               // Actions
               _buildActions(),
             ],
@@ -104,7 +106,7 @@ class AudioCard extends StatelessWidget {
               ),
             ),
           ),
-          
+
           // Indicateur de lecture
           if (isPlaying)
             Positioned.fill(
@@ -142,9 +144,9 @@ class AudioCard extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        
+
         const SizedBox(height: 4),
-        
+
         // Artist and other info
         Row(
           children: [
@@ -152,53 +154,38 @@ class AudioCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   song.artist,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 14,
-                  ),
+                  style: const TextStyle(color: Colors.white70, fontSize: 14),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
-            
+
             if (showDuration && showArtist)
               const Text(
                 ' • ',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                ),
+                style: TextStyle(color: Colors.white70, fontSize: 14),
               ),
-            
+
             if (showDuration)
               Text(
                 AppUtils.formatDuration(song.duration),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
               ),
-            
+
             if (showPlayCount) ...[
               const Text(
                 ' • ',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                ),
+                style: TextStyle(color: Colors.white70, fontSize: 14),
               ),
               Text(
                 '${song.playCount}',
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 14,
-                ),
+                style: const TextStyle(color: Colors.white70, fontSize: 14),
               ),
             ],
           ],
         ),
-        
+
         // Rating
         if (song.rating > 0) ...[
           const SizedBox(height: 4),
@@ -230,6 +217,17 @@ class AudioCard extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        // Favorite button
+        if (onFavorite != null)
+          IconButton(
+            onPressed: onFavorite,
+            icon: Icon(
+              isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: isFavorite ? Colors.red : Colors.white70,
+              size: 20,
+            ),
+            splashRadius: 20,
+          ),
         // Play/Pause button
         if (onPlay != null)
           IconButton(
@@ -241,16 +239,11 @@ class AudioCard extends StatelessWidget {
             ),
             splashRadius: 24,
           ),
-        
         // More options button
         if (onMoreOptions != null)
           IconButton(
             onPressed: onMoreOptions,
-            icon: const Icon(
-              Icons.more_vert,
-              color: Colors.white70,
-              size: 20,
-            ),
+            icon: const Icon(Icons.more_vert, color: Colors.white70, size: 20),
             splashRadius: 20,
           ),
       ],
@@ -263,7 +256,9 @@ class CompactAudioCard extends StatelessWidget {
   final Song song;
   final VoidCallback? onTap;
   final VoidCallback? onPlay;
+  final VoidCallback? onFavorite;
   final bool isPlaying;
+  final bool isFavorite;
   final int index;
 
   const CompactAudioCard({
@@ -271,7 +266,9 @@ class CompactAudioCard extends StatelessWidget {
     required this.song,
     this.onTap,
     this.onPlay,
+    this.onFavorite,
     this.isPlaying = false,
+    this.isFavorite = false,
     this.index = 0,
   });
 
@@ -300,16 +297,18 @@ class CompactAudioCard extends StatelessWidget {
                       ),
                     ),
             ),
-            
+
             const SizedBox(width: 16),
-            
+
             // Album art (small)
             Container(
               width: 40,
               height: 40,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
-                color: AppUtils.getGenreColor(song.genre).withValues(alpha: 0.3),
+                color: AppUtils.getGenreColor(
+                  song.genre,
+                ).withValues(alpha: 0.3),
               ),
               child: Icon(
                 AppUtils.getGenreIcon(song.genre),
@@ -317,9 +316,9 @@ class CompactAudioCard extends StatelessWidget {
                 size: 20,
               ),
             ),
-            
+
             const SizedBox(width: 12),
-            
+
             // Song info
             Expanded(
               child: Column(
@@ -330,7 +329,9 @@ class CompactAudioCard extends StatelessWidget {
                     style: TextStyle(
                       color: isPlaying ? const Color(0xFF6C5CE7) : Colors.white,
                       fontSize: 14,
-                      fontWeight: isPlaying ? FontWeight.w600 : FontWeight.normal,
+                      fontWeight: isPlaying
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -338,17 +339,25 @@ class CompactAudioCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     '${song.artist} • ${AppUtils.formatDuration(song.duration)}',
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                    ),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
             ),
-            
+
+            // Favorite button
+            if (onFavorite != null)
+              IconButton(
+                onPressed: onFavorite,
+                icon: Icon(
+                  isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: isFavorite ? Colors.red : Colors.white70,
+                  size: 20,
+                ),
+                splashRadius: 20,
+              ),
             // Play button
             if (onPlay != null)
               IconButton(
@@ -372,14 +381,18 @@ class GridAudioCard extends StatelessWidget {
   final Song song;
   final VoidCallback? onTap;
   final VoidCallback? onPlay;
+  final VoidCallback? onFavorite;
   final bool isPlaying;
+  final bool isFavorite;
 
   const GridAudioCard({
     super.key,
     required this.song,
     this.onTap,
     this.onPlay,
+    this.onFavorite,
     this.isPlaying = false,
+    this.isFavorite = false,
   });
 
   @override
@@ -408,7 +421,9 @@ class GridAudioCard extends StatelessWidget {
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(12),
                   ),
-                  color: AppUtils.getGenreColor(song.genre).withValues(alpha: 0.3),
+                  color: AppUtils.getGenreColor(
+                    song.genre,
+                  ).withValues(alpha: 0.3),
                 ),
                 child: Stack(
                   children: [
@@ -419,7 +434,7 @@ class GridAudioCard extends StatelessWidget {
                         size: 48,
                       ),
                     ),
-                    
+
                     if (isPlaying)
                       Positioned.fill(
                         child: Container(
@@ -436,7 +451,7 @@ class GridAudioCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                    
+
                     if (onPlay != null)
                       Positioned(
                         bottom: 8,
@@ -468,7 +483,7 @@ class GridAudioCard extends StatelessWidget {
                 ),
               ),
             ),
-            
+
             // Song info
             Expanded(
               flex: 1,

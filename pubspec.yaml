@@ -19,7 +19,7 @@ dependencies:
   
   # === AUDIO & MUSIQUE (Cœur de Mudoo) ===
   # Scan et interrogation de bibliothèque musicale locale - ESSENTIEL
-  on_audio_query: ^2.9.0
+  # on_audio_query: ^2.9.0  # DÉSACTIVÉ - Non compatible AGP 8 (namespace manquant)
   
   # Lecteur audio puissant avec support multi-format (MP3, FLAC, M4A) - CRITIQUE
   just_audio: ^0.9.46
@@ -27,25 +27,54 @@ dependencies:
   # Service audio en arrière-plan pour Android/iOS - POUR LECTEUR PERSISTANT
   audio_service: ^0.18.15
   
+  # Support pour les streams réactifs (BehaviorSubject) - AUDIO_SERVICE
+  rxdart: ^0.27.7
+  
   # Gestion des sessions audio (intégration système, casques, Bluetooth) - IMPORTANT
   audio_session: ^0.1.25
+  
+  # Extraction des métadonnées ID3 (MP3) - Compatible AGP 8 (Dart pur)
+  id3tag: ^0.2.0
   
   # Extraction avancée des métadonnées audio (ID3v2, Vorbis, cover art) - DÉSACTIVÉ (conflits AGP 8.6)
   # flutter_media_metadata: ^1.0.0+1
   
   # === STOCKAGE & PERSISTANCE (Base de données & Cache) ===
   # Accès aux chemins de fichiers système (stockage interne/externe) - FONDAMENTAL
-  path_provider: ^2.1.3
+  path_provider: ^2.1.5
   
   # Stockage local simple (préférences utilisateur, cache) - POUR CONFIG
-  shared_preferences: ^2.3.3
+  shared_preferences: ^2.5.0
   
   # Base de données SQLite locale (playlists, statistiques, favoris) - CRITIQUE
-  sqflite: ^2.4.1
+  sqflite: ^2.4.2
   
   # Manipulation de chemins de fichiers - UTILITAIRE
   path: ^1.9.1
   
+  # === AUTHENTIFICATION FIREBASE ===
+  # Core Firebase pour initialisation
+  firebase_core: ^3.12.0
+  
+  # Authentification Firebase (email/password, social login)
+  firebase_auth: ^5.5.0
+  
+  # Google Sign-In pour Firebase Auth
+  google_sign_in: ^6.3.0
+  
+  # Sign in with Apple pour Firebase Auth
+  sign_in_with_apple: ^6.1.4
+
+  # === FIREBASE SERVICES ADDITIONNELS ===
+  # Cloud Firestore pour métadonnées et préférences utilisateur
+  cloud_firestore: ^5.6.0
+  
+  # Firebase Analytics pour statistiques d'écoute
+  firebase_analytics: ^11.4.0
+  
+  # Firebase Remote Config pour personnalisation et traductions
+  firebase_remote_config: ^5.4.0
+
   # === RÉSEAU & CONNECTIVITÉ (Métadonnées & Futures Features) ===
   # Client HTTP simple pour métadonnées en ligne (optionnel)
   http: ^1.2.2
@@ -74,7 +103,7 @@ dependencies:
   
   # === PERMISSIONS SYSTÈME (Android & iOS) ===
   # Gestion complète des permissions (stockage, audio, notifications) - CRITIQUE
-  permission_handler: ^11.3.1
+  permission_handler: ^11.4.0
   
   # === UI MODERNE & ANIMATIONS (Interface Riche) ===
   # Animations Lottie pour interfaces fluides et chargements élégants
@@ -129,6 +158,12 @@ dev_dependencies:
   # Testing avancé pour services audio
   mockito: ^5.4.4
 
+  # Génération automatique des icônes d'application
+  flutter_launcher_icons: ^0.13.1
+
+  # Génération automatique du splash screen natif
+  flutter_native_splash: ^2.4.0
+
 flutter:
   uses-material-design: true
   
@@ -143,6 +178,12 @@ flutter:
     - assets/images/artists/
     - assets/images/backgrounds/
     
+    # Icône de l'application (app launcher icon source)
+    - assets/icon/
+
+    # Splash screen
+    - assets/splash/
+
     # Icônes de l'application (thème sombre/clair)
     - assets/icons/
     - assets/icons/player/
@@ -172,6 +213,31 @@ flutter:
   #   - family: Inter
   #   - family: Poppins  
   #   - family: JetBrainsMono
+
+# === CONFIGURATION ICÔNE APPLICATION ===
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.png"
+  min_sdk_android: 21
+  web:
+    generate: false
+
+# === CONFIGURATION SPLASH SCREEN NATIF ===
+flutter_native_splash:
+  color: "#0A0A0A"
+  image: assets/splash/splash_logo.png
+  color_dark: "#0A0A0A"
+  image_dark: assets/splash/splash_logo.png
+  android: true
+  ios: true
+  web: false
+  android_12:
+    image: assets/splash/splash_logo.png
+    icon_background_color: "#0A0A0A"
+    image_dark: assets/splash/splash_logo.png
+    icon_background_color_dark: "#0A0A0A"
+  fullscreen: false
 
 # === NOTES DE VERSION & COMPATIBILITÉ ===
 # 

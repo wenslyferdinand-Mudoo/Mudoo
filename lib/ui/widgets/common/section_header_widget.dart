@@ -28,8 +28,7 @@ class SectionHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (showDivider)
-          const Divider(height: 1, color: MudooTheme.outline),
+        if (showDivider) const Divider(height: 1, color: MudooTheme.outline),
         Padding(
           padding: const EdgeInsets.symmetric(
             horizontal: MudooTheme.spaceMd,
@@ -41,14 +40,10 @@ class SectionHeader extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(MudooTheme.spaceSm),
                   decoration: BoxDecoration(
-                    color: MudooTheme.accent.withOpacity(0.1),
+                    color: MudooTheme.accent.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                   ),
-                  child: Icon(
-                    icon,
-                    size: 18,
-                    color: MudooTheme.accent,
-                  ),
+                  child: Icon(icon, size: 18, color: MudooTheme.accent),
                 ),
                 const SizedBox(width: MudooTheme.spaceSm),
               ],
@@ -110,11 +105,7 @@ class SectionTitle extends StatelessWidget {
   final String title;
   final IconData? icon;
 
-  const SectionTitle({
-    super.key,
-    required this.title,
-    this.icon,
-  });
+  const SectionTitle({super.key, required this.title, this.icon});
 
   @override
   Widget build(BuildContext context) {
@@ -126,11 +117,7 @@ class SectionTitle extends StatelessWidget {
       child: Row(
         children: [
           if (icon != null) ...[
-            Icon(
-              icon,
-              size: 20,
-              color: MudooTheme.accent,
-            ),
+            Icon(icon, size: 20, color: MudooTheme.accent),
             const SizedBox(width: MudooTheme.spaceSm),
           ],
           Text(

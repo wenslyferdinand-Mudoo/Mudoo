@@ -11,13 +11,13 @@ class FuturistAudioCard extends StatefulWidget {
   final bool showPlayButton;
 
   const FuturistAudioCard({
-    Key? key,
+    super.key,
     required this.song,
     required this.onTap,
     this.onPlay,
     this.isPlaying = false,
     this.showPlayButton = true,
-  }) : super(key: key);
+  });
 
   @override
   State<FuturistAudioCard> createState() => _FuturistAudioCardState();
@@ -82,14 +82,14 @@ class _FuturistAudioCardState extends State<FuturistAudioCard>
                         borderRadius: BorderRadius.circular(16),
                         gradient: LinearGradient(
                           colors: [
-                            FuturistTheme.neonPurple.withOpacity(0.3),
-                            FuturistTheme.neonBlue.withOpacity(0.3),
+                            FuturistTheme.neonPurple.withValues(alpha: 0.3),
+                            FuturistTheme.neonBlue.withValues(alpha: 0.3),
                           ],
                         ),
                         border: Border.all(
                           color: widget.isPlaying
-                              ? FuturistTheme.neonBlue.withOpacity(0.5)
-                              : FuturistTheme.neonPurple.withOpacity(0.3),
+                              ? FuturistTheme.neonBlue.withValues(alpha: 0.5)
+                              : FuturistTheme.neonPurple.withValues(alpha: 0.3),
                           width: 2,
                         ),
                         boxShadow: [
@@ -98,7 +98,7 @@ class _FuturistAudioCardState extends State<FuturistAudioCard>
                                 (widget.isPlaying
                                         ? FuturistTheme.neonBlue
                                         : FuturistTheme.neonPurple)
-                                    .withOpacity(_glowAnimation.value),
+                                    .withValues(alpha: _glowAnimation.value),
                             blurRadius: 15,
                             spreadRadius: 0,
                           ),
@@ -112,7 +112,9 @@ class _FuturistAudioCardState extends State<FuturistAudioCard>
                           errorBuilder: (context, error, stackTrace) {
                             return Icon(
                               Icons.music_note,
-                              color: FuturistTheme.neonBlue.withOpacity(0.7),
+                              color: FuturistTheme.neonBlue.withValues(
+                                alpha: 0.7,
+                              ),
                               size: 32,
                             );
                           },
@@ -143,7 +145,9 @@ class _FuturistAudioCardState extends State<FuturistAudioCard>
                           Text(
                             widget.song.artist,
                             style: TextStyle(
-                              color: FuturistTheme.neonBlue.withOpacity(0.8),
+                              color: FuturistTheme.neonBlue.withValues(
+                                alpha: 0.8,
+                              ),
                               fontSize: 14,
                               fontWeight: FontWeight.w400,
                             ),
@@ -154,7 +158,7 @@ class _FuturistAudioCardState extends State<FuturistAudioCard>
                           Text(
                             widget.song.album,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                               fontSize: 12,
                               fontWeight: FontWeight.w300,
                             ),
@@ -189,7 +193,7 @@ class _FuturistAudioCardState extends State<FuturistAudioCard>
                                     (widget.isPlaying
                                             ? FuturistTheme.neonBlue
                                             : FuturistTheme.neonPurple)
-                                        .withOpacity(0.6),
+                                        .withValues(alpha: 0.6),
                                 blurRadius: 12,
                                 spreadRadius: 0,
                                 offset: const Offset(0, 4),
@@ -223,13 +227,13 @@ class FuturistHeader extends StatelessWidget {
   final VoidCallback? onNotificationTap;
 
   const FuturistHeader({
-    Key? key,
+    super.key,
     required this.title,
     this.action,
     this.showNotification = true,
     this.notificationCount = 0,
     this.onNotificationTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +243,7 @@ class FuturistHeader extends StatelessWidget {
         gradient: LinearGradient(
           colors: [
             const Color(0xFF0A0A0F),
-            const Color(0xFF0A0A0F).withOpacity(0.8),
+            const Color(0xFF0A0A0F).withValues(alpha: 0.8),
           ],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
@@ -256,7 +260,7 @@ class FuturistHeader extends StatelessWidget {
               gradient: FuturistTheme.primaryGradient,
               boxShadow: [
                 BoxShadow(
-                  color: FuturistTheme.neonPurple.withOpacity(0.4),
+                  color: FuturistTheme.neonPurple.withValues(alpha: 0.4),
                   blurRadius: 12,
                   spreadRadius: 0,
                 ),
@@ -295,13 +299,13 @@ class FuturistHeader extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: FuturistTheme.neonBlue.withOpacity(0.3),
+                      color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
                       width: 1,
                     ),
                   ),
                   child: Icon(
                     Icons.notifications_outlined,
-                    color: FuturistTheme.neonBlue.withOpacity(0.8),
+                    color: FuturistTheme.neonBlue.withValues(alpha: 0.8),
                     size: 24,
                   ),
                 ),
@@ -319,24 +323,24 @@ class FuturistBottomNavigation extends StatelessWidget {
   final Function(int) onTap;
 
   const FuturistBottomNavigation({
-    Key? key,
+    super.key,
     required this.currentIndex,
     required this.onTap,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       height: 80,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [const Color(0xFF0F0F1E), const Color(0xFF0A0A0F)],
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0F0F1E), Color(0xFF0A0A0F)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
         border: Border(
           top: BorderSide(
-            color: FuturistTheme.neonPurple.withOpacity(0.2),
+            color: FuturistTheme.neonPurple.withValues(alpha: 0.2),
             width: 1,
           ),
         ),
@@ -391,14 +395,14 @@ class FuturistBottomNavigation extends StatelessWidget {
           gradient: isActive
               ? LinearGradient(
                   colors: [
-                    FuturistTheme.neonBlue.withOpacity(0.2),
-                    FuturistTheme.neonBlue.withOpacity(0.1),
+                    FuturistTheme.neonBlue.withValues(alpha: 0.2),
+                    FuturistTheme.neonBlue.withValues(alpha: 0.1),
                   ],
                 )
               : null,
           border: isActive
               ? Border.all(
-                  color: FuturistTheme.neonBlue.withOpacity(0.5),
+                  color: FuturistTheme.neonBlue.withValues(alpha: 0.5),
                   width: 1,
                 )
               : null,
@@ -410,7 +414,7 @@ class FuturistBottomNavigation extends StatelessWidget {
               isActive ? activeIcon : icon,
               color: isActive
                   ? FuturistTheme.neonBlue
-                  : Colors.white.withOpacity(0.6),
+                  : Colors.white.withValues(alpha: 0.6),
               size: 24,
             ),
             const SizedBox(height: 4),
@@ -419,7 +423,7 @@ class FuturistBottomNavigation extends StatelessWidget {
               style: TextStyle(
                 color: isActive
                     ? FuturistTheme.neonBlue
-                    : Colors.white.withOpacity(0.6),
+                    : Colors.white.withValues(alpha: 0.6),
                 fontSize: 11,
                 fontWeight: isActive ? FontWeight.w600 : FontWeight.w400,
                 letterSpacing: 0.5,
@@ -440,12 +444,12 @@ class FuturistSearchBar extends StatefulWidget {
   final TextEditingController? controller;
 
   const FuturistSearchBar({
-    Key? key,
+    super.key,
     required this.hintText,
     this.onChanged,
     this.onClear,
     this.controller,
-  }) : super(key: key);
+  });
 
   @override
   State<FuturistSearchBar> createState() => _FuturistSearchBarState();
@@ -485,15 +489,15 @@ class _FuturistSearchBarState extends State<FuturistSearchBar>
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(25),
-            gradient: LinearGradient(
-              colors: [const Color(0xFF1A1A2E), const Color(0xFF16213E)],
+            gradient: const LinearGradient(
+              colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
             border: Border.all(
               color: _isFocused
-                  ? FuturistTheme.neonBlue.withOpacity(0.8)
-                  : FuturistTheme.neonPurple.withOpacity(0.3),
+                  ? FuturistTheme.neonBlue.withValues(alpha: 0.8)
+                  : FuturistTheme.neonPurple.withValues(alpha: 0.3),
               width: _isFocused ? 2 : 1,
             ),
             boxShadow: [
@@ -502,7 +506,7 @@ class _FuturistSearchBarState extends State<FuturistSearchBar>
                     (_isFocused
                             ? FuturistTheme.neonBlue
                             : FuturistTheme.neonPurple)
-                        .withOpacity(_glowAnimation.value),
+                        .withValues(alpha: _glowAnimation.value),
                 blurRadius: _isFocused ? 20 : 10,
                 spreadRadius: 0,
                 offset: const Offset(0, 4),
@@ -523,7 +527,7 @@ class _FuturistSearchBarState extends State<FuturistSearchBar>
             decoration: InputDecoration(
               hintText: widget.hintText,
               hintStyle: TextStyle(
-                color: Colors.white.withOpacity(0.4),
+                color: Colors.white.withValues(alpha: 0.4),
                 fontWeight: FontWeight.w300,
                 letterSpacing: 0.5,
               ),
@@ -531,7 +535,7 @@ class _FuturistSearchBarState extends State<FuturistSearchBar>
                 Icons.search,
                 color: _isFocused
                     ? FuturistTheme.neonBlue
-                    : Colors.white.withOpacity(0.6),
+                    : Colors.white.withValues(alpha: 0.6),
                 size: 24,
               ),
               suffixIcon: widget.controller?.text.isNotEmpty == true
@@ -542,7 +546,7 @@ class _FuturistSearchBarState extends State<FuturistSearchBar>
                       },
                       child: Icon(
                         Icons.clear,
-                        color: FuturistTheme.neonPink.withOpacity(0.8),
+                        color: FuturistTheme.neonPink.withValues(alpha: 0.8),
                         size: 20,
                       ),
                     )
