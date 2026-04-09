@@ -1,3 +1,6 @@
+// cspell:disable
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/haptic_service.dart';
@@ -7,7 +10,8 @@ import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
-import 'now_playing_screen.dart';
+import '../../ui/theme/theme_extensions.dart';
+import 'futurist_now_playing_screen.dart';
 
 /// ============================================
 /// LIBRARY SCREEN - MUDOO
@@ -23,23 +27,46 @@ class LibraryScreen extends ConsumerStatefulWidget {
 }
 
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
   String _sortBy = 'title';
+  int _selectedFilterIndex = 0;
+
+  // Catégories de filtres horizontaux
+  final List<Map<String, dynamic>> _filterCategories = [
+    {
+      'name': 'Tout',
+      'icon': Icons.library_music_rounded,
+      'color': Colors.purple,
+    },
+    {'name': 'Langue', 'icon': Icons.language_rounded, 'color': Colors.blue},
+    {'name': 'Style', 'icon': Icons.style_rounded, 'color': Colors.orange},
+    {'name': 'Genre', 'icon': Icons.category_rounded, 'color': Colors.green},
+    {'name': 'Artiste', 'icon': Icons.person_rounded, 'color': Colors.red},
+    {'name': 'Album', 'icon': Icons.album_rounded, 'color': Colors.teal},
+  ];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 6, vsync: this);
+    _tabController.addListener(_onTabChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(libraryProvider.notifier).loadLibrary();
     });
   }
 
+  void _onTabChanged() {
+    if (_tabController.indexIsChanging) {
+      HapticService().light();
+    }
+  }
+
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _searchCtrl.dispose();
     super.dispose();
@@ -49,252 +76,595 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final libState = ref.watch(libraryProvider);
+    final notifier = ref.read(libraryProvider.notifier);
 
     return Scaffold(
-      backgroundColor: MudooTheme.background,
+      backgroundColor: context.adaptiveBackground,
+      extendBodyBehindAppBar: true,
       body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(l10n, libState),
-            _buildSearchBar(),
-            _buildTabBar(),
-            if (libState.isScanning) _buildScanBanner(libState),
-            Expanded(
-              child: TabBarView(
-                controller: _tabController,
+        child: NestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            SliverToBoxAdapter(
+              child: _buildFuturisticHeader(l10n, libState, notifier),
+            ),
+            SliverToBoxAdapter(child: _buildSearchBar(l10n)),
+            SliverToBoxAdapter(child: _buildHorizontalCategories(libState)),
+            if (libState.isScanning)
+              SliverToBoxAdapter(child: _buildScanBanner(libState)),
+          ],
+          body: _buildContent(libState, notifier),
+        ),
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // HEADER FUTURISTE AVEC GLASSMORPHISM
+  // ═══════════════════════════════════════════════════════════
+
+  Widget _buildFuturisticHeader(
+    AppLocalizations l10n,
+    LibraryState libState,
+    LibraryNotifier notifier,
+  ) {
+    return Container(
+      margin: const EdgeInsets.all(MudooTheme.spaceMd),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            padding: const EdgeInsets.all(MudooTheme.spaceMd),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  context.adaptiveSurface.withValues(alpha: 0.8),
+                  context.adaptiveSurface.withValues(alpha: 0.4),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+              border: Border.all(
+                color: MudooTheme.accent.withValues(alpha: 0.3),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: MudooTheme.accent.withValues(alpha: 0.1),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: const SweepGradient(
+                      colors: [
+                        MudooTheme.accent,
+                        MudooTheme.secondaryAccent,
+                        MudooTheme.accent,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+                    boxShadow: [
+                      BoxShadow(
+                        color: MudooTheme.accent.withValues(alpha: 0.4),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.library_music_rounded,
+                    color: context.adaptiveText,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: MudooTheme.spaceSm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.library,
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: context.adaptiveText,
+                              letterSpacing: 1.2,
+                            ),
+                      ),
+                      if (libState.trackCount > 0)
+                        Text(
+                          '${libState.trackCount} morceaux • ${notifier.allLanguages.length} langues',
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: context.adaptiveMutedText),
+                        ),
+                    ],
+                  ),
+                ),
+                _FuturisticIconBtn(
+                  icon: Icons.sort_rounded,
+                  onTap: _showSortMenu,
+                  tooltip: 'Trier',
+                ),
+                const SizedBox(width: 8),
+                _FuturisticIconBtn(
+                  icon: Icons.refresh_rounded,
+                  onTap: () {
+                    HapticService().action();
+                    ref.read(libraryProvider.notifier).scanMusic();
+                  },
+                  tooltip: l10n.rescan,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // SEARCH BAR AVEC GLASSMORPHISM
+  // ═══════════════════════════════════════════════════════════
+
+  Widget _buildSearchBar(AppLocalizations l10n) {
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceSm,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: context.adaptiveSurface.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+              border: Border.all(
+                color: context.adaptiveOutline.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  color: context.adaptiveMutedText,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _searchQuery = v),
+                    style: TextStyle(color: context.adaptiveText, fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: l10n.searchHint,
+                      hintStyle: TextStyle(
+                        color: context.adaptiveMutedText,
+                        fontSize: 15,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                if (_searchQuery.isNotEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      HapticService().tap();
+                      _searchCtrl.clear();
+                      setState(() => _searchQuery = '');
+                    },
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: context.adaptiveMutedText,
+                      size: 18,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // CATÉGORIES HORIZONTALES (DÉFILEMENT DROITE → GAUCHE)
+  // ═══════════════════════════════════════════════════════════
+
+  Widget _buildHorizontalCategories(LibraryState libState) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
+      height: 90,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        reverse: true, // Défilement de droite vers gauche
+        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+        itemCount: _filterCategories.length,
+        itemBuilder: (context, index) {
+          final category = _filterCategories[index];
+          final isSelected = _selectedFilterIndex == index;
+          return GestureDetector(
+            onTap: () {
+              HapticService().tap();
+              setState(() {
+                _selectedFilterIndex = index;
+              });
+              _tabController.animateTo(index);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.only(left: 12), // Inversé car reverse
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: isSelected
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          (category['color'] as Color).withValues(alpha: 0.8),
+                          (category['color'] as Color),
+                        ],
+                      )
+                    : null,
+                color: isSelected ? null : context.adaptiveSurface,
+                borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+                border: Border.all(
+                  color: isSelected
+                      ? (category['color'] as Color).withValues(alpha: 0.5)
+                      : context.adaptiveOutline,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: (category['color'] as Color).withValues(
+                            alpha: 0.3,
+                          ),
+                          blurRadius: 12,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildAllTab(libState),
-                  _buildGenreTab(libState),
-                  _buildArtistsTab(libState),
-                  _buildAlbumsTab(libState),
+                  Icon(
+                    category['icon'] as IconData,
+                    color: isSelected
+                        ? Colors.white
+                        : category['color'] as Color,
+                    size: 28,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    category['name'] as String,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: isSelected
+                          ? Colors.white
+                          : context.adaptiveMutedText,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+                  ),
                 ],
               ),
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  // ── HEADER ────────────────────────────────────────────────
-
-  Widget _buildHeader(AppLocalizations l10n, LibraryState libState) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        MudooTheme.spaceMd,
-        MudooTheme.spaceMd,
-        MudooTheme.spaceSm,
-        0,
-      ),
-      child: Row(
-        children: [
-          Text(
-            l10n.library,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: MudooTheme.onBackground,
-            ),
-          ),
-          const SizedBox(width: MudooTheme.spaceSm),
-          if (libState.trackCount > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: MudooTheme.accent.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-              ),
-              child: Text(
-                '${libState.trackCount}',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: MudooTheme.accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          const Spacer(),
-          PopupMenuButton<String>(
-            icon: const Icon(Icons.sort_rounded, color: MudooTheme.onSurface),
-            color: MudooTheme.surfaceElevated,
-            onSelected: (v) => setState(() => _sortBy = v),
-            itemBuilder: (_) => [
-              _sortItem('title', 'Titre', Icons.sort_by_alpha_rounded),
-              _sortItem('artist', 'Artiste', Icons.person_rounded),
-              _sortItem('album', 'Album', Icons.album_rounded),
-              _sortItem('duration', 'Durée', Icons.timer_rounded),
-            ],
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            color: MudooTheme.onSurface,
-            tooltip: 'Rescanner',
-            onPressed: () {
-              HapticService().tap();
-              ref.read(libraryProvider.notifier).scanMusic();
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  PopupMenuItem<String> _sortItem(String value, String label, IconData icon) {
-    return PopupMenuItem(
-      value: value,
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            size: 16,
-            color: _sortBy == value ? MudooTheme.accent : MudooTheme.onSurface,
-          ),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: _sortBy == value
-                  ? MudooTheme.accent
-                  : MudooTheme.onBackground,
-              fontWeight: _sortBy == value
-                  ? FontWeight.w700
-                  : FontWeight.normal,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── SEARCH BAR ────────────────────────────────────────────
-
-  Widget _buildSearchBar() {
-    return Padding(
-      padding: const EdgeInsets.all(MudooTheme.spaceMd),
-      child: TextField(
-        controller: _searchCtrl,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onBackground),
-        decoration: InputDecoration(
-          hintText: 'Rechercher titre, artiste, album...',
-          hintStyle: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
-          prefixIcon: const Icon(
-            Icons.search_rounded,
-            color: MudooTheme.onSurfaceMuted,
-          ),
-          suffixIcon: _searchQuery.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(
-                    Icons.close_rounded,
-                    color: MudooTheme.onSurfaceMuted,
-                  ),
-                  onPressed: () {
-                    _searchCtrl.clear();
-                    setState(() => _searchQuery = '');
-                  },
-                )
-              : null,
-          filled: true,
-          fillColor: MudooTheme.surface,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 0,
-            horizontal: 12,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            borderSide: const BorderSide(color: MudooTheme.accent, width: 1.5),
-          ),
-        ),
-        onChanged: (v) => setState(() => _searchQuery = v),
-      ),
-    );
-  }
-
-  // ── TAB BAR ───────────────────────────────────────────────
-
-  Widget _buildTabBar() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
-      decoration: BoxDecoration(
-        color: MudooTheme.surface,
-        borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        indicator: BoxDecoration(
-          gradient: MudooTheme.accentGradient,
-          borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: Theme.of(
-          context,
-        ).textTheme.labelMedium?.copyWith(fontWeight: FontWeight.bold),
-        unselectedLabelStyle: Theme.of(context).textTheme.labelMedium,
-        labelColor: MudooTheme.onBackground,
-        unselectedLabelColor: MudooTheme.onSurfaceMuted,
-        dividerColor: Colors.transparent,
-        tabs: const [
-          Tab(text: 'Tous'),
-          Tab(text: 'Genres'),
-          Tab(text: 'Artistes'),
-          Tab(text: 'Albums'),
-        ],
-      ),
-    );
-  }
-
-  // ── SCAN BANNER ───────────────────────────────────────────
+  // ═══════════════════════════════════════════════════════════
+  // SCAN BANNER FUTURISTE
+  // ═══════════════════════════════════════════════════════════
 
   Widget _buildScanBanner(LibraryState s) {
+    final pct = s.totalCount > 0 ? s.scannedCount / s.totalCount : 0.0;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(
         MudooTheme.spaceMd,
         MudooTheme.spaceSm,
         MudooTheme.spaceMd,
-        0,
+        MudooTheme.spaceSm,
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: MudooTheme.spaceMd,
-        vertical: MudooTheme.spaceSm,
-      ),
+      padding: const EdgeInsets.all(MudooTheme.spaceMd),
       decoration: BoxDecoration(
-        color: MudooTheme.accent.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: MudooTheme.accent.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(MudooTheme.accent),
-            ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            MudooTheme.accent.withValues(alpha: 0.15),
+            MudooTheme.secondaryAccent.withValues(alpha: 0.05),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+        border: Border.all(
+          color: MudooTheme.accent.withValues(alpha: 0.3),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: MudooTheme.accent.withValues(alpha: 0.1),
+            blurRadius: 20,
+            spreadRadius: 5,
           ),
-          const SizedBox(width: MudooTheme.spaceSm),
-          Expanded(
-            child: Text(
-              s.scanMessage ?? 'Scan en cours…',
-              style: Theme.of(
-                context,
-              ).textTheme.labelSmall?.copyWith(color: MudooTheme.accent),
-            ),
-          ),
-          if (s.totalCount > 0)
-            Text(
-              '${s.scannedCount}/${s.totalCount}',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: MudooTheme.onSurfaceMuted,
-              ),
-            ),
         ],
       ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  gradient: MudooTheme.accentGradient,
+                  borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+                ),
+                child: const CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.scanMessage ?? 'Analyse musicale...',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: context.adaptiveText,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (s.totalCount > 0)
+                      Text(
+                        '${s.scannedCount}/${s.totalCount} fichiers • ${s.foundCount} trouvés',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: context.adaptiveMutedText,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (pct > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: MudooTheme.accentGradient,
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+                  ),
+                  child: Text(
+                    '${(pct * 100).toInt()}%',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: context.adaptiveText,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (pct > 0) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: pct,
+                backgroundColor: context.adaptiveSurface,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  MudooTheme.accent,
+                ),
+                minHeight: 6,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // CONTENU PRINCIPAL
+  // ═══════════════════════════════════════════════════════════
+
+  Widget _buildContent(LibraryState libState, LibraryNotifier notifier) {
+    if (libState.isEmpty && !libState.isScanning) {
+      return _buildEmptyState(
+        icon: Icons.library_music_rounded,
+        message: AppLocalizations.of(context).emptyLibrary,
+        subMessage: AppLocalizations.of(context).emptyLibraryRescan,
+      );
+    }
+
+    return TabBarView(
+      controller: _tabController,
+      children: [
+        _buildAllTab(libState),
+        _buildLanguageTab(libState, notifier),
+        _buildStyleTab(libState, notifier),
+        _buildGenreTab(libState, notifier),
+        _buildArtistsTab(libState, notifier),
+        _buildAlbumsTab(libState, notifier),
+      ],
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // ONGLET: LANGUE (NOUVEAUTÉ PRINCIPALE)
+  // ═══════════════════════════════════════════════════════════
+
+  Widget _buildLanguageTab(LibraryState libState, LibraryNotifier notifier) {
+    final languages = notifier.allLanguages;
+
+    if (languages.isEmpty) {
+      return _buildEmptyState(
+        icon: Icons.language_rounded,
+        message: 'Aucune langue détectée',
+        subMessage: 'Scannez votre bibliothèque pour détecter les langues',
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(MudooTheme.spaceMd),
+      itemCount: languages.length,
+      itemBuilder: (_, i) {
+        final language = languages[i];
+        final tracks = notifier.getByLanguage(language);
+        final color = _getLanguageColor(language);
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: MudooTheme.spaceSm),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                color.withValues(alpha: 0.15),
+                color.withValues(alpha: 0.05),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+            border: Border.all(color: color.withValues(alpha: 0.3)),
+          ),
+          child: ListTile(
+            leading: Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [color, color.withValues(alpha: 0.7)],
+                ),
+                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+              ),
+              child: const Icon(
+                Icons.language_rounded,
+                color: Colors.white,
+                size: 24,
+              ),
+            ),
+            title: Text(
+              language,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: context.adaptiveText,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            subtitle: Text(
+              '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: context.adaptiveMutedText,
+              ),
+            ),
+            trailing: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.play_arrow_rounded, color: color, size: 20),
+            ),
+            onTap: () {
+              HapticService().tap();
+              _showLanguageTracks(language, tracks);
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  // ═══════════════════════════════════════════════════════════
+  // ONGLET: STYLE
+  // ═══════════════════════════════════════════════════════════
+
+  Widget _buildStyleTab(LibraryState libState, LibraryNotifier notifier) {
+    final styles = notifier.allStyles;
+
+    if (styles.isEmpty) {
+      return _buildEmptyState(
+        icon: Icons.style_rounded,
+        message: 'Aucun style détecté',
+        subMessage: 'Les styles seront détectés automatiquement',
+      );
+    }
+
+    return GridView.builder(
+      padding: const EdgeInsets.all(MudooTheme.spaceMd),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: MudooTheme.spaceSm,
+        mainAxisSpacing: MudooTheme.spaceSm,
+        childAspectRatio: 1.6,
+      ),
+      itemCount: styles.length,
+      itemBuilder: (_, i) {
+        final style = styles[i];
+        final tracks = notifier.byStyle[style] ?? [];
+        final color = _getStyleColor(style);
+
+        return GestureDetector(
+          onTap: () {
+            HapticService().tap();
+            _showStyleTracks(style, tracks);
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  color.withValues(alpha: 0.2),
+                  color.withValues(alpha: 0.1),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
+            ),
+            padding: const EdgeInsets.all(MudooTheme.spaceMd),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.music_note_rounded, color: color, size: 28),
+                const Spacer(),
+                Text(
+                  style,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: context.adaptiveText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  '${tracks.length} morceaux',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: context.adaptiveMutedText,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -310,16 +680,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (libState.isEmpty && !libState.isScanning) {
       return _buildEmptyState(
         icon: Icons.library_music_rounded,
-        message: 'Bibliothèque vide',
-        subMessage:
-            'Utilisez le bouton Rescanner pour analyser vos fichiers audio',
+        message: AppLocalizations.of(context).emptyLibrary,
+        subMessage: AppLocalizations.of(context).emptyLibraryRescan,
       );
     }
     if (tracks.isEmpty) {
       return _buildEmptyState(
         icon: Icons.search_off_rounded,
-        message: 'Aucun résultat',
-        subMessage: 'Aucune musique pour « $_searchQuery »',
+        message: AppLocalizations.of(context).noResults,
+        subMessage: '${AppLocalizations.of(context).noMusic} « $_searchQuery »',
       );
     }
     return ListView.builder(
@@ -340,15 +709,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildGenreTab(LibraryState libState) {
-    final notifier = ref.read(libraryProvider.notifier);
+  Widget _buildGenreTab(LibraryState libState, LibraryNotifier notifier) {
     final genres = notifier.allGenres;
 
     if (genres.isEmpty) {
       return _buildEmptyState(
         icon: Icons.category_rounded,
-        message: 'Aucun genre détecté',
-        subMessage: 'Les genres seront extraits des métadonnées lors du scan',
+        message: AppLocalizations.of(context).noGenresFound,
+        subMessage: AppLocalizations.of(context).noGenresDesc,
       );
     }
     return GridView.builder(
@@ -394,7 +762,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 Text(
                   genre,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    color: MudooTheme.onBackground,
+                    color: context.adaptiveText,
                     fontWeight: FontWeight.w700,
                   ),
                   maxLines: 1,
@@ -403,7 +771,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 Text(
                   '$count morceau${count != 1 ? 'x' : ''}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: MudooTheme.onSurfaceMuted,
+                    color: context.adaptiveMutedText,
                   ),
                 ),
               ],
@@ -414,16 +782,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildArtistsTab(LibraryState libState) {
-    final notifier = ref.read(libraryProvider.notifier);
+  Widget _buildArtistsTab(LibraryState libState, LibraryNotifier notifier) {
     final byArtist = notifier.byArtist;
     final artists = byArtist.keys.toList()..sort();
 
     if (artists.isEmpty) {
       return _buildEmptyState(
         icon: Icons.person_rounded,
-        message: 'Aucun artiste trouvé',
-        subMessage: 'Scannez votre bibliothèque pour lister les artistes',
+        message: AppLocalizations.of(context).noArtistsFound,
+        subMessage: AppLocalizations.of(context).noArtistsDesc,
       );
     }
     return ListView.builder(
@@ -435,9 +802,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         return Container(
           margin: const EdgeInsets.only(bottom: MudooTheme.spaceSm),
           decoration: BoxDecoration(
-            color: MudooTheme.surface,
+            color: context.adaptiveSurface,
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            border: Border.all(color: MudooTheme.outline),
+            border: Border.all(color: context.adaptiveOutline),
           ),
           child: ListTile(
             leading: Container(
@@ -450,8 +817,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               child: Center(
                 child: Text(
                   artist.isNotEmpty ? artist[0].toUpperCase() : '?',
-                  style: const TextStyle(
-                    color: MudooTheme.onBackground,
+                  style: TextStyle(
+                    color: context.adaptiveText,
                     fontWeight: FontWeight.w800,
                     fontSize: 18,
                   ),
@@ -461,14 +828,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             title: Text(
               artist,
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: MudooTheme.onBackground,
+                color: context.adaptiveText,
                 fontWeight: FontWeight.w600,
               ),
             ),
             subtitle: Text(
               '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: MudooTheme.onSurfaceMuted,
+                color: context.adaptiveMutedText,
               ),
             ),
             trailing: const Icon(
@@ -485,16 +852,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildAlbumsTab(LibraryState libState) {
-    final notifier = ref.read(libraryProvider.notifier);
+  Widget _buildAlbumsTab(LibraryState libState, LibraryNotifier notifier) {
     final byAlbum = notifier.byAlbum;
     final albums = byAlbum.keys.toList()..sort();
 
     if (albums.isEmpty) {
       return _buildEmptyState(
         icon: Icons.album_rounded,
-        message: 'Aucun album détecté',
-        subMessage: 'Les albums seront organisés automatiquement',
+        message: AppLocalizations.of(context).noAlbumsFound,
+        subMessage: AppLocalizations.of(context).noAlbumsDesc,
       );
     }
     return GridView.builder(
@@ -516,9 +882,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           },
           child: Container(
             decoration: BoxDecoration(
-              color: MudooTheme.surface,
+              color: context.adaptiveSurface,
               borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-              border: Border.all(color: MudooTheme.outline),
+              border: Border.all(color: context.adaptiveOutline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -531,10 +897,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       top: Radius.circular(MudooTheme.radiusMd),
                     ),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Icon(
                       Icons.album_rounded,
-                      color: MudooTheme.onBackground,
+                      color: context.adaptiveText,
                       size: 48,
                     ),
                   ),
@@ -548,7 +914,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         album,
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
-                              color: MudooTheme.onBackground,
+                              color: context.adaptiveText,
                               fontWeight: FontWeight.w600,
                             ),
                         maxLines: 2,
@@ -558,7 +924,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       Text(
                         tracks.first.artist,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: MudooTheme.onSurfaceMuted,
+                          color: context.adaptiveMutedText,
                         ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -582,6 +948,229 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   // ── HELPERS ───────────────────────────────────────────────
+
+  Color _getLanguageColor(String language) {
+    final Map<String, Color> languageColors = {
+      'Créole haïtien': Colors.red,
+      'Créole antillais': Colors.orange,
+      'Français': Colors.blue,
+      'Anglais': Colors.purple,
+      'Espagnol': Colors.green,
+      'Portugais': Colors.teal,
+      'Portugais/Brésilien': Colors.teal,
+      'Allemand': Colors.yellow,
+      'Italien': Colors.pink,
+      'Russe': Colors.indigo,
+      'Arabe': Colors.brown,
+      'Chinois': Colors.red,
+      'Japonais': Colors.deepPurple,
+      'Coréen': Colors.lightBlue,
+      'Langues africaines': Colors.green,
+      'Anglais/Jamaïcain': Colors.yellow,
+    };
+    return languageColors[language] ?? MudooTheme.accent;
+  }
+
+  Color _getStyleColor(String style) {
+    final Map<String, Color> styleColors = {
+      'Compas/Kadans': Colors.red,
+      'Zouk/Romantique': Colors.pink,
+      'Musique racine/Vodou': Colors.brown,
+      'Rap/Hip-Hop': Colors.purple,
+      'R&B/Soul': Colors.blue,
+      'Reggae': Colors.green,
+      'Dancehall': Colors.yellow,
+      'Latino/Salsa': Colors.orange,
+      'Reggaeton/Latino': Colors.deepOrange,
+      'Afrobeat/Afro-pop': Colors.teal,
+      'Highlife': Colors.lightGreen,
+      'Électronique/EDM': Colors.cyan,
+      'Jazz/Blues': Colors.indigo,
+      'Classique': Colors.amber,
+      'Acoustique/Folk': Colors.lime,
+      'Instrumental': Colors.grey,
+      'Gospel/Spirituel': Colors.deepPurple,
+    };
+    return styleColors[style] ?? MudooTheme.accent;
+  }
+
+  void _showLanguageTracks(String language, List<AudioTrack> tracks) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.9,
+        builder: (_, controller) => Container(
+          decoration: BoxDecoration(
+            color: context.adaptiveBackground,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.adaptiveOutline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(MudooTheme.spaceMd),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            _getLanguageColor(language),
+                            _getLanguageColor(language).withValues(alpha: 0.7),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.language_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            language,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: context.adaptiveText,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                          Text(
+                            '${tracks.length} morceaux',
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: context.adaptiveMutedText),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.play_circle_fill_rounded),
+                      color: MudooTheme.accent,
+                      iconSize: 48,
+                      onPressed: () {
+                        if (tracks.isNotEmpty) {
+                          _play(tracks.first, tracks);
+                          Navigator.pop(context);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  controller: controller,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: MudooTheme.spaceMd,
+                  ),
+                  itemCount: tracks.length,
+                  itemBuilder: (_, i) => _LibraryTrackTile(
+                    track: tracks[i],
+                    onTap: () {
+                      _play(tracks[i], tracks);
+                      Navigator.pop(context);
+                    },
+                    onFavTap: () async {
+                      await PlayHistoryService().toggleFavorite(tracks[i].id);
+                    },
+                    isFav: PlayHistoryService().isFavorite(tracks[i].id),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showStyleTracks(String style, List<AudioTrack> tracks) {
+    _showLanguageTracks(style, tracks);
+  }
+
+  void _showSortMenu() {
+    final l10n = AppLocalizations.of(context);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: context.adaptiveBackground,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: context.adaptiveOutline,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Trier par',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: context.adaptiveText,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            _sortOption(l10n.sortByTitle, 'title', Icons.sort_by_alpha_rounded),
+            _sortOption(l10n.sortByArtist, 'artist', Icons.person_rounded),
+            _sortOption(l10n.sortByAlbum, 'album', Icons.album_rounded),
+            _sortOption(l10n.sortByDuration, 'duration', Icons.timer_rounded),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sortOption(String label, String value, IconData icon) {
+    final isSelected = _sortBy == value;
+    return ListTile(
+      leading: Icon(
+        icon,
+        color: isSelected ? MudooTheme.accent : context.adaptiveMutedText,
+      ),
+      title: Text(
+        label,
+        style: TextStyle(
+          color: isSelected ? MudooTheme.accent : context.adaptiveText,
+          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+        ),
+      ),
+      trailing: isSelected
+          ? const Icon(Icons.check_rounded, color: MudooTheme.accent)
+          : null,
+      onTap: () {
+        HapticService().tap();
+        setState(() => _sortBy = value);
+        Navigator.pop(context);
+      },
+    );
+  }
 
   List<AudioTrack> _sortTracks(List<AudioTrack> tracks) {
     final list = List<AudioTrack>.from(tracks);
@@ -624,17 +1213,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           children: [
             Container(
               padding: const EdgeInsets.all(MudooTheme.spaceLg),
-              decoration: const BoxDecoration(
-                color: MudooTheme.surface,
-                shape: BoxShape.circle,
+              decoration: BoxDecoration(
+                color: MudooTheme.accent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(4),
               ),
-              child: Icon(icon, size: 48, color: MudooTheme.onSurfaceMuted),
+              child: Icon(icon, size: 48, color: context.adaptiveMutedText),
             ),
             const SizedBox(height: MudooTheme.spaceMd),
             Text(
               message,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: MudooTheme.onSurface,
+                color: context.adaptiveTextOnSurface,
                 fontWeight: FontWeight.w600,
               ),
               textAlign: TextAlign.center,
@@ -644,10 +1233,49 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               subMessage,
               style: Theme.of(
                 context,
-              ).textTheme.bodySmall?.copyWith(color: MudooTheme.onSurfaceMuted),
+              ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
               textAlign: TextAlign.center,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// WIDGETS RÉUTILISABLES
+// ═══════════════════════════════════════════════════════════════
+
+class _FuturisticIconBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+
+  const _FuturisticIconBtn({
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: context.adaptiveSurfaceVariant.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+            border: Border.all(
+              color: context.adaptiveOutline.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Icon(icon, color: context.adaptiveTextOnSurface, size: 20),
         ),
       ),
     );
@@ -677,29 +1305,28 @@ class _LibraryTrackTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         margin: const EdgeInsets.only(bottom: MudooTheme.spaceSm),
-        padding: const EdgeInsets.symmetric(
-          horizontal: MudooTheme.spaceSm,
-          vertical: MudooTheme.spaceSm,
-        ),
+        padding: const EdgeInsets.all(MudooTheme.spaceSm),
         decoration: BoxDecoration(
-          color: MudooTheme.surface,
-          borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(color: MudooTheme.outline),
+          color: context.adaptiveSurface,
+          borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+          border: Border.all(
+            color: context.adaptiveOutline.withValues(alpha: 0.5),
+          ),
         ),
         child: Row(
           children: [
             // Cover
             Container(
-              width: 48,
-              height: 48,
+              width: 50,
+              height: 50,
               decoration: BoxDecoration(
                 gradient: MudooTheme.accentGradient,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.music_note_rounded,
-                color: MudooTheme.onBackground,
-                size: 22,
+                color: context.adaptiveText,
+                size: 24,
               ),
             ),
             const SizedBox(width: MudooTheme.spaceSm),
@@ -711,7 +1338,7 @@ class _LibraryTrackTile extends StatelessWidget {
                   Text(
                     track.displayTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: MudooTheme.onBackground,
+                      color: context.adaptiveText,
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
@@ -724,15 +1351,36 @@ class _LibraryTrackTile extends StatelessWidget {
                         child: Text(
                           track.artist,
                           style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: MudooTheme.onSurfaceMuted),
+                              ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      if (track.language != null && track.language!.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: MudooTheme.accent.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            track.language!,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: MudooTheme.accent,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                        ),
                       Text(
                         track.formattedDuration,
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: MudooTheme.onSurfaceMuted,
+                          color: context.adaptiveMutedText,
                         ),
                       ),
                     ],
@@ -749,7 +1397,7 @@ class _LibraryTrackTile extends StatelessWidget {
                   isFav
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  color: isFav ? MudooTheme.error : MudooTheme.onSurfaceMuted,
+                  color: isFav ? MudooTheme.error : context.adaptiveMutedText,
                   size: 20,
                 ),
               ),

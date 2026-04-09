@@ -1,34 +1,40 @@
+// cspell:disable
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../localization/app_localizations.dart';
+import '../../models/audio_track.dart';
+import '../../providers/library_provider.dart';
+import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
+import '../../ui/theme/theme_extensions.dart';
+import 'futurist_now_playing_screen.dart';
 
 /// ============================================
 /// SEARCH SCREEN - MUDOO
 /// ============================================
 /// Recherche intelligente avec filtres genre/langue
-/// Résultats live et suggestions
+/// Résultats live depuis la bibliothèque
 
-class SearchScreen extends StatefulWidget {
+class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
   @override
-  State<SearchScreen> createState() => _SearchScreenState();
+  ConsumerState<SearchScreen> createState() => _SearchScreenState();
 }
 
-class _SearchScreenState extends State<SearchScreen> {
+class _SearchScreenState extends ConsumerState<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  String _selectedFilter = 'all'; // all, genre, language
+  String _selectedFilter = 'all';
 
-  final List<String> _recentSearches = [];
-  final List<String> _suggestions = [
+  static const List<String> _suggestions = [
     'Compas',
     'Zouk',
     'Gospel',
     'Rap',
     'R&B',
-    'Techno',
-    'Afro',
+    'Afrobeat',
+    'Jazz',
   ];
 
   @override
@@ -37,22 +43,44 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
+  List<AudioTrack> _getResults() {
+    final notifier = ref.read(libraryProvider.notifier);
+    final all = notifier.searchTracks(_searchQuery);
+    switch (_selectedFilter) {
+      case 'genre':
+        return all.where((t) => (t.genre ?? '').isNotEmpty).toList();
+      case 'language':
+        return all
+            .where((t) => notifier.detectLanguage(t) != 'Non détecté')
+            .toList();
+      default:
+        return all;
+    }
+  }
+
+  void _playTrack(AudioTrack track) {
+    final libState = ref.read(libraryProvider);
+    AudioLibraryManager().playTrack(track, queue: libState.tracks);
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NowPlayingScreen(
+          song: {'title': track.displayTitle, 'artist': track.artist},
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-
     return Scaffold(
-      backgroundColor: MudooTheme.background,
+      backgroundColor: context.adaptiveBackground,
       body: SafeArea(
         child: Column(
           children: [
-            // Search header
             _buildSearchHeader(l10n),
-
-            // Filter chips
             _buildFilterChips(),
-
-            // Results or suggestions
             Expanded(
               child: _searchQuery.isEmpty
                   ? _buildSuggestionsSection()
@@ -71,7 +99,7 @@ class _SearchScreenState extends State<SearchScreen> {
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back_rounded),
-            color: MudooTheme.onSurface,
+            color: context.adaptiveTextOnSurface,
             onPressed: () => Navigator.pop(context),
           ),
           Expanded(
@@ -80,11 +108,11 @@ class _SearchScreenState extends State<SearchScreen> {
               autofocus: true,
               style: Theme.of(
                 context,
-              ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
+              ).textTheme.bodyLarge?.copyWith(color: context.adaptiveText),
               decoration: InputDecoration(
                 hintText: 'Rechercher musique, artiste, album...',
                 hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: MudooTheme.onSurfaceMuted,
+                  color: context.adaptiveMutedText,
                 ),
                 prefixIcon: const Icon(
                   Icons.search_rounded,
@@ -93,17 +121,15 @@ class _SearchScreenState extends State<SearchScreen> {
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded),
-                        color: MudooTheme.onSurfaceMuted,
-                        onPressed: () {
-                          setState(() {
-                            _searchController.clear();
-                            _searchQuery = '';
-                          });
-                        },
+                        color: context.adaptiveMutedText,
+                        onPressed: () => setState(() {
+                          _searchController.clear();
+                          _searchQuery = '';
+                        }),
                       )
                     : null,
                 filled: true,
-                fillColor: MudooTheme.surface,
+                fillColor: context.adaptiveSurface,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
                   borderSide: BorderSide.none,
@@ -116,11 +142,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   ),
                 ),
               ),
-              onChanged: (value) {
-                setState(() {
-                  _searchQuery = value;
-                });
-              },
+              onChanged: (v) => setState(() => _searchQuery = v),
             ),
           ),
         ],
@@ -134,37 +156,33 @@ class _SearchScreenState extends State<SearchScreen> {
       {'key': 'genre', 'label': 'Genre', 'icon': Icons.category_rounded},
       {'key': 'language', 'label': 'Langue', 'icon': Icons.language_rounded},
     ];
-
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
       child: Row(
-        children: filters.map((filter) {
-          final isSelected = _selectedFilter == filter['key'];
+        children: filters.map((f) {
+          final sel = _selectedFilter == f['key'];
           return Padding(
             padding: const EdgeInsets.only(right: MudooTheme.spaceSm),
             child: FilterChip(
-              selected: isSelected,
-              label: Text(filter['label'] as String),
+              selected: sel,
+              label: Text(f['label'] as String),
               avatar: Icon(
-                filter['icon'] as IconData,
+                f['icon'] as IconData,
                 size: 18,
-                color: isSelected
-                    ? MudooTheme.onBackground
-                    : MudooTheme.onSurface,
+                color: sel
+                    ? context.adaptiveText
+                    : context.adaptiveTextOnSurface,
               ),
               selectedColor: MudooTheme.accent,
-              backgroundColor: MudooTheme.surface,
-              checkmarkColor: MudooTheme.onBackground,
+              backgroundColor: context.adaptiveSurface,
+              checkmarkColor: context.adaptiveText,
               labelStyle: TextStyle(
-                color: isSelected
-                    ? MudooTheme.onBackground
-                    : MudooTheme.onSurface,
+                color: sel
+                    ? context.adaptiveText
+                    : context.adaptiveTextOnSurface,
               ),
-              onSelected: (selected) {
-                setState(() {
-                  _selectedFilter = filter['key'] as String;
-                });
-              },
+              onSelected: (_) =>
+                  setState(() => _selectedFilter = f['key'] as String),
             ),
           );
         }).toList(),
@@ -178,40 +196,26 @@ class _SearchScreenState extends State<SearchScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_recentSearches.isNotEmpty) ...[
-            Text(
-              'Recherches récentes',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: MudooTheme.onBackground,
-              ),
-            ),
-            const SizedBox(height: MudooTheme.spaceMd),
-            ..._recentSearches.map((search) => _buildRecentSearchItem(search)),
-            const SizedBox(height: MudooTheme.spaceLg),
-          ],
           Text(
             'Suggestions',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
-              color: MudooTheme.onBackground,
+              color: context.adaptiveText,
             ),
           ),
           const SizedBox(height: MudooTheme.spaceMd),
           Wrap(
             spacing: MudooTheme.spaceSm,
             runSpacing: MudooTheme.spaceSm,
-            children: _suggestions.map((suggestion) {
+            children: _suggestions.map((s) {
               return ActionChip(
-                label: Text(suggestion),
-                backgroundColor: MudooTheme.surface,
-                labelStyle: const TextStyle(color: MudooTheme.onSurface),
-                onPressed: () {
-                  setState(() {
-                    _searchController.text = suggestion;
-                    _searchQuery = suggestion;
-                  });
-                },
+                label: Text(s),
+                backgroundColor: context.adaptiveSurface,
+                labelStyle: TextStyle(color: context.adaptiveTextOnSurface),
+                onPressed: () => setState(() {
+                  _searchController.text = s;
+                  _searchQuery = s;
+                }),
               );
             }).toList(),
           ),
@@ -220,63 +224,91 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _buildRecentSearchItem(String search) {
-    return ListTile(
-      leading: const Icon(
-        Icons.history_rounded,
-        color: MudooTheme.onSurfaceMuted,
-      ),
-      title: Text(
-        search,
-        style: Theme.of(
-          context,
-        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onSurface),
-      ),
-      trailing: IconButton(
-        icon: const Icon(Icons.north_west_rounded),
-        color: MudooTheme.accent,
-        onPressed: () {
-          setState(() {
-            _searchController.text = search;
-            _searchQuery = search;
-          });
-        },
-      ),
-      onTap: () {
-        setState(() {
-          _searchController.text = search;
-          _searchQuery = search;
-        });
-      },
-    );
-  }
-
   Widget _buildResultsSection() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.search_off_rounded,
-            size: 64,
-            color: MudooTheme.onSurfaceMuted,
+    final results = _getResults();
+
+    if (results.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 64,
+              color: context.adaptiveMutedText,
+            ),
+            const SizedBox(height: MudooTheme.spaceMd),
+            Text(
+              'Aucun résultat pour "$_searchQuery"',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: context.adaptiveMutedText,
+              ),
+            ),
+            const SizedBox(height: MudooTheme.spaceSm),
+            Text(
+              "Essayez avec d'autres mots-clés",
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: context.adaptiveMutedText,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+      itemCount: results.length,
+      itemBuilder: (_, i) {
+        final t = results[i];
+        return ListTile(
+          leading: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              gradient: MudooTheme.accentGradient,
+              borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+            ),
+            child: Icon(Icons.music_note_rounded, color: context.adaptiveText),
           ),
-          const SizedBox(height: MudooTheme.spaceMd),
-          Text(
-            'Aucun résultat pour "$_searchQuery"',
+          title: Text(
+            t.displayTitle,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: context.adaptiveText,
+              fontWeight: FontWeight.w500,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${t.artist}${t.album.isNotEmpty ? ' • ${t.album}' : ''}',
             style: Theme.of(
               context,
-            ).textTheme.titleMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
+            ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: MudooTheme.spaceSm),
-          Text(
-            'Essayez avec d\'autres mots-clés',
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
-          ),
-        ],
-      ),
+          trailing: t.genre != null && t.genre!.isNotEmpty
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MudooTheme.accent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+                  ),
+                  child: Text(
+                    t.genre!,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelSmall?.copyWith(color: MudooTheme.accent),
+                  ),
+                )
+              : null,
+          onTap: () => _playTrack(t),
+        );
+      },
     );
   }
 }

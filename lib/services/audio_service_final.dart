@@ -107,7 +107,7 @@ class AudioPlayerService {
 
       isLoading.value = false;
     } catch (e) {
-      error.value = "Audio loading failed: $e";
+      error.value = 'Audio loading failed: $e';
       isLoading.value = false;
     }
   }
@@ -192,7 +192,7 @@ class AudioPlayerService {
   String formatDuration(Duration d) {
     final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return "$minutes:$seconds";
+    return '$minutes:$seconds';
   }
 
   double progressPercent() {

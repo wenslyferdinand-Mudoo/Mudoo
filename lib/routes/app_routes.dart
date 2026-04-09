@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../ui/screens/splash_screen.dart';
 import '../ui/screens/home_screen.dart';
 import '../ui/screens/library_screen.dart';
-import '../ui/screens/now_playing_screen.dart';
+import '../ui/screens/futurist_now_playing_screen.dart';
 import '../ui/screens/music_details_screen.dart';
 import '../ui/screens/metadata_editor_screen.dart';
 import '../ui/screens/search_screen.dart';
@@ -74,11 +74,7 @@ class AppRoutes {
     BuildContext context, {
     Map<String, dynamic>? song,
   }) {
-    Navigator.pushNamed(
-      context,
-      nowPlaying,
-      arguments: song,
-    );
+    Navigator.pushNamed(context, nowPlaying, arguments: song);
   }
 
   /// Navigate to music details
@@ -86,11 +82,7 @@ class AppRoutes {
     BuildContext context, {
     Map<String, dynamic>? song,
   }) {
-    Navigator.pushNamed(
-      context,
-      musicDetails,
-      arguments: song,
-    );
+    Navigator.pushNamed(context, musicDetails, arguments: song);
   }
 
   /// Navigate to metadata editor
@@ -98,11 +90,7 @@ class AppRoutes {
     BuildContext context, {
     Map<String, dynamic>? song,
   }) {
-    Navigator.pushNamed(
-      context,
-      metadataEditor,
-      arguments: song,
-    );
+    Navigator.pushNamed(context, metadataEditor, arguments: song);
   }
 
   /// Navigate to search

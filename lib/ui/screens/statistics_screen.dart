@@ -1,45 +1,64 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
+import '../../models/audio_track.dart';
+import '../../providers/library_provider.dart';
 import '../../ui/theme/app_theme.dart';
+import '../../ui/theme/theme_extensions.dart';
 
 /// ============================================
 /// STATISTICS SCREEN - MUDOO
 /// ============================================
-/// Statistiques d'écoute avec graphiques
+/// Statistiques d'écoute avec données réelles
 /// Top 10, récemment joué, analytics
 
-class StatisticsScreen extends StatelessWidget {
+class StatisticsScreen extends ConsumerWidget {
   const StatisticsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final libState = ref.watch(libraryProvider);
+
+    final svc = PlayHistoryService();
+    final byId = {for (final t in libState.tracks) t.id: t};
 
     return Scaffold(
-      backgroundColor: MudooTheme.background,
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(title: Text(l10n.listeningHabits), centerTitle: true),
       body: CustomScrollView(
         slivers: [
-          // Summary cards
-          SliverToBoxAdapter(child: _buildSummarySection(context, l10n)),
-
-          // Top 10 section
           SliverToBoxAdapter(
-            child: _buildSectionHeader(context, 'Top 10 des plus écoutées'),
+            child: _buildSummarySection(context, l10n, svc, byId),
           ),
-          SliverToBoxAdapter(child: _buildTop10Section(context)),
-
-          // Recently played
+          SliverToBoxAdapter(
+            child: _buildSectionHeader(context, l10n.top10MostPlayed),
+          ),
+          SliverToBoxAdapter(child: _buildTop10Section(context, svc, byId)),
           SliverToBoxAdapter(
             child: _buildSectionHeader(context, l10n.recentlyPlayed),
           ),
-          SliverToBoxAdapter(child: _buildRecentlyPlayedSection(context)),
+          SliverToBoxAdapter(
+            child: _buildRecentlyPlayedSection(context, svc, byId),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       ),
     );
   }
 
-  Widget _buildSummarySection(BuildContext context, AppLocalizations l10n) {
+  Widget _buildSummarySection(
+    BuildContext context,
+    AppLocalizations l10n,
+    PlayHistoryService svc,
+    Map<String, AudioTrack> byId,
+  ) {
+    final totalPlays = svc.totalPlayCount;
+    final favCount = svc.favoriteTrackIds.length;
+    final uniquePlayed = svc.uniqueTracksPlayed;
+    final days = svc.recentTrackIds.isNotEmpty ? uniquePlayed.clamp(1, 365) : 0;
+
     return Padding(
       padding: const EdgeInsets.all(MudooTheme.spaceMd),
       child: Column(
@@ -50,7 +69,7 @@ class StatisticsScreen extends StatelessWidget {
                 child: _buildStatCard(
                   context: context,
                   icon: Icons.headphones_rounded,
-                  value: '156',
+                  value: '$uniquePlayed',
                   label: l10n.totalTime,
                   color: MudooTheme.accent,
                 ),
@@ -60,7 +79,7 @@ class StatisticsScreen extends StatelessWidget {
                 child: _buildStatCard(
                   context: context,
                   icon: Icons.music_note_rounded,
-                  value: '1,247',
+                  value: '$totalPlays',
                   label: l10n.songsPlayed,
                   color: MudooTheme.secondaryAccent,
                 ),
@@ -74,7 +93,7 @@ class StatisticsScreen extends StatelessWidget {
                 child: _buildStatCard(
                   context: context,
                   icon: Icons.favorite_rounded,
-                  value: '89',
+                  value: '$favCount',
                   label: l10n.favoriteSongs,
                   color: MudooTheme.tertiaryAccent,
                 ),
@@ -84,8 +103,8 @@ class StatisticsScreen extends StatelessWidget {
                 child: _buildStatCard(
                   context: context,
                   icon: Icons.calendar_today_rounded,
-                  value: '32',
-                  label: 'Jours d\'écoute',
+                  value: '$days',
+                  label: l10n.listeningDays,
                   color: MudooTheme.warning,
                 ),
               ),
@@ -106,7 +125,7 @@ class StatisticsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(MudooTheme.spaceMd),
       decoration: BoxDecoration(
-        color: MudooTheme.surface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         border: Border.all(color: color.withValues(alpha: 0.3), width: 1),
       ),
@@ -125,7 +144,7 @@ class StatisticsScreen extends StatelessWidget {
             value,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: MudooTheme.onBackground,
+              color: context.adaptiveText,
             ),
           ),
           const SizedBox(height: 4),
@@ -133,7 +152,7 @@ class StatisticsScreen extends StatelessWidget {
             label,
             style: Theme.of(
               context,
-            ).textTheme.labelSmall?.copyWith(color: MudooTheme.onSurfaceMuted),
+            ).textTheme.labelSmall?.copyWith(color: context.adaptiveMutedText),
           ),
         ],
       ),
@@ -152,56 +171,39 @@ class StatisticsScreen extends StatelessWidget {
         title,
         style: Theme.of(context).textTheme.titleLarge?.copyWith(
           fontWeight: FontWeight.bold,
-          color: MudooTheme.onBackground,
+          color: context.adaptiveText,
         ),
       ),
     );
   }
 
-  Widget _buildTop10Section(BuildContext context) {
-    final topSongs = [
-      {
-        'rank': 1,
-        'title': 'Nouveau Départ',
-        'artist': 'Zenglen',
-        'plays': '234',
-      },
-      {
-        'rank': 2,
-        'title': 'Lanmou San Fin',
-        'artist': "Kassav'",
-        'plays': '198',
-      },
-      {
-        'rank': 3,
-        'title': 'Merci Jésus',
-        'artist': 'Sandra Mbuyi',
-        'plays': '156',
-      },
-      {
-        'rank': 4,
-        'title': 'Pou\'w ka konprann',
-        'artist': 'Michel Martelly',
-        'plays': '142',
-      },
-      {'rank': 5, 'title': 'Loyal', 'artist': 'Chris Brown', 'plays': '128'},
-    ];
-
+  Widget _buildTop10Section(
+    BuildContext context,
+    PlayHistoryService svc,
+    Map<String, AudioTrack> byId,
+  ) {
+    final mostPlayed = svc.getMostPlayed(limit: 10);
+    if (mostPlayed.isEmpty) {
+      return _buildEmptyState(context, 'Aucune écoute enregistrée');
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
       child: Container(
         decoration: BoxDecoration(
-          color: MudooTheme.surface,
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         ),
         child: Column(
-          children: topSongs.map((song) {
+          children: mostPlayed.asMap().entries.map((e) {
+            final rank = e.key + 1;
+            final stats = e.value;
+            final track = byId[stats.trackId];
             return _buildTopSongItem(
               context,
-              rank: song['rank'] as int,
-              title: song['title'] as String,
-              artist: song['artist'] as String,
-              plays: song['plays'] as String,
+              rank: rank,
+              title: track?.displayTitle ?? stats.trackId,
+              artist: track?.artist ?? '',
+              plays: '${stats.playCount}',
             );
           }).toList(),
         ),
@@ -224,7 +226,7 @@ class StatisticsScreen extends StatelessWidget {
     } else if (rank == 3) {
       rankColor = Colors.brown.shade400;
     } else {
-      rankColor = MudooTheme.onSurfaceMuted;
+      rankColor = context.adaptiveMutedText;
     }
 
     return ListTile(
@@ -242,7 +244,7 @@ class StatisticsScreen extends StatelessWidget {
             '$rank',
             style: Theme.of(context).textTheme.labelLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: rank <= 3 ? rankColor : MudooTheme.onSurfaceMuted,
+              color: rank <= 3 ? rankColor : context.adaptiveMutedText,
             ),
           ),
         ),
@@ -250,7 +252,7 @@ class StatisticsScreen extends StatelessWidget {
       title: Text(
         title,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: MudooTheme.onBackground,
+          color: context.adaptiveText,
           fontWeight: FontWeight.w500,
         ),
         maxLines: 1,
@@ -260,7 +262,7 @@ class StatisticsScreen extends StatelessWidget {
         artist,
         style: Theme.of(
           context,
-        ).textTheme.bodySmall?.copyWith(color: MudooTheme.onSurfaceMuted),
+        ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
       ),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -283,23 +285,27 @@ class StatisticsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRecentlyPlayedSection(BuildContext context) {
-    final recentSongs = [
-      {'title': 'Ti Mamou', 'artist': 'Tabou Combo', 'time': 'Il y a 10 min'},
-      {'title': 'Essence', 'artist': 'Wizkid', 'time': 'Il y a 2h'},
-      {'title': 'Turn Down for What', 'artist': 'DJ Snake', 'time': 'Hier'},
-      {'title': 'Chokola', 'artist': 'Carimi', 'time': 'Hier'},
-    ];
-
+  Widget _buildRecentlyPlayedSection(
+    BuildContext context,
+    PlayHistoryService svc,
+    Map<String, AudioTrack> byId,
+  ) {
+    final recentIds = svc.recentTrackIds.take(10).toList();
+    if (recentIds.isEmpty) {
+      return _buildEmptyState(context, 'Aucun historique disponible');
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
       child: Container(
         decoration: BoxDecoration(
-          color: MudooTheme.surface,
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         ),
         child: Column(
-          children: recentSongs.map((song) {
+          children: recentIds.map((id) {
+            final track = byId[id];
+            final stats = svc.getStats(id);
+            final timeAgo = _formatTimeAgo(stats?.lastPlayed);
             return ListTile(
               leading: Container(
                 width: 48,
@@ -308,27 +314,29 @@ class StatisticsScreen extends StatelessWidget {
                   gradient: MudooTheme.accentGradient,
                   borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.music_note_rounded,
-                  color: MudooTheme.onBackground,
+                  color: context.adaptiveText,
                 ),
               ),
               title: Text(
-                song['title'] as String,
+                track?.displayTitle ?? id,
                 style: Theme.of(
                   context,
-                ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
+                ).textTheme.bodyLarge?.copyWith(color: context.adaptiveText),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               subtitle: Text(
-                song['artist'] as String,
+                track?.artist ?? '',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: MudooTheme.onSurfaceMuted,
+                  color: context.adaptiveMutedText,
                 ),
               ),
               trailing: Text(
-                song['time'] as String,
+                timeAgo,
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: MudooTheme.onSurfaceMuted,
+                  color: context.adaptiveMutedText,
                 ),
               ),
             );
@@ -336,5 +344,28 @@ class StatisticsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildEmptyState(BuildContext context, String msg) {
+    return Padding(
+      padding: const EdgeInsets.all(MudooTheme.spaceLg),
+      child: Center(
+        child: Text(
+          msg,
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: context.adaptiveMutedText),
+        ),
+      ),
+    );
+  }
+
+  String _formatTimeAgo(DateTime? dt) {
+    if (dt == null) return '';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 60) return 'Il y a ${diff.inMinutes} min';
+    if (diff.inHours < 24) return 'Il y a ${diff.inHours}h';
+    if (diff.inDays == 1) return 'Hier';
+    return 'Il y a ${diff.inDays} jours';
   }
 }

@@ -2,8 +2,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../core/engines/duplicate_detector.dart';
 import '../../../core/services/notification_service.dart';
+import '../../../localization/app_localizations.dart';
 import '../../../models/audio_track.dart';
 import '../../../ui/theme/app_theme.dart';
+import '../../../ui/theme/theme_extensions.dart';
 
 /// Écran de révision et suppression des doublons
 class DuplicateReviewScreen extends StatefulWidget {
@@ -35,33 +37,38 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
   Future<void> _confirmDelete() async {
     if (_selectedForDeletion.isEmpty) return;
 
+    final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: MudooTheme.surface,
-        title: const Text(
-          'Confirmer la suppression',
-          style: TextStyle(color: MudooTheme.onBackground),
-        ),
-        content: Text(
-          'Supprimer $_selectedCount fichier${_selectedCount > 1 ? 's' : ''} ?\nCette action est irréversible.',
-          style: const TextStyle(color: MudooTheme.onSurface),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Annuler'),
+      builder: (ctx) {
+        final dl10n = AppLocalizations.of(ctx);
+        return AlertDialog(
+          backgroundColor: ctx.adaptiveSurface,
+          title: Text(
+            dl10n.confirmDelete,
+            style: TextStyle(color: ctx.adaptiveText),
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text(
-              'Supprimer',
-              style: TextStyle(color: Colors.redAccent),
+          content: Text(
+            'Supprimer $_selectedCount fichier${_selectedCount > 1 ? 's' : ''} ?\nCette action est irréversible.',
+            style: TextStyle(color: ctx.adaptiveTextOnSurface),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(dl10n.cancel),
             ),
-          ),
-        ],
-      ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(
+                dl10n.deleteDuplicates,
+                style: const TextStyle(color: Colors.redAccent),
+              ),
+            ),
+          ],
+        );
+      },
     );
+    if (confirmed == null) return;
 
     if (confirmed != true) return;
 
@@ -94,7 +101,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
       Navigator.of(context).pop(removed);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('$removed fichier${removed > 1 ? 's' : ''} supprimé${removed > 1 ? 's' : ''}'),
+          content: Text(l10n.duplicatesFound(removed)),
           backgroundColor: MudooTheme.accent,
         ),
       );
@@ -104,11 +111,11 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: MudooTheme.background,
+      backgroundColor: context.adaptiveBackground,
       appBar: AppBar(
-        backgroundColor: MudooTheme.background,
-        foregroundColor: MudooTheme.onBackground,
-        title: const Text('Doublons détectés'),
+        backgroundColor: context.adaptiveBackground,
+        foregroundColor: context.adaptiveText,
+        title: Text(AppLocalizations.of(context).duplicatesDetected),
         actions: [
           if (_selectedCount > 0)
             TextButton.icon(
@@ -122,49 +129,52 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
         ],
       ),
       body: _isDeleting
-          ? const Center(
+          ? Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  CircularProgressIndicator(color: MudooTheme.accent),
-                  SizedBox(height: 16),
+                  const CircularProgressIndicator(color: MudooTheme.accent),
+                  const SizedBox(height: 16),
                   Text(
                     'Suppression en cours...',
-                    style: TextStyle(color: MudooTheme.onSurface),
+                    style: TextStyle(color: context.adaptiveTextOnSurface),
                   ),
                 ],
               ),
             )
           : widget.groups.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.check_circle_outline,
-                          size: 64, color: MudooTheme.accent),
-                      SizedBox(height: 16),
-                      Text(
-                        'Aucun doublon trouvé !',
-                        style: TextStyle(
-                          color: MudooTheme.onBackground,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 64,
+                    color: MudooTheme.accent,
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: widget.groups.length,
-                  itemBuilder: (ctx, i) => _buildGroupCard(widget.groups[i]),
-                ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Aucun doublon trouvé !',
+                    style: TextStyle(
+                      color: context.adaptiveText,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: widget.groups.length,
+              itemBuilder: (ctx, i) => _buildGroupCard(widget.groups[i]),
+            ),
     );
   }
 
   Widget _buildGroupCard(DuplicateGroup group) {
     return Card(
-      color: MudooTheme.surface,
+      color: context.adaptiveSurface,
       margin: const EdgeInsets.only(bottom: 16),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -177,8 +187,11 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.warning_amber_rounded,
-                    color: Colors.orange, size: 16),
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.orange,
+                  size: 16,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   group.reason,
@@ -190,7 +203,10 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
                 ),
               ],
             ),
-            const Divider(color: MudooTheme.onSurfaceMuted, height: 16),
+            Divider(
+              color: context.adaptiveMutedText.withValues(alpha: 0.3),
+              height: 16,
+            ),
             ...group.tracks.map((track) => _buildTrackRow(track, group)),
           ],
         ),
@@ -234,10 +250,9 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
                   track.displayTitle,
                   style: TextStyle(
                     color: isKeep
-                        ? MudooTheme.onBackground
-                        : MudooTheme.onSurface,
-                    fontWeight:
-                        isKeep ? FontWeight.bold : FontWeight.normal,
+                        ? context.adaptiveText
+                        : context.adaptiveTextOnSurface,
+                    fontWeight: isKeep ? FontWeight.bold : FontWeight.normal,
                     fontSize: 13,
                   ),
                   maxLines: 1,
@@ -245,8 +260,8 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
                 ),
                 Text(
                   track.path,
-                  style: const TextStyle(
-                    color: MudooTheme.onSurfaceMuted,
+                  style: TextStyle(
+                    color: context.adaptiveMutedText,
                     fontSize: 10,
                   ),
                   maxLines: 1,
@@ -257,10 +272,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
           ),
           Text(
             track.formattedDuration,
-            style: const TextStyle(
-              color: MudooTheme.onSurfaceMuted,
-              fontSize: 11,
-            ),
+            style: TextStyle(color: context.adaptiveMutedText, fontSize: 11),
           ),
         ],
       ),

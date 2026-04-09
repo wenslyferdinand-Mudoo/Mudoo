@@ -70,6 +70,8 @@
 		<key>NSAppleMusicUsageDescription</key>
 		<string>Music Player a besoin d'accéder à votre bibliothèque musicale pour lire vos morceaux locaux.</string>
 		<key>UIStatusBarHidden</key>
+		<true/>
+		<key>UIViewControllerBasedStatusBarAppearance</key>
 		<false/>
 	</dict>
 </plist>

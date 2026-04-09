@@ -18,32 +18,31 @@ class TrackStats {
   });
 
   Map<String, dynamic> toJson() => {
-        'trackId': trackId,
-        'playCount': playCount,
-        'lastPlayed': lastPlayed?.millisecondsSinceEpoch,
-        'isFavorite': isFavorite,
-      };
+    'trackId': trackId,
+    'playCount': playCount,
+    'lastPlayed': lastPlayed?.millisecondsSinceEpoch,
+    'isFavorite': isFavorite,
+  };
 
   factory TrackStats.fromJson(Map<String, dynamic> json) => TrackStats(
-        trackId: json['trackId'] as String,
-        playCount: (json['playCount'] as int?) ?? 0,
-        lastPlayed: json['lastPlayed'] != null
-            ? DateTime.fromMillisecondsSinceEpoch(json['lastPlayed'] as int)
-            : null,
-        isFavorite: (json['isFavorite'] as bool?) ?? false,
-      );
+    trackId: json['trackId'] as String,
+    playCount: (json['playCount'] as int?) ?? 0,
+    lastPlayed: json['lastPlayed'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(json['lastPlayed'] as int)
+        : null,
+    isFavorite: (json['isFavorite'] as bool?) ?? false,
+  );
 
   TrackStats copyWith({
     int? playCount,
     DateTime? lastPlayed,
     bool? isFavorite,
-  }) =>
-      TrackStats(
-        trackId: trackId,
-        playCount: playCount ?? this.playCount,
-        lastPlayed: lastPlayed ?? this.lastPlayed,
-        isFavorite: isFavorite ?? this.isFavorite,
-      );
+  }) => TrackStats(
+    trackId: trackId,
+    playCount: playCount ?? this.playCount,
+    lastPlayed: lastPlayed ?? this.lastPlayed,
+    isFavorite: isFavorite ?? this.isFavorite,
+  );
 }
 
 /// Service de gestion de l'historique d'écoute
@@ -81,7 +80,8 @@ class PlayHistoryService {
     try {
       final statsJson = _prefs?.getString(_keyStats);
       if (statsJson != null) {
-        final Map<String, dynamic> decoded = jsonDecode(statsJson);
+        final Map<String, dynamic> decoded =
+            jsonDecode(statsJson) as Map<String, dynamic>;
         _statsCache = decoded.map(
           (k, v) => MapEntry(k, TrackStats.fromJson(v as Map<String, dynamic>)),
         );
@@ -113,11 +113,11 @@ class PlayHistoryService {
   Future<void> recordPlay(AudioTrack track) async {
     try {
       final existing = _statsCache[track.id];
-      _statsCache[track.id] = (existing ?? TrackStats(trackId: track.id, playCount: 0))
-          .copyWith(
-        playCount: (existing?.playCount ?? 0) + 1,
-        lastPlayed: DateTime.now(),
-      );
+      _statsCache[track.id] =
+          (existing ?? TrackStats(trackId: track.id, playCount: 0)).copyWith(
+            playCount: (existing?.playCount ?? 0) + 1,
+            lastPlayed: DateTime.now(),
+          );
 
       // Update recent list
       _recentTrackIds.remove(track.id);
@@ -137,8 +137,9 @@ class PlayHistoryService {
     try {
       final existing =
           _statsCache[trackId] ?? TrackStats(trackId: trackId, playCount: 0);
-      _statsCache[trackId] =
-          existing.copyWith(isFavorite: !existing.isFavorite);
+      _statsCache[trackId] = existing.copyWith(
+        isFavorite: !existing.isFavorite,
+      );
       await _persist();
     } catch (e) {
       Logger.error('toggleFavorite error: $e');
@@ -165,12 +166,54 @@ class PlayHistoryService {
       .toList();
 
   /// Check if a track is a favorite
-  bool isFavorite(String trackId) =>
-      _statsCache[trackId]?.isFavorite ?? false;
+  bool isFavorite(String trackId) => _statsCache[trackId]?.isFavorite ?? false;
 
   /// Get play count for a track
-  int getPlayCount(String trackId) =>
-      _statsCache[trackId]?.playCount ?? 0;
+  int getPlayCount(String trackId) => _statsCache[trackId]?.playCount ?? 0;
+
+  /// Set favorite status explicitly (instead of toggling)
+  Future<void> setFavorite(String trackId, {required bool favorite}) async {
+    try {
+      final existing =
+          _statsCache[trackId] ?? TrackStats(trackId: trackId, playCount: 0);
+      if (existing.isFavorite == favorite) return;
+      _statsCache[trackId] = existing.copyWith(isFavorite: favorite);
+      await _persist();
+    } catch (e) {
+      Logger.error('setFavorite error: $e');
+    }
+  }
+
+  /// Remove all favorites at once
+  Future<void> clearFavorites() async {
+    try {
+      for (final id in _statsCache.keys.toList()) {
+        final s = _statsCache[id]!;
+        if (s.isFavorite) {
+          _statsCache[id] = s.copyWith(isFavorite: false);
+        }
+      }
+      await _persist();
+    } catch (e) {
+      Logger.error('clearFavorites error: $e');
+    }
+  }
+
+  /// Total number of play events across all tracks
+  int get totalPlayCount =>
+      _statsCache.values.fold(0, (sum, s) => sum + s.playCount);
+
+  /// True if any play history exists
+  bool get hasHistory => _recentTrackIds.isNotEmpty;
+
+  /// Number of unique tracks ever played
+  int get uniqueTracksPlayed =>
+      _statsCache.values.where((s) => s.playCount > 0).length;
+
+  /// Returns stats for a list of track IDs (in order), skipping unknowns
+  List<TrackStats> getStatsForIds(List<String> ids) {
+    return ids.map((id) => _statsCache[id]).whereType<TrackStats>().toList();
+  }
 
   /// Clear all history
   Future<void> clearHistory() async {

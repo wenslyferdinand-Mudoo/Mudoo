@@ -1,7 +1,7 @@
 package com.mudoo.player
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity() {
-    // AudioService integration handled automatically by Flutter embedding v2
+class MainActivity : FlutterFragmentActivity() {
+    // FlutterFragmentActivity required by audio_service package
 }

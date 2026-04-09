@@ -1,0 +1,52 @@
+﻿Analyzing mudoo...                                              
+
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:16:36 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:60:36 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:78:37 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:95:36 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:130:45 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:147:47 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:187:36 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:205:44 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:222:48 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:239:39 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:260:38 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:272:40 - prefer_single_quotes
+   info - Unnecessary use of double quotes - lib\core\database\database_schema.dart:286:31 - prefer_single_quotes
+   info - Using 'toString' on a 'Type' is not safe in production code - lib\core\debug_console.dart:415:47 - no_runtimetype_tostring
+   info - Using 'toString' on a 'Type' is not safe in production code - lib\core\debug_console.dart:419:46 - no_runtimetype_tostring
+   info - Using 'toString' on a 'Type' is not safe in production code - lib\core\debug_console.dart:423:49 - no_runtimetype_tostring
+   info - Using 'toString' on a 'Type' is not safe in production code - lib\core\debug_console.dart:434:19 - no_runtimetype_tostring
+   info - Using 'toString' on a 'Type' is not safe in production code - lib\core\debug_console.dart:449:19 - no_runtimetype_tostring
+   info - The method is used to change a property - lib\core_engine\resources\resource_manager.dart:7:8 - use_setters_to_change_properties
+warning - Unused import: 'ui/screens/main_screen.dart' - lib\main.dart:20:8 - unused_import
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model.dart:133:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model.dart:139:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model.dart:240:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model.dart:246:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model.dart:335:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model.dart:341:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model_new.dart:114:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_model_new.dart:131:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_track.dart:248:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\audio_track.dart:254:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\music_classification.dart:768:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\music_classification.dart:778:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\playlist_model.dart:120:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\playlist_model.dart:126:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\track_entity.dart:553:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\track_entity.dart:559:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\user_model.dart:80:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\user_model.dart:86:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method '==' should not be overridden in classes not annotated with '@immutable' - lib\models\user_model.dart:235:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - The method 'hashCode' should not be overridden in classes not annotated with '@immutable' - lib\models\user_model.dart:241:3 - avoid_equals_and_hash_code_on_mutable_classes
+   info - Use 'const' with the constructor to improve performance - lib\ui\screens\equalizer_screen.dart:204:20 - prefer_const_constructors
+   info - Use 'const' with the constructor to improve performance - lib\ui\screens\equalizer_screen.dart:376:20 - prefer_const_constructors
+
+flutter : 42 issues found. (ran in 21.3s)
+At line:1 char:1
++ flutter analyze --no-congratulate 2>&1 | Out-File -FilePath analyze_f ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (42 issues found. (ran in 21.3s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

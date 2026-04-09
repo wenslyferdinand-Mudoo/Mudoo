@@ -1,6 +1,8 @@
+// cspell:disable
 import 'package:flutter/material.dart';
 import '../../localization/app_localizations.dart';
 import '../../ui/theme/app_theme.dart';
+import '../../ui/theme/theme_extensions.dart';
 import 'metadata_editor_screen.dart';
 
 /// ============================================
@@ -19,7 +21,7 @@ class MusicDetailsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      backgroundColor: MudooTheme.background,
+      backgroundColor: context.adaptiveBackground,
       body: CustomScrollView(
         slivers: [
           // App Bar
@@ -35,7 +37,7 @@ class MusicDetailsScreen extends StatelessWidget {
                   child: Icon(
                     Icons.music_note_rounded,
                     size: 100,
-                    color: MudooTheme.onBackground,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -68,7 +70,7 @@ class MusicDetailsScreen extends StatelessWidget {
                     'Titre de la musique',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
-                      color: MudooTheme.onBackground,
+                      color: context.adaptiveText,
                     ),
                   ),
                   const SizedBox(height: MudooTheme.spaceSm),
@@ -132,7 +134,7 @@ class MusicDetailsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(MudooTheme.spaceMd),
       decoration: BoxDecoration(
-        color: MudooTheme.surface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
       ),
       child: Column(
@@ -143,7 +145,7 @@ class MusicDetailsScreen extends StatelessWidget {
             value,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
-              color: MudooTheme.onBackground,
+              color: context.adaptiveText,
             ),
           ),
           const SizedBox(height: 4),
@@ -151,7 +153,7 @@ class MusicDetailsScreen extends StatelessWidget {
             label,
             style: Theme.of(
               context,
-            ).textTheme.labelSmall?.copyWith(color: MudooTheme.onSurfaceMuted),
+            ).textTheme.labelSmall?.copyWith(color: context.adaptiveMutedText),
           ),
         ],
       ),
@@ -162,7 +164,7 @@ class MusicDetailsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(MudooTheme.spaceMd),
       decoration: BoxDecoration(
-        color: MudooTheme.surface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
       ),
       child: Column(
@@ -172,7 +174,7 @@ class MusicDetailsScreen extends StatelessWidget {
             'Métadonnées',
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: MudooTheme.onBackground,
+              color: context.adaptiveText,
             ),
           ),
           const SizedBox(height: MudooTheme.spaceMd),
@@ -199,12 +201,12 @@ class MusicDetailsScreen extends StatelessWidget {
             label,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
+            ).textTheme.bodyMedium?.copyWith(color: context.adaptiveMutedText),
           ),
           Text(
             value,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: MudooTheme.onSurface,
+              color: context.adaptiveTextOnSurface,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -223,19 +225,22 @@ class MusicDetailsScreen extends StatelessWidget {
           label: Text(l10n.favorites),
           style: ElevatedButton.styleFrom(
             backgroundColor: MudooTheme.accent,
-            foregroundColor: MudooTheme.onBackground,
+            foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
           ),
         ),
         const SizedBox(height: MudooTheme.spaceSm),
-        ElevatedButton.icon(
-          onPressed: () => _navigateToEditor(context),
-          icon: const Icon(Icons.edit_rounded),
-          label: const Text('Modifier les métadonnées'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: MudooTheme.surface,
-            foregroundColor: MudooTheme.onSurface,
-            padding: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => _navigateToEditor(context),
+            icon: const Icon(Icons.edit_rounded),
+            label: Text(AppLocalizations.of(context).editMetadata),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: context.adaptiveTextOnSurface,
+              side: BorderSide(color: context.adaptiveOutline),
+              padding: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
+            ),
           ),
         ),
       ],

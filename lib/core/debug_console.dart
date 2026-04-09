@@ -322,7 +322,7 @@ class DebugConsole {
 
   /// Réinitialiser tous les filtres
   void resetFilters() {
-    for (var level in LogLevel.values) {
+    for (final level in LogLevel.values) {
       _levelFilters[level] = true;
     }
     _categoryFilters.clear();
@@ -338,7 +338,7 @@ class DebugConsole {
       // Filtrer par catégorie
       if (_categoryFilters.isNotEmpty &&
           (entry.category == null ||
-              !_categoryFilters.contains(entry.category!))) {
+              !_categoryFilters.contains(entry.category))) {
         return false;
       }
 
@@ -381,14 +381,14 @@ class DebugConsole {
     final stats = <String, dynamic>{};
 
     // Compter par niveau
-    for (var level in LogLevel.values) {
+    for (final level in LogLevel.values) {
       stats['count_${level.name}'] = _logs
           .where((log) => log.level == level)
           .length;
     }
 
     // Compter par catégorie
-    for (var category in _categories) {
+    for (final category in _categories) {
       stats['count_category_$category'] = _logs
           .where((log) => log.category == category)
           .length;
@@ -412,19 +412,15 @@ class DebugConsole {
 /// Extension pour faciliter le logging
 extension DebugExtension on Object {
   void logDebug(String message, {Map<String, dynamic>? data}) {
-    DebugConsole().debug(message, category: runtimeType.toString(), data: data);
+    DebugConsole().debug(message, data: data);
   }
 
   void logInfo(String message, {Map<String, dynamic>? data}) {
-    DebugConsole().info(message, category: runtimeType.toString(), data: data);
+    DebugConsole().info(message, data: data);
   }
 
   void logWarning(String message, {Map<String, dynamic>? data}) {
-    DebugConsole().warning(
-      message,
-      category: runtimeType.toString(),
-      data: data,
-    );
+    DebugConsole().warning(message, data: data);
   }
 
   void logError(
@@ -435,7 +431,6 @@ extension DebugExtension on Object {
   }) {
     DebugConsole().error(
       message,
-      category: runtimeType.toString(),
       data: data,
       error: error,
       stackTrace: stackTrace,
@@ -450,7 +445,6 @@ extension DebugExtension on Object {
   }) {
     DebugConsole().critical(
       message,
-      category: runtimeType.toString(),
       data: data,
       error: error,
       stackTrace: stackTrace,

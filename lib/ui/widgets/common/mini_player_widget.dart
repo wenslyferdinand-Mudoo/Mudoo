@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../providers/audio_provider.dart';
+import '../../../models/track_entity.dart';
+import '../../../services/unified_audio_service.dart';
 import '../../../ui/theme/app_theme.dart';
 import '../../../core/services/haptic_service.dart';
-import '../../screens/now_playing_screen.dart';
+import '../../screens/futurist_now_playing_screen.dart';
 
 /// ============================================
 /// MINI PLAYER WIDGET — MUDOO
@@ -31,8 +32,20 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
       duration: const Duration(milliseconds: 900),
       vsync: this,
     );
-    final isPlaying = ref.read(audioStateProvider).isPlaying;
+    final isPlaying = UnifiedAudioService.instance.isPlaying.value;
     if (isPlaying) _waveController.repeat();
+
+    // Listen to playing state changes
+    UnifiedAudioService.instance.isPlaying.addListener(() {
+      if (mounted) {
+        final playing = UnifiedAudioService.instance.isPlaying.value;
+        if (playing) {
+          if (!_waveController.isAnimating) _waveController.repeat();
+        } else {
+          _waveController.stop();
+        }
+      }
+    });
   }
 
   @override
@@ -43,25 +56,50 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
 
   @override
   Widget build(BuildContext context) {
-    final audioState = ref.watch(audioStateProvider);
-    final notifier = ref.read(audioStateProvider.notifier);
+    final audioService = UnifiedAudioService.instance;
 
-    ref.listen<bool>(isPlayingProvider, (_, playing) {
-      if (playing) {
-        if (!_waveController.isAnimating) _waveController.repeat();
-      } else {
-        _waveController.stop();
-      }
-    });
+    return ValueListenableBuilder<TrackEntity?>(
+      valueListenable: audioService.currentTrack,
+      builder: (context, currentTrack, _) {
+        if (currentTrack == null) return const SizedBox.shrink();
 
-    if (audioState.currentSong == null) return const SizedBox.shrink();
+        return ValueListenableBuilder<bool>(
+          valueListenable: audioService.isPlaying,
+          builder: (context, isPlaying, _) {
+            return ValueListenableBuilder<Duration>(
+              valueListenable: audioService.position,
+              builder: (context, position, _) {
+                return ValueListenableBuilder<Duration>(
+                  valueListenable: audioService.duration,
+                  builder: (context, duration, _) {
+                    final durMs = duration.inMilliseconds;
+                    final posMs = position.inMilliseconds;
+                    final progress = durMs > 0
+                        ? (posMs / durMs).clamp(0.0, 1.0)
+                        : 0.0;
 
-    final song = audioState.currentSong!;
-    final isPlaying = audioState.isPlaying;
-    final durMs = audioState.duration?.inMilliseconds ?? 0;
-    final posMs = audioState.position.inMilliseconds;
-    final progress = durMs > 0 ? (posMs / durMs).clamp(0.0, 1.0) : 0.0;
+                    return _buildMiniPlayer(
+                      context,
+                      currentTrack,
+                      isPlaying,
+                      progress,
+                    );
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
 
+  Widget _buildMiniPlayer(
+    BuildContext context,
+    TrackEntity track,
+    bool isPlaying,
+    double progress,
+  ) {
     return GestureDetector(
       onTap: () {
         HapticService().tap();
@@ -70,10 +108,10 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
           PageRouteBuilder(
             pageBuilder: (_, __, ___) => const NowPlayingScreen(),
             transitionsBuilder: (_, anim, __, child) => SlideTransition(
-              position:
-                  Tween(begin: const Offset(0, 1), end: Offset.zero).animate(
-                CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
-              ),
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+                  .animate(
+                    CurvedAnimation(parent: anim, curve: Curves.easeOutCubic),
+                  ),
               child: child,
             ),
           ),
@@ -110,8 +148,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
               child: LinearProgressIndicator(
                 value: progress.toDouble(),
                 backgroundColor: MudooTheme.outline,
-                valueColor:
-                    const AlwaysStoppedAnimation<Color>(MudooTheme.accent),
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  MudooTheme.accent,
+                ),
                 minHeight: 2,
               ),
             ),
@@ -133,9 +172,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          song.title,
-                          style:
-                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          track.title,
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: MudooTheme.onBackground,
                               ),
@@ -143,11 +182,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          song.artist,
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: MudooTheme.accent,
-                              ),
+                          track.artist,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: MudooTheme.accent),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -160,16 +197,16 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                     color: MudooTheme.onSurface,
                     onPressed: () {
                       HapticService().tap();
-                      notifier.previous();
+                      UnifiedAudioService.instance.previous();
                     },
                   ),
                   GestureDetector(
                     onTap: () {
                       HapticService().action();
                       if (isPlaying) {
-                        notifier.pause();
+                        UnifiedAudioService.instance.pause();
                       } else {
-                        notifier.play();
+                        UnifiedAudioService.instance.play();
                       }
                     },
                     child: AnimatedContainer(
@@ -195,7 +232,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                     color: MudooTheme.onSurface,
                     onPressed: () {
                       HapticService().tap();
-                      notifier.next();
+                      UnifiedAudioService.instance.next();
                     },
                   ),
                 ],

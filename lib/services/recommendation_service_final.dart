@@ -1,3 +1,4 @@
+// cspell:disable
 import '../models/audio_model.dart';
 import '../core/logger.dart';
 

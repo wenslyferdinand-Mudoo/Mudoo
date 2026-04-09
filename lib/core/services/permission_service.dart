@@ -17,6 +17,25 @@ class PermissionResult {
 
   bool get canScanMusic => audioGranted || storageGranted;
   bool get allGranted => audioGranted && notificationGranted;
+
+  PermissionResult copyWith({
+    bool? audioGranted,
+    bool? notificationGranted,
+    bool? storageGranted,
+  }) {
+    return PermissionResult(
+      audioGranted: audioGranted ?? this.audioGranted,
+      notificationGranted: notificationGranted ?? this.notificationGranted,
+      storageGranted: storageGranted ?? this.storageGranted,
+    );
+  }
+
+  @override
+  String toString() =>
+      'PermissionResult('
+      'audio: $audioGranted, '
+      'notification: $notificationGranted, '
+      'storage: $storageGranted)';
 }
 
 /// Service de gestion des permissions adapté selon la version Android
@@ -165,6 +184,57 @@ class PermissionService {
       }
     } catch (e) {
       Logger.error('isAudioPermanentlyDenied error: $e');
+    }
+    return false;
+  }
+
+  /// Check if notification permission is permanently denied
+  Future<bool> isNotificationPermanentlyDenied() async {
+    try {
+      if (Platform.isAndroid) {
+        final sdk = await _getAndroidSdkVersion();
+        if (sdk >= 33) {
+          return await Permission.notification.isPermanentlyDenied;
+        }
+        return false; // auto-granted below API 33
+      }
+      if (Platform.isIOS) {
+        return await Permission.notification.isPermanentlyDenied;
+      }
+    } catch (e) {
+      Logger.error('isNotificationPermanentlyDenied error: $e');
+    }
+    return false;
+  }
+
+  /// Returns true if the user should see a rationale dialog before requesting
+  /// audio/storage permission (Android only)
+  Future<bool> shouldShowAudioRationale() async {
+    try {
+      if (!Platform.isAndroid) return false;
+      final sdk = await _getAndroidSdkVersion();
+      if (sdk >= 33) {
+        return await Permission.audio.shouldShowRequestRationale;
+      } else {
+        return await Permission.storage.shouldShowRequestRationale;
+      }
+    } catch (e) {
+      Logger.error('shouldShowAudioRationale error: $e');
+    }
+    return false;
+  }
+
+  /// Returns true if the user should see a rationale dialog before requesting
+  /// notification permission (Android 13+ only)
+  Future<bool> shouldShowNotificationRationale() async {
+    try {
+      if (!Platform.isAndroid) return false;
+      final sdk = await _getAndroidSdkVersion();
+      if (sdk >= 33) {
+        return await Permission.notification.shouldShowRequestRationale;
+      }
+    } catch (e) {
+      Logger.error('shouldShowNotificationRationale error: $e');
     }
     return false;
   }

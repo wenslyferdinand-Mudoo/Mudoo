@@ -1,10 +1,12 @@
+// cspell:disable
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../../localization/app_localizations.dart';
 import '../../ui/theme/app_theme.dart';
-import 'home_screen.dart';
+import '../../ui/theme/theme_extensions.dart';
+import 'main_screen.dart';
 
 /// ============================================
 /// SPLASH SCREEN - MUDOO
@@ -128,7 +130,7 @@ class _SplashScreenState extends State<SplashScreen>
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         pageBuilder: (context, animation, secondaryAnimation) =>
-            const HomeScreen(),
+            const MainScreen(),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
@@ -146,9 +148,11 @@ class _SplashScreenState extends State<SplashScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: MudooTheme.background,
+      backgroundColor: context.adaptiveBackground,
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: context.isDarkMode
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -178,7 +182,7 @@ class _SplashScreenState extends State<SplashScreen>
                     child: Text(
                       _statusMessage,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: MudooTheme.onSurfaceMuted,
+                        color: context.adaptiveMutedText,
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -196,7 +200,7 @@ class _SplashScreenState extends State<SplashScreen>
                     width: 120,
                     height: 3,
                     decoration: BoxDecoration(
-                      color: MudooTheme.outline,
+                      color: context.adaptiveOutline,
                       borderRadius: BorderRadius.circular(
                         MudooTheme.radiusFull,
                       ),
@@ -257,11 +261,7 @@ class _SplashScreenState extends State<SplashScreen>
           alignment: Alignment.center,
           children: [
             // Icône play principale
-            const Icon(
-              Icons.play_arrow_rounded,
-              size: 80,
-              color: MudooTheme.onBackground,
-            ),
+            const Icon(Icons.play_arrow_rounded, size: 80, color: Colors.white),
             // Petits cercles décoratifs (effet néon)
             Positioned(
               top: 16,

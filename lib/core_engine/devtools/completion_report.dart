@@ -1,0 +1,171 @@
+// cspell:disable
+import 'dart:io';
+import 'module_analyzer.dart';
+import 'architecture_enforcer.dart';
+import 'code_enricher.dart';
+import 'best_practice_injector.dart';
+import 'dependency_resolver.dart';
+import '../../utils/logger.dart';
+
+/// Full completion result for a single module.
+class ModuleCompletionResult {
+  final ModuleAnalysis analysis;
+  final EnforcementResult enforcement;
+  final EnrichmentResult enrichment;
+  final List<BestPractice> bestPractices;
+  final List<DependencyProposal> dependencyProposals;
+  final DateTime completedAt;
+
+  ModuleCompletionResult({
+    required this.analysis,
+    required this.enforcement,
+    required this.enrichment,
+    required this.bestPractices,
+    required this.dependencyProposals,
+  }) : completedAt = DateTime.now();
+
+  double get architectureCompliance {
+    if (enforcement.violations.isEmpty) return 1.0;
+    final blockingCount = enforcement.blockingViolations.length;
+    final totalViolations = enforcement.violations.length;
+    return (1.0 -
+            (blockingCount * 0.3 + (totalViolations - blockingCount) * 0.1))
+        .clamp(0.0, 1.0);
+  }
+
+  String get complianceLabel {
+    final score = architectureCompliance;
+    if (score >= 0.9) return '100%';
+    if (score >= 0.7) return '${(score * 100).toStringAsFixed(0)}%';
+    return '${(score * 100).toStringAsFixed(0)}% ⚠️';
+  }
+}
+
+/// Completion Report — writes `reports/module_completion.md` for each analysed file.
+class CompletionReport {
+  final String projectPath;
+
+  CompletionReport({required this.projectPath});
+
+  String get _reportsDir => '$projectPath/reports';
+
+  /// Write a module completion report and return the file path.
+  Future<String> write(ModuleCompletionResult result) async {
+    final content = _render(result);
+    final path = await _writeFile(result.analysis.fileName, content);
+    Logger.info('CompletionReport: written → $path');
+    return path;
+  }
+
+  // ── Renderer ───────────────────────────────────────────────
+
+  String _render(ModuleCompletionResult r) {
+    final a = r.analysis;
+    final sb = StringBuffer();
+
+    sb.writeln('# MODULE COMPLETION REPORT');
+    sb.writeln('');
+    sb.writeln('**File:** `${a.fileName}`');
+    sb.writeln('**Type:** ${a.type.name}');
+    sb.writeln('**Generated:** ${r.completedAt.toIso8601String()}');
+    sb.writeln('');
+
+    // Summary
+    sb.writeln('## Summary');
+    sb.writeln('');
+    sb.writeln('```');
+    if (r.enrichment.patchCount > 0) {
+      sb.writeln('✔ ${r.enrichment.patchCount} element(s) added');
+    }
+    if (r.enrichment.addedImports.isNotEmpty) {
+      sb.writeln('✔ ${r.enrichment.addedImports.length} import(s) added');
+    }
+    sb.writeln('✔ Architecture compliance: ${r.complianceLabel}');
+    sb.writeln('✔ Production readiness: ${a.readinessLabel}');
+    if (r.dependencyProposals.isNotEmpty) {
+      sb.writeln('⚠ ${r.dependencyProposals.length} missing package(s)');
+    }
+    sb.writeln('```');
+    sb.writeln('');
+
+    // Added elements
+    if (r.enrichment.appliedPatches.isNotEmpty) {
+      sb.writeln('## Added Elements');
+      sb.writeln('');
+      for (final p in r.enrichment.appliedPatches) {
+        sb.writeln('- ✔ **${p.element}** — ${p.description}');
+      }
+      sb.writeln('');
+    }
+
+    // Architecture violations
+    if (r.enforcement.violations.isNotEmpty) {
+      sb.writeln('## Architecture Violations');
+      sb.writeln('');
+      for (final v in r.enforcement.violations) {
+        final icon = v.isBlocking ? '❌' : '⚠️';
+        sb.writeln('$icon **${v.rule}** — ${v.description}');
+        sb.writeln('  > _Suggestion:_ ${v.suggestion}');
+        sb.writeln('');
+      }
+    }
+
+    // Best practices
+    if (r.bestPractices.isNotEmpty) {
+      sb.writeln('## Best Practices');
+      sb.writeln('');
+      for (final bp in r.bestPractices) {
+        sb.writeln('- **[${bp.standard}]** ${bp.issue}');
+        sb.writeln('  > ${bp.recommendation}');
+        sb.writeln('');
+      }
+    }
+
+    // Missing dependencies
+    if (r.dependencyProposals.isNotEmpty) {
+      sb.writeln('## Missing Dependencies');
+      sb.writeln('');
+      sb.writeln('Add to `pubspec.yaml`:');
+      sb.writeln('```yaml');
+      for (final p in r.dependencyProposals) {
+        sb.writeln(p.pubspecLine);
+      }
+      sb.writeln('```');
+      sb.writeln('');
+    }
+
+    // Completeness details
+    sb.writeln('## Completeness Checklist');
+    sb.writeln('');
+    final checks = {
+      'Documentation': a.hasDocumentation,
+      'Logging': a.hasLogging,
+      'Error Handling': a.hasErrorHandling,
+      'Lifecycle Methods': a.hasLifecycle,
+      'Dependency Injection': a.hasDependencyInjection,
+      'Extends / Implements': a.hasExtendsOrImplements,
+    };
+    for (final entry in checks.entries) {
+      sb.writeln('- ${entry.value ? "✅" : "❌"} ${entry.key}');
+    }
+    sb.writeln('');
+
+    sb.writeln('---');
+    sb.writeln('*Auto-generated by Mudoo Module Completion Workflow*');
+    return sb.toString();
+  }
+
+  // ── File I/O ───────────────────────────────────────────────
+
+  Future<String> _writeFile(String sourceFileName, String content) async {
+    final dir = Directory(_reportsDir);
+    if (!dir.existsSync()) {
+      await dir.create(recursive: true);
+    }
+    final reportName =
+        'module_completion_${sourceFileName.replaceAll('.dart', '')}.md';
+    final file = File('$_reportsDir/$reportName');
+    await file.writeAsString(content);
+    return file.path;
+  }
+}

@@ -1,6 +1,7 @@
+// cspell:disable
 // ARCHIVED — modèle utilisé uniquement par audio_service_new.dart (archivé)
 // Conservé pour historique. Ne pas importer.
-// ignore_for_file: unused_element
+// ignore_for_file: unused_element, avoid_equals_and_hash_code_on_mutable_classes
 
 /// Modèle de données pour représenter un fichier audio
 /// Compatible avec Flutter null safety et sérialisation JSON

@@ -1,3 +1,5 @@
+// cspell:disable
+// ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
 import 'dart:convert';
 
 /// Modèle représentant une piste audio avec ses métadonnées
@@ -24,6 +26,9 @@ class AudioTrack {
   final int? fileSize;
   final DateTime? lastModified;
   final String? albumArtPath;
+  final String? language;
+  final double? languageConfidence;
+  final String? country;
   final bool hasEmbeddedArt;
 
   /// Formats supportés
@@ -57,6 +62,9 @@ class AudioTrack {
     this.fileSize,
     this.lastModified,
     this.albumArtPath,
+    this.language,
+    this.languageConfidence,
+    this.country,
     this.hasEmbeddedArt = false,
   });
 
@@ -140,6 +148,9 @@ class AudioTrack {
       'fileSize': fileSize,
       'lastModified': lastModified?.millisecondsSinceEpoch,
       'albumArtPath': albumArtPath,
+      'language': language,
+      'languageConfidence': languageConfidence,
+      'country': country,
       'hasEmbeddedArt': hasEmbeddedArt,
     };
   }
@@ -147,28 +158,31 @@ class AudioTrack {
   /// Créer à partir d'un Map
   factory AudioTrack.fromMap(Map<String, dynamic> map) {
     return AudioTrack(
-      id: map['id'] ?? generateId(map['path']),
-      path: map['path'] ?? '',
-      title: map['title'] ?? 'Unknown Title',
-      artist: map['artist'] ?? 'Unknown Artist',
-      album: map['album'] ?? 'Unknown Album',
-      albumArtist: map['albumArtist'],
-      durationMs: map['durationMs'] ?? 0,
-      trackNumber: map['trackNumber'],
-      trackTotal: map['trackTotal'],
-      year: map['year'],
-      genre: map['genre'],
-      composer: map['composer'],
-      comment: map['comment'],
-      lyrics: map['lyrics'],
-      bitrate: map['bitrate'],
-      sampleRate: map['sampleRate'],
-      fileSize: map['fileSize'],
+      id: (map['id'] as String?) ?? generateId(map['path'] as String? ?? ''),
+      path: map['path'] as String? ?? '',
+      title: map['title'] as String? ?? 'Unknown Title',
+      artist: map['artist'] as String? ?? 'Unknown Artist',
+      album: map['album'] as String? ?? 'Unknown Album',
+      albumArtist: map['albumArtist'] as String?,
+      durationMs: map['durationMs'] as int? ?? 0,
+      trackNumber: map['trackNumber'] as int?,
+      trackTotal: map['trackTotal'] as int?,
+      year: map['year'] as int?,
+      genre: map['genre'] as String?,
+      composer: map['composer'] as String?,
+      comment: map['comment'] as String?,
+      lyrics: map['lyrics'] as String?,
+      bitrate: map['bitrate'] as int?,
+      sampleRate: map['sampleRate'] as int?,
+      fileSize: map['fileSize'] as int?,
       lastModified: map['lastModified'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(map['lastModified'])
+          ? DateTime.fromMillisecondsSinceEpoch(map['lastModified'] as int)
           : null,
-      albumArtPath: map['albumArtPath'],
-      hasEmbeddedArt: map['hasEmbeddedArt'] ?? false,
+      albumArtPath: map['albumArtPath'] as String?,
+      language: map['language'] as String?,
+      languageConfidence: map['languageConfidence'] as double?,
+      country: map['country'] as String?,
+      hasEmbeddedArt: map['hasEmbeddedArt'] as bool? ?? false,
     );
   }
 
@@ -177,7 +191,7 @@ class AudioTrack {
 
   /// Créer à partir de JSON
   factory AudioTrack.fromJson(String json) {
-    return AudioTrack.fromMap(jsonDecode(json));
+    return AudioTrack.fromMap(jsonDecode(json) as Map<String, dynamic>);
   }
 
   /// Copier avec modifications
@@ -201,6 +215,9 @@ class AudioTrack {
     int? fileSize,
     DateTime? lastModified,
     String? albumArtPath,
+    String? language,
+    double? languageConfidence,
+    String? country,
     bool? hasEmbeddedArt,
   }) {
     return AudioTrack(
@@ -223,6 +240,9 @@ class AudioTrack {
       fileSize: fileSize ?? this.fileSize,
       lastModified: lastModified ?? this.lastModified,
       albumArtPath: albumArtPath ?? this.albumArtPath,
+      language: language ?? this.language,
+      languageConfidence: languageConfidence ?? this.languageConfidence,
+      country: country ?? this.country,
       hasEmbeddedArt: hasEmbeddedArt ?? this.hasEmbeddedArt,
     );
   }

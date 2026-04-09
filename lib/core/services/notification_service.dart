@@ -1,3 +1,4 @@
+// cspell:disable
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -16,6 +17,72 @@ class NotificationService {
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
+  String _lang = 'fr';
+
+  /// Update the language used for notification texts (no logic change).
+  void setLocale(String langCode) {
+    if ({'en', 'fr', 'ht', 'es'}.contains(langCode)) _lang = langCode;
+  }
+
+  String _t(String key) => _notifTr[_lang]?[key] ?? _notifTr['fr']![key] ?? key;
+
+  static const Map<String, Map<String, String>> _notifTr = {
+    'en': {
+      'scanTitle': 'Scanning...',
+      'scanBody': '{n} files discovered',
+      'scanDoneTitle': 'Scan complete!',
+      'scanDoneBody': 'Your library is ready — {n} songs',
+      'dupTitle': 'Duplicates detected',
+      'dupBody': '{n} duplicate(s) found — check your library',
+      'cleanTitle': 'Library optimized',
+      'cleanBody': '{n} duplicate(s) removed',
+      'prev': 'Previous',
+      'playPause': 'Play/Pause',
+      'next': 'Next',
+    },
+    'fr': {
+      'scanTitle': 'Scan en cours...',
+      'scanBody': '{n} fichiers couverts',
+      'scanDoneTitle': 'Scan termin\u00e9\u00a0!',
+      'scanDoneBody':
+          'Votre biblioth\u00e8que est pr\u00eate \u2014 {n} chansons',
+      'dupTitle': 'Doublons d\u00e9tect\u00e9s',
+      'dupBody':
+          '{n} doublon(s) trouv\u00e9(s) \u2014 V\u00e9rifiez votre biblioth\u00e8que',
+      'cleanTitle': 'Biblioth\u00e8que optimis\u00e9e',
+      'cleanBody': '{n} doublon(s) supprim\u00e9(s)',
+      'prev': 'Pr\u00e9c\u00e9dent',
+      'playPause': 'Pause / Lecture',
+      'next': 'Suivant',
+    },
+    'ht': {
+      'scanTitle': 'Eskan\u00e8 ap f\u00e8t...',
+      'scanBody': '{n} fich\u00e8 dekouvri',
+      'scanDoneTitle': 'Eskan an fini\u00a0!',
+      'scanDoneBody': 'Bibliyot\u00e8k ou pr\u00e8 \u2014 {n} chante',
+      'dupTitle': 'Doublon detekte',
+      'dupBody': '{n} doublon(s) jwenn \u2014 V\u00e9rifye bibliyot\u00e8k ou',
+      'cleanTitle': 'Bibliyot\u00e8k optimize',
+      'cleanBody': '{n} doublon(s) efase',
+      'prev': 'Anvan',
+      'playPause': 'Poz / Jwe',
+      'next': 'Apr\u00e8',
+    },
+    'es': {
+      'scanTitle': 'Escaneando...',
+      'scanBody': '{n} archivos descubiertos',
+      'scanDoneTitle': '\u00a1Escaneo completo!',
+      'scanDoneBody': 'Tu biblioteca est\u00e1 lista \u2014 {n} canciones',
+      'dupTitle': 'Duplicados detectados',
+      'dupBody': '{n} duplicado(s) encontrado(s) \u2014 Revisa tu biblioteca',
+      'cleanTitle': 'Biblioteca optimizada',
+      'cleanBody': '{n} duplicado(s) eliminado(s)',
+      'prev': 'Anterior',
+      'playPause': 'Pausa / Reproducir',
+      'next': 'Siguiente',
+    },
+  };
+
   static const String _channelIdScan = 'mudoo_scan';
   static const String _channelIdAlert = 'mudoo_alert';
 
@@ -23,6 +90,9 @@ class NotificationService {
   static const int _idScanComplete = 2;
   static const int _idDuplicate = 3;
   static const int _idCleanup = 4;
+  static const int _idPlayback = 5;
+
+  static const String _channelIdPlayback = 'mudoo_playback';
 
   /// Initialize notification service
   Future<void> initialize() async {
@@ -81,17 +151,36 @@ class NotificationService {
         vibrationPattern: Int64List.fromList([0, 250, 100, 250]),
       ),
     );
+    await androidPlugin.createNotificationChannel(
+      const AndroidNotificationChannel(
+        _channelIdPlayback,
+        'Lecture en cours',
+        description: 'Contrôles de lecture musicale',
+        importance: Importance.low,
+        showBadge: false,
+        playSound: false,
+        enableVibration: false,
+      ),
+    );
   }
 
-  /// Show scan progress notification
-  Future<void> showScanProgress(int found, {String? message}) async {
+  /// Show scan progress notification.
+  ///
+  /// [percentage] : 0–100. Si fourni et > 0, la barre de progression
+  ///               Android est déterminée ; sinon elle est indéterminée.
+  Future<void> showScanProgress(
+    int found, {
+    String? message,
+    int? percentage,
+  }) async {
     if (!_isInitialized) return;
     try {
+      final isDeterminate = percentage != null && percentage > 0;
       await _plugin.show(
         _idScanProgress,
-        'Scan en cours...',
-        message ?? '$found fichiers découverts',
-        const NotificationDetails(
+        _t('scanTitle'),
+        message ?? _t('scanBody').replaceAll('{n}', '$found'),
+        NotificationDetails(
           android: AndroidNotificationDetails(
             _channelIdScan,
             'Scan Musique',
@@ -100,7 +189,9 @@ class NotificationService {
             priority: Priority.low,
             ongoing: true,
             showProgress: true,
-            indeterminate: true,
+            maxProgress: isDeterminate ? 100 : 0,
+            progress: isDeterminate ? percentage : 0,
+            indeterminate: !isDeterminate,
             icon: '@mipmap/ic_launcher',
           ),
         ),
@@ -117,8 +208,8 @@ class NotificationService {
       await _plugin.cancel(_idScanProgress);
       await _plugin.show(
         _idScanComplete,
-        '✅ Scan terminé !',
-        'Votre bibliothèque est prête — $totalTracks chansons',
+        _t('scanDoneTitle'),
+        _t('scanDoneBody').replaceAll('{n}', '$totalTracks'),
         NotificationDetails(
           android: AndroidNotificationDetails(
             _channelIdAlert,
@@ -144,8 +235,8 @@ class NotificationService {
     try {
       await _plugin.show(
         _idDuplicate,
-        '⚠️ Doublons détectés',
-        '$count doublon${count > 1 ? 's' : ''} trouvé${count > 1 ? 's' : ''} — Vérifiez votre bibliothèque',
+        _t('dupTitle'),
+        _t('dupBody').replaceAll('{n}', '$count'),
         NotificationDetails(
           android: AndroidNotificationDetails(
             _channelIdAlert,
@@ -171,8 +262,8 @@ class NotificationService {
     try {
       await _plugin.show(
         _idCleanup,
-        '🎵 Bibliothèque optimisée',
-        '$removed doublon${removed > 1 ? 's' : ''} supprimé${removed > 1 ? 's' : ''}',
+        _t('cleanTitle'),
+        _t('cleanBody').replaceAll('{n}', '$removed'),
         NotificationDetails(
           android: AndroidNotificationDetails(
             _channelIdAlert,
@@ -190,6 +281,75 @@ class NotificationService {
     } catch (e) {
       Logger.error('showCleanupCompleted error: $e');
     }
+  }
+
+  /// Affiche la notification de lecture en cours avec titre et artiste
+  Future<void> showPlaybackNotification({
+    required String title,
+    required String artist,
+    bool isPlaying = true,
+  }) async {
+    if (!_isInitialized) return;
+    try {
+      await _plugin.show(
+        _idPlayback,
+        title,
+        artist,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelIdPlayback,
+            'Lecture en cours',
+            channelDescription: 'Contrôles de lecture musicale',
+            importance: Importance.low,
+            priority: Priority.low,
+            ongoing: isPlaying,
+            autoCancel: !isPlaying,
+            icon: '@mipmap/ic_launcher',
+            playSound: false,
+            enableVibration: false,
+            category: AndroidNotificationCategory.transport,
+            actions: [
+              AndroidNotificationAction(
+                'action_prev',
+                _t('prev'),
+                showsUserInterface: false,
+                cancelNotification: false,
+              ),
+              AndroidNotificationAction(
+                'action_play_pause',
+                _t('playPause'),
+                showsUserInterface: false,
+                cancelNotification: false,
+              ),
+              AndroidNotificationAction(
+                'action_next',
+                _t('next'),
+                showsUserInterface: false,
+                cancelNotification: false,
+              ),
+            ],
+          ),
+        ),
+      );
+    } catch (e) {
+      Logger.error('showPlaybackNotification error: $e');
+    }
+  }
+
+  /// Met à jour la notification de lecture (titre/artiste/état)
+  Future<void> updatePlaybackNotification({
+    required String title,
+    required String artist,
+    required bool isPlaying,
+  }) => showPlaybackNotification(
+    title: title,
+    artist: artist,
+    isPlaying: isPlaying,
+  );
+
+  /// Supprime la notification de lecture en cours
+  Future<void> dismissPlaybackNotification() async {
+    await cancelNotification(_idPlayback);
   }
 
   /// Cancel a notification by id

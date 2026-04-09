@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
 /// Modèle de données pour les entités audio dans Mudoo
 /// Contient les classes pour représenter les chansons, albums, artistes, playlists, etc.
 library;

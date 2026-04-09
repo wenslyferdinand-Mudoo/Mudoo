@@ -1,3 +1,5 @@
+// cspell:disable
+// ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
 import 'package:flutter/material.dart';
 
 /// Modèle de données utilisateur pour Mudoo

@@ -1,30 +1,33 @@
+// cspell:disable
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../localization/app_localizations.dart';
+import '../../models/audio_model.dart';
+import '../../services/unified_audio_service.dart';
+import '../../models/track_entity.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_extensions.dart';
 
 /// ============================================
-/// PLAYER SCREEN - MUDOO
+/// PLAYER SCREEN - MUDOO (SYNCHRONISÉ TEMPS RÉEL)
 /// ============================================
-/// Écran lecteur immersif avec contrôles néon
-/// Cover, paroles, métadonnées
+/// Écran lecteur immersif avec synchronisation audio temps réel
+/// Architecture: UI → Riverpod Providers → AudioPlayerHandler → AudioService
 
-class PlayerScreen extends StatefulWidget {
+class PlayerScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic>? song;
 
   const PlayerScreen({super.key, this.song});
 
   @override
-  State<PlayerScreen> createState() => _PlayerScreenState();
+  ConsumerState<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen>
+class _PlayerScreenState extends ConsumerState<PlayerScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _playController;
-  bool _isPlaying = false;
-  bool _isShuffle = false;
-  bool _isRepeat = false;
   bool _isFavorite = false;
   bool _showLyrics = false;
-  double _progress = 0.35;
 
   final List<Map<String, String>> _lyrics = [
     {'time': '0:00', 'text': '♪ Instrumental ♪'},
@@ -50,37 +53,72 @@ class _PlayerScreenState extends State<PlayerScreen>
     super.dispose();
   }
 
-  void _togglePlay() {
-    setState(() {
-      _isPlaying = !_isPlaying;
-      if (_isPlaying) {
-        _playController.forward();
-      } else {
-        _playController.reverse();
-      }
-    });
+  /// Met à jour l'animation en fonction de l'état réel du player
+  void _updatePlayAnimation(bool isPlaying) {
+    if (isPlaying) {
+      _playController.forward();
+    } else {
+      _playController.reverse();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: MudooTheme.background,
-      body: Stack(
-        children: [
-          _buildBackground(),
-          SafeArea(
-            child: Column(
-              children: [
-                _buildHeader(context),
-                Expanded(flex: 5, child: _buildCoverSection()),
-                _buildSongInfo(context),
-                Expanded(flex: 4, child: _buildControlsSection(context)),
-              ],
-            ),
-          ),
-          if (_showLyrics) _buildLyricsOverlay(context),
-        ],
-      ),
+    final audioService = UnifiedAudioService.instance;
+
+    // Use ValueListenableBuilder for real-time sync with UnifiedAudioService
+    return ValueListenableBuilder<TrackEntity?>(
+      valueListenable: audioService.currentTrack,
+      builder: (context, currentTrack, _) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: audioService.isPlaying,
+          builder: (context, isPlaying, _) {
+            return ValueListenableBuilder<Duration>(
+              valueListenable: audioService.position,
+              builder: (context, position, _) {
+                return ValueListenableBuilder<Duration>(
+                  valueListenable: audioService.duration,
+                  builder: (context, duration, _) {
+                    // Update animation based on actual playing state
+                    _updatePlayAnimation(isPlaying);
+
+                    return Scaffold(
+                      backgroundColor: context.adaptiveBackground,
+                      body: Stack(
+                        children: [
+                          _buildBackground(),
+                          SafeArea(
+                            child: Column(
+                              children: [
+                                _buildHeader(context),
+                                Expanded(
+                                  flex: 5,
+                                  child: _buildCoverSection(isPlaying),
+                                ),
+                                _buildSongInfo(context, currentTrack),
+                                Expanded(
+                                  flex: 4,
+                                  child: _buildControlsSection(
+                                    context,
+                                    isPlaying,
+                                    position,
+                                    duration,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_showLyrics) _buildLyricsOverlay(context),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
     );
   }
 
@@ -92,7 +130,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           end: Alignment.bottomCenter,
           colors: [
             MudooTheme.accent.withValues(alpha: 0.05),
-            MudooTheme.background,
+            context.adaptiveBackground,
             MudooTheme.accent.withValues(alpha: 0.05),
           ],
         ),
@@ -111,12 +149,12 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: MudooTheme.surface,
+                color: context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: MudooTheme.onSurface,
+                color: context.adaptiveTextOnSurface,
                 size: 24,
               ),
             ),
@@ -124,7 +162,7 @@ class _PlayerScreenState extends State<PlayerScreen>
           Text(
             'EN LECTURE',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: MudooTheme.onSurfaceMuted,
+              color: context.adaptiveMutedText,
               letterSpacing: 2,
             ),
           ),
@@ -133,12 +171,12 @@ class _PlayerScreenState extends State<PlayerScreen>
             child: Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: MudooTheme.surface,
+                color: context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.more_vert_rounded,
-                color: MudooTheme.onSurface,
+                color: context.adaptiveTextOnSurface,
                 size: 24,
               ),
             ),
@@ -148,16 +186,16 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  Widget _buildCoverSection() {
+  Widget _buildCoverSection(bool isPlaying) {
     return Center(
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 400),
         curve: Curves.easeOut,
-        width: _isPlaying ? 280 : 260,
-        height: _isPlaying ? 280 : 260,
+        width: isPlaying ? 280 : 260,
+        height: isPlaying ? 280 : 260,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          boxShadow: _isPlaying
+          boxShadow: isPlaying
               ? [
                   BoxShadow(
                     color: MudooTheme.accent.withValues(alpha: 0.3),
@@ -193,16 +231,16 @@ class _PlayerScreenState extends State<PlayerScreen>
                   child: Icon(
                     Icons.music_note_rounded,
                     size: 80,
-                    color: MudooTheme.onSurfaceMuted.withValues(alpha: 0.5),
+                    color: context.adaptiveMutedText.withValues(alpha: 0.5),
                   ),
                 ),
               ),
-              if (_isPlaying) _buildVisualizerOverlay(),
+              if (isPlaying) _buildVisualizerOverlay(),
               Container(
                 decoration: BoxDecoration(
                   border: Border.all(
                     color: MudooTheme.accent.withValues(
-                      alpha: _isPlaying ? 0.5 : 0.2,
+                      alpha: isPlaying ? 0.5 : 0.2,
                     ),
                     width: 2,
                   ),
@@ -225,7 +263,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         height: 40,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
-          color: MudooTheme.background.withValues(alpha: 0.8),
+          color: context.adaptiveBackground.withValues(alpha: 0.8),
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         ),
         child: Row(
@@ -247,10 +285,20 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  Widget _buildSongInfo(BuildContext context) {
-    final songTitle = widget.song?['title'] ?? 'Lanmou San Fin';
-    final artistName = widget.song?['artist'] ?? "Kassav'";
-    final albumName = widget.song?['album'] ?? 'Zouk Love';
+  Widget _buildSongInfo(BuildContext context, TrackEntity? currentTrack) {
+    // Use actual song data from audio service, fallback to widget.song
+    final songTitle =
+        currentTrack?.title ??
+        (widget.song?['title'] as String?) ??
+        'Lanmou San Fin';
+    final artistName =
+        currentTrack?.artist ??
+        (widget.song?['artist'] as String?) ??
+        "Kassav'";
+    final albumName =
+        currentTrack?.album ??
+        (widget.song?['album'] as String?) ??
+        'Zouk Love';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
@@ -264,7 +312,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                   songTitle,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: MudooTheme.onBackground,
+                    color: context.adaptiveText,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -280,7 +328,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                 Text(
                   albumName,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: MudooTheme.onSurfaceMuted,
+                    color: context.adaptiveMutedText,
                   ),
                 ),
               ],
@@ -299,7 +347,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               decoration: BoxDecoration(
                 color: _isFavorite
                     ? MudooTheme.error.withValues(alpha: 0.2)
-                    : MudooTheme.surface,
+                    : context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
                   color: _isFavorite ? MudooTheme.error : Colors.transparent,
@@ -310,7 +358,9 @@ class _PlayerScreenState extends State<PlayerScreen>
                 _isFavorite
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
-                color: _isFavorite ? MudooTheme.error : MudooTheme.onSurface,
+                color: _isFavorite
+                    ? MudooTheme.error
+                    : context.adaptiveTextOnSurface,
                 size: 24,
               ),
             ),
@@ -320,39 +370,49 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  Widget _buildControlsSection(BuildContext context) {
+  Widget _buildControlsSection(
+    BuildContext context,
+    bool isPlaying,
+    Duration position,
+    Duration? duration,
+  ) {
+    final audioService = UnifiedAudioService.instance;
+    final playbackMode = audioService.playbackMode.value;
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _buildProgressBar(context),
+          _buildProgressBar(context, position, duration),
           const SizedBox(height: 32),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _buildControlButton(
                 icon: Icons.shuffle_rounded,
-                isActive: _isShuffle,
-                onTap: () => setState(() => _isShuffle = !_isShuffle),
+                isActive: playbackMode == PlaybackMode.shuffle,
+                onTap: () => audioService.toggleShuffle(),
               ),
               _buildControlButton(
                 icon: Icons.skip_previous_rounded,
                 isLarge: true,
-                onTap: () => _previousSong(),
+                onTap: () => audioService.previous(),
               ),
-              _buildPlayPauseButton(),
+              _buildPlayPauseButton(isPlaying),
               _buildControlButton(
                 icon: Icons.skip_next_rounded,
                 isLarge: true,
-                onTap: () => _nextSong(),
+                onTap: () => audioService.next(),
               ),
               _buildControlButton(
-                icon: _isRepeat
+                icon: playbackMode == PlaybackMode.repeatOne
                     ? Icons.repeat_one_rounded
                     : Icons.repeat_rounded,
-                isActive: _isRepeat,
-                onTap: () => setState(() => _isRepeat = !_isRepeat),
+                isActive:
+                    playbackMode == PlaybackMode.repeatAll ||
+                    playbackMode == PlaybackMode.repeatOne,
+                onTap: () => audioService.toggleRepeat(),
               ),
             ],
           ),
@@ -385,24 +445,44 @@ class _PlayerScreenState extends State<PlayerScreen>
     );
   }
 
-  Widget _buildProgressBar(BuildContext context) {
+  Widget _buildProgressBar(
+    BuildContext context,
+    Duration position,
+    Duration? duration,
+  ) {
+    // Calculate progress value (0.0 to 1.0)
+    final double progress = duration != null && duration.inMilliseconds > 0
+        ? position.inMilliseconds / duration.inMilliseconds
+        : 0.0;
+
+    // Format time display
+    String formatDuration(Duration d) {
+      final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+      final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+      return '$minutes:$seconds';
+    }
+
     return Column(
       children: [
         SliderTheme(
           data: SliderTheme.of(context).copyWith(
             activeTrackColor: MudooTheme.accent,
-            inactiveTrackColor: MudooTheme.surfaceVariant,
+            inactiveTrackColor: context.adaptiveSurfaceVariant,
             thumbColor: MudooTheme.accent,
             overlayColor: MudooTheme.accent.withValues(alpha: 0.2),
             trackHeight: 4,
             thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
           ),
           child: Slider(
-            value: _progress,
+            value: progress.clamp(0.0, 1.0),
             onChanged: (value) {
-              setState(() {
-                _progress = value;
-              });
+              // Seek to position when user drags
+              if (duration != null) {
+                final newPosition = Duration(
+                  milliseconds: (value * duration.inMilliseconds).round(),
+                );
+                UnifiedAudioService.instance.seek(newPosition);
+              }
             },
           ),
         ),
@@ -412,15 +492,15 @@ class _PlayerScreenState extends State<PlayerScreen>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '1:24',
+                formatDuration(position),
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: MudooTheme.onSurfaceMuted,
+                  color: context.adaptiveMutedText,
                 ),
               ),
               Text(
-                '3:45',
+                duration != null ? formatDuration(duration) : '0:00',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: MudooTheme.onSurfaceMuted,
+                  color: context.adaptiveMutedText,
                 ),
               ),
             ],
@@ -448,7 +528,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         decoration: BoxDecoration(
           color: isActive
               ? MudooTheme.accent.withValues(alpha: 0.2)
-              : MudooTheme.surface,
+              : context.adaptiveSurface,
           shape: BoxShape.circle,
           border: Border.all(
             color: isActive ? MudooTheme.accent : Colors.transparent,
@@ -457,16 +537,22 @@ class _PlayerScreenState extends State<PlayerScreen>
         ),
         child: Icon(
           icon,
-          color: isActive ? MudooTheme.accent : MudooTheme.onSurface,
+          color: isActive ? MudooTheme.accent : context.adaptiveTextOnSurface,
           size: iconSize,
         ),
       ),
     );
   }
 
-  Widget _buildPlayPauseButton() {
+  Widget _buildPlayPauseButton(bool isPlaying) {
     return GestureDetector(
-      onTap: _togglePlay,
+      onTap: () {
+        if (isPlaying) {
+          UnifiedAudioService.instance.pause();
+        } else {
+          UnifiedAudioService.instance.play();
+        }
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         width: 72,
@@ -479,7 +565,7 @@ class _PlayerScreenState extends State<PlayerScreen>
         child: AnimatedIcon(
           icon: AnimatedIcons.play_pause,
           progress: _playController,
-          color: MudooTheme.onBackground,
+          color: context.adaptiveText,
           size: 36,
         ),
       ),
@@ -502,14 +588,14 @@ class _PlayerScreenState extends State<PlayerScreen>
             decoration: BoxDecoration(
               color: isActive
                   ? MudooTheme.secondaryAccent.withValues(alpha: 0.2)
-                  : Colors.transparent,
+                  : context.adaptiveSurface,
               borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
             ),
             child: Icon(
               icon,
               color: isActive
                   ? MudooTheme.secondaryAccent
-                  : MudooTheme.onSurfaceMuted,
+                  : context.adaptiveMutedText,
               size: 20,
             ),
           ),
@@ -519,7 +605,7 @@ class _PlayerScreenState extends State<PlayerScreen>
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: isActive
                   ? MudooTheme.secondaryAccent
-                  : MudooTheme.onSurfaceMuted,
+                  : context.adaptiveMutedText,
             ),
           ),
         ],
@@ -532,7 +618,7 @@ class _PlayerScreenState extends State<PlayerScreen>
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
         child: Container(
-          color: MudooTheme.background.withValues(alpha: 0.9),
+          color: context.adaptiveBackground.withValues(alpha: 0.9),
           child: SafeArea(
             child: Column(
               children: [
@@ -547,7 +633,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                       ),
                       IconButton(
                         icon: const Icon(Icons.close_rounded),
-                        color: MudooTheme.onSurfaceMuted,
+                        color: context.adaptiveMutedText,
                         onPressed: () => setState(() => _showLyrics = false),
                       ),
                     ],
@@ -573,7 +659,7 @@ class _PlayerScreenState extends State<PlayerScreen>
                                   ?.copyWith(
                                     color: isCurrent
                                         ? MudooTheme.accent
-                                        : MudooTheme.onSurfaceMuted,
+                                        : context.adaptiveMutedText,
                                   ),
                             ),
                             const SizedBox(width: 16),
@@ -583,8 +669,8 @@ class _PlayerScreenState extends State<PlayerScreen>
                                 style: Theme.of(context).textTheme.bodyLarge
                                     ?.copyWith(
                                       color: isCurrent
-                                          ? MudooTheme.onBackground
-                                          : MudooTheme.onSurface,
+                                          ? context.adaptiveText
+                                          : context.adaptiveTextOnSurface,
                                       fontWeight: isCurrent
                                           ? FontWeight.w600
                                           : FontWeight.w400,
@@ -609,7 +695,7 @@ class _PlayerScreenState extends State<PlayerScreen>
   void _showMoreOptions(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: MudooTheme.surface,
+      backgroundColor: context.adaptiveSurface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(MudooTheme.radiusLg),
@@ -624,7 +710,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               width: 40,
               height: 4,
               decoration: BoxDecoration(
-                color: MudooTheme.outline,
+                color: context.adaptiveOutline,
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -661,12 +747,12 @@ class _PlayerScreenState extends State<PlayerScreen>
     required VoidCallback onTap,
   }) {
     return ListTile(
-      leading: Icon(icon, color: MudooTheme.onSurface),
+      leading: Icon(icon, color: context.adaptiveTextOnSurface),
       title: Text(
         label,
         style: Theme.of(
           context,
-        ).textTheme.bodyLarge?.copyWith(color: MudooTheme.onBackground),
+        ).textTheme.bodyLarge?.copyWith(color: context.adaptiveText),
       ),
       onTap: onTap,
     );
@@ -676,7 +762,7 @@ class _PlayerScreenState extends State<PlayerScreen>
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: MudooTheme.surface,
+        backgroundColor: context.adaptiveSurface,
         title: Text(
           'Éditer les métadonnées',
           style: Theme.of(context).textTheme.headlineSmall,
@@ -695,10 +781,10 @@ class _PlayerScreenState extends State<PlayerScreen>
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
-              'Annuler',
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(color: MudooTheme.onSurface),
+              AppLocalizations.of(context).cancel,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: context.adaptiveTextOnSurface,
+              ),
             ),
           ),
           ElevatedButton(
@@ -707,7 +793,7 @@ class _PlayerScreenState extends State<PlayerScreen>
               backgroundColor: MudooTheme.accent,
               foregroundColor: MudooTheme.onBackground,
             ),
-            child: const Text('Sauvegarder'),
+            child: Text(AppLocalizations.of(context).save),
           ),
         ],
       ),
@@ -740,13 +826,5 @@ class _PlayerScreenState extends State<PlayerScreen>
 
   void _shareSong() {
     debugPrint('Sharing song...');
-  }
-
-  void _previousSong() {
-    debugPrint('Previous song');
-  }
-
-  void _nextSong() {
-    debugPrint('Next song');
   }
 }

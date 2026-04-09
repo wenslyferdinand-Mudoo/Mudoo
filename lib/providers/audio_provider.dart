@@ -1,217 +1,368 @@
+// cspell:disable
+import 'dart:async';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:audio_service/audio_service.dart';
-import '../services/audio_player_handler.dart';
-import '../models/audio_model.dart';
+import '../services/unified_audio_service.dart';
+import '../models/audio_model.dart' show Song, PlaybackMode;
+import '../models/track_entity.dart';
 
-/// ============================================
-/// RIVERPOD PROVIDERS - Audio State Management
-/// ============================================
+/// ============================================================
+/// RIVERPOD PROVIDERS - Synchronisation Temps Réel
+/// Architecture: UI → Riverpod → UnifiedAudioService → Player
+/// ============================================================
 
-/// Provider pour le AudioPlayerHandler (background audio service)
-final audioHandlerProvider = Provider<AudioPlayerHandler?>((ref) => null);
+/// Provider du service audio (lazy initialization)
+final unifiedAudioServiceProvider = Provider<UnifiedAudioService>((ref) {
+  return UnifiedAudioService.instance;
+});
 
-/// État du lecteur audio
-final audioStateProvider = StateNotifierProvider<AudioStateNotifier, AudioState>(
-  (ref) => AudioStateNotifier(),
-);
+/// Provider pour la piste actuelle (observée en temps réel)
+final currentTrackProvider = StateProvider<TrackEntity?>((ref) {
+  final service = ref.watch(unifiedAudioServiceProvider);
+  return service.currentTrack.value;
+});
 
-/// Provider pour la chanson actuelle
-final currentSongProvider = Provider<Song?>((ref) {
-  final audioState = ref.watch(audioStateProvider);
-  return audioState.currentSong;
+/// Stream provider pour la piste actuelle (mise à jour automatique)
+final currentTrackStreamProvider = StreamProvider<TrackEntity?>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.currentTrack.value;
+
+  await for (final track in _valueNotifierToStream(service.currentTrack)) {
+    yield track;
+  }
 });
 
 /// Provider pour l'état de lecture (playing/paused)
-final isPlayingProvider = Provider<bool>((ref) {
-  final audioState = ref.watch(audioStateProvider);
-  return audioState.isPlaying;
+final isPlayingProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.isPlaying.value;
+
+  await for (final playing in _valueNotifierToStream(service.isPlaying)) {
+    yield playing;
+  }
 });
 
-/// Provider pour la position de lecture
-final positionProvider = Provider<Duration>((ref) {
-  final audioState = ref.watch(audioStateProvider);
-  return audioState.position;
+/// Provider pour la position de lecture (mise à jour temps réel)
+final positionProvider = StreamProvider<Duration>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.position.value;
+
+  await for (final pos in _valueNotifierToStream(service.position)) {
+    yield pos;
+  }
 });
 
 /// Provider pour la durée totale
-final durationProvider = Provider<Duration?>((ref) {
-  final audioState = ref.watch(audioStateProvider);
-  return audioState.duration;
-});
+final durationProvider = StreamProvider<Duration>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.duration.value;
 
-/// Provider pour la playlist
-final playlistProvider = Provider<List<Song>>((ref) {
-  final audioState = ref.watch(audioStateProvider);
-  return audioState.playlist;
+  await for (final dur in _valueNotifierToStream(service.duration)) {
+    yield dur;
+  }
 });
 
 /// Provider pour le mode de lecture
-final playbackModeProvider = Provider<PlaybackMode>((ref) {
-  final audioState = ref.watch(audioStateProvider);
-  return audioState.playbackMode;
+final playbackModeProvider = StreamProvider<PlaybackMode>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield _mapToPlaybackMode(
+    service.playbackMode.value,
+    service.isShuffled.value,
+  );
+
+  await for (final _ in _valueNotifierToStream(service.playbackMode)) {
+    yield _mapToPlaybackMode(
+      service.playbackMode.value,
+      service.isShuffled.value,
+    );
+  }
 });
 
-/// ============================================
-/// AUDIO STATE NOTIFIER
-/// ============================================
+/// Provider pour le mode shuffle
+final isShuffledProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.isShuffled.value;
 
-class AudioStateNotifier extends StateNotifier<AudioState> {
-  AudioPlayerHandler? _handler;
-
-  AudioStateNotifier() : super(AudioState.initial());
-
-  /// Initialiser avec le handler
-  void initialize(AudioPlayerHandler handler) {
-    _handler = handler;
-    
-    // Écouter les changements
-    handler.playlistStream.listen((playlist) {
-      state = state.copyWith(playlist: playlist);
-    });
-
-    handler.currentIndexStream.listen((index) {
-      state = state.copyWith(
-        currentIndex: index,
-        currentSong: handler.currentSong,
-      );
-    });
-
-    handler.playbackModeStream.listen((mode) {
-      state = state.copyWith(playbackMode: mode);
-    });
-
-    // Écouter l'état de lecture audio_service
-    handler.playbackState.listen((playbackState) {
-      state = state.copyWith(
-        isPlaying: playbackState.playing,
-        processingState: playbackState.processingState,
-      );
-    });
-
-    // Position et durée depuis le player
-    handler.player.positionStream.listen((position) {
-      state = state.copyWith(position: position);
-    });
-
-    handler.player.durationStream.listen((duration) {
-      state = state.copyWith(duration: duration);
-    });
+  await for (final shuffled in _valueNotifierToStream(service.isShuffled)) {
+    yield shuffled;
   }
+});
 
-  /// Actions
-  Future<void> play() async => await _handler?.play();
-  Future<void> pause() async => await _handler?.pause();
-  Future<void> stop() async => await _handler?.stop();
-  Future<void> next() async => await _handler?.skipToNext();
-  Future<void> previous() async => await _handler?.skipToPrevious();
-  
-  Future<void> seek(Duration position) async {
-    await _handler?.seek(position);
+/// Provider pour le volume
+final volumeProvider = StreamProvider<double>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.volume.value;
+
+  await for (final vol in _valueNotifierToStream(service.volume)) {
+    yield vol;
   }
+});
 
-  Future<void> playSong(Song song) async {
-    await _handler?.playSong(song);
+/// Provider pour la vitesse de lecture
+final speedProvider = StreamProvider<double>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.speed.value;
+
+  await for (final spd in _valueNotifierToStream(service.speed)) {
+    yield spd;
   }
+});
 
-  void setPlaylist(List<Song> songs, {int initialIndex = 0}) {
-    _handler?.setPlaylist(songs, initialIndex: initialIndex);
+/// Provider pour l'état de chargement
+final isLoadingProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.isLoading.value;
+
+  await for (final loading in _valueNotifierToStream(service.isLoading)) {
+    yield loading;
   }
+});
 
-  void addToPlaylist(Song song) {
-    _handler?.addToPlaylist(song);
+/// Provider pour l'état de buffering
+final isBufferingProvider = StreamProvider<bool>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.isBuffering.value;
+
+  await for (final buffering in _valueNotifierToStream(service.isBuffering)) {
+    yield buffering;
   }
+});
 
-  void removeFromPlaylist(int index) {
-    _handler?.removeFromPlaylist(index);
+/// Provider pour les données de visualisation audio
+final waveformDataProvider = StreamProvider<List<double>>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.waveformData.value;
+
+  await for (final data in _valueNotifierToStream(service.waveformData)) {
+    yield data;
   }
+});
 
-  void setPlaybackMode(PlaybackMode mode) {
-    _handler?.setPlaybackMode(mode);
+/// Provider pour l'intensité des basses
+final bassIntensityProvider = StreamProvider<double>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.bassIntensity.value;
+
+  await for (final intensity in _valueNotifierToStream(service.bassIntensity)) {
+    yield intensity;
   }
+});
 
-  void toggleShuffle() {
-    final newMode = state.playbackMode == PlaybackMode.shuffle
-        ? PlaybackMode.normal
-        : PlaybackMode.shuffle;
-    setPlaybackMode(newMode);
+/// Provider pour le beat phase
+final beatPhaseProvider = StreamProvider<double>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.beatPhase.value;
+
+  await for (final phase in _valueNotifierToStream(service.beatPhase)) {
+    yield phase;
   }
+});
 
-  void toggleRepeat() {
-    final modes = [
-      PlaybackMode.normal,
-      PlaybackMode.repeatAll,
-      PlaybackMode.repeatOne,
-    ];
-    final currentIndex = modes.indexOf(state.playbackMode);
-    final nextIndex = (currentIndex + 1) % modes.length;
-    setPlaybackMode(modes[nextIndex]);
+/// Provider pour l'amplitude globale
+final amplitudeProvider = StreamProvider<double>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.amplitude.value;
+
+  await for (final amp in _valueNotifierToStream(service.amplitude)) {
+    yield amp;
   }
+});
 
-  Future<void> setSpeed(double speed) async {
-    await _handler?.setSpeed(speed);
+/// Provider pour la playlist/queue
+final queueProvider = Provider<List<TrackEntity>>((ref) {
+  final service = ref.watch(unifiedAudioServiceProvider);
+  return service.trackQueue;
+});
+
+/// Provider pour l'index actuel dans la queue
+final currentIndexProvider = Provider<int>((ref) {
+  final service = ref.watch(unifiedAudioServiceProvider);
+  return service.currentQueueIndex;
+});
+
+/// Provider pour le pourcentage de progression
+final progressProvider = Provider<double>((ref) {
+  final service = ref.watch(unifiedAudioServiceProvider);
+  return service.progressPercent;
+});
+
+/// Provider pour savoir s'il y a une piste suivante
+final hasNextProvider = Provider<bool>((ref) {
+  final service = ref.watch(unifiedAudioServiceProvider);
+  return service.hasNext;
+});
+
+/// Provider pour savoir s'il y a une piste précédente
+final hasPreviousProvider = Provider<bool>((ref) {
+  final service = ref.watch(unifiedAudioServiceProvider);
+  return service.hasPrevious;
+});
+
+/// Provider pour les erreurs
+final audioErrorProvider = StreamProvider<String?>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.error.value;
+
+  await for (final err in _valueNotifierToStream(service.error)) {
+    yield err;
   }
+});
 
-  Future<void> setVolume(double volume) async {
-    await _handler?.setVolume(volume);
+/// ============================================================
+/// STATE NOTIFIER POUR CONTRÔLE COMPLET
+/// ============================================================
+
+/// Notifier pour les actions de lecture
+final audioControlProvider = Provider<AudioController>((ref) {
+  final service = ref.read(unifiedAudioServiceProvider);
+  return AudioController(service);
+});
+
+class AudioController {
+  final UnifiedAudioService _service;
+
+  AudioController(this._service);
+
+  Future<void> play() => _service.play();
+  Future<void> pause() => _service.pause();
+  Future<void> playPause() => _service.playPause();
+  Future<void> stop() => _service.stop();
+  Future<void> next() => _service.next();
+  Future<void> previous() => _service.previous();
+  Future<void> seek(Duration position) => _service.seek(position);
+  Future<void> seekRelative(Duration offset) => _service.seekToRelative(offset);
+
+  Future<void> playSong(Song song) => _service.playSong(song);
+  Future<void> playTrack(TrackEntity track, {List<TrackEntity>? queue}) =>
+      _service.playTrack(track, queue: queue);
+
+  void toggleShuffle() => _service.toggleShuffle();
+  void toggleRepeat() => _service.toggleRepeat();
+
+  Future<void> setVolume(double volume) => _service.setVolume(volume);
+  Future<void> setSpeed(double speed) => _service.setSpeed(speed);
+
+  void addToQueue(TrackEntity track) => _service.addToQueue(track);
+  void addNext(TrackEntity track) => _service.addNext(track);
+  void removeFromQueue(int index) => _service.removeFromQueue(index);
+  void clearQueue() => _service.clearQueue();
+  void setQueue(List<TrackEntity> tracks, {int initialIndex = 0}) =>
+      _service.setQueue(tracks, initialIndex: initialIndex);
+
+  UnifiedAudioService get service => _service;
+}
+
+/// ============================================================
+/// WIDGET POUR ÉCOUTER LES CHANGEMENTS (Listener)
+/// ============================================================
+
+/// Widget qui écoute les changements audio et rebuild automatiquement
+class AudioStateListener extends ConsumerWidget {
+  final Widget Function(
+    BuildContext context,
+    AudioStateSnapshot state,
+    WidgetRef ref,
+  )
+  builder;
+
+  const AudioStateListener({super.key, required this.builder});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPlaying = ref.watch(isPlayingProvider).valueOrNull ?? false;
+    final position = ref.watch(positionProvider).valueOrNull ?? Duration.zero;
+    final duration = ref.watch(durationProvider).valueOrNull ?? Duration.zero;
+    final currentTrack = ref.watch(currentTrackStreamProvider).valueOrNull;
+    final playbackMode =
+        ref.watch(playbackModeProvider).valueOrNull ?? PlaybackMode.normal;
+    final isShuffled = ref.watch(isShuffledProvider).valueOrNull ?? false;
+    final isBuffering = ref.watch(isBufferingProvider).valueOrNull ?? false;
+    final isLoading = ref.watch(isLoadingProvider).valueOrNull ?? false;
+
+    final state = AudioStateSnapshot(
+      isPlaying: isPlaying,
+      position: position,
+      duration: duration,
+      currentTrack: currentTrack,
+      playbackMode: playbackMode,
+      isShuffled: isShuffled,
+      isBuffering: isBuffering,
+      isLoading: isLoading,
+      progress: duration.inMilliseconds > 0
+          ? position.inMilliseconds / duration.inMilliseconds
+          : 0.0,
+    );
+
+    return builder(context, state, ref);
   }
 }
 
-/// ============================================
-/// AUDIO STATE CLASS
-/// ============================================
-
-class AudioState {
-  final Song? currentSong;
-  final List<Song> playlist;
-  final int currentIndex;
+/// Snapshot de l'état audio pour les widgets
+class AudioStateSnapshot {
   final bool isPlaying;
   final Duration position;
-  final Duration? duration;
+  final Duration duration;
+  final TrackEntity? currentTrack;
   final PlaybackMode playbackMode;
-  final AudioProcessingState processingState;
+  final bool isShuffled;
+  final bool isBuffering;
+  final bool isLoading;
+  final double progress;
 
-  const AudioState({
-    this.currentSong,
-    required this.playlist,
-    required this.currentIndex,
+  const AudioStateSnapshot({
     required this.isPlaying,
     required this.position,
-    this.duration,
+    required this.duration,
+    this.currentTrack,
     required this.playbackMode,
-    required this.processingState,
+    required this.isShuffled,
+    required this.isBuffering,
+    required this.isLoading,
+    required this.progress,
   });
 
-  factory AudioState.initial() {
-    return const AudioState(
-      playlist: [],
-      currentIndex: -1,
-      isPlaying: false,
-      position: Duration.zero,
-      duration: null,
-      playbackMode: PlaybackMode.normal,
-      processingState: AudioProcessingState.idle,
-    );
+  String get formattedPosition => _formatDuration(position);
+  String get formattedDuration => _formatDuration(duration);
+  String get formattedTimeRemaining => _formatDuration(duration - position);
+
+  String _formatDuration(Duration d) {
+    if (d.isNegative) return '0:00';
+    final minutes = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (d.inHours > 0) {
+      final hours = d.inHours.toString().padLeft(2, '0');
+      return '$hours:$minutes:$seconds';
+    }
+    return '$minutes:$seconds';
+  }
+}
+
+/// ============================================================
+/// HELPERS
+/// ============================================================
+
+/// Convertit un ValueNotifier en Stream pour Riverpod
+Stream<T> _valueNotifierToStream<T>(ValueNotifier<T> notifier) async* {
+  final controller = StreamController<T>.broadcast();
+
+  void listener() {
+    controller.add(notifier.value);
   }
 
-  AudioState copyWith({
-    Song? currentSong,
-    List<Song>? playlist,
-    int? currentIndex,
-    bool? isPlaying,
-    Duration? position,
-    Duration? duration,
-    PlaybackMode? playbackMode,
-    AudioProcessingState? processingState,
-  }) {
-    return AudioState(
-      currentSong: currentSong ?? this.currentSong,
-      playlist: playlist ?? this.playlist,
-      currentIndex: currentIndex ?? this.currentIndex,
-      isPlaying: isPlaying ?? this.isPlaying,
-      position: position ?? this.position,
-      duration: duration ?? this.duration,
-      playbackMode: playbackMode ?? this.playbackMode,
-      processingState: processingState ?? this.processingState,
-    );
-  }
+  notifier.addListener(listener);
+  controller.add(notifier.value);
+
+  // Clean up when stream is cancelled
+  controller.onCancel = () {
+    notifier.removeListener(listener);
+    controller.close();
+  };
+
+  await controller.done;
+}
+
+/// Map les modes internes vers PlaybackMode
+PlaybackMode _mapToPlaybackMode(PlaybackMode mode, bool shuffled) {
+  if (shuffled) return PlaybackMode.shuffle;
+  return mode;
 }

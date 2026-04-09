@@ -1,4 +1,6 @@
+// cspell:disable
 import 'package:flutter/material.dart';
+import '../../localization/app_localizations.dart';
 import '../../ui/theme/app_theme.dart';
 
 /// ============================================
@@ -8,19 +10,20 @@ import '../../ui/theme/app_theme.dart';
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static const _features = [
-    (Icons.play_circle_outline_rounded, 'Lecteur audio rapide et performant'),
-    (Icons.music_note_rounded, 'Lecture en arrière-plan fluide'),
-    (Icons.category_rounded, 'Classement intelligent par genres et langues musicales'),
-    (Icons.bar_chart_rounded, 'Statistiques d\'écoute personnelles (titres les plus joués, récents, favoris)'),
-    (Icons.edit_rounded, 'Modification des informations musicales (titre, artiste, cover, détails)'),
-    (Icons.auto_awesome_rounded, 'Interface moderne et intuitive'),
-    (Icons.translate_rounded, 'Expérience bilingue Français / English'),
-    (Icons.explore_rounded, 'Navigation simple et organisée'),
+  List<(IconData, String)> _features(AppLocalizations l10n) => [
+    (Icons.play_circle_outline_rounded, l10n.featurePlayer),
+    (Icons.music_note_rounded, l10n.featureBackground),
+    (Icons.category_rounded, l10n.featureClassification),
+    (Icons.bar_chart_rounded, l10n.featureStats),
+    (Icons.edit_rounded, l10n.featureEdit),
+    (Icons.auto_awesome_rounded, l10n.featureModernUI),
+    (Icons.translate_rounded, l10n.featureMultiLanguage),
+    (Icons.explore_rounded, l10n.featureNavigation),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
 
@@ -55,7 +58,9 @@ class AboutScreen extends StatelessWidget {
                         height: 72,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+                          borderRadius: BorderRadius.circular(
+                            MudooTheme.radiusLg,
+                          ),
                           border: Border.all(
                             color: Colors.white.withValues(alpha: 0.3),
                           ),
@@ -76,9 +81,9 @@ class AboutScreen extends StatelessWidget {
                           letterSpacing: 1.5,
                         ),
                       ),
-                      const Text(
-                        'Lecteur audio intelligent',
-                        style: TextStyle(
+                      Text(
+                        l10n.smartAudioPlayer,
+                        style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 13,
                           letterSpacing: 0.5,
@@ -96,7 +101,6 @@ class AboutScreen extends StatelessWidget {
             padding: const EdgeInsets.all(MudooTheme.spaceMd),
             sliver: SliverList(
               delegate: SliverChildListDelegate([
-
                 // Description principale
                 _Card(
                   child: Column(
@@ -104,11 +108,14 @@ class AboutScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.info_outline_rounded,
-                              color: MudooTheme.accent, size: 20),
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            color: MudooTheme.accent,
+                            size: 20,
+                          ),
                           const SizedBox(width: MudooTheme.spaceSm),
                           Text(
-                            'À propos',
+                            l10n.about,
                             style: tt.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: MudooTheme.accent,
@@ -118,7 +125,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: MudooTheme.spaceMd),
                       Text(
-                        'Mudoo est un lecteur audio intelligent nouvelle génération conçu pour transformer la manière dont vous écoutez et organisez votre musique. Plus qu\'un simple lecteur musical, Mudoo analyse, classe et personnalise automatiquement votre bibliothèque audio pour offrir une expérience d\'écoute moderne, fluide et immersive.',
+                        l10n.aboutDesc1,
                         style: tt.bodyMedium?.copyWith(
                           color: cs.onSurface,
                           height: 1.6,
@@ -126,7 +133,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: MudooTheme.spaceMd),
                       Text(
-                        'Grâce à son moteur intelligent, l\'application scanne les fichiers audio présents sur votre appareil et extrait automatiquement les informations essentielles comme le titre, l\'artiste, l\'album et la couverture. Votre musique est ensuite organisée de manière claire par langue, style musical et préférences d\'écoute.',
+                        l10n.aboutDesc2,
                         style: tt.bodyMedium?.copyWith(
                           color: cs.onSurface,
                           height: 1.6,
@@ -134,7 +141,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: MudooTheme.spaceMd),
                       Text(
-                        'Mudoo s\'adapte à vos habitudes. L\'application suit vos statistiques d\'écoute, identifie vos morceaux favoris, affiche les musiques les plus jouées et conserve votre historique pour vous permettre de retrouver facilement ce que vous aimez écouter.',
+                        l10n.aboutDesc3,
                         style: tt.bodyMedium?.copyWith(
                           color: cs.onSurface,
                           height: 1.6,
@@ -153,11 +160,14 @@ class AboutScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.star_rounded,
-                              color: MudooTheme.accent, size: 20),
+                          const Icon(
+                            Icons.star_rounded,
+                            color: MudooTheme.accent,
+                            size: 20,
+                          ),
                           const SizedBox(width: MudooTheme.spaceSm),
                           Text(
-                            'Fonctionnalités principales',
+                            l10n.keyFeatures,
                             style: tt.titleMedium?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: MudooTheme.accent,
@@ -166,12 +176,14 @@ class AboutScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: MudooTheme.spaceMd),
-                      ...(_features.map((f) => _FeatureRow(
-                            icon: f.$1,
-                            label: f.$2,
-                            colorScheme: cs,
-                            textTheme: tt,
-                          ))),
+                      ...(_features(l10n).map(
+                        (f) => _FeatureRow(
+                          icon: f.$1,
+                          label: f.$2,
+                          colorScheme: cs,
+                          textTheme: tt,
+                        ),
+                      )),
                     ],
                   ),
                 ),
@@ -191,11 +203,14 @@ class AboutScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      const Icon(Icons.headphones_rounded,
-                          color: Colors.white, size: 32),
+                      const Icon(
+                        Icons.headphones_rounded,
+                        color: Colors.white,
+                        size: 32,
+                      ),
                       const SizedBox(height: MudooTheme.spaceSm),
                       Text(
-                        'Écoutez mieux.\nOrganisez intelligemment.',
+                        l10n.appSlogan,
                         textAlign: TextAlign.center,
                         style: tt.titleMedium?.copyWith(
                           color: Colors.white,
@@ -205,7 +220,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: MudooTheme.spaceSm),
                       Text(
-                        'Découvrez votre musique autrement avec Mudoo.',
+                        l10n.appSloganSub,
                         textAlign: TextAlign.center,
                         style: tt.bodySmall?.copyWith(
                           color: Colors.white70,

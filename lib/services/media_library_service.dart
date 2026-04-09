@@ -45,7 +45,7 @@ class MediaLibraryService {
     }
 
     try {
-      _cachedTracks = await _scanner.scanDefaultMusicDirectories();
+      _cachedTracks = await _scanner.scanAllAudio();
       _libraryUpdateController.add(null);
       return List.unmodifiable(_cachedTracks);
     } catch (e) {

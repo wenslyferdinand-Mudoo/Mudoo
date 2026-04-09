@@ -118,6 +118,9 @@ class HapticService {
   /// Tap standard — navigation, boutons UI, liste
   Future<void> tap() => feedback(HapticType.light);
 
+  /// Light impact — for melody haptics
+  Future<void> light() => feedback(HapticType.light);
+
   /// Tap action — play/pause, like, confirmer
   Future<void> action() => feedback(HapticType.medium);
 
@@ -138,4 +141,27 @@ class HapticService {
 
   /// Succès — scan terminé, sauvegarde OK
   Future<void> success() => feedback(HapticType.success);
+
+  /// Long press — maintien d'un bouton, glissement
+  Future<void> longPress() => feedback(HapticType.heavy);
+
+  /// Avertissement — doublon détecté, fichier manquant
+  Future<void> warning() async {
+    await feedback(HapticType.medium);
+    await Future.delayed(const Duration(milliseconds: 80));
+    await feedback(HapticType.medium);
+  }
+
+  /// Double vibration rapide — changement de piste, notification
+  Future<void> doubleTap() async {
+    await feedback(HapticType.light);
+    await Future.delayed(const Duration(milliseconds: 60));
+    await feedback(HapticType.light);
+  }
+
+  /// Réinitialiser les préférences aux valeurs par défaut
+  Future<void> resetDefaults() async {
+    await setHapticEnabled(true);
+    await setSoundEnabled(true);
+  }
 }

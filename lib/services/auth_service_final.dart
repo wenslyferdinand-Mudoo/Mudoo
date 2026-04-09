@@ -1,4 +1,6 @@
+// cspell:disable
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'package:google_sign_in/google_sign_in.dart';
@@ -6,6 +8,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import '../core/logger.dart';
 
 /// Modèle utilisateur pour Mudoo
+@immutable
 class User {
   final String id;
   final String email;
@@ -41,7 +44,9 @@ class User {
       createdAt: DateTime.parse(json['createdAt'] as String),
       lastLogin: DateTime.parse(json['lastLogin'] as String),
       isPremium: json['isPremium'] as bool? ?? false,
-      preferences: Map<String, dynamic>.from(json['preferences'] ?? {}),
+      preferences: Map<String, dynamic>.from(
+        (json['preferences'] as Map<dynamic, dynamic>?) ?? {},
+      ),
       favoriteGenres:
           (json['favoriteGenres'] as List<dynamic>?)?.cast<String>() ?? [],
       favoriteArtists:
@@ -93,12 +98,15 @@ class User {
   }
 
   /// Créer un User depuis un Firebase User
-  factory User.fromFirebaseUser(firebase_auth.User firebaseUser,
-      {String? username}) {
+  factory User.fromFirebaseUser(
+    firebase_auth.User firebaseUser, {
+    String? username,
+  }) {
     return User(
       id: firebaseUser.uid,
       email: firebaseUser.email ?? '',
-      username: username ??
+      username:
+          username ??
           firebaseUser.displayName ??
           _generateUsernameFromEmail(firebaseUser.email ?? ''),
       avatar: firebaseUser.photoURL,
@@ -109,7 +117,7 @@ class User {
 
   static String _generateUsernameFromEmail(String email) {
     final localPart = email.split('@').first;
-    return localPart.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
+    return localPart.replaceAll(RegExp('[^a-zA-Z0-9]'), '');
   }
 
   @override
@@ -309,10 +317,7 @@ class AuthService {
       _userController.add(_currentUser);
       _sendNotification('Connexion réussie! Bienvenue ${user.username}');
 
-      Logger.info(
-        'Utilisateur connecté: ${user.email}',
-        'AuthService',
-      );
+      Logger.info('Utilisateur connecté: ${user.email}', 'AuthService');
       return AuthResult.success(user, 'Connexion réussie');
     } on firebase_auth.FirebaseAuthException catch (e) {
       final error = _mapFirebaseError(e);
@@ -381,22 +386,14 @@ class AuthService {
       }
 
       // Créer l'utilisateur Mudoo
-      final user = User.fromFirebaseUser(
-        credential.user!,
-        username: username,
-      );
+      final user = User.fromFirebaseUser(credential.user!, username: username);
       _currentUser = user;
 
       // Notifier les changements
       _userController.add(_currentUser);
-      _sendNotification(
-        'Compte créé avec succès! Bienvenue ${user.username}',
-      );
+      _sendNotification('Compte créé avec succès! Bienvenue ${user.username}');
 
-      Logger.info(
-        'Nouvel utilisateur créé: ${user.email}',
-        'AuthService',
-      );
+      Logger.info('Nouvel utilisateur créé: ${user.email}', 'AuthService');
       return AuthResult.success(user, 'Inscription réussie');
     } on firebase_auth.FirebaseAuthException catch (e) {
       final error = _mapFirebaseError(e);
@@ -442,8 +439,9 @@ class AuthService {
       );
 
       // Connexion à Firebase avec les credentials Google
-      final userCredential =
-          await _firebaseAuth!.signInWithCredential(credential);
+      final userCredential = await _firebaseAuth!.signInWithCredential(
+        credential,
+      );
 
       if (userCredential.user == null) {
         return AuthResult.failure(
@@ -458,8 +456,7 @@ class AuthService {
 
       // Notifier les changements
       _userController.add(_currentUser);
-      _sendNotification(
-          'Connexion Google réussie! Bienvenue ${user.username}');
+      _sendNotification('Connexion Google réussie! Bienvenue ${user.username}');
 
       Logger.info(
         'Utilisateur connecté avec Google: ${user.email}',
@@ -498,15 +495,16 @@ class AuthService {
       );
 
       // Créer les credentials Firebase
-      final oauthCredential =
-          firebase_auth.OAuthProvider('apple.com').credential(
-        idToken: credential.identityToken,
-        accessToken: credential.authorizationCode,
-      );
+      final oauthCredential = firebase_auth.OAuthProvider('apple.com')
+          .credential(
+            idToken: credential.identityToken,
+            accessToken: credential.authorizationCode,
+          );
 
       // Connexion à Firebase avec les credentials Apple
-      final userCredential =
-          await _firebaseAuth!.signInWithCredential(oauthCredential);
+      final userCredential = await _firebaseAuth!.signInWithCredential(
+        oauthCredential,
+      );
 
       if (userCredential.user == null) {
         return AuthResult.failure(
@@ -531,8 +529,7 @@ class AuthService {
 
       // Notifier les changements
       _userController.add(_currentUser);
-      _sendNotification(
-          'Connexion Apple réussie! Bienvenue ${user.username}');
+      _sendNotification('Connexion Apple réussie! Bienvenue ${user.username}');
 
       Logger.info(
         'Utilisateur connecté avec Apple: ${user.email}',
@@ -570,42 +567,49 @@ class AuthService {
 
     final streamController = StreamController<PhoneAuthState>();
 
-    await _firebaseAuth!.verifyPhoneNumber(
-      phoneNumber: phoneNumber,
-      verificationCompleted:
-          (firebase_auth.PhoneAuthCredential credential) async {
-        try {
-          final userCredential =
-              await _firebaseAuth!.signInWithCredential(credential);
-          if (userCredential.user != null) {
-            final user = User.fromFirebaseUser(userCredential.user!);
-            _currentUser = user;
-            _userController.add(_currentUser);
-            streamController.add(PhoneAuthState.completed(user));
-          }
-        } catch (e) {
-          streamController.add(PhoneAuthState.error(e.toString()));
-        }
-      },
-      verificationFailed: (firebase_auth.FirebaseAuthException e) {
-        final error = _mapFirebaseError(e);
-        streamController.add(PhoneAuthState.error(error.message));
-      },
-      codeSent: (String verificationId, int? resendToken) {
-        streamController
-            .add(PhoneAuthState.codeSent(verificationId, resendToken));
-      },
-      codeAutoRetrievalTimeout: (String verificationId) {
-        streamController.add(PhoneAuthState.timeout(verificationId));
-      },
-    );
+    try {
+      await _firebaseAuth!.verifyPhoneNumber(
+        phoneNumber: phoneNumber,
+        verificationCompleted:
+            (firebase_auth.PhoneAuthCredential credential) async {
+              try {
+                final userCredential = await _firebaseAuth!
+                    .signInWithCredential(credential);
+                if (userCredential.user != null) {
+                  final user = User.fromFirebaseUser(userCredential.user!);
+                  _currentUser = user;
+                  _userController.add(_currentUser);
+                  streamController.add(PhoneAuthState.completed(user));
+                }
+              } catch (e) {
+                streamController.add(PhoneAuthState.error(e.toString()));
+              }
+            },
+        verificationFailed: (firebase_auth.FirebaseAuthException e) {
+          final error = _mapFirebaseError(e);
+          streamController.add(PhoneAuthState.error(error.message));
+        },
+        codeSent: (String verificationId, int? resendToken) {
+          streamController.add(
+            PhoneAuthState.codeSent(verificationId, resendToken),
+          );
+        },
+        codeAutoRetrievalTimeout: (String verificationId) {
+          streamController.add(PhoneAuthState.timeout(verificationId));
+        },
+      );
 
-    yield* streamController.stream;
+      yield* streamController.stream;
+    } finally {
+      await streamController.close();
+    }
   }
 
   /// Vérifier le code SMS et connecter l'utilisateur
   Future<AuthResult> verifyPhoneCode(
-      String verificationId, String smsCode) async {
+    String verificationId,
+    String smsCode,
+  ) async {
     try {
       if (_firebaseAuth == null) {
         return AuthResult.failure(
@@ -619,8 +623,9 @@ class AuthService {
         smsCode: smsCode,
       );
 
-      final userCredential =
-          await _firebaseAuth!.signInWithCredential(credential);
+      final userCredential = await _firebaseAuth!.signInWithCredential(
+        credential,
+      );
 
       if (userCredential.user == null) {
         return AuthResult.failure(
@@ -672,10 +677,7 @@ class AuthService {
       _userController.add(null);
 
       _sendNotification('Déconnexion réussie');
-      Logger.info(
-        'Utilisateur déconnecté: $userEmail',
-        'AuthService',
-      );
+      Logger.info('Utilisateur déconnecté: $userEmail', 'AuthService');
 
       return AuthResult.success(null, 'Déconnexion réussie');
     } catch (e) {
@@ -826,7 +828,9 @@ class AuthService {
 
   /// Changer le mot de passe
   Future<AuthResult> changePassword(
-      String currentPassword, String newPassword) async {
+    String currentPassword,
+    String newPassword,
+  ) async {
     try {
       if (_currentUser == null || _firebaseAuth?.currentUser == null) {
         return AuthResult.failure(
@@ -852,15 +856,18 @@ class AuthService {
         password: currentPassword,
       );
 
-      await _firebaseAuth!.currentUser!
-          .reauthenticateWithCredential(credential);
+      await _firebaseAuth!.currentUser!.reauthenticateWithCredential(
+        credential,
+      );
 
       // Changer le mot de passe
       await _firebaseAuth!.currentUser!.updatePassword(newPassword);
 
       _sendNotification('Mot de passe changé avec succès');
       return AuthResult.success(
-          _currentUser, 'Mot de passe changé avec succès');
+        _currentUser,
+        'Mot de passe changé avec succès',
+      );
     } on firebase_auth.FirebaseAuthException catch (e) {
       final error = _mapFirebaseError(e);
       _sendNotification('Erreur: ${error.message}');
@@ -887,8 +894,9 @@ class AuthService {
         password: password,
       );
 
-      await _firebaseAuth!.currentUser!
-          .reauthenticateWithCredential(credential);
+      await _firebaseAuth!.currentUser!.reauthenticateWithCredential(
+        credential,
+      );
 
       return AuthResult.success(_currentUser, 'Réauthentification réussie');
     } on firebase_auth.FirebaseAuthException catch (e) {
@@ -936,21 +944,21 @@ class AuthService {
         );
       }
 
-      if (!password.contains(RegExp(r'[A-Z]'))) {
+      if (!password.contains(RegExp('[A-Z]'))) {
         return const ValidationResult(
           false,
           'Le mot de passe doit contenir au moins une majuscule',
         );
       }
 
-      if (!password.contains(RegExp(r'[a-z]'))) {
+      if (!password.contains(RegExp('[a-z]'))) {
         return const ValidationResult(
           false,
           'Le mot de passe doit contenir au moins une minuscule',
         );
       }
 
-      if (!password.contains(RegExp(r'[0-9]'))) {
+      if (!password.contains(RegExp('[0-9]'))) {
         return const ValidationResult(
           false,
           'Le mot de passe doit contenir au moins un chiffre',
@@ -1128,10 +1136,7 @@ class PhoneAuthState {
   }
 
   factory PhoneAuthState.completed(User user) {
-    return PhoneAuthState._(
-      status: PhoneAuthStatus.completed,
-      user: user,
-    );
+    return PhoneAuthState._(status: PhoneAuthStatus.completed, user: user);
   }
 
   factory PhoneAuthState.timeout(String verificationId) {
@@ -1150,9 +1155,4 @@ class PhoneAuthState {
 }
 
 /// Statut de la vérification par téléphone
-enum PhoneAuthStatus {
-  codeSent,
-  completed,
-  timeout,
-  error,
-}
+enum PhoneAuthStatus { codeSent, completed, timeout, error }

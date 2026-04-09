@@ -1,5 +1,10 @@
+// cspell:disable
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/services/bluetooth_audio_service.dart';
 import '../../core/services/haptic_service.dart';
 import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
@@ -7,7 +12,9 @@ import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
-import 'now_playing_screen.dart';
+import '../../ui/theme/theme_extensions.dart';
+import 'equalizer_screen.dart';
+import 'futurist_now_playing_screen.dart';
 
 /// ============================================
 /// HOME SCREEN - MUDOO
@@ -20,8 +27,12 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with TickerProviderStateMixin {
   String _selectedGenre = 'Tous';
+  String _searchQuery = '';
+  int _selectedMood = 0;
+
   final List<String> _staticGenres = [
     'Tous',
     'Compas',
@@ -30,20 +41,66 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     'Rap',
     'R&B',
     'Techno',
+    'Afrobeat',
+    'Jazz',
+    'Classique',
   ];
+
+  final List<Map<String, dynamic>> _moods = [
+    {'name': 'Energie', 'icon': Icons.bolt_rounded, 'color': Colors.orange},
+    {
+      'name': 'Focus',
+      'icon': Icons.self_improvement_rounded,
+      'color': Colors.blue,
+    },
+    {'name': 'Chill', 'icon': Icons.spa_rounded, 'color': Colors.green},
+    {
+      'name': 'Sport',
+      'icon': Icons.fitness_center_rounded,
+      'color': Colors.red,
+    },
+    {
+      'name': 'Soirée',
+      'icon': Icons.celebration_rounded,
+      'color': Colors.purple,
+    },
+  ];
+
+  late AnimationController _headerAnimationController;
+  late Animation<double> _headerFadeAnimation;
 
   @override
   void initState() {
     super.initState();
+    _headerAnimationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _headerFadeAnimation = CurvedAnimation(
+      parent: _headerAnimationController,
+      curve: Curves.easeOut,
+    );
+    _headerAnimationController.forward();
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final notifier = ref.read(libraryProvider.notifier);
       await notifier.loadLibrary();
-      // Auto-scan si la bibliothèque est vide après chargement du cache
       if (mounted && ref.read(libraryProvider).isEmpty) {
         notifier.scanMusic();
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _headerAnimationController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onRefresh() async {
+    HapticService().action();
+    await ref.read(libraryProvider.notifier).scanMusic();
   }
 
   @override
@@ -52,114 +109,114 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final libState = ref.watch(libraryProvider);
 
     return Scaffold(
-      backgroundColor: MudooTheme.background,
-      body: SafeArea(
+      backgroundColor: context.adaptiveBackground,
+      extendBodyBehindAppBar: true,
+      body: RefreshIndicator(
+        onRefresh: _onRefresh,
+        color: MudooTheme.accent,
+        backgroundColor: context.adaptiveSurface,
+        displacement: 80,
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
-            SliverToBoxAdapter(child: _buildHeader(l10n)),
-            if (libState.isScanning)
-              SliverToBoxAdapter(child: _buildScanProgress(libState)),
+            // Animated Header
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: MudooTheme.spaceMd,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (libState.isEmpty && !libState.isScanning)
-                      _buildScanCTA(l10n)
-                    else ...[
-                      _buildGenreChips(libState),
-                      const SizedBox(height: MudooTheme.spaceLg),
-                      _buildSectionHeader(
-                        l10n.recentlyPlayed,
-                        Icons.history_rounded,
-                      ),
-                      const SizedBox(height: MudooTheme.spaceMd),
-                      _buildRecentSection(libState),
-                      const SizedBox(height: MudooTheme.spaceLg),
-                      _buildSectionHeader(
-                        'Top écoutées',
-                        Icons.trending_up_rounded,
-                      ),
-                      const SizedBox(height: MudooTheme.spaceMd),
-                      _buildTopPlayedSection(libState),
-                      const SizedBox(height: MudooTheme.spaceLg),
-                      _buildSectionHeader(
-                        l10n.favorites,
-                        Icons.favorite_rounded,
-                      ),
-                      const SizedBox(height: MudooTheme.spaceMd),
-                      _buildFavoritesSection(libState),
-                    ],
-                    const SizedBox(height: 100),
-                  ],
-                ),
+              child: FadeTransition(
+                opacity: _headerFadeAnimation,
+                child: _buildFuturisticHeader(l10n),
               ),
             ),
+
+            // Search Bar
+            SliverToBoxAdapter(child: _buildSearchBar(l10n)),
+
+            // Quick Stats
+            if (!libState.isEmpty)
+              SliverToBoxAdapter(child: _buildQuickStats(libState)),
+
+            // Scan Progress
+            if (libState.isScanning)
+              SliverToBoxAdapter(child: _buildScanProgress(libState)),
+
+            // Scan CTA (empty state)
+            if (libState.isEmpty && !libState.isScanning)
+              SliverToBoxAdapter(child: _buildScanCTA(l10n)),
+
+            // Main Content
+            if (!libState.isEmpty) ...[
+              // Quick Actions
+              SliverToBoxAdapter(child: _buildQuickActions(libState)),
+
+              // Mood Selector
+              SliverToBoxAdapter(child: _buildMoodSelector()),
+
+              // Genre Chips
+              SliverToBoxAdapter(child: _buildGenreChips(libState)),
+
+              // Recently Played
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  l10n.recentlyPlayed,
+                  Icons.history_rounded,
+                  onSeeAll: () {},
+                ),
+              ),
+              SliverToBoxAdapter(child: _buildRecentSection(libState)),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+
+              // AI Recommendations
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  'Recommandé pour vous',
+                  Icons.auto_awesome_rounded,
+                  onSeeAll: () {},
+                  accentColor: MudooTheme.accent,
+                ),
+              ),
+              SliverToBoxAdapter(child: _buildAIRecommendations(libState)),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+
+              // Top Played
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  'Top écoutées',
+                  Icons.trending_up_rounded,
+                  onSeeAll: () {},
+                ),
+              ),
+              SliverToBoxAdapter(child: _buildTopPlayedSection(libState)),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+
+              // Favorites
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  l10n.favorites,
+                  Icons.favorite_rounded,
+                  onSeeAll: () {},
+                ),
+              ),
+              SliverToBoxAdapter(child: _buildFavoritesSection(libState)),
+
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+
+              // Quick Playlists
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(
+                  'Playlists rapides',
+                  Icons.playlist_play_rounded,
+                  onSeeAll: () {},
+                ),
+              ),
+              SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
+
+              // Bottom Spacing
+              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+            ],
           ],
         ),
-      ),
-    );
-  }
-
-  // ── HEADER ────────────────────────────────────────────────
-
-  Widget _buildHeader(AppLocalizations l10n) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        MudooTheme.spaceMd,
-        MudooTheme.spaceMd,
-        MudooTheme.spaceMd,
-        MudooTheme.spaceSm,
-      ),
-      child: Row(
-        children: [
-          // Logo
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              gradient: MudooTheme.accentGradient,
-              borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-              boxShadow: MudooTheme.glowAccent,
-            ),
-            child: const Icon(
-              Icons.play_arrow_rounded,
-              color: MudooTheme.onBackground,
-            ),
-          ),
-          const SizedBox(width: MudooTheme.spaceSm),
-          Text(
-            'Mudoo',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: MudooTheme.onBackground,
-              letterSpacing: 1,
-            ),
-          ),
-          const Spacer(),
-          _HeaderIconBtn(
-            icon: Icons.search_rounded,
-            onTap: () => HapticService().tap(),
-          ),
-          const SizedBox(width: 4),
-          _HeaderIconBtn(
-            icon: Icons.notifications_outlined,
-            onTap: () => HapticService().tap(),
-          ),
-          const SizedBox(width: 4),
-          _HeaderIconBtn(
-            icon: Icons.refresh_rounded,
-            onTap: () {
-              HapticService().action();
-              ref.read(libraryProvider.notifier).scanMusic();
-            },
-            tooltip: 'Rescanner',
-          ),
-        ],
       ),
     );
   }
@@ -168,6 +225,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Widget _buildScanProgress(LibraryState s) {
     final pct = s.totalCount > 0 ? s.scannedCount / s.totalCount : null;
+    final pctInt = pct != null ? (pct * 100).round() : null;
+    final isDiscovery = s.totalCount == 0;
+
     return Container(
       margin: const EdgeInsets.fromLTRB(
         MudooTheme.spaceMd,
@@ -185,29 +245,91 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
+              // Indicateur circulaire : indéterminé en phase découverte,
+              // déterminé avec % en phase extraction
+              SizedBox(
+                width: 28,
+                height: 28,
                 child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  valueColor: AlwaysStoppedAnimation<Color>(MudooTheme.accent),
+                  value: pct,
+                  strokeWidth: 2.5,
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    MudooTheme.accent,
+                  ),
+                  backgroundColor: context.adaptiveOutline,
                 ),
               ),
               const SizedBox(width: MudooTheme.spaceSm),
+              // Message de statut
               Expanded(
-                child: Text(
-                  s.scanMessage ?? 'Scan en cours...',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: MudooTheme.accent),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.scanMessage ??
+                          AppLocalizations.of(context).scanningInProgress,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: MudooTheme.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (!isDiscovery && s.totalCount > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${s.scannedCount} / ${s.totalCount} fichiers  •  ${s.foundCount > 0 ? '${s.foundCount} piste${s.foundCount > 1 ? 's' : ''}' : ''}',
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: context.adaptiveMutedText,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              if (s.totalCount > 0)
-                Text(
-                  '${s.scannedCount}/${s.totalCount}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: MudooTheme.onSurfaceMuted,
+              const SizedBox(width: MudooTheme.spaceSm),
+              // Badge pourcentage
+              if (pctInt != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: MudooTheme.accentGradient,
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+                    boxShadow: MudooTheme.glowAccent,
+                  ),
+                  child: Text(
+                    '$pctInt %',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: context.adaptiveText,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                )
+              else
+                // Phase découverte : badge animé "Découverte…"
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MudooTheme.accent.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+                    border: Border.all(
+                      color: MudooTheme.accent.withValues(alpha: 0.5),
+                    ),
+                  ),
+                  child: Text(
+                    AppLocalizations.of(context).discovering,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: MudooTheme.accent,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
             ],
@@ -215,14 +337,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           if (pct != null) ...[
             const SizedBox(height: MudooTheme.spaceSm),
             ClipRRect(
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: pct,
-                backgroundColor: MudooTheme.outline,
+                backgroundColor: context.adaptiveOutline,
                 valueColor: const AlwaysStoppedAnimation<Color>(
                   MudooTheme.accent,
                 ),
-                minHeight: 3,
+                minHeight: 5,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Text(
+                '$pctInt % — ${s.foundCount > 0 ? '${s.foundCount} piste${s.foundCount > 1 ? 's' : ''} trouvée${s.foundCount > 1 ? 's' : ''}' : ''}',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: context.adaptiveMutedText,
+                ),
               ),
             ),
           ],
@@ -259,27 +391,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               shape: BoxShape.circle,
               boxShadow: MudooTheme.glowAccent,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.library_music_rounded,
-              color: MudooTheme.onBackground,
+              color: context.adaptiveText,
               size: 36,
             ),
           ),
           const SizedBox(height: MudooTheme.spaceMd),
           Text(
-            'Bibliothèque vide',
+            AppLocalizations.of(context).emptyLibrary,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.bold,
-              color: MudooTheme.onBackground,
+              color: context.adaptiveText,
             ),
           ),
           const SizedBox(height: MudooTheme.spaceSm),
           Text(
-            'Scannez votre appareil pour découvrir\ntoute votre collection musicale',
+            AppLocalizations.of(context).emptyLibraryDesc,
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
-            ).textTheme.bodyMedium?.copyWith(color: MudooTheme.onSurfaceMuted),
+            ).textTheme.bodyMedium?.copyWith(color: context.adaptiveMutedText),
           ),
           const SizedBox(height: MudooTheme.spaceLg),
           SizedBox(
@@ -290,7 +422,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ref.read(libraryProvider.notifier).scanMusic();
               },
               icon: const Icon(Icons.search_rounded),
-              label: const Text('Scanner ma musique'),
+              label: Text(AppLocalizations.of(context).scanMusic),
               style: ElevatedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
@@ -312,7 +444,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ];
 
     return SizedBox(
-      height: 36,
+      height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: genres.length,
@@ -327,23 +459,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
                 gradient: selected ? MudooTheme.accentGradient : null,
-                color: selected ? null : MudooTheme.surface,
+                color: selected ? null : context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
                 border: Border.all(
-                  color: selected ? Colors.transparent : MudooTheme.outline,
+                  color: selected
+                      ? Colors.transparent
+                      : context.adaptiveOutline,
                 ),
                 boxShadow: selected ? MudooTheme.glowAccent : null,
               ),
-              child: Text(
-                g,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: selected
-                      ? MudooTheme.onBackground
-                      : MudooTheme.onSurfaceMuted,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              child: Center(
+                child: Text(
+                  g,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: selected
+                        ? context.adaptiveText
+                        : context.adaptiveMutedText,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
                 ),
               ),
             ),
@@ -355,19 +492,50 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   // ── SECTION HEADER ────────────────────────────────────────
 
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: MudooTheme.accent),
-        const SizedBox(width: MudooTheme.spaceSm),
-        Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: MudooTheme.onBackground,
+  Widget _buildSectionHeader(
+    String title,
+    IconData icon, {
+    VoidCallback? onSeeAll,
+    Color? accentColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: (accentColor ?? MudooTheme.accent).withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              icon,
+              size: 16,
+              color: accentColor ?? MudooTheme.accent,
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: MudooTheme.spaceSm),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: context.adaptiveText,
+            ),
+          ),
+          const Spacer(),
+          if (onSeeAll != null)
+            TextButton(
+              onPressed: onSeeAll,
+              child: Text(
+                AppLocalizations.of(context).seeAll,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: MudooTheme.accent,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -495,14 +663,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(MudooTheme.spaceMd),
       decoration: BoxDecoration(
-        color: MudooTheme.surface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
       ),
       child: Text(
         msg,
         style: Theme.of(
           context,
-        ).textTheme.bodySmall?.copyWith(color: MudooTheme.onSurfaceMuted),
+        ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
         textAlign: TextAlign.center,
       ),
     );
@@ -522,34 +690,646 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ),
     );
   }
-}
 
-// ============================================================
-// REUSABLE WIDGETS
-// ============================================================
+  // ═══════════════════════════════════════════════════════════
+  // NEW FUTURISTIC WIDGETS
+  // ═══════════════════════════════════════════════════════════
 
-class _HeaderIconBtn extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  final String? tooltip;
-
-  const _HeaderIconBtn({required this.icon, required this.onTap, this.tooltip});
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: tooltip ?? '',
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: MudooTheme.surface,
-            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            border: Border.all(color: MudooTheme.outline),
+  Widget _buildFuturisticHeader(AppLocalizations l10n) {
+    return Container(
+      margin: const EdgeInsets.all(MudooTheme.spaceMd),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          child: Container(
+            padding: const EdgeInsets.all(MudooTheme.spaceMd),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  context.adaptiveSurface.withValues(alpha: 0.8),
+                  context.adaptiveSurface.withValues(alpha: 0.4),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+              border: Border.all(
+                color: MudooTheme.accent.withValues(alpha: 0.3),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: MudooTheme.accent.withValues(alpha: 0.1),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: const SweepGradient(
+                      colors: [
+                        MudooTheme.accent,
+                        MudooTheme.secondaryAccent,
+                        MudooTheme.accent,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+                    boxShadow: [
+                      BoxShadow(
+                        color: MudooTheme.accent.withValues(alpha: 0.4),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    color: context.adaptiveText,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: MudooTheme.spaceSm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mudoo',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: context.adaptiveText,
+                            letterSpacing: 1.2,
+                          ),
+                    ),
+                    Text(
+                      AppLocalizations.of(context).yourMusicUniverse,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: context.adaptiveMutedText,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                _FuturisticIconBtn(
+                  icon: Icons.equalizer_rounded,
+                  onTap: () {
+                    HapticService().tap();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const EqualizerScreen(),
+                      ),
+                    );
+                  },
+                  tooltip: l10n.equalizer,
+                ),
+                const SizedBox(width: 8),
+                ValueListenableBuilder<bool>(
+                  valueListenable: BluetoothAudioService().isConnectedNotifier,
+                  builder: (context, isConnected, child) {
+                    return _FuturisticIconBtn(
+                      icon: isConnected
+                          ? Icons.bluetooth_connected_rounded
+                          : Icons.bluetooth_rounded,
+                      onTap: () {
+                        HapticService().tap();
+                        _showBluetoothDevices();
+                      },
+                      isActive: isConnected,
+                      tooltip: 'Bluetooth',
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+                _FuturisticIconBtn(
+                  icon: Icons.notifications_outlined,
+                  onTap: () => HapticService().tap(),
+                  tooltip: 'Notifications',
+                ),
+              ],
+            ),
           ),
-          child: Icon(icon, color: MudooTheme.onSurface, size: 20),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchBar(AppLocalizations l10n) {
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceSm,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            decoration: BoxDecoration(
+              color: context.adaptiveSurface.withValues(alpha: 0.6),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
+              border: Border.all(
+                color: context.adaptiveOutline.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  color: context.adaptiveMutedText,
+                  size: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    onChanged: (value) {
+                      setState(() => _searchQuery = value);
+                    },
+                    style: TextStyle(color: context.adaptiveText, fontSize: 15),
+                    decoration: InputDecoration(
+                      hintText: 'Rechercher des morceaux, artistes...',
+                      hintStyle: TextStyle(
+                        color: context.adaptiveMutedText,
+                        fontSize: 15,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                if (_searchQuery.isNotEmpty)
+                  GestureDetector(
+                    onTap: () {
+                      HapticService().tap();
+                      setState(() => _searchQuery = '');
+                    },
+                    child: Icon(
+                      Icons.close_rounded,
+                      color: context.adaptiveMutedText,
+                      size: 18,
+                    ),
+                  ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    gradient: MudooTheme.accentGradient,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Icon(
+                    Icons.mic_rounded,
+                    color: context.adaptiveText,
+                    size: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickStats(LibraryState libState) {
+    final totalTracks = libState.tracks.length;
+    final totalDuration = libState.tracks.fold<int>(
+      0,
+      (sum, t) => sum + t.durationMs,
+    );
+    final hours = (totalDuration / 3600000).toStringAsFixed(1);
+    final playCount = PlayHistoryService().totalPlayCount;
+
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceSm,
+      ),
+      child: Row(
+        children: [
+          _StatCard(
+            value: '$totalTracks',
+            label: AppLocalizations.of(context).tracks,
+            icon: Icons.music_note_rounded,
+          ),
+          const SizedBox(width: 8),
+          _StatCard(
+            value: '${hours}h',
+            label: AppLocalizations.of(context).musicListening,
+            icon: Icons.schedule_rounded,
+          ),
+          const SizedBox(width: 8),
+          _StatCard(
+            value: '$playCount',
+            label: AppLocalizations.of(context).listenCount,
+            icon: Icons.play_circle_fill_rounded,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuickActions(LibraryState libState) {
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+      child: Row(
+        children: [
+          Expanded(
+            child: _QuickActionBtn(
+              icon: Icons.shuffle_rounded,
+              label: AppLocalizations.of(context).shuffle,
+              onTap: () {
+                HapticService().action();
+                if (libState.tracks.isNotEmpty) {
+                  final shuffled = [...libState.tracks]..shuffle();
+                  AudioLibraryManager().playTrack(
+                    shuffled.first,
+                    queue: shuffled,
+                  );
+                }
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _QuickActionBtn(
+              icon: Icons.play_arrow_rounded,
+              label: AppLocalizations.of(context).play,
+              onTap: () {
+                HapticService().action();
+                if (libState.tracks.isNotEmpty) {
+                  AudioLibraryManager().playTrack(
+                    libState.tracks.first,
+                    queue: libState.tracks,
+                  );
+                }
+              },
+              isPrimary: true,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: _QuickActionBtn(
+              icon: Icons.smart_toy_rounded,
+              label: AppLocalizations.of(context).smartMix,
+              onTap: () {
+                HapticService().action();
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMoodSelector() {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
+      height: 90,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+        itemCount: _moods.length,
+        itemBuilder: (context, index) {
+          final mood = _moods[index];
+          final isSelected = _selectedMood == index;
+          return GestureDetector(
+            onTap: () {
+              HapticService().tap();
+              setState(() => _selectedMood = index);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: isSelected
+                    ? LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          (mood['color'] as Color).withValues(alpha: 0.8),
+                          (mood['color'] as Color),
+                        ],
+                      )
+                    : null,
+                color: isSelected ? null : context.adaptiveSurface,
+                borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+                border: Border.all(
+                  color: isSelected
+                      ? (mood['color'] as Color).withValues(alpha: 0.5)
+                      : context.adaptiveOutline,
+                ),
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: (mood['color'] as Color).withValues(
+                            alpha: 0.3,
+                          ),
+                          blurRadius: 12,
+                          spreadRadius: 2,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    mood['icon'] as IconData,
+                    color: isSelected ? Colors.white : mood['color'] as Color,
+                    size: 28,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    mood['name'] as String,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: isSelected
+                          ? Colors.white
+                          : context.adaptiveMutedText,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildAIRecommendations(LibraryState libState) {
+    final recommendations = libState.tracks.take(5).toList();
+
+    if (recommendations.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 100,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+        itemCount: recommendations.length,
+        itemBuilder: (context, index) {
+          final track = recommendations[index];
+          return Container(
+            width: 280,
+            margin: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  context.adaptiveSurface,
+                  context.adaptiveSurface.withValues(alpha: 0.8),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+              border: Border.all(
+                color: MudooTheme.accent.withValues(alpha: 0.2),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        MudooTheme.accent.withValues(alpha: 0.8),
+                        MudooTheme.secondaryAccent,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+                  ),
+                  child: const Icon(
+                    Icons.music_note_rounded,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        track.displayTitle,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: context.adaptiveText,
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        track.artist,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: context.adaptiveMutedText,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.auto_awesome_rounded,
+                            size: 12,
+                            color: MudooTheme.accent,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            AppLocalizations.of(context).basedOnYourTaste,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: MudooTheme.accent),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => _playTrack(track, recommendations),
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      gradient: MudooTheme.accentGradient,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.play_arrow_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildQuickPlaylists(LibraryState libState) {
+    final playlists = [
+      {
+        'name': 'Récemment ajouté',
+        'icon': Icons.new_releases_rounded,
+        'color': Colors.green,
+      },
+      {
+        'name': 'Non écouté',
+        'icon': Icons.visibility_off_rounded,
+        'color': Colors.orange,
+      },
+      {
+        'name': 'Plus de 5 min',
+        'icon': Icons.timer_rounded,
+        'color': Colors.blue,
+      },
+      {'name': 'Favoris', 'icon': Icons.favorite_rounded, 'color': Colors.red},
+    ];
+
+    return SizedBox(
+      height: 110,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+        itemCount: playlists.length,
+        itemBuilder: (context, index) {
+          final playlist = playlists[index];
+          return Container(
+            width: 140,
+            margin: const EdgeInsets.only(right: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  (playlist['color'] as Color).withValues(alpha: 0.2),
+                  (playlist['color'] as Color).withValues(alpha: 0.1),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+              border: Border.all(
+                color: (playlist['color'] as Color).withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  playlist['icon'] as IconData,
+                  color: playlist['color'] as Color,
+                  size: 28,
+                ),
+                const Spacer(),
+                Text(
+                  playlist['name'] as String,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: context.adaptiveText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  void _showBluetoothDevices() {
+    final btService = BluetoothAudioService();
+    btService.startScan();
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: context.adaptiveBackground,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12),
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: context.adaptiveOutline,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              AppLocalizations.of(context).bluetoothDevices,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: context.adaptiveText,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 200,
+              child: StreamBuilder<List<BluetoothDevice>>(
+                stream: btService.devicesStream,
+                initialData: btService.devices,
+                builder: (context, snapshot) {
+                  final devices = snapshot.data ?? [];
+                  if (devices.isEmpty) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  return ListView.builder(
+                    itemCount: devices.length,
+                    itemBuilder: (context, index) {
+                      final device = devices[index];
+                      return ListTile(
+                        leading: const Icon(
+                          Icons.headphones_rounded,
+                          color: MudooTheme.accent,
+                        ),
+                        title: Text(
+                          device.name,
+                          style: TextStyle(color: context.adaptiveText),
+                        ),
+                        subtitle: Text(
+                          device.isA2dpDevice ? 'Audio' : 'Autre',
+                          style: TextStyle(color: context.adaptiveMutedText),
+                        ),
+                        trailing: device.bonded
+                            ? const Icon(
+                                Icons.bluetooth_connected,
+                                color: MudooTheme.accent,
+                              )
+                            : null,
+                        onTap: () async {
+                          HapticService().tap();
+                          await btService.connect(device);
+                          if (context.mounted) Navigator.pop(context);
+                        },
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -570,9 +1350,9 @@ class _TrackCard extends StatelessWidget {
         width: 130,
         padding: const EdgeInsets.all(MudooTheme.spaceSm),
         decoration: BoxDecoration(
-          color: MudooTheme.surface,
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(color: MudooTheme.outline),
+          border: Border.all(color: context.adaptiveOutline),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,9 +1364,9 @@ class _TrackCard extends StatelessWidget {
                 gradient: MudooTheme.accentGradient,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.music_note_rounded,
-                color: MudooTheme.onBackground,
+                color: context.adaptiveText,
                 size: 32,
               ),
             ),
@@ -594,7 +1374,7 @@ class _TrackCard extends StatelessWidget {
             Text(
               track.displayTitle,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: MudooTheme.onBackground,
+                color: context.adaptiveText,
                 fontWeight: FontWeight.w600,
               ),
               maxLines: 1,
@@ -604,7 +1384,7 @@ class _TrackCard extends StatelessWidget {
             Text(
               track.artist,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: MudooTheme.onSurfaceMuted,
+                color: context.adaptiveMutedText,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -639,12 +1419,12 @@ class _TrackListTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: rank == 1
               ? MudooTheme.accent.withValues(alpha: 0.1)
-              : MudooTheme.surface,
+              : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           border: Border.all(
             color: rank == 1
                 ? MudooTheme.accent.withValues(alpha: 0.3)
-                : MudooTheme.outline,
+                : context.adaptiveOutline,
           ),
         ),
         child: Row(
@@ -656,7 +1436,7 @@ class _TrackListTile extends StatelessWidget {
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: rank <= 3
                       ? MudooTheme.accent
-                      : MudooTheme.onSurfaceMuted,
+                      : context.adaptiveMutedText,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -668,9 +1448,9 @@ class _TrackListTile extends StatelessWidget {
                 gradient: MudooTheme.accentGradient,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.music_note_rounded,
-                color: MudooTheme.onBackground,
+                color: context.adaptiveText,
                 size: 20,
               ),
             ),
@@ -682,7 +1462,7 @@ class _TrackListTile extends StatelessWidget {
                   Text(
                     track.displayTitle,
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: MudooTheme.onBackground,
+                      color: context.adaptiveText,
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
@@ -691,7 +1471,7 @@ class _TrackListTile extends StatelessWidget {
                   Text(
                     track.artist,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: MudooTheme.onSurfaceMuted,
+                      color: context.adaptiveMutedText,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -703,7 +1483,7 @@ class _TrackListTile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: MudooTheme.surfaceVariant,
+                  color: context.adaptiveSurfaceVariant,
                   borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
                 ),
                 child: Text(
@@ -714,6 +1494,178 @@ class _TrackListTile extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FuturisticIconBtn extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  final String? tooltip;
+  final bool isActive;
+
+  const _FuturisticIconBtn({
+    required this.icon,
+    required this.onTap,
+    this.tooltip,
+    this.isActive = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip ?? '',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            gradient: isActive ? MudooTheme.accentGradient : null,
+            color: isActive
+                ? null
+                : context.adaptiveSurface.withValues(alpha: 0.6),
+            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+            border: Border.all(
+              color: isActive
+                  ? MudooTheme.accent
+                  : context.adaptiveOutline.withValues(alpha: 0.5),
+            ),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                      color: MudooTheme.accent.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      spreadRadius: 2,
+                    ),
+                  ]
+                : null,
+          ),
+          child: Icon(
+            icon,
+            color: isActive
+                ? context.adaptiveText
+                : context.adaptiveTextOnSurface,
+            size: 20,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatCard extends StatelessWidget {
+  final String value;
+  final String label;
+  final IconData icon;
+
+  const _StatCard({
+    required this.value,
+    required this.label,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: context.adaptiveSurface.withValues(alpha: 0.5),
+          borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+          border: Border.all(
+            color: context.adaptiveOutline.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: MudooTheme.accent, size: 20),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: context.adaptiveText,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: context.adaptiveMutedText,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionBtn extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool isPrimary;
+
+  const _QuickActionBtn({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.isPrimary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        decoration: BoxDecoration(
+          gradient: isPrimary ? MudooTheme.accentGradient : null,
+          color: isPrimary ? null : context.adaptiveSurface,
+          borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+          border: Border.all(
+            color: isPrimary ? Colors.transparent : context.adaptiveOutline,
+          ),
+          boxShadow: isPrimary
+              ? [
+                  BoxShadow(
+                    color: MudooTheme.accent.withValues(alpha: 0.4),
+                    blurRadius: 12,
+                    spreadRadius: 2,
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              color: isPrimary
+                  ? context.adaptiveText
+                  : context.adaptiveTextOnSurface,
+              size: 18,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: isPrimary
+                      ? context.adaptiveText
+                      : context.adaptiveMutedText,
+                  fontWeight: isPrimary ? FontWeight.w700 : FontWeight.w600,
+                ),
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+              ),
+            ),
           ],
         ),
       ),
@@ -734,7 +1686,7 @@ class _FavCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(MudooTheme.spaceSm),
         decoration: BoxDecoration(
-          color: MudooTheme.surface,
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           border: Border.all(color: MudooTheme.error.withValues(alpha: 0.3)),
         ),
@@ -749,10 +1701,10 @@ class _FavCard extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.favorite_rounded,
-                color: MudooTheme.onBackground,
-                size: 18,
+                color: context.adaptiveText,
+                size: 16,
               ),
             ),
             const SizedBox(width: MudooTheme.spaceSm),
@@ -764,7 +1716,7 @@ class _FavCard extends StatelessWidget {
                   Text(
                     track.displayTitle,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: MudooTheme.onBackground,
+                      color: context.adaptiveText,
                       fontWeight: FontWeight.w600,
                     ),
                     maxLines: 1,
@@ -773,7 +1725,7 @@ class _FavCard extends StatelessWidget {
                   Text(
                     track.artist,
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: MudooTheme.onSurfaceMuted,
+                      color: context.adaptiveMutedText,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

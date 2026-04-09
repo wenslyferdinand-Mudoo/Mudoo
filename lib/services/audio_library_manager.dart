@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import '../models/audio_track.dart';
-import '../models/audio_model.dart';
-import 'audio_service.dart';
+import '../models/track_entity.dart';
+import 'unified_audio_service.dart';
 import 'music_scanner_service.dart';
 
 /// =======================================================
 /// AUDIO LIBRARY MANAGER
-/// Bridge Scanner ↔ AudioService
+/// Bridge Scanner ↔ UnifiedAudioService
 /// Mudoo Production Architecture
 /// =======================================================
 class AudioLibraryManager {
@@ -20,13 +20,12 @@ class AudioLibraryManager {
 
   /// ---------------- SERVICES ----------------
   final MusicScannerService _scannerService = MusicScannerService();
-  final AudioService _audioService = AudioService.instance;
 
   /// ---------------- STATE ----------------
   List<AudioTrack> _library = [];
 
-  /// Cache conversion AudioTrack → Song
-  final Map<String, Song> _songCache = {};
+  /// Cache conversion AudioTrack → TrackEntity
+  final Map<String, TrackEntity> _entityCache = {};
 
   bool _disposed = false;
 
@@ -43,9 +42,7 @@ class AudioLibraryManager {
   Future<List<AudioTrack>> loadDefaultLibrary({bool useIsolate = true}) async {
     _ensureNotDisposed();
 
-    final tracks = await _scannerService.scanDefaultMusicDirectories(
-      useIsolate: useIsolate,
-    );
+    final tracks = await _scannerService.scanAllAudio(useIsolate: useIsolate);
 
     _updateLibrary(tracks);
 
@@ -76,16 +73,7 @@ class AudioLibraryManager {
   /// =======================================================
   void _updateLibrary(List<AudioTrack> tracks) {
     _library = tracks;
-
-    _songCache.clear();
-
-    final songs = tracks.map(_convertToSong).toList();
-
-    if (songs.isNotEmpty) {
-      _audioService
-        ..clearQueue()
-        ..addToQueue(songs);
-    }
+    _entityCache.clear();
   }
 
   /// =======================================================
@@ -95,14 +83,12 @@ class AudioLibraryManager {
     _ensureNotDisposed();
 
     final source = queue ?? _library;
-
-    final songs = source.map(_convertToSong).toList();
-
+    final entities = source.map(_convertToEntity).toList();
     final index = source.indexWhere((t) => t.id == track.id);
 
-    await _audioService.playSong(
-      _convertToSong(track),
-      queue: songs,
+    await UnifiedAudioService.instance.playTrack(
+      _convertToEntity(track),
+      queue: entities,
       startIndex: index < 0 ? 0 : index,
     );
   }
@@ -110,31 +96,30 @@ class AudioLibraryManager {
   /// =======================================================
   /// CONVERSION + CACHE
   /// =======================================================
-  Song _convertToSong(AudioTrack track) {
-    /// Cache hit
-    if (_songCache.containsKey(track.id)) {
-      return _songCache[track.id]!;
+  TrackEntity _convertToEntity(AudioTrack track) {
+    if (_entityCache.containsKey(track.id)) {
+      return _entityCache[track.id]!;
     }
 
-    final song = Song(
+    final entity = TrackEntity(
       id: track.id,
+      path: track.path,
       title: track.displayTitle,
       artist: track.artist,
       album: track.album,
-      albumArt: track.albumArtPath ?? '',
-      duration: track.durationMs,
-      filePath: track.path,
-      genre: track.genre ?? 'Unknown',
-      year: track.year ?? 0,
-      isFavorite: false,
-      addedDate: track.lastModified ?? DateTime.now(),
-      lastPlayed: DateTime.now(),
-      tags: track.genre != null ? [track.genre!] : [],
+      duration: Duration(milliseconds: track.durationMs),
+      year: track.year,
+      genre: track.genre,
+      coverUrl: track.albumArtPath,
+      bitrate: track.bitrate,
+      sampleRate: track.sampleRate,
+      fileSize: track.fileSize,
+      lastModified: track.lastModified,
+      hasEmbeddedArt: track.hasEmbeddedArt,
     );
 
-    _songCache[track.id] = song;
-
-    return song;
+    _entityCache[track.id] = entity;
+    return entity;
   }
 
   /// =======================================================
@@ -187,7 +172,7 @@ class AudioLibraryManager {
     if (_disposed) return;
 
     _scannerService.dispose();
-    _songCache.clear();
+    _entityCache.clear();
     _disposed = true;
   }
 }

@@ -1,3 +1,4 @@
+// cspell:disable
 // ARCHIVED — remplacé par audio_service_final.dart (production)
 // Conservé pour historique uniquement. Ne pas importer.
 // ignore_for_file: unused_import, dead_code

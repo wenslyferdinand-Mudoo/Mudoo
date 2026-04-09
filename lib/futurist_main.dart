@@ -9,6 +9,7 @@ import 'widgets/futurist_widgets.dart';
 // import 'screens/futurist_profile_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/library_screen.dart';
+// import 'ui/screens/search_screen.dart';  // Désactivé - non utilisé
 import 'ui/screens/profile_screen.dart';
 import 'models/audio_model.dart';
 import 'core/logger.dart';
@@ -33,7 +34,11 @@ class MudooFuturistApp extends StatelessWidget {
         DefaultMaterialLocalizations.delegate,
         DefaultWidgetsLocalizations.delegate,
       ],
-      supportedLocales: const [Locale('fr', 'FR'), Locale('en', 'US')],
+      supportedLocales: const [
+        Locale('fr', 'FR'),
+        Locale('en', 'US'),
+        Locale('ht'), // Haitian Creole - fallback to French
+      ],
 
       // Page d'accueil
       home: const MudooFuturistHomePage(),
@@ -543,6 +548,12 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isSearching = false;
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0A0A0F),
@@ -588,70 +599,71 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Widget _buildSearchSuggestions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Recherches populaires',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.0,
+    return SingleChildScrollView(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Recherches populaires',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 1.0,
+            ),
           ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Suggestions de recherche
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children:
-              [
-                'Daft Punk',
-                'The Weeknd',
-                'Electronic',
-                'Chill',
-                'Workout',
-                'Focus',
-              ].map((tag) {
-                return GestureDetector(
-                  onTap: () {
-                    _searchController.text = tag;
-                    setState(() => _isSearching = true);
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          FuturistTheme.neonBlue.withValues(alpha: 0.2),
-                          FuturistTheme.neonBlue.withValues(alpha: 0.1),
-                        ],
+          const SizedBox(height: 16),
+          // Suggestions de recherche
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children:
+                [
+                  'Daft Punk',
+                  'The Weeknd',
+                  'Electronic',
+                  'Chill',
+                  'Workout',
+                  'Focus',
+                ].map((tag) {
+                  return GestureDetector(
+                    onTap: () {
+                      _searchController.text = tag;
+                      setState(() => _isSearching = true);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
                       ),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
-                        width: 1,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            FuturistTheme.neonBlue.withValues(alpha: 0.2),
+                            FuturistTheme.neonBlue.withValues(alpha: 0.1),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: FuturistTheme.neonBlue.withValues(alpha: 0.3),
+                          width: 1,
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      tag,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
+                      child: Text(
+                        tag,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
-                  ),
-                );
-              }).toList(),
-        ),
-      ],
+                  );
+                }).toList(),
+          ),
+        ],
+      ),
     );
   }
 

@@ -129,6 +129,8 @@ class DatabaseService {
         last_modified INTEGER,
         album_art_path TEXT,
         has_embedded_art INTEGER DEFAULT 0,
+        language TEXT,
+        language_confidence REAL DEFAULT 0.0,
         created_at INTEGER DEFAULT (strftime('%s', 'now')),
         updated_at INTEGER DEFAULT (strftime('%s', 'now'))
       )
@@ -228,6 +230,9 @@ class DatabaseService {
     );
     await db.execute('CREATE INDEX idx_tracks_album ON $_tracksTable (album)');
     await db.execute('CREATE INDEX idx_tracks_genre ON $_tracksTable (genre)');
+    await db.execute(
+      'CREATE INDEX idx_tracks_language ON $_tracksTable (language)',
+    );
     await db.execute(
       'CREATE INDEX idx_tracks_artist_album ON $_tracksTable (artist, album)',
     );
@@ -708,6 +713,8 @@ class DatabaseService {
           : null,
       albumArtPath: map['album_art_path'] as String?,
       hasEmbeddedArt: (map['has_embedded_art'] as int? ?? 0) == 1,
+      language: map['language'] as String?,
+      languageConfidence: map['language_confidence'] as double?,
     );
   }
 
@@ -735,6 +742,141 @@ class DatabaseService {
       _database = null;
       _isInitialized = false;
       Logger.info('Database connection closed');
+    }
+  }
+
+  // ========== LANGUAGE OPERATIONS ==========
+
+  /// Update track language
+  Future<void> updateTrackLanguage(
+    String trackId,
+    String language,
+    double confidence,
+  ) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.update(
+        _tracksTable,
+        {
+          'language': language,
+          'language_confidence': confidence,
+          'updated_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        },
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
+      Logger.debug(
+        'Updated language for track $trackId: $language ($confidence)',
+      );
+    } catch (e) {
+      Logger.error('Failed to update track language: $e');
+    }
+  }
+
+  /// Get tracks by language
+  Future<List<AudioTrack>> getTracksByLanguage(
+    String language, {
+    int limit = 100,
+  }) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      final maps = await _database!.query(
+        _tracksTable,
+        where: 'language = ?',
+        whereArgs: [language],
+        limit: limit,
+        orderBy: 'title ASC',
+      );
+      return maps.map(_mapToTrack).toList();
+    } catch (e) {
+      Logger.error('Failed to get tracks by language: $e');
+      return [];
+    }
+  }
+
+  /// Get tracks with unknown language
+  Future<List<AudioTrack>> getTracksWithUnknownLanguage({
+    int limit = 100,
+  }) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      final maps = await _database!.query(
+        _tracksTable,
+        where: 'language IS NULL OR language = ?',
+        whereArgs: ['unknown'],
+        limit: limit,
+      );
+      return maps.map(_mapToTrack).toList();
+    } catch (e) {
+      Logger.error('Failed to get tracks with unknown language: $e');
+      return [];
+    }
+  }
+
+  /// Get tracks pending language analysis (low confidence or null)
+  Future<List<AudioTrack>> getTracksPendingLanguageAnalysis({
+    int limit = 50,
+  }) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      final maps = await _database!.query(
+        _tracksTable,
+        where: 'language IS NULL OR language = ? OR language_confidence < ?',
+        whereArgs: ['unknown', 0.65],
+        limit: limit,
+      );
+      return maps.map(_mapToTrack).toList();
+    } catch (e) {
+      Logger.error('Failed to get pending tracks: $e');
+      return [];
+    }
+  }
+
+  /// Update a specific track field
+  Future<void> updateTrackField(
+    String trackId,
+    String field,
+    dynamic value,
+  ) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.update(
+        _tracksTable,
+        {
+          field: value,
+          'updated_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        },
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
+    } catch (e) {
+      Logger.error('Failed to update track field: $e');
+    }
+  }
+
+  /// Reset all language data
+  Future<void> resetAllLanguages() async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.update(_tracksTable, {
+        'language': null,
+        'language_confidence': 0.0,
+      });
+      Logger.info('Reset all language data');
+    } catch (e) {
+      Logger.error('Failed to reset languages: $e');
     }
   }
 

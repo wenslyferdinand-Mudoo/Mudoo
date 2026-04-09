@@ -2,11 +2,15 @@ import 'package:flutter/foundation.dart';
 import '../../services/database_service.dart';
 import '../../services/hive_database_service.dart';
 import '../../services/media_library_service.dart';
+import '../../services/unified_audio_service.dart';
 import '../engines/duplicate_detector.dart';
+import 'bluetooth_audio_service.dart';
+import 'equalizer_service.dart';
 import 'haptic_service.dart';
 import 'notification_service.dart';
 import 'permission_service.dart';
 import 'play_history_service.dart';
+import 'work_manager_service.dart';
 import '../logger.dart';
 
 /// Statut d'initialisation global
@@ -35,6 +39,7 @@ class InitializationManager {
 
   InitStatus _status = InitStatus.idle;
   InitStatus get status => _status;
+  bool get isInitialized => _status == InitStatus.done;
 
   final List<InitStep> steps = [];
 
@@ -61,22 +66,22 @@ class InitializationManager {
       await NotificationService().initialize();
     });
 
-    // 2. Play History (SharedPreferences based — very fast)
+    // 3. Play History (SharedPreferences based — very fast)
     await _runStep('Historique écoute', () async {
       await PlayHistoryService().initialize();
     });
 
-    // 3. Hive DB
+    // 4. Hive DB
     await _runStep('Hive Database', () async {
       await HiveDatabaseService().initialize();
     });
 
-    // 4. SQLite — crash-safe (auto-recovery built in)
+    // 5. SQLite — crash-safe (auto-recovery built in)
     await _runStep('SQLite Database', () async {
       await DatabaseService().initialize();
     });
 
-    // 5. Permissions
+    // 6. Permissions
     await _runStep('Permissions', () async {
       final current = await PermissionService().checkPermissions();
       if (!current.canScanMusic) {
@@ -86,9 +91,34 @@ class InitializationManager {
       }
     });
 
-    // 6. Media Library (depends on permissions)
+    // 7. Media Library (depends on permissions)
     await _runStep('Bibliothèque musicale', () async {
       await MediaLibraryService().initialize();
+    });
+
+    // 8. Égaliseur (avec persistence)
+    await _runStep('Égaliseur', () async {
+      await EqualizerService().load();
+    });
+
+    // 9. Bluetooth Audio
+    await _runStep('Bluetooth Audio', () async {
+      await BluetoothAudioService().initialize();
+    });
+
+    // 10. Unified Audio Service (must be initialized before UI)
+    await _runStep('Service Audio', () async {
+      await UnifiedAudioService.initialize();
+    });
+
+    // 11. WorkManager (tâches en arrière-plan)
+    await _runStep('WorkManager', () async {
+      await WorkManagerService().initialize();
+      // Programmer les tâches périodiques
+      await WorkManagerService().scheduleListeningStats();
+      await WorkManagerService().schedulePlaylistSync();
+      await WorkManagerService().scheduleCacheCleanup();
+      await WorkManagerService().scheduleDailyReport();
     });
 
     _status = InitStatus.done;
@@ -111,6 +141,20 @@ class InitializationManager {
       Logger.error('InitStep "$name" failed: $e\n$stack');
       // Never rethrow — app must not crash
     }
+  }
+
+  /// Force une ré-initialisation complète (remet à zéro le statut)
+  Future<void> reinitialize() async {
+    _status = InitStatus.idle;
+    _permissionResult = null;
+    _hasScanned = false;
+    steps.clear();
+    await initialize();
+  }
+
+  /// Réinitialise uniquement le statut du scan (permet de relancer)
+  void resetScanStatus() {
+    _hasScanned = false;
   }
 
   /// Run music scan + duplicate detection after permissions granted

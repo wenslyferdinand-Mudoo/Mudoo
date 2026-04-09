@@ -82,7 +82,8 @@ class AnalyticsService {
           'album': _truncate(song.album, 100),
           'genre': song.genre,
           'duration_seconds': (song.duration / 1000).round(),
-          'source': source ?? 'library', // library, search, playlist, recommendation
+          'source':
+              source ?? 'library', // library, search, playlist, recommendation
           'play_count': song.playCount,
           'is_favorite': song.isFavorite,
         },
@@ -131,9 +132,7 @@ class AnalyticsService {
       // Incrémenter le compteur de chansons complétées
       await _analytics!.logEvent(
         name: 'song_completion',
-        parameters: {
-          'completion_count': 1,
-        },
+        parameters: {'completion_count': 1},
       );
     } catch (e) {
       Logger.warning('Error logging song completed: $e');
@@ -166,10 +165,7 @@ class AnalyticsService {
     try {
       await _analytics!.logEvent(
         name: 'skip_previous',
-        parameters: {
-          'from_song_id': fromSong.id,
-          'to_song_id': toSong.id,
-        },
+        parameters: {'from_song_id': fromSong.id, 'to_song_id': toSong.id},
       );
     } catch (e) {
       Logger.warning('Error logging skip previous: $e');
@@ -369,10 +365,7 @@ class AnalyticsService {
     try {
       await _analytics!.logEvent(
         name: 'genre_engagement',
-        parameters: {
-          'genre': genre,
-          'play_count': playCount,
-        },
+        parameters: {'genre': genre, 'play_count': playCount},
       );
     } catch (e) {
       Logger.warning('Error logging genre stats: $e');
@@ -387,9 +380,9 @@ class AnalyticsService {
       await _analytics!.logEvent(
         name: 'preferences_changed',
         parameters: {
-          'language': preferences['language'] ?? 'unknown',
-          'theme': preferences['theme'] ?? 'unknown',
-          'notifications': preferences['notifications'] ?? false,
+          'language': (preferences['language'] ?? 'unknown') as Object,
+          'theme': (preferences['theme'] ?? 'unknown') as Object,
+          'notifications': (preferences['notifications'] ?? false) as Object,
         },
       );
     } catch (e) {
@@ -484,10 +477,7 @@ class AnalyticsService {
     try {
       await _analytics!.logEvent(
         name: 'purchase_intent',
-        parameters: {
-          'item_name': itemName,
-          'item_id': itemId,
-        },
+        parameters: {'item_name': itemName, 'item_id': itemId},
       );
     } catch (e) {
       Logger.warning('Error logging purchase intent: $e');

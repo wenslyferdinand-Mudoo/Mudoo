@@ -1,20 +1,23 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:audio_service/audio_service.dart' as audio_service;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Services
-import 'services/audio_player_handler.dart';
+import 'services/unified_audio_service.dart';
 import 'core/services/initialization_manager.dart';
 
+// Core Engine - Event-driven workflow orchestrator & State Intelligence
+import 'core_engine/core_engine.dart';
+
 // Providers
-import 'providers/audio_provider.dart';
+import 'providers/locale_provider.dart';
 import 'providers/theme_provider.dart';
 
 // UI & Localization
 import 'ui/theme/app_theme.dart';
-import 'ui/screens/main_screen.dart';
+import 'ui/screens/splash_screen.dart';
 import 'localization/app_localizations.dart';
 
 /// Point d'entrée principal de l'application Mudoo
@@ -26,22 +29,94 @@ void main() async {
     DeviceOrientation.portraitDown,
   ]);
 
-  SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light,
-      systemNavigationBarColor: MudooTheme.background,
-      systemNavigationBarIconBrightness: Brightness.light,
-    ),
-  );
+  // L'overlay style sera défini dynamiquement dans MudooApp selon le thème
 
   // Initialiser tous les services de façon sécurisée — jamais de crash
   await InitializationManager().initialize();
 
-  runApp(const ProviderScope(child: MudooApp()));
+  // Initialize and start the workflow orchestrator
+  final orchestrator = _initOrchestrator();
+  orchestrator.start();
+
+  // Initialize and start the State Intelligence Layer
+  final stateEngine = _initStateEngine(orchestrator.eventBus);
+  stateEngine.start();
+
+  runApp(
+    ProviderScope(
+      overrides: [
+        orchestratorProvider.overrideWithValue(orchestrator),
+        stateEngineProvider.overrideWithValue(stateEngine),
+      ],
+      child: const MudooApp(),
+    ),
+  );
 }
 
-/// Widget racine de l'application
+/// Provider for accessing the State Engine throughout the app
+final stateEngineProvider = Provider<StateEngine>((ref) {
+  throw UnimplementedError('StateEngine not initialized');
+});
+
+/// Provider for accessing the orchestrator throughout the app
+final orchestratorProvider = Provider<MudooOrchestrator>((ref) {
+  throw UnimplementedError('Orchestrator not initialized');
+});
+
+/// Initialize the workflow orchestrator with all registered workflows
+MudooOrchestrator _initOrchestrator() {
+  final eventBus = EventBus();
+  final registry = WorkflowRegistry();
+  final resourceManager = ResourceManager();
+  final scheduler = WorkflowScheduler(resourceManager: resourceManager);
+
+  // Register workflows to event types
+  registry.register(EventTypes.songPlayed, PlaybackWorkflow());
+  registry.register(EventTypes.songPaused, PlaybackWorkflow());
+  registry.register(EventTypes.songResumed, PlaybackWorkflow());
+  registry.register(EventTypes.songSkipped, PlaybackWorkflow());
+
+  registry.register(EventTypes.appOpened, AnalyticsWorkflow());
+  registry.register(EventTypes.sessionStarted, AnalyticsWorkflow());
+  registry.register(EventTypes.sessionEnded, AnalyticsWorkflow());
+  registry.register(EventTypes.listeningTimeUpdated, AnalyticsWorkflow());
+
+  registry.register(EventTypes.libraryScanStarted, ScanWorkflow());
+  registry.register(EventTypes.libraryScanCompleted, ScanWorkflow());
+  registry.register(EventTypes.newSongsAdded, ScanWorkflow());
+  registry.register(EventTypes.duplicatesFound, ScanWorkflow());
+
+  registry.register(EventTypes.userPreferenceDetected, AIPlaylistWorkflow());
+  registry.register(EventTypes.sessionStarted, AIPlaylistWorkflow());
+
+  final orchestrator = MudooOrchestrator(
+    eventBus: eventBus,
+    scheduler: scheduler,
+    registry: registry,
+  );
+
+  return orchestrator;
+}
+
+/// Initialize the State Intelligence Layer
+StateEngine _initStateEngine(EventBus eventBus) {
+  final memory = StateMemory(maxHistorySize: 500);
+  final analyzer = StateAnalyzer();
+  final predictor = StatePredictor();
+  final dispatcher = StateDispatcher(eventBus: eventBus);
+  final rules = StateRules();
+
+  final stateEngine = StateEngine(
+    analyzer: analyzer,
+    memory: memory,
+    predictor: predictor,
+    dispatcher: dispatcher,
+    rules: rules,
+  );
+
+  return stateEngine;
+}
+
 class MudooApp extends ConsumerStatefulWidget {
   const MudooApp({super.key});
 
@@ -49,31 +124,89 @@ class MudooApp extends ConsumerStatefulWidget {
   ConsumerState<MudooApp> createState() => _MudooAppState();
 }
 
-class _MudooAppState extends ConsumerState<MudooApp> {
-  AudioPlayerHandler? _audioHandler;
+class _MudooAppState extends ConsumerState<MudooApp>
+    with WidgetsBindingObserver {
+  UnifiedAudioService? _audioService;
+  ThemeMode? _lastThemeMode;
 
   @override
   void initState() {
     super.initState();
     _initAudioService();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _audioService?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final themeMode = ref.watch(themeModeProvider);
+    if (_lastThemeMode != themeMode) {
+      _lastThemeMode = themeMode;
+      _updateSystemUI(themeMode);
+    }
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    // Handle system theme changes
+    final brightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    final themeMode = ref.read(themeModeProvider);
+    if (themeMode == ThemeMode.system) {
+      _updateSystemUI(ThemeMode.system, brightness: brightness);
+    }
+  }
+
+  void _updateSystemUI(ThemeMode themeMode, {Brightness? brightness}) {
+    final isDark =
+        themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            (brightness ??
+                    WidgetsBinding
+                        .instance
+                        .platformDispatcher
+                        .platformBrightness) ==
+                Brightness.dark);
+
+    SystemChrome.setSystemUIOverlayStyle(
+      SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        systemNavigationBarColor: isDark
+            ? MudooTheme.background
+            : MudooTheme.lightBackground,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
+      ),
+    );
   }
 
   Future<void> _initAudioService() async {
-    // Initialiser le service audio en arrière-plan
-    _audioHandler = await audio_service.AudioService.init(
-      builder: () => AudioPlayerHandler(),
-      config: const audio_service.AudioServiceConfig(
-        androidNotificationChannelId: 'com.mudoo.audio',
-        androidNotificationChannelName: 'Audio playback',
-        androidNotificationOngoing: true,
-        androidStopForegroundOnPause: true,
-        androidNotificationIcon: 'drawable/ic_notification',
-      ),
-    );
-
-    // Connecter le handler au provider
-    if (_audioHandler != null) {
-      ref.read(audioStateProvider.notifier).initialize(_audioHandler!);
+    try {
+      // Initialize UnifiedAudioService via AudioService
+      // This creates the background service with MediaSession
+      _audioService = await audio_service.AudioService.init(
+        builder: () => UnifiedAudioService(),
+        config: const audio_service.AudioServiceConfig(
+          androidNotificationChannelId: 'com.mudoo.audio',
+          androidNotificationChannelName: 'Mudoo Playback',
+          androidNotificationOngoing: true,
+          androidStopForegroundOnPause: true,
+          androidNotificationIcon: 'drawable/ic_notification',
+        ),
+      );
+    } catch (e) {
+      // AudioService init may fail if MainActivity doesn't extend
+      // FlutterFragmentActivity — app continues without background audio
+      debugPrint('⚠️ AudioService init failed: $e');
     }
   }
 
@@ -81,26 +214,20 @@ class _MudooAppState extends ConsumerState<MudooApp> {
   Widget build(BuildContext context) {
     final themeMode = ref.watch(themeModeProvider);
 
+    final locale = ref.watch(localeProvider);
+
+    // MudooMaterialLocalizationsDelegate handles ht→fr fallback internally,
+    // so we pass the real locale directly — no Localizations.override needed.
     return MaterialApp(
       title: 'Mudoo',
       debugShowCheckedModeBanner: false,
       theme: MudooTheme.lightTheme,
       darkTheme: MudooTheme.darkTheme,
       themeMode: themeMode,
-      localizationsDelegates: [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const MainScreen(),
+      home: const SplashScreen(),
     );
-  }
-
-  @override
-  void dispose() {
-    _audioHandler?.dispose();
-    super.dispose();
   }
 }

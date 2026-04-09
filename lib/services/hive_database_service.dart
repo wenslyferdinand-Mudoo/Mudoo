@@ -137,7 +137,7 @@ class HiveDatabaseService {
   T? getPreference<T>(String key, {T? defaultValue}) {
     final box = Hive.box<dynamic>(_preferencesBox);
     final value = box.get(key);
-    return value ?? defaultValue;
+    return value as T? ?? defaultValue;
   }
 
   /// Supprimer une préférence
@@ -170,7 +170,7 @@ class HiveDatabaseService {
 
     final expiry = entry['expiry'];
     if (expiry != null) {
-      final expiryDate = DateTime.parse(expiry);
+      final expiryDate = DateTime.parse(expiry as String);
       if (DateTime.now().isAfter(expiryDate)) {
         box.delete(key);
         return null;
@@ -188,7 +188,7 @@ class HiveDatabaseService {
     for (final key in box.keys) {
       final entry = box.get(key);
       if (entry != null && entry['expiry'] != null) {
-        final expiryDate = DateTime.parse(entry['expiry']);
+        final expiryDate = DateTime.parse(entry['expiry'] as String);
         if (DateTime.now().isAfter(expiryDate)) {
           keysToDelete.add(key);
         }

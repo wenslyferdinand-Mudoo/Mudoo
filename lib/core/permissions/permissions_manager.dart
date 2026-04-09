@@ -1,3 +1,4 @@
+// cspell:disable
 /// ============================================
 /// CORE - PERMISSIONS MANAGER
 /// ============================================
@@ -253,16 +254,16 @@ class PermissionsManager {
   String getRationale(MudooPermission permission) {
     switch (permission) {
       case MudooPermission.audio:
-        return 'Mudoo a besoin d\'accéder à vos fichiers audio '
+        return "Mudoo a besoin d'accéder à vos fichiers audio "
             'pour scanner et lire votre bibliothèque musicale.';
       case MudooPermission.storage:
-        return 'L\'accès au stockage permet à Mudoo de trouver '
+        return "L'accès au stockage permet à Mudoo de trouver "
             'les fichiers musicaux sur votre appareil.';
       case MudooPermission.notification:
-        return 'Les notifications permettent d\'afficher les contrôles '
+        return "Les notifications permettent d'afficher les contrôles "
             'de lecture sur l\'écran de verrouillage et dans la barre de statut.';
       case MudooPermission.mediaLibrary:
-        return 'Mudoo a besoin d\'accéder à votre bibliothèque musicale '
+        return "Mudoo a besoin d'accéder à votre bibliothèque musicale "
             'pour afficher et lire vos chansons.';
     }
   }
@@ -278,7 +279,7 @@ class PermissionsManager {
     } else if (permission == Permission.mediaLibrary) {
       return getRationale(MudooPermission.mediaLibrary);
     }
-    return 'Cette permission est nécessaire pour le fonctionnement de l\'application.';
+    return "Cette permission est nécessaire pour le fonctionnement de l'application.";
   }
 
   /// Surveille les changements de statut d'une permission

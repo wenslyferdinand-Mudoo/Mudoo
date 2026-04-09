@@ -5,6 +5,12 @@ plugins {
     id("com.google.gms.google-services")  // Plugin Firebase
 }
 
+repositories {
+    google()
+    mavenCentral()
+    maven { url = uri("https://jitpack.io") }
+}
+
 android {
     // noinspection SpellCheckingInspection
     namespace = "com.mudoo.player"

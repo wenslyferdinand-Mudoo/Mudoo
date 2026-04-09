@@ -1,3 +1,4 @@
+// cspell:disable
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import '../core/logger.dart';
@@ -94,12 +95,12 @@ class FirestoreService {
       final data = doc.data()!;
       // Note: Reconstruction partielle, les champs complexes nécessitent plus de logique
       return model.User(
-        id: data['uid'] ?? uid,
-        name: data['username'] ?? '',
-        email: data['email'] ?? '',
-        avatar: data['avatar'],
+        id: (data['uid'] as String?) ?? uid,
+        name: (data['username'] as String?) ?? '',
+        email: (data['email'] as String?) ?? '',
+        avatar: data['avatar'] as String?,
         joinDate: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        isPremium: data['isPremium'] ?? false,
+        isPremium: (data['isPremium'] as bool?) ?? false,
         stats: model.UserStats.empty,
         achievements: [],
       );
@@ -346,7 +347,7 @@ class FirestoreService {
       int totalTime = 0;
       Set<String> uniqueSongs = {};
 
-      for (var doc in snapshot.docs) {
+      for (final doc in snapshot.docs) {
         final data = doc.data();
         totalPlays += (data['playCount'] as int? ?? 0);
         totalTime += (data['totalListeningTime'] as int? ?? 0);
@@ -383,7 +384,7 @@ class FirestoreService {
           .doc(currentUser.uid)
           .collection(_songsCollection);
 
-      for (var song in songs.take(500)) {
+      for (final song in songs.take(500)) {
         // Limite Firestore batch
         final songId = _generateSongId(song.filePath);
         final docRef = collectionRef.doc(songId);

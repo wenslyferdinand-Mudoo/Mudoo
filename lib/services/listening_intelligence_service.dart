@@ -103,7 +103,9 @@ class ListeningIntelligenceService {
 
     try {
       final playCountsJson = _prefs!.getString(_playCountKey) ?? '{}';
-      final playCounts = Map<String, dynamic>.from(jsonDecode(playCountsJson));
+      final playCounts = Map<String, dynamic>.from(
+        jsonDecode(playCountsJson) as Map<dynamic, dynamic>,
+      );
 
       final trackId = track.id;
       playCounts[trackId] = (playCounts[trackId] ?? 0) + 1;
@@ -126,9 +128,11 @@ class ListeningIntelligenceService {
 
     try {
       final playCountsJson = _prefs!.getString(_playCountKey) ?? '{}';
-      final playCounts = Map<String, dynamic>.from(jsonDecode(playCountsJson));
+      final playCounts = Map<String, dynamic>.from(
+        jsonDecode(playCountsJson) as Map<dynamic, dynamic>,
+      );
 
-      return playCounts[track.id] ?? 0;
+      return (playCounts[track.id] as int?) ?? 0;
     } catch (e) {
       Logger.error('Failed to get play count', 'Database', e);
       return 0;
@@ -144,7 +148,9 @@ class ListeningIntelligenceService {
 
     try {
       final playCountsJson = _prefs!.getString(_playCountKey) ?? '{}';
-      final playCounts = Map<String, dynamic>.from(jsonDecode(playCountsJson));
+      final playCounts = Map<String, dynamic>.from(
+        jsonDecode(playCountsJson) as Map<dynamic, dynamic>,
+      );
 
       // Sort by play count and take top tracks
       final sortedEntries = playCounts.entries.toList()
@@ -181,7 +187,9 @@ class ListeningIntelligenceService {
 
     try {
       final recentlyPlayedJson = _prefs!.getString(_recentlyPlayedKey) ?? '[]';
-      final recentlyPlayed = List<dynamic>.from(jsonDecode(recentlyPlayedJson));
+      final recentlyPlayed = List<Map<String, dynamic>>.from(
+        jsonDecode(recentlyPlayedJson) as List<dynamic>,
+      );
 
       // Remove if already exists
       recentlyPlayed.removeWhere((item) => item['trackId'] == track.id);
@@ -216,11 +224,16 @@ class ListeningIntelligenceService {
 
     try {
       final recentlyPlayedJson = _prefs!.getString(_recentlyPlayedKey) ?? '[]';
-      final recentlyPlayed = List<dynamic>.from(jsonDecode(recentlyPlayedJson));
+      final recentlyPlayed = List<dynamic>.from(
+        jsonDecode(recentlyPlayedJson) as List<dynamic>,
+      );
 
       final results = recentlyPlayed
           .take(limit)
-          .map((item) => RecentlyPlayedTrack.fromJson(item))
+          .map(
+            (item) =>
+                RecentlyPlayedTrack.fromJson(item as Map<String, dynamic>),
+          )
           .toList();
 
       return results;
@@ -239,7 +252,9 @@ class ListeningIntelligenceService {
 
     try {
       final favoritesJson = _prefs!.getString(_favoritesKey) ?? '[]';
-      final favorites = List<dynamic>.from(jsonDecode(favoritesJson));
+      final favorites = List<Map<String, dynamic>>.from(
+        jsonDecode(favoritesJson) as List<dynamic>,
+      );
 
       // Check if already in favorites
       if (!favorites.any((item) => item['trackId'] == track.id)) {
@@ -266,7 +281,9 @@ class ListeningIntelligenceService {
 
     try {
       final favoritesJson = _prefs!.getString(_favoritesKey) ?? '[]';
-      final favorites = List<dynamic>.from(jsonDecode(favoritesJson));
+      final favorites = List<Map<String, dynamic>>.from(
+        jsonDecode(favoritesJson) as List<dynamic>,
+      );
 
       favorites.removeWhere((item) => item['trackId'] == track.id);
 
@@ -284,7 +301,9 @@ class ListeningIntelligenceService {
 
     try {
       final favoritesJson = _prefs!.getString(_favoritesKey) ?? '[]';
-      final favorites = List<dynamic>.from(jsonDecode(favoritesJson));
+      final favorites = List<Map<String, dynamic>>.from(
+        jsonDecode(favoritesJson) as List<dynamic>,
+      );
 
       return favorites.any((item) => item['trackId'] == track.id);
     } catch (e) {
@@ -300,7 +319,9 @@ class ListeningIntelligenceService {
 
     try {
       final favoritesJson = _prefs!.getString(_favoritesKey) ?? '[]';
-      final favorites = List<dynamic>.from(jsonDecode(favoritesJson));
+      final favorites = List<Map<String, dynamic>>.from(
+        jsonDecode(favoritesJson) as List<dynamic>,
+      );
 
       return favorites.map((item) => FavoriteTrack.fromJson(item)).toList();
     } catch (e) {
@@ -326,7 +347,9 @@ class ListeningIntelligenceService {
       );
 
       final sessionsJson = _prefs!.getString(_sessionsKey) ?? '[]';
-      final sessions = List<dynamic>.from(jsonDecode(sessionsJson));
+      final sessions = List<dynamic>.from(
+        jsonDecode(sessionsJson) as List<dynamic>,
+      );
       sessions.add(session.toJson());
 
       await _prefs!.setString(_sessionsKey, jsonEncode(sessions));
@@ -346,7 +369,9 @@ class ListeningIntelligenceService {
 
     try {
       final sessionsJson = _prefs!.getString(_sessionsKey) ?? '[]';
-      final sessions = List<dynamic>.from(jsonDecode(sessionsJson));
+      final sessions = List<dynamic>.from(
+        jsonDecode(sessionsJson) as List<dynamic>,
+      );
 
       final sessionIndex = sessions.indexWhere((s) => s['id'] == sessionId);
       if (sessionIndex != -1) {
@@ -374,7 +399,9 @@ class ListeningIntelligenceService {
 
     try {
       final statsJson = _prefs!.getString(_statisticsKey) ?? '{}';
-      return ListeningStatistics.fromJson(jsonDecode(statsJson));
+      return ListeningStatistics.fromJson(
+        jsonDecode(statsJson) as Map<String, dynamic>,
+      );
     } catch (e) {
       Logger.error('Failed to get statistics', 'Database', e);
       return ListeningStatistics.empty();
@@ -390,8 +417,12 @@ class ListeningIntelligenceService {
       final playCountsJson = _prefs!.getString(_playCountKey) ?? '{}';
       final sessionsJson = _prefs!.getString(_sessionsKey) ?? '[]';
 
-      final playCounts = Map<String, dynamic>.from(jsonDecode(playCountsJson));
-      final sessions = List<dynamic>.from(jsonDecode(sessionsJson));
+      final playCounts = Map<String, dynamic>.from(
+        jsonDecode(playCountsJson) as Map<dynamic, dynamic>,
+      );
+      final sessions = List<dynamic>.from(
+        jsonDecode(sessionsJson) as List<dynamic>,
+      );
 
       // Calculate statistics
       int totalPlayTime = 0;
