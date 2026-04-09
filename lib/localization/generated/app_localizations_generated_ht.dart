@@ -97,7 +97,7 @@ class AppLocalizationsGeneratedHt extends AppLocalizationsGenerated {
   String get addToQueue => 'Ajoute nan dosye';
 
   @override
-  String get addToPlaylist => 'Ajoute nan playlist';
+  String get addToPlaylist => 'Ajoute nan Lis Lekti';
 
   @override
   String get volume => 'Volim';
@@ -118,7 +118,7 @@ class AppLocalizationsGeneratedHt extends AppLocalizationsGenerated {
   String get errorLoadingMetadata => 'Erè nan chajman metadata';
 
   @override
-  String get playlists => 'Playlist';
+  String get playlists => 'Lis Lekti';
 
   @override
   String get unknownArtist => 'Atis enkoni';
@@ -315,10 +315,10 @@ class AppLocalizationsGeneratedHt extends AppLocalizationsGenerated {
   String get save => 'Sove';
 
   @override
-  String get editMetadata => 'Edite metadonnen';
+  String get editMetadata => 'Edite metadone';
 
   @override
-  String get metadataSaved => 'Metadonnen sove avèk siksè';
+  String get metadataSaved => 'Metadone anrejistre avèk siksè';
 
   @override
   String get noMusic => 'Pa gen mizik';
