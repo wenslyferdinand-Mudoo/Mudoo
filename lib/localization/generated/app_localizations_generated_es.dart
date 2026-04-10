@@ -420,4 +420,64 @@ class AppLocalizationsGeneratedEs extends AppLocalizationsGenerated {
 
   @override
   String get confirmDeletion => 'Confirmar eliminación';
+
+  @override
+  String get crossfade => 'Fundido cruzado';
+
+  @override
+  String get normalization => 'Normalización';
+
+  @override
+  String get autoStop => 'Parada automática';
+
+  @override
+  String get hapticReturn => 'Vibración háptica';
+
+  @override
+  String get notification => 'Notificación';
+
+  @override
+  String get scan => 'Escanear';
+
+  @override
+  String get notificationControls => 'Controles de notificación';
+
+  @override
+  String get cachedFiles => 'Archivos en caché';
+
+  @override
+  String get widgetSettings => 'Configuración de widgets';
+
+  @override
+  String get clearCache => 'Vaciar caché';
+
+  @override
+  String get listeningHistory => 'Historial de escucha';
+
+  @override
+  String get deleteHistory => 'Eliminar historial';
+
+  @override
+  String get whatsNew => 'Novedades';
+
+  @override
+  String get level => 'Nivel';
+
+  @override
+  String get yourMusicUniverse => 'Tu universo musical';
+
+  @override
+  String get amplifier => 'Amplificador';
+
+  @override
+  String get compactMode => 'Modo compacto';
+
+  @override
+  String get french => 'Francés';
+
+  @override
+  String get english => 'Inglés';
+
+  @override
+  String get spanish => 'Español';
 }

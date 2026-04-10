@@ -5,7 +5,7 @@
 /// Offline-First Audio Player Database Architecture
 /// =====================================================
 
-library mudoo.database.schema;
+library;
 
 /// Media Library Database Version
 const int MEDIA_LIBRARY_DB_VERSION = 1;

@@ -7,7 +7,7 @@
 /// - LocaleService: Persistance SharedPreferences
 /// - MaterialLocaleFallback: Stratégie fallback pour Material widgets
 
-library localization;
+library;
 
 export 'language_controller.dart';
 export 'locale_service.dart';

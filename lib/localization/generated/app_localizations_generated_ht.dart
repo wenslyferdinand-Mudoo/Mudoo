@@ -312,7 +312,7 @@ class AppLocalizationsGeneratedHt extends AppLocalizationsGenerated {
   String get share => 'Pataje';
 
   @override
-  String get save => 'Sove';
+  String get save => 'Anrejistre';
 
   @override
   String get editMetadata => 'Edite metadone';
@@ -420,4 +420,64 @@ class AppLocalizationsGeneratedHt extends AppLocalizationsGenerated {
 
   @override
   String get confirmDeletion => 'Konfime sipresyon';
+
+  @override
+  String get crossfade => 'Fondi an chenn';
+
+  @override
+  String get normalization => 'Nòmalizasyon';
+
+  @override
+  String get autoStop => 'Arè otomatik';
+
+  @override
+  String get hapticReturn => 'Retou Aptik';
+
+  @override
+  String get notification => 'Notifikasyon';
+
+  @override
+  String get scan => 'Eskane';
+
+  @override
+  String get notificationControls => 'Kontwòl notifikasyon';
+
+  @override
+  String get cachedFiles => 'Fichye an kachèt';
+
+  @override
+  String get widgetSettings => 'Paramèt widgets';
+
+  @override
+  String get clearCache => 'Vide kachèt';
+
+  @override
+  String get listeningHistory => 'Istwa koute';
+
+  @override
+  String get deleteHistory => 'Efase istwa';
+
+  @override
+  String get whatsNew => 'Nouvo bagay';
+
+  @override
+  String get level => 'Nivo';
+
+  @override
+  String get yourMusicUniverse => 'Linivè mizikal ou';
+
+  @override
+  String get amplifier => 'Anplifikatè';
+
+  @override
+  String get compactMode => 'Mòd konpak';
+
+  @override
+  String get french => 'Fransè';
+
+  @override
+  String get english => 'Anglè';
+
+  @override
+  String get spanish => 'Espanyòl';
 }

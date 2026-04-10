@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Service de persistance pour l'état des widgets Mudoo (activé / désactivé).
@@ -17,6 +18,19 @@ class WidgetSettingsService {
     idPlayerMini,
   ];
 
+  /// Notifier réactif — observé par ValueListenableBuilder dans tout l'app.
+  static final ValueNotifier<Map<String, bool>> widgetStates = ValueNotifier({
+    idQuickActions: false,
+    idPlayerFull: false,
+    idPlayerMini: false,
+  });
+
+  /// À appeler une fois au démarrage pour charger l'état depuis les préférences.
+  static Future<void> initialize() async {
+    final all = await loadAll();
+    widgetStates.value = all;
+  }
+
   static Future<bool> isEnabled(String widgetId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -30,6 +44,7 @@ class WidgetSettingsService {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('$_prefix$widgetId', value);
+      widgetStates.value = {...widgetStates.value, widgetId: value};
     } catch (_) {}
   }
 

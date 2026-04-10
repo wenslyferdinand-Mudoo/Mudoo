@@ -167,6 +167,7 @@ class AppLocalizations {
       'success': 'Success',
       'lyrics': 'Lyrics',
       'lyricsUnavailable': 'Lyrics unavailable',
+      'lyricsAddHint': 'Add your own lyrics via the Edit button',
       'editLabel': 'Edit',
       'share': 'Share',
       'save': 'Save',
@@ -185,10 +186,17 @@ class AppLocalizations {
       'noArtistsDesc': 'Scan your library to list artists',
       'noAlbumsFound': 'No albums detected',
       'noAlbumsDesc': 'Albums will be organized automatically',
+      'sortBy': 'Sort by',
       'sortByTitle': 'Title',
       'sortByArtist': 'Artist',
       'sortByAlbum': 'Album',
       'sortByDuration': 'Duration',
+      'sortByDate': 'Date added',
+      'sortByYear': 'Year',
+      'sortByGenre': 'Genre',
+      'sortAsc': 'A \u2192 Z',
+      'sortDesc': 'Z \u2192 A',
+      'sortDirection': 'Direction',
       'tabStatistics': 'Statistics',
       'favoriteGenres': 'Favorite Genres',
       'badgesEarned': 'Badges Earned',
@@ -237,6 +245,14 @@ class AppLocalizations {
       'level': 'Level',
       'compactMode': 'Compact mode',
 
+      // i18n v2.3 — vocabulary enrichment
+      'hapticReturn': 'Haptic feedback',
+      'notification': 'Notification',
+      'scan': 'Scan',
+      'french': 'French',
+      'english': 'English',
+      'spanish': 'Spanish',
+
       // Audio Language Detection System
       'languageLibrary': 'Language Library',
       'languageDetection': 'Language Detection',
@@ -280,6 +296,7 @@ class AppLocalizations {
 
       // Playlists Screen
       'playlistRecentlyAdded': 'Recently Added',
+      'playlistRecentlyPlayed': 'Recently Played',
       'playlistTopTracks': 'My Best Tracks',
       'myPlaylists': 'MY PLAYLISTS',
       'systemPlaylist': 'System playlist',
@@ -418,6 +435,7 @@ class AppLocalizations {
       'success': 'Succ\u00e8s',
       'lyrics': 'Paroles',
       'lyricsUnavailable': 'Paroles non disponibles',
+      'lyricsAddHint': 'Ajoutez vos paroles via le bouton \u00c9diter',
       'editLabel': '\u00c9diter',
       'share': 'Partager',
       'save': 'Sauvegarder',
@@ -440,10 +458,17 @@ class AppLocalizations {
           'Scannez votre biblioth\u00e8que pour lister les artistes',
       'noAlbumsFound': 'Aucun album d\u00e9tect\u00e9',
       'noAlbumsDesc': 'Les albums seront organis\u00e9s automatiquement',
+      'sortBy': 'Trier par',
       'sortByTitle': 'Titre',
       'sortByArtist': 'Artiste',
       'sortByAlbum': 'Album',
       'sortByDuration': 'Dur\u00e9e',
+      'sortByDate': "Date d'ajout",
+      'sortByYear': 'Ann\u00e9e',
+      'sortByGenre': 'Genre',
+      'sortAsc': 'A \u2192 Z',
+      'sortDesc': 'Z \u2192 A',
+      'sortDirection': 'Direction',
       'tabStatistics': 'Statistiques',
       'favoriteGenres': 'Genres pr\u00e9f\u00e9r\u00e9s',
       'badgesEarned': 'Badges obtenus',
@@ -492,6 +517,14 @@ class AppLocalizations {
       'level': 'Niveau',
       'compactMode': 'Mode compact',
 
+      // i18n v2.3 — vocabulary enrichment
+      'hapticReturn': 'Retour haptique',
+      'notification': 'Notification',
+      'scan': 'Scanner',
+      'french': 'Français',
+      'english': 'Anglais',
+      'spanish': 'Espagnol',
+
       // Audio Language Detection System
       'languageLibrary': 'Bibliothèque de Langues',
       'languageDetection': 'Détection de Langue',
@@ -535,6 +568,7 @@ class AppLocalizations {
 
       // Playlists Screen
       'playlistRecentlyAdded': 'Ajout\u00e9es en dernier',
+      'playlistRecentlyPlayed': '\u00c9cout\u00e9es en dernier',
       'playlistTopTracks': 'Mes meilleurs morceaux',
       'myPlaylists': 'MES PLAYLISTS',
       'systemPlaylist': 'Playlist syst\u00e8me',
@@ -674,6 +708,7 @@ class AppLocalizations {
       'success': 'Sikst\u00e8',
       'lyrics': 'Paw\u00f2l',
       'lyricsUnavailable': 'Paw\u00f2l pa disponib',
+      'lyricsAddHint': 'Ajoute paw\u00f2l ou yo ak bouton \u00c9dite a',
       'editLabel': 'Edite',
       'share': 'Pataje',
       'save': 'Sove',
@@ -694,10 +729,17 @@ class AppLocalizations {
       'noArtistsDesc': 'Eskan\u00e8 bibliyot\u00e8k ou pou liste atis yo',
       'noAlbumsFound': 'Pa gen alb\u00f2m detekte',
       'noAlbumsDesc': 'Alb\u00f2m yo pral \u00f2ganize otomatikman',
+      'sortBy': 'Trie pa',
       'sortByTitle': 'Tit',
       'sortByArtist': 'Atis',
       'sortByAlbum': 'Alb\u00f2m',
       'sortByDuration': 'Dire',
+      'sortByDate': 'Dat ajoute',
+      'sortByYear': 'Ane',
+      'sortByGenre': 'Kalite',
+      'sortAsc': 'A \u2192 Z',
+      'sortDesc': 'Z \u2192 A',
+      'sortDirection': 'Direksyon',
       'tabStatistics': 'Estatistik',
       'favoriteGenres': 'Kalite prefere',
       'badgesEarned': 'Baj ou genyen',
@@ -746,6 +788,14 @@ class AppLocalizations {
       'level': 'Nivo',
       'compactMode': 'Mòd konpak',
 
+      // i18n v2.3 — vocabulary enrichment
+      'hapticReturn': 'Retou Aptik',
+      'notification': 'Notifikasyon',
+      'scan': 'Eskane',
+      'french': 'Fransè',
+      'english': 'Anglè',
+      'spanish': 'Espanyòl',
+
       // Audio Language Detection System
       'languageLibrary': 'Bibliyotèk Lang',
       'languageDetection': 'Deteksyon Lang',
@@ -789,6 +839,7 @@ class AppLocalizations {
 
       // Playlists Screen
       'playlistRecentlyAdded': 'Ajoute d\u00e8ny\u00e8man',
+      'playlistRecentlyPlayed': 'Koute d\u00e8ny\u00e8man',
       'playlistTopTracks': 'Pi bon m\u00f2so mwen',
       'myPlaylists': 'PLAYLIST MWEN',
       'systemPlaylist': 'Playlist sist\u00e8m',
@@ -925,6 +976,7 @@ class AppLocalizations {
       'success': '\u00c9xito',
       'lyrics': 'Letras',
       'lyricsUnavailable': 'Letras no disponibles',
+      'lyricsAddHint': 'Añade tus letras con el botón Editar',
       'editLabel': 'Editar',
       'share': 'Compartir',
       'save': 'Guardar',
@@ -946,10 +998,17 @@ class AppLocalizations {
       'noAlbumsFound': 'No se detectaron \u00e1lbumes',
       'noAlbumsDesc':
           'Los \u00e1lbumes se organizar\u00e1n autom\u00e1ticamente',
+      'sortBy': 'Ordenar por',
       'sortByTitle': 'T\u00edtulo',
       'sortByArtist': 'Artista',
       'sortByAlbum': '\u00c1lbum',
       'sortByDuration': 'Duraci\u00f3n',
+      'sortByDate': 'Fecha a\u00f1adida',
+      'sortByYear': 'A\u00f1o',
+      'sortByGenre': 'G\u00e9nero',
+      'sortAsc': 'A \u2192 Z',
+      'sortDesc': 'Z \u2192 A',
+      'sortDirection': 'Direcci\u00f3n',
       'tabStatistics': 'Estad\u00edsticas',
       'favoriteGenres': 'G\u00e9neros favoritos',
       'badgesEarned': 'Insignias obtenidas',
@@ -998,6 +1057,14 @@ class AppLocalizations {
       'level': 'Nivel',
       'compactMode': 'Modo compacto',
 
+      // i18n v2.3 — vocabulary enrichment
+      'hapticReturn': 'Vibración háptica',
+      'notification': 'Notificación',
+      'scan': 'Escanear',
+      'french': 'Francés',
+      'english': 'Inglés',
+      'spanish': 'Español',
+
       // Audio Language Detection System
       'languageLibrary': 'Biblioteca de Idiomas',
       'languageDetection': 'Detección de Idioma',
@@ -1041,6 +1108,7 @@ class AppLocalizations {
 
       // Playlists Screen
       'playlistRecentlyAdded': 'A\u00f1adidas recientemente',
+      'playlistRecentlyPlayed': 'Escuchadas recientemente',
       'playlistTopTracks': 'Mis mejores canciones',
       'myPlaylists': 'MIS LISTAS',
       'systemPlaylist': 'Lista del sistema',
@@ -1185,6 +1253,7 @@ class AppLocalizations {
   String get success => _t('success');
   String get lyrics => _t('lyrics');
   String get lyricsUnavailable => _t('lyricsUnavailable');
+  String get lyricsAddHint => _t('lyricsAddHint');
   String get editLabel => _t('editLabel');
   String get share => _t('share');
   String get save => _t('save');
@@ -1203,10 +1272,17 @@ class AppLocalizations {
   String get noArtistsDesc => _t('noArtistsDesc');
   String get noAlbumsFound => _t('noAlbumsFound');
   String get noAlbumsDesc => _t('noAlbumsDesc');
+  String get sortBy => _t('sortBy');
   String get sortByTitle => _t('sortByTitle');
   String get sortByArtist => _t('sortByArtist');
   String get sortByAlbum => _t('sortByAlbum');
   String get sortByDuration => _t('sortByDuration');
+  String get sortByDate => _t('sortByDate');
+  String get sortByYear => _t('sortByYear');
+  String get sortByGenre => _t('sortByGenre');
+  String get sortAsc => _t('sortAsc');
+  String get sortDesc => _t('sortDesc');
+  String get sortDirection => _t('sortDirection');
   String get tabStatistics => _t('tabStatistics');
   String get favoriteGenres => _t('favoriteGenres');
   String get badgesEarned => _t('badgesEarned');
@@ -1266,6 +1342,7 @@ class AppLocalizations {
 
   // Playlists Screen
   String get playlistRecentlyAdded => _t('playlistRecentlyAdded');
+  String get playlistRecentlyPlayed => _t('playlistRecentlyPlayed');
   String get playlistTopTracks => _t('playlistTopTracks');
   String get myPlaylists => _t('myPlaylists');
   String get systemPlaylist => _t('systemPlaylist');
@@ -1331,6 +1408,14 @@ class AppLocalizations {
   String get newFeatures => _t('newFeatures');
   String get level => _t('level');
   String get compactMode => _t('compactMode');
+
+  // ─── i18n v2.3 — vocabulary enrichment ──────────────────
+  String get hapticReturn => _t('hapticReturn');
+  String get notification => _t('notification');
+  String get scan => _t('scan');
+  String get french => _t('french');
+  String get english => _t('english');
+  String get spanish => _t('spanish');
 }
 
 /// Custom localization delegate for AppLocalizations

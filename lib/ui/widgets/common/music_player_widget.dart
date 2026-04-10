@@ -7,6 +7,7 @@ import '../../../models/track_entity.dart';
 import '../../../ui/theme/app_theme.dart';
 import '../../../core/services/haptic_service.dart';
 import '../../../services/unified_audio_service.dart';
+import '../../../providers/audio_provider.dart';
 import '../../screens/futurist_now_playing_screen.dart';
 import '../../../localization/app_localizations.dart';
 
@@ -40,6 +41,7 @@ class MusicPlayerWidget extends ConsumerStatefulWidget {
 class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController _rotationController;
+  late VoidCallback _playingListener;
 
   // Local favorite toggle (visual only — full persistence via PlayHistoryService)
   bool _liked = false;
@@ -51,12 +53,24 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
       vsync: this,
       duration: const Duration(seconds: 12),
     );
-    final isPlaying = UnifiedAudioService.instance.isPlaying.value;
-    if (isPlaying) _rotationController.repeat();
+    // Sync rotation to playing state — stored as field for proper cleanup
+    _playingListener = () {
+      if (!mounted) return;
+      if (UnifiedAudioService.instance.isPlaying.value) {
+        if (!_rotationController.isAnimating) _rotationController.repeat();
+      } else {
+        _rotationController.stop();
+      }
+    };
+    UnifiedAudioService.instance.isPlaying.addListener(_playingListener);
+    if (UnifiedAudioService.instance.isPlaying.value) {
+      _rotationController.repeat();
+    }
   }
 
   @override
   void dispose() {
+    UnifiedAudioService.instance.isPlaying.removeListener(_playingListener);
     _rotationController.dispose();
     super.dispose();
   }
@@ -186,52 +200,39 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
   }
 
   // ─────────────────────────────────────────────────────────────────────────
-  //  BUILD
+  //  BUILD — 100% reactive via AudioStateListener
   // ─────────────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final currentTrack = UnifiedAudioService.instance.currentTrack.value;
-    final isPlaying = UnifiedAudioService.instance.isPlaying.value;
-    final position = UnifiedAudioService.instance.position.value;
-    final duration = UnifiedAudioService.instance.duration.value;
-    final playbackMode = UnifiedAudioService.instance.playbackMode.value;
     final audioController = UnifiedAudioService.instance;
 
-    // Listen to playing state changes for animation
-    UnifiedAudioService.instance.isPlaying.addListener(() {
-      if (mounted) {
-        final playing = UnifiedAudioService.instance.isPlaying.value;
-        if (playing) {
-          if (!_rotationController.isAnimating) _rotationController.repeat();
-        } else {
-          _rotationController.stop();
+    return AudioStateListener(
+      builder: (context, state, ref) {
+        if (widget.variant == PlayerWidgetVariant.mini) {
+          return _buildMini(
+            state.currentTrack,
+            state.isPlaying,
+            state.position,
+            state.duration,
+            state.playbackMode,
+            audioController,
+            context,
+            l10n,
+          );
         }
-      }
-    });
-
-    if (widget.variant == PlayerWidgetVariant.mini) {
-      return _buildMini(
-        currentTrack,
-        isPlaying,
-        position,
-        duration,
-        playbackMode,
-        audioController,
-        context,
-        l10n,
-      );
-    }
-    return _buildFull(
-      currentTrack,
-      isPlaying,
-      position,
-      duration,
-      playbackMode,
-      audioController,
-      context,
-      l10n,
+        return _buildFull(
+          state.currentTrack,
+          state.isPlaying,
+          state.position,
+          state.duration,
+          state.playbackMode,
+          audioController,
+          context,
+          l10n,
+        );
+      },
     );
   }
 

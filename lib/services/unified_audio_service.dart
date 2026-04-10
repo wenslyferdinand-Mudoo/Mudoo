@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
+import '../core/services/notification_service.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -163,10 +164,37 @@ class UnifiedAudioService extends BaseAudioHandler
       // 4. Initialize MediaSession state
       _updateMediaSessionState();
 
+      // 5. Hook playback notification bar
+      currentTrack.addListener(_onTrackChangedNotification);
+      isPlaying.addListener(_onPlayStateChangedNotification);
+
       _initialized = true;
     } catch (e) {
       error.value = 'Audio initialization failed: $e';
     }
+  }
+
+  void _onTrackChangedNotification() {
+    final track = currentTrack.value;
+    if (track != null) {
+      NotificationService().updatePlaybackNotification(
+        title: track.title,
+        artist: track.artist,
+        isPlaying: isPlaying.value,
+      );
+    } else {
+      NotificationService().dismissPlaybackNotification();
+    }
+  }
+
+  void _onPlayStateChangedNotification() {
+    final track = currentTrack.value;
+    if (track == null) return;
+    NotificationService().updatePlaybackNotification(
+      title: track.title,
+      artist: track.artist,
+      isPlaying: isPlaying.value,
+    );
   }
 
   Future<void> _initAudioSession() async {
@@ -768,13 +796,20 @@ class UnifiedAudioService extends BaseAudioHandler
   /// ============================================================
 
   MediaItem _createMediaItem(TrackEntity track, [Duration? dur]) {
+    Uri? artUri;
+    if (track.coverUrl != null) {
+      final cover = track.coverUrl!;
+      // Local file paths must use Uri.file() to produce a valid file:// URI
+      // Remote URLs use Uri.parse() directly
+      artUri = cover.startsWith('http') ? Uri.parse(cover) : Uri.file(cover);
+    }
     return MediaItem(
       id: track.id,
       title: track.title,
       artist: track.artist,
       album: track.album,
       duration: dur ?? track.duration,
-      artUri: track.coverUrl != null ? Uri.parse(track.coverUrl!) : null,
+      artUri: artUri,
     );
   }
 

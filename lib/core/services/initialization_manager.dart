@@ -10,6 +10,7 @@ import 'haptic_service.dart';
 import 'notification_service.dart';
 import 'permission_service.dart';
 import 'play_history_service.dart';
+import 'widget_settings_service.dart';
 import 'work_manager_service.dart';
 import '../logger.dart';
 
@@ -111,7 +112,12 @@ class InitializationManager {
       await UnifiedAudioService.initialize();
     });
 
-    // 11. WorkManager (tâches en arrière-plan)
+    // 11. Widget Settings
+    await _runStep('Widget Settings', () async {
+      await WidgetSettingsService.initialize();
+    });
+
+    // 12. WorkManager (tâches en arrière-plan)
     await _runStep('WorkManager', () async {
       await WorkManagerService().initialize();
       // Programmer les tâches périodiques

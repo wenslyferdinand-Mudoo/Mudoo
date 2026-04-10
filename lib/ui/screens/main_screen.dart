@@ -1,4 +1,5 @@
 // cspell:disable
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,6 +114,46 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     );
   }
 
+  Widget _buildCoverArt(TrackEntity track, bool isPlaying) {
+    final hasArt = track.coverUrl != null && track.coverUrl!.isNotEmpty;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 300),
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+        gradient: hasArt ? null : MudooTheme.accentGradient,
+        boxShadow: isPlaying
+            ? [
+                BoxShadow(
+                  color: MudooTheme.accent.withValues(alpha: 0.4),
+                  blurRadius: 12,
+                  spreadRadius: 1,
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+        child: hasArt
+            ? Image.file(
+                File(track.coverUrl!),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.music_note_rounded,
+                  color: context.adaptiveText,
+                  size: 24,
+                ),
+              )
+            : Icon(
+                Icons.music_note_rounded,
+                color: context.adaptiveText,
+                size: 24,
+              ),
+      ),
+    );
+  }
+
   Widget _buildMiniPlayerContent(
     TrackEntity currentTrack,
     bool isPlaying,
@@ -122,6 +163,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       onTap: () {
         HapticService().tap();
         _openFullPlayer(currentTrack);
+      },
+      onHorizontalDragEnd: (details) {
+        if (details.primaryVelocity == null) return;
+        if (details.primaryVelocity! < -300) {
+          HapticService().tap();
+          UnifiedAudioService.instance.next();
+        } else if (details.primaryVelocity! > 300) {
+          HapticService().tap();
+          UnifiedAudioService.instance.previous();
+        }
       },
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -148,57 +199,67 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(MudooTheme.radiusMd),
               ),
-              child: LinearProgressIndicator(
-                value: progress,
-                backgroundColor: MudooTheme.outline.withValues(alpha: 0.3),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  MudooTheme.accent,
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: progress),
+                duration: const Duration(milliseconds: 300),
+                builder: (_, v, __) => LinearProgressIndicator(
+                  value: v,
+                  backgroundColor: MudooTheme.outline.withValues(alpha: 0.3),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    MudooTheme.accent,
+                  ),
+                  minHeight: 2,
                 ),
-                minHeight: 2,
               ),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  // Cover miniature
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      gradient: MudooTheme.accentGradient,
-                      borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-                    ),
-                    child: Icon(
-                      Icons.music_note_rounded,
-                      color: context.adaptiveText,
-                      size: 24,
-                    ),
-                  ),
+                  // Cover art with real image
+                  _buildCoverArt(currentTrack, isPlaying),
                   const SizedBox(width: 12),
-                  // Info
+                  // Info with animated track change
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          currentTrack.title,
-                          style: Theme.of(context).textTheme.bodyLarge
-                              ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: context.adaptiveText,
-                              ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: SlideTransition(
+                              position: Tween(
+                                begin: const Offset(0.15, 0),
+                                end: Offset.zero,
+                              ).animate(anim),
+                              child: child,
+                            ),
+                          ),
+                          child: Text(
+                            currentTrack.title,
+                            key: ValueKey(currentTrack.id),
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  color: context.adaptiveText,
+                                ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          currentTrack.artist,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: context.adaptiveMutedText),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        const SizedBox(height: 2),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 300),
+                          child: Text(
+                            currentTrack.artist,
+                            key: ValueKey('${currentTrack.id}_a'),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(color: context.adaptiveMutedText),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),
@@ -215,18 +276,34 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                           UnifiedAudioService.instance.previous();
                         },
                       ),
-                      Container(
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
                         width: 44,
                         height: 44,
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           gradient: MudooTheme.accentGradient,
                           shape: BoxShape.circle,
+                          boxShadow: isPlaying
+                              ? [
+                                  BoxShadow(
+                                    color: MudooTheme.accent.withValues(
+                                      alpha: 0.5,
+                                    ),
+                                    blurRadius: 12,
+                                    spreadRadius: 2,
+                                  ),
+                                ]
+                              : null,
                         ),
                         child: IconButton(
-                          icon: Icon(
-                            isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
+                          icon: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 200),
+                            child: Icon(
+                              isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              key: ValueKey(isPlaying),
+                            ),
                           ),
                           color: context.adaptiveText,
                           onPressed: () {

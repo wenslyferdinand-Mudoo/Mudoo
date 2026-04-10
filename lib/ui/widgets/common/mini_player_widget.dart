@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +25,7 @@ class MiniPlayer extends ConsumerStatefulWidget {
 class _MiniPlayerState extends ConsumerState<MiniPlayer>
     with SingleTickerProviderStateMixin {
   late AnimationController _waveController;
+  late VoidCallback _playingListener;
 
   @override
   void initState() {
@@ -32,24 +34,22 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
       duration: const Duration(milliseconds: 900),
       vsync: this,
     );
-    final isPlaying = UnifiedAudioService.instance.isPlaying.value;
-    if (isPlaying) _waveController.repeat();
-
-    // Listen to playing state changes
-    UnifiedAudioService.instance.isPlaying.addListener(() {
-      if (mounted) {
-        final playing = UnifiedAudioService.instance.isPlaying.value;
-        if (playing) {
-          if (!_waveController.isAnimating) _waveController.repeat();
-        } else {
-          _waveController.stop();
-        }
+    _playingListener = () {
+      if (!mounted) return;
+      final playing = UnifiedAudioService.instance.isPlaying.value;
+      if (playing) {
+        if (!_waveController.isAnimating) _waveController.repeat();
+      } else {
+        _waveController.stop();
       }
-    });
+    };
+    UnifiedAudioService.instance.isPlaying.addListener(_playingListener);
+    if (UnifiedAudioService.instance.isPlaying.value) _waveController.repeat();
   }
 
   @override
   void dispose() {
+    UnifiedAudioService.instance.isPlaying.removeListener(_playingListener);
     _waveController.dispose();
     super.dispose();
   }
@@ -89,6 +89,57 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
               },
             );
           },
+        );
+      },
+    );
+  }
+
+  Widget _buildCoverArt(TrackEntity track, bool isPlaying) {
+    final hasArt = track.coverUrl != null && track.coverUrl!.isNotEmpty;
+    return AnimatedBuilder(
+      animation: _waveController,
+      builder: (_, child) {
+        final t = _waveController.value;
+        final glowAlpha = isPlaying
+            ? 0.5 + 0.3 * math.sin(t * 2 * math.pi)
+            : 0.3;
+        return Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: MudooTheme.background,
+            border: Border.all(
+              color: MudooTheme.accent.withValues(alpha: glowAlpha),
+              width: 2,
+            ),
+            boxShadow: isPlaying
+                ? [
+                    BoxShadow(
+                      color: MudooTheme.accent.withValues(alpha: 0.3),
+                      blurRadius: 8,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
+          ),
+          child: ClipOval(
+            child: hasArt
+                ? Image.file(
+                    File(track.coverUrl!),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                      Icons.music_note_rounded,
+                      color: MudooTheme.accent,
+                      size: 20,
+                    ),
+                  )
+                : const Icon(
+                    Icons.music_note_rounded,
+                    color: MudooTheme.accent,
+                    size: 20,
+                  ),
+          ),
         );
       },
     );
@@ -162,8 +213,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
               ),
               child: Row(
                 children: [
-                  // Animated art
-                  _buildArtWidget(isPlaying),
+                  // Animated art with real cover
+                  _buildCoverArt(track, isPlaying),
                   const SizedBox(width: MudooTheme.spaceMd),
                   // Song info
                   Expanded(
@@ -241,34 +292,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildArtWidget(bool isPlaying) {
-    return AnimatedBuilder(
-      animation: _waveController,
-      builder: (_, __) {
-        final t = _waveController.value;
-        return Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: MudooTheme.background,
-            border: Border.all(
-              color: MudooTheme.accent.withValues(
-                alpha: isPlaying ? 0.5 + 0.3 * math.sin(t * 2 * math.pi) : 0.3,
-              ),
-              width: 2,
-            ),
-          ),
-          child: const Icon(
-            Icons.music_note_rounded,
-            color: MudooTheme.accent,
-            size: 20,
-          ),
-        );
-      },
     );
   }
 }

@@ -2,9 +2,9 @@
 /// ============================================
 /// AUDIO LANGUAGE INTELLIGENCE PIPELINE (ALIP)
 /// ============================================
-/// 
+///
 /// Barrel export for the audio language detection system.
-/// 
+///
 /// Architecture:
 /// - AudioAnalyzer: Extract MFCC, spectrogram features
 /// - LanguageDetector: TFLite model inference
@@ -21,7 +21,7 @@
 ///
 /// ============================================
 
-library audio_language;
+library;
 
 export 'audio_analyzer.dart';
 export 'language_detector.dart';

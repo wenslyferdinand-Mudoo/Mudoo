@@ -13,6 +13,10 @@ import '../../providers/library_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../../providers/playlist_provider.dart';
+import '../../core/services/widget_settings_service.dart';
+import '../../ui/widgets/common/music_player_widget.dart';
+import '../../ui/widgets/common/quick_actions_widget.dart';
 import 'equalizer_screen.dart';
 import 'futurist_now_playing_screen.dart';
 
@@ -211,6 +215,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
               ),
               SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
+
+              // Active Widgets
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+              SliverToBoxAdapter(child: _buildActiveWidgets()),
 
               // Bottom Spacing
               const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -1181,8 +1189,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
+  Widget _buildActiveWidgets() {
+    return ValueListenableBuilder<Map<String, bool>>(
+      valueListenable: WidgetSettingsService.widgetStates,
+      builder: (context, states, _) {
+        final showQuick = states[WidgetSettingsService.idQuickActions] ?? false;
+        final showFull = states[WidgetSettingsService.idPlayerFull] ?? false;
+        final showMini = states[WidgetSettingsService.idPlayerMini] ?? false;
+
+        if (!showQuick && !showFull && !showMini) {
+          return const SizedBox.shrink();
+        }
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (showFull) ...[
+                const SizedBox(height: 8),
+                const MusicPlayerWidget(variant: PlayerWidgetVariant.full),
+              ],
+              if (showMini) ...[
+                const SizedBox(height: 8),
+                const MusicPlayerWidget(variant: PlayerWidgetVariant.mini),
+              ],
+              if (showQuick) ...[
+                const SizedBox(height: 8),
+                const QuickActionsWidget(),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildQuickPlaylists(LibraryState libState) {
-    final playlists = [
+    final userPlaylists = ref.watch(playlistProvider);
+    final staticItems = [
       {
         'name': 'Récemment ajouté',
         'icon': Icons.new_releases_rounded,
@@ -1201,15 +1246,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       {'name': 'Favoris', 'icon': Icons.favorite_rounded, 'color': Colors.red},
     ];
 
+    final dynamicItems = userPlaylists
+        .take(4)
+        .map(
+          (p) => {
+            'name': p.name,
+            'icon': Icons.playlist_play_rounded,
+            'color': MudooTheme.accent,
+          },
+        )
+        .toList();
+
+    final allItems = [...staticItems, ...dynamicItems];
+
     return SizedBox(
       height: 110,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
-        itemCount: playlists.length,
+        itemCount: allItems.length,
         itemBuilder: (context, index) {
-          final playlist = playlists[index];
+          final item = allItems[index];
+          final color = item['color'] as Color;
           return Container(
             width: 140,
             margin: const EdgeInsets.only(right: 12),
@@ -1219,30 +1278,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  (playlist['color'] as Color).withValues(alpha: 0.2),
-                  (playlist['color'] as Color).withValues(alpha: 0.1),
+                  color.withValues(alpha: 0.2),
+                  color.withValues(alpha: 0.1),
                 ],
               ),
               borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-              border: Border.all(
-                color: (playlist['color'] as Color).withValues(alpha: 0.3),
-              ),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  playlist['icon'] as IconData,
-                  color: playlist['color'] as Color,
-                  size: 28,
-                ),
+                Icon(item['icon'] as IconData, color: color, size: 28),
                 const Spacer(),
                 Text(
-                  playlist['name'] as String,
+                  item['name'] as String,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: context.adaptiveText,
                     fontWeight: FontWeight.w600,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

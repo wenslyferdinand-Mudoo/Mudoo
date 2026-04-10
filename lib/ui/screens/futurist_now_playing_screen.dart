@@ -15,6 +15,10 @@ import '../../models/audio_model.dart' show Song;
 import '../../providers/audio_provider.dart';
 import '../../ui/screens/edit_track_screen.dart';
 import '../../ui/theme/theme_extensions.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/services/playlist_service.dart';
+import '../../models/audio_track.dart' show AudioTrack;
 
 /// ============================================
 /// FUTURISTIC NOW PLAYING SCREEN - MUDOO 2026
@@ -148,7 +152,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   bool _spatialAudioEnabled = false;
   bool _motionReduced = false;
   final bool _beatHapticsEnabled = true;
-  final String _lyricsText = '';
+  String _lyricsText = '';
   late TextEditingController _lyricsController;
   ListeningMode _currentMode = ListeningMode.chill;
   MusicMood _detectedMood = MusicMood.calm;
@@ -188,6 +192,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     super.initState();
     _initializeAnimations();
     _lyricsController = TextEditingController();
+    _lyricsText = UnifiedAudioService.instance.currentTrack.value?.lyrics ?? '';
 
     // Listen to real audio visualizer data
     _startRealVisualizer();
@@ -196,6 +201,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
     final isPlaying = UnifiedAudioService.instance.isPlaying.value;
     if (isPlaying) _startAnimations();
+    _loadAccessibilityPrefs();
   }
 
   void _startRealVisualizer() {
@@ -205,6 +211,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     service.bassIntensity.addListener(_onBassUpdate);
     service.beatPhase.addListener(_onBeatUpdate);
     service.isPlaying.addListener(_onPlayingStateChange);
+    service.currentTrack.addListener(_onTrackChanged);
   }
 
   void _onWaveformUpdate() {
@@ -254,6 +261,29 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         _stopAnimations();
       }
     }
+  }
+
+  void _onTrackChanged() {
+    if (!mounted) return;
+    final track = UnifiedAudioService.instance.currentTrack.value;
+    setState(() {
+      _lyricsText = track?.lyrics ?? '';
+    });
+    // Auto-reset lyrics scroll when track changes
+    if (_lyricsScrollController.hasClients) {
+      _lyricsScrollController.jumpTo(0);
+    }
+  }
+
+  Future<void> _loadAccessibilityPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(
+          () => _motionReduced = prefs.getBool('mudoo_motion_reduced') ?? false,
+        );
+      }
+    } catch (_) {}
   }
 
   void _initializeAnimations() {
@@ -504,6 +534,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     service.bassIntensity.removeListener(_onBassUpdate);
     service.beatPhase.removeListener(_onBeatUpdate);
     service.isPlaying.removeListener(_onPlayingStateChange);
+    service.currentTrack.removeListener(_onTrackChanged);
 
     _playController.dispose();
     _rotationController.dispose();
@@ -1278,7 +1309,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
                 isActive: isFav,
-                activeColor: context.adaptiveBackground,
+                activeColor: const Color(0xFFFF6B9D),
                 onTap: () async {
                   HapticService().tap();
                   if (currentTrack != null) {
@@ -1320,10 +1351,15 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               _buildAnimatedActionButton(
                 icon: Icons.share_rounded,
                 isActive: false,
-                activeColor: context.adaptiveBackground,
-                onTap: () {
+                activeColor: _moodColors[0],
+                onTap: () async {
                   HapticService().tap();
-                  // Share functionality
+                  final track = UnifiedAudioService.instance.currentTrack.value;
+                  if (track != null) {
+                    await Share.share(
+                      '\ud83c\udfb5 ${track.title} \u2014 ${track.artist}\n\nVia Mudoo',
+                    );
+                  }
                 },
               ),
             ],
@@ -1702,7 +1738,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             isActive: false,
             onTap: () {
               HapticService().tap();
-              // Cast functionality
+              _showCastSheet();
             },
           ),
           _buildSmartFeatureButton(
@@ -1892,29 +1928,50 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  // Karaoke-style lyrics overlay
+  // Karaoke-style lyrics overlay — animated, beat-synced, auto-scroll
   Widget _buildKaraokeLyricsOverlay() {
+    final l10n = AppLocalizations.of(context);
     return Positioned.fill(
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
         child: Container(
-          color: const Color(0xFF0D0D1A).withAlpha(240),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                _moodColors[0].withAlpha(30),
+                const Color(0xFF0D0D1A).withAlpha(252),
+                const Color(0xFF0A0A16),
+              ],
+            ),
+          ),
           child: SafeArea(
             child: Column(
               children: [
                 // Header
                 Padding(
-                  padding: const EdgeInsets.all(20),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Lyrics',
-                        style: Theme.of(context).textTheme.headlineSmall
-                            ?.copyWith(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                            ),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.lyrics_rounded,
+                            color: _moodColors[0],
+                            size: 22,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l10n.lyrics,
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ],
                       ),
                       _buildGlassmorphicButton(
                         onTap: () => setState(() => _showLyrics = false),
@@ -1929,8 +1986,35 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 Expanded(
                   child: _lyricsText.isEmpty
                       ? _buildEmptyLyricsState()
-                      : _buildKaraokeLyricsContent(),
+                      : _buildAnimatedKaraokeContent(),
                 ),
+
+                // Progress hint bar
+                if (_lyricsText.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 12,
+                    ),
+                    child: ValueListenableBuilder<Duration>(
+                      valueListenable: UnifiedAudioService.instance.position,
+                      builder: (_, pos, __) {
+                        final dur = UnifiedAudioService.instance.duration.value;
+                        final progress = dur.inMilliseconds > 0
+                            ? pos.inMilliseconds / dur.inMilliseconds
+                            : 0.0;
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: progress.clamp(0.0, 1.0),
+                            backgroundColor: Colors.white10,
+                            valueColor: AlwaysStoppedAnimation(_moodColors[0]),
+                            minHeight: 2,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1940,47 +2024,175 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   Widget _buildEmptyLyricsState() {
+    final l10n = AppLocalizations.of(context);
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.lyrics_outlined,
-            size: 64,
-            color: context.adaptiveMutedText.withAlpha(100),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 800),
+            child: Icon(
+              Icons.lyrics_outlined,
+              size: 72,
+              color: _moodColors[0].withAlpha(120),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           Text(
-            'No lyrics available',
+            l10n.lyricsUnavailable,
             style: Theme.of(
               context,
-            ).textTheme.titleMedium?.copyWith(color: context.adaptiveMutedText),
+            ).textTheme.titleMedium?.copyWith(color: Colors.white70),
           ),
           const SizedBox(height: 8),
           Text(
-            'Add your own lyrics by tapping edit',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: context.adaptiveMutedText.withAlpha(150),
-            ),
+            l10n.lyricsAddHint,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: Colors.white38),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildKaraokeLyricsContent() {
-    // Simulate karaoke highlighting based on progress
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Text(
-        _lyricsText,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: Colors.white.withAlpha(200),
-          height: 2,
-          fontSize: 20,
-        ),
-        textAlign: TextAlign.center,
-      ),
+  Widget _buildAnimatedKaraokeContent() {
+    final lines = _lyricsText
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    if (lines.isEmpty) return _buildEmptyLyricsState();
+
+    return ValueListenableBuilder<Duration>(
+      valueListenable: UnifiedAudioService.instance.position,
+      builder: (_, pos, __) {
+        final dur = UnifiedAudioService.instance.duration.value;
+        final progress = dur.inMilliseconds > 0
+            ? pos.inMilliseconds / dur.inMilliseconds
+            : 0.0;
+        final activeIndex = (progress * lines.length).floor().clamp(
+          0,
+          lines.length - 1,
+        );
+
+        // Auto-scroll to active line
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (_lyricsScrollController.hasClients) {
+            const lineHeight = 72.0;
+            final targetOffset =
+                (activeIndex * lineHeight -
+                        _lyricsScrollController.position.viewportDimension / 2 +
+                        lineHeight / 2)
+                    .clamp(
+                      0.0,
+                      _lyricsScrollController.position.maxScrollExtent,
+                    );
+            _lyricsScrollController.animateTo(
+              targetOffset,
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeInOutCubic,
+            );
+          }
+        });
+
+        return ListView.builder(
+          controller: _lyricsScrollController,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          itemCount: lines.length,
+          itemBuilder: (ctx, index) {
+            final isActive = index == activeIndex;
+            final isPast = index < activeIndex;
+            final distance = (index - activeIndex).abs();
+            final proximity = (1.0 - (distance / 5)).clamp(0.0, 1.0);
+
+            // Beat pulse for active line
+            final beatScale = isActive ? (1.0 + _beatPhase * 0.04) : 1.0;
+            final beatGlow = isActive
+                ? (_bassIntensity * 0.6).clamp(0.0, 1.0)
+                : 0.0;
+
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              margin: EdgeInsets.symmetric(vertical: isActive ? 10 : 6),
+              child: Transform.scale(
+                scale: beatScale,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 300),
+                  opacity: isActive
+                      ? 1.0
+                      : isPast
+                      ? (0.3 + proximity * 0.25)
+                      : (0.25 + proximity * 0.3),
+                  child: Container(
+                    padding: isActive
+                        ? const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          )
+                        : EdgeInsets.zero,
+                    decoration: isActive
+                        ? BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                _moodColors[0].withAlpha(
+                                  (40 + beatGlow * 60).round(),
+                                ),
+                                _moodColors.length > 1
+                                    ? _moodColors[1].withAlpha(
+                                        (20 + beatGlow * 40).round(),
+                                      )
+                                    : _moodColors[0].withAlpha(20),
+                              ],
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _moodColors[0].withAlpha(
+                                  (beatGlow * 80).round(),
+                                ),
+                                blurRadius: 20,
+                                spreadRadius: 2,
+                              ),
+                            ],
+                          )
+                        : null,
+                    child: Text(
+                      lines[index],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: isActive ? 22 : (16 + proximity * 2),
+                        fontWeight: isActive
+                            ? FontWeight.bold
+                            : isPast
+                            ? FontWeight.w400
+                            : FontWeight.w300,
+                        color: isActive
+                            ? _moodColors[0]
+                            : isPast
+                            ? Colors.white38
+                            : Colors.white54,
+                        height: 1.4,
+                        shadows: isActive
+                            ? [
+                                Shadow(
+                                  color: _moodColors[0].withAlpha(
+                                    (beatGlow * 200).round(),
+                                  ),
+                                  blurRadius: 12,
+                                ),
+                              ]
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -2394,6 +2606,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 subtitle: 'Save to your collection',
                 onTap: () {
                   Navigator.pop(context);
+                  final track = UnifiedAudioService.instance.currentTrack.value;
+                  if (track != null) _showAddToPlaylistSheet(track);
                 },
               ),
               _buildMenuItem(
@@ -2629,6 +2843,352 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
+  Future<void> _showAddToPlaylistSheet(TrackEntity track) async {
+    final playlists = await PlaylistService.loadAll();
+    if (!mounted) return;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        final accent = _moodColors[0];
+        return DraggableScrollableSheet(
+          initialChildSize: playlists.isEmpty ? 0.35 : 0.55,
+          minChildSize: 0.25,
+          maxChildSize: 0.85,
+          expand: false,
+          builder: (_, scrollCtrl) => Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
+              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              children: [
+                // Handle + title
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withAlpha(30),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.playlist_add_rounded,
+                            color: accent,
+                            size: 22,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            'Ajouter à une playlist',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Divider(color: Colors.white12),
+                    ],
+                  ),
+                ),
+                // Scrollable list
+                Expanded(
+                  child: ListView(
+                    controller: scrollCtrl,
+                    padding: const EdgeInsets.only(bottom: 16),
+                    children: [
+                      // «Nouvelle playlist» always first
+                      ListTile(
+                        leading: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: accent.withAlpha(40),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.add_rounded,
+                            color: accent,
+                            size: 22,
+                          ),
+                        ),
+                        title: Text(
+                          'Nouvelle playlist',
+                          style: Theme.of(context).textTheme.bodyLarge
+                              ?.copyWith(
+                                color: accent,
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        onTap: () async {
+                          Navigator.pop(sheetCtx);
+                          await _createPlaylistAndAdd(track);
+                        },
+                      ),
+                      if (playlists.isNotEmpty) ...[
+                        const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 16),
+                          child: Divider(color: Colors.white12),
+                        ),
+                        ...playlists.map(
+                          (pl) => ListTile(
+                            leading: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withAlpha(15),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Icon(
+                                Icons.playlist_play_rounded,
+                                color: Colors.white54,
+                                size: 22,
+                              ),
+                            ),
+                            title: Text(
+                              pl.name,
+                              style: Theme.of(context).textTheme.bodyLarge
+                                  ?.copyWith(color: Colors.white),
+                            ),
+                            subtitle: Text(
+                              '${pl.trackCount} titre${pl.trackCount != 1 ? "s" : ""}',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: Colors.white54),
+                            ),
+                            onTap: () async {
+                              Navigator.pop(sheetCtx);
+                              await _addTrackToPlaylist(pl.id, track);
+                              _showFeatureToast('Ajouté à "${pl.name}"');
+                            },
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _createPlaylistAndAdd(TrackEntity track) async {
+    if (!mounted) return;
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A2E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Nouvelle playlist',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'Nom de la playlist',
+            hintStyle: TextStyle(color: Colors.white.withAlpha(100)),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: _moodColors[0]),
+            ),
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: _moodColors[0], width: 2),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx),
+            child: const Text(
+              'Annuler',
+              style: TextStyle(color: Colors.white54),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dCtx, ctrl.text.trim()),
+            child: Text('Créer', style: TextStyle(color: _moodColors[0])),
+          ),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (name != null && name.isNotEmpty) {
+      final playlist = await PlaylistService.create(name);
+      await _addTrackToPlaylist(playlist.id, track);
+      _showFeatureToast('Ajouté à "$name"');
+    }
+  }
+
+  Future<void> _addTrackToPlaylist(String playlistId, TrackEntity track) async {
+    final audioTrack = AudioTrack(
+      id: track.id,
+      path: track.path,
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      durationMs: track.duration.inMilliseconds,
+      genre: track.genre,
+      year: track.year,
+      bitrate: track.bitrate,
+      fileSize: track.fileSize,
+    );
+    await PlaylistService.addTrack(playlistId, audioTrack);
+  }
+
+  void _showCastSheet() {
+    final track = UnifiedAudioService.instance.currentTrack.value;
+    final accent = _moodColors[0];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
+          ),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(30),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Icon(Icons.cast_rounded, color: accent, size: 22),
+                    const SizedBox(width: 10),
+                    Text(
+                      'Diffuser sur un appareil',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (track != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Text(
+                    '${track.title} — ${track.artist}',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: Colors.white38),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              const SizedBox(height: 16),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Divider(color: Colors.white12),
+              ),
+              // Bluetooth option
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: accent.withAlpha(40),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.bluetooth_rounded, color: accent, size: 22),
+                ),
+                title: Text(
+                  'Audio Bluetooth',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Text(
+                  'Connecter un casque ou une enceinte',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.white38),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _showFeatureToast('Bluetooth — disponible dans Paramètres');
+                },
+              ),
+              // Share option
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.share_rounded,
+                    color: Colors.white54,
+                    size: 22,
+                  ),
+                ),
+                title: Text(
+                  'Partager le morceau',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                subtitle: Text(
+                  'Envoyer à une autre application',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: Colors.white38),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (track != null) {
+                    Share.share(
+                      '🎵 ${track.title} — ${track.artist}\n\nÉcoutez sur Mudoo',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showAccessibilityOptions() {
     showModalBottomSheet(
       context: context,
@@ -2671,9 +3231,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 ),
                 value: _motionReduced,
                 activeColor: _moodColors[0],
-                onChanged: (value) {
+                onChanged: (value) async {
                   setState(() => _motionReduced = value);
-                  Navigator.pop(context);
+                  final nav = Navigator.of(context);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('mudoo_motion_reduced', value);
+                  if (mounted) nav.pop();
                 },
               ),
               const SizedBox(height: 16),

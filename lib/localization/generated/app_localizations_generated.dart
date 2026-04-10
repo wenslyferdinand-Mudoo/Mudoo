@@ -920,6 +920,126 @@ abstract class AppLocalizationsGenerated {
   /// In en, this message translates to:
   /// **'Confirm deletion'**
   String get confirmDeletion;
+
+  /// No description provided for @crossfade.
+  ///
+  /// In en, this message translates to:
+  /// **'Crossfade'**
+  String get crossfade;
+
+  /// No description provided for @normalization.
+  ///
+  /// In en, this message translates to:
+  /// **'Normalization'**
+  String get normalization;
+
+  /// No description provided for @autoStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto stop'**
+  String get autoStop;
+
+  /// No description provided for @hapticReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic feedback'**
+  String get hapticReturn;
+
+  /// No description provided for @notification.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification'**
+  String get notification;
+
+  /// No description provided for @scan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan'**
+  String get scan;
+
+  /// No description provided for @notificationControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification controls'**
+  String get notificationControls;
+
+  /// No description provided for @cachedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Cached files'**
+  String get cachedFiles;
+
+  /// No description provided for @widgetSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget settings'**
+  String get widgetSettings;
+
+  /// No description provided for @clearCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cache'**
+  String get clearCache;
+
+  /// No description provided for @listeningHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening history'**
+  String get listeningHistory;
+
+  /// No description provided for @deleteHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete history'**
+  String get deleteHistory;
+
+  /// No description provided for @whatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s new'**
+  String get whatsNew;
+
+  /// No description provided for @level.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get level;
+
+  /// No description provided for @yourMusicUniverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Your music universe'**
+  String get yourMusicUniverse;
+
+  /// No description provided for @amplifier.
+  ///
+  /// In en, this message translates to:
+  /// **'Amplifier'**
+  String get amplifier;
+
+  /// No description provided for @compactMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact mode'**
+  String get compactMode;
+
+  /// No description provided for @french.
+  ///
+  /// In en, this message translates to:
+  /// **'French'**
+  String get french;
+
+  /// No description provided for @english.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get english;
+
+  /// No description provided for @spanish.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish'**
+  String get spanish;
 }
 
 class _AppLocalizationsGeneratedDelegate
