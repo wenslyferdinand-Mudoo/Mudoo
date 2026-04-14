@@ -8,7 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
-import '../core/services/notification_service.dart';
+import '../core/services/play_history_service.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -164,37 +164,10 @@ class UnifiedAudioService extends BaseAudioHandler
       // 4. Initialize MediaSession state
       _updateMediaSessionState();
 
-      // 5. Hook playback notification bar
-      currentTrack.addListener(_onTrackChangedNotification);
-      isPlaying.addListener(_onPlayStateChangedNotification);
-
       _initialized = true;
     } catch (e) {
       error.value = 'Audio initialization failed: $e';
     }
-  }
-
-  void _onTrackChangedNotification() {
-    final track = currentTrack.value;
-    if (track != null) {
-      NotificationService().updatePlaybackNotification(
-        title: track.title,
-        artist: track.artist,
-        isPlaying: isPlaying.value,
-      );
-    } else {
-      NotificationService().dismissPlaybackNotification();
-    }
-  }
-
-  void _onPlayStateChangedNotification() {
-    final track = currentTrack.value;
-    if (track == null) return;
-    NotificationService().updatePlaybackNotification(
-      title: track.title,
-      artist: track.artist,
-      isPlaying: isPlaying.value,
-    );
   }
 
   Future<void> _initAudioSession() async {
@@ -202,7 +175,27 @@ class UnifiedAudioService extends BaseAudioHandler
 
     try {
       _session = await AudioSession.instance;
-      await _session!.configure(const AudioSessionConfiguration.music());
+      // Explicit Bluetooth-aware configuration:
+      // - iOS: allowBluetooth (HFP) + allowBluetoothA2dp (high-quality stereo)
+      // - Android: USAGE_MEDIA ensures auto-routing to BT headsets/speakers
+      await _session!.configure(
+        AudioSessionConfiguration(
+          avAudioSessionCategory: AVAudioSessionCategory.playback,
+          avAudioSessionCategoryOptions:
+              AVAudioSessionCategoryOptions.allowBluetooth |
+              AVAudioSessionCategoryOptions.allowBluetoothA2dp,
+          avAudioSessionMode: AVAudioSessionMode.defaultMode,
+          avAudioSessionRouteSharingPolicy:
+              AVAudioSessionRouteSharingPolicy.longFormAudio,
+          androidAudioAttributes: const AndroidAudioAttributes(
+            contentType: AndroidAudioContentType.music,
+            flags: AndroidAudioFlags.none,
+            usage: AndroidAudioUsage.media,
+          ),
+          androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
+          androidWillPauseWhenDucked: true,
+        ),
+      );
 
       // Handle interruptions (appels, notifications)
       _session!.interruptionEventStream.listen((event) {
@@ -291,6 +284,9 @@ class UnifiedAudioService extends BaseAudioHandler
           MediaAction.seek,
           MediaAction.seekForward,
           MediaAction.seekBackward,
+          MediaAction.fastForward,
+          MediaAction.rewind,
+          MediaAction.setRating,
         },
         androidCompactActionIndices: [0, 1, 2], // prev, play/pause, next
         playing: isPlaying.value,
@@ -390,6 +386,25 @@ class UnifiedAudioService extends BaseAudioHandler
 
   @override
   Future<void> skipToPrevious() async => previous();
+
+  /// AVRCP fast-forward button (Bluetooth headsets / car systems)
+  @override
+  Future<void> fastForward() async =>
+      seekToRelative(const Duration(seconds: 10));
+
+  /// AVRCP rewind button (Bluetooth headsets / car systems)
+  @override
+  Future<void> rewind() async {
+    final target = position.value - const Duration(seconds: 10);
+    await seek(target.isNegative ? Duration.zero : target);
+  }
+
+  /// Heart / rating button in system notification (Android 10+)
+  @override
+  Future<void> setRating(Rating rating, [Map<String, dynamic>? extras]) async {
+    if (currentTrack.value == null) return;
+    await PlayHistoryService().toggleFavorite(currentTrack.value!.id);
+  }
 
   /// ============================================================
   /// QUEUE NAVIGATION
@@ -571,6 +586,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
     final track = _queue[_currentIndex];
     currentTrack.value = track;
+    mediaItem.add(_createMediaItem(track));
 
     try {
       // Load audio
@@ -585,6 +601,9 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // Update queue in MediaSession
       _updateQueueInMediaSession();
+
+      // Record play in history (async, non-blocking)
+      PlayHistoryService().recordPlayById(track.id);
 
       // Estimate BPM
       _estimateBpm(track);

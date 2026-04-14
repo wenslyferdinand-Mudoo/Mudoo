@@ -13,8 +13,10 @@ import '../../providers/library_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../../models/playlist_model.dart';
 import '../../providers/playlist_provider.dart';
 import '../../core/services/widget_settings_service.dart';
+import 'playlist_detail_screen.dart';
 import '../../ui/widgets/common/music_player_widget.dart';
 import '../../ui/widgets/common/quick_actions_widget.dart';
 import 'equalizer_screen.dart';
@@ -1226,38 +1228,73 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Widget _buildQuickPlaylists(LibraryState libState) {
+    final l10n = AppLocalizations.of(context);
     final userPlaylists = ref.watch(playlistProvider);
+    final history = PlayHistoryService();
+
+    // Compute filtered track lists from library
+    final sortedByDate = [...libState.tracks]
+      ..sort(
+        (a, b) => (b.lastModified ?? DateTime(0)).compareTo(
+          a.lastModified ?? DateTime(0),
+        ),
+      );
+    final recentTracks = sortedByDate.take(30).toList();
+
+    final favIds = history.favoriteTrackIds.toSet();
+    final favTracks = libState.tracks
+        .where((t) => favIds.contains(t.id))
+        .toList();
+
+    final neverPlayedTracks = libState.tracks
+        .where((t) => history.getPlayCount(t.id) == 0)
+        .toList();
+
+    final longTracks = libState.tracks
+        .where((t) => t.durationMs >= 300000)
+        .toList();
+
     final staticItems = [
-      {
-        'name': 'Récemment ajouté',
-        'icon': Icons.new_releases_rounded,
-        'color': Colors.green,
-      },
-      {
-        'name': 'Non écouté',
-        'icon': Icons.visibility_off_rounded,
-        'color': Colors.orange,
-      },
-      {
-        'name': 'Plus de 5 min',
-        'icon': Icons.timer_rounded,
-        'color': Colors.blue,
-      },
-      {'name': 'Favoris', 'icon': Icons.favorite_rounded, 'color': Colors.red},
+      _QuickPlaylistItem(
+        name: l10n.playlistRecentlyAdded,
+        icon: Icons.new_releases_rounded,
+        color: Colors.green,
+        tracks: recentTracks,
+      ),
+      _QuickPlaylistItem(
+        name: l10n.neverPlayed,
+        icon: Icons.visibility_off_rounded,
+        color: Colors.orange,
+        tracks: neverPlayedTracks,
+      ),
+      _QuickPlaylistItem(
+        name: l10n.moreThanFiveMin,
+        icon: Icons.timer_rounded,
+        color: Colors.blue,
+        tracks: longTracks,
+      ),
+      _QuickPlaylistItem(
+        name: l10n.favorites,
+        icon: Icons.favorite_rounded,
+        color: Colors.red,
+        tracks: favTracks,
+      ),
     ];
 
-    final dynamicItems = userPlaylists
+    final userItems = userPlaylists
         .take(4)
         .map(
-          (p) => {
-            'name': p.name,
-            'icon': Icons.playlist_play_rounded,
-            'color': MudooTheme.accent,
-          },
+          (p) => _QuickPlaylistItem(
+            name: p.name,
+            icon: Icons.playlist_play_rounded,
+            color: MudooTheme.accent,
+            tracks: p.tracks,
+            userPlaylist: p,
+          ),
         )
         .toList();
 
-    final allItems = [...staticItems, ...dynamicItems];
+    final allItems = [...staticItems, ...userItems];
 
     return SizedBox(
       height: 110,
@@ -1268,45 +1305,82 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         itemCount: allItems.length,
         itemBuilder: (context, index) {
           final item = allItems[index];
-          final color = item['color'] as Color;
-          return Container(
-            width: 140,
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  color.withValues(alpha: 0.2),
-                  color.withValues(alpha: 0.1),
+          final color = item.color;
+          return GestureDetector(
+            onTap: () {
+              HapticService().tap();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlaylistDetailScreen(
+                    title: item.name,
+                    icon: item.icon,
+                    color: item.color,
+                    tracks: item.tracks,
+                    userPlaylist: item.userPlaylist,
+                  ),
+                ),
+              );
+            },
+            child: Container(
+              width: 140,
+              margin: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    color.withValues(alpha: 0.2),
+                    color.withValues(alpha: 0.1),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+                border: Border.all(color: color.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(item.icon, color: color, size: 28),
+                  const Spacer(),
+                  Text(
+                    item.name,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: context.adaptiveText,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
-              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-              border: Border.all(color: color.withValues(alpha: 0.3)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(item['icon'] as IconData, color: color, size: 28),
-                const Spacer(),
-                Text(
-                  item['name'] as String,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: context.adaptiveText,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
             ),
           );
         },
       ),
     );
   }
+}
 
+// ─────────────────────────────────────────────────────────────────────────────
+/// Modèle interne pour un item de la section "Playlists rapides".
+// ─────────────────────────────────────────────────────────────────────────────
+class _QuickPlaylistItem {
+  final String name;
+  final IconData icon;
+  final Color color;
+  final List<AudioTrack> tracks;
+  final Playlist? userPlaylist;
+
+  const _QuickPlaylistItem({
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.tracks,
+    this.userPlaylist,
+  });
+}
+
+extension on _HomeScreenState {
   void _showBluetoothDevices() {
     final btService = BluetoothAudioService();
     btService.startScan();

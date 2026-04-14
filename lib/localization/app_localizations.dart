@@ -314,6 +314,10 @@ class AppLocalizations {
       'playlistEmpty': 'Empty',
       'playlistOneSong': '1 song',
       'playlistManySongs': '{count} songs',
+      'playAll': 'Play All',
+      'neverPlayed': 'Never Played',
+      'moreThanFiveMin': 'Over 5 min',
+      'removeFromPlaylist': 'Remove from playlist',
 
       // About Screen
       'featurePlayer': 'Fast and powerful audio player',
@@ -587,6 +591,10 @@ class AppLocalizations {
       'playlistEmpty': 'Vide',
       'playlistOneSong': '1 chanson',
       'playlistManySongs': '{count} chansons',
+      'playAll': 'Tout lire',
+      'neverPlayed': 'Jamais \u00e9cout\u00e9',
+      'moreThanFiveMin': 'Plus de 5 min',
+      'removeFromPlaylist': 'Retirer de la playlist',
 
       // About Screen
       'featurePlayer': 'Lecteur audio rapide et performant',
@@ -857,6 +865,10 @@ class AppLocalizations {
       'playlistEmpty': 'Vid',
       'playlistOneSong': '1 chante',
       'playlistManySongs': '{count} chante',
+      'playAll': 'Jwe tout',
+      'neverPlayed': 'Jamais koute',
+      'moreThanFiveMin': 'Plis de 5 min',
+      'removeFromPlaylist': 'Retire nan playlist',
 
       // About Screen
       'featurePlayer': 'Lekt\u00e8 odyo rapid ak p\u00e8fom\u00e0n',
@@ -1127,6 +1139,10 @@ class AppLocalizations {
       'playlistEmpty': 'Vac\u00eda',
       'playlistOneSong': '1 canci\u00f3n',
       'playlistManySongs': '{count} canciones',
+      'playAll': 'Reproducir todo',
+      'neverPlayed': 'Nunca escuchado',
+      'moreThanFiveMin': 'M\u00e1s de 5 min',
+      'removeFromPlaylist': 'Quitar de la lista',
 
       // About Screen
       'featurePlayer': 'Reproductor de audio r\u00e1pido y potente',
@@ -1363,6 +1379,11 @@ class AppLocalizations {
     if (count == 1) return _t('playlistOneSong');
     return _tp('playlistManySongs', {'count': '$count'});
   }
+
+  String get playAll => _t('playAll');
+  String get neverPlayed => _t('neverPlayed');
+  String get moreThanFiveMin => _t('moreThanFiveMin');
+  String get removeFromPlaylist => _t('removeFromPlaylist');
 
   // About Screen
   String get featurePlayer => _t('featurePlayer');

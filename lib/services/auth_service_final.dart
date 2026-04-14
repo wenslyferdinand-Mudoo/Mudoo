@@ -529,7 +529,9 @@ class AuthService {
 
       // Notifier les changements
       _userController.add(_currentUser);
-      _sendNotification('Connexion Apple réussie! Bienvenue ${user.username}');
+      _sendNotification(
+        'Compte créé avec succès via Apple réussie! Bienvenue ${user.username}',
+      );
 
       Logger.info(
         'Utilisateur connecté avec Apple: ${user.email}',

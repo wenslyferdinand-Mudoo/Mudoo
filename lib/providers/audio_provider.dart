@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/unified_audio_service.dart';
+import '../services/app_event_service.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 
@@ -14,6 +15,11 @@ import '../models/track_entity.dart';
 /// Provider du service audio (lazy initialization)
 final unifiedAudioServiceProvider = Provider<UnifiedAudioService>((ref) {
   return UnifiedAudioService.instance;
+});
+
+/// Provider pour le service d'événements (AppEventService — facade singleton)
+final appEventServiceProvider = Provider<AppEventService>((ref) {
+  return AppEventService.instance;
 });
 
 /// Provider pour la piste actuelle (observée en temps réel)
@@ -341,24 +347,16 @@ class AudioStateSnapshot {
 /// HELPERS
 /// ============================================================
 
-/// Convertit un ValueNotifier en Stream pour Riverpod
-Stream<T> _valueNotifierToStream<T>(ValueNotifier<T> notifier) async* {
-  final controller = StreamController<T>.broadcast();
-
-  void listener() {
-    controller.add(notifier.value);
-  }
-
-  notifier.addListener(listener);
-  controller.add(notifier.value);
-
-  // Clean up when stream is cancelled
-  controller.onCancel = () {
-    notifier.removeListener(listener);
-    controller.close();
-  };
-
-  await controller.done;
+/// Convertit un ValueNotifier en Stream pour Riverpod.
+/// Chaque subscription crée son propre listener (Stream.multi),
+/// correctement nettoyé sur cancel → zéro fuite mémoire.
+Stream<T> _valueNotifierToStream<T>(ValueNotifier<T> notifier) {
+  return Stream.multi((controller) {
+    late final VoidCallback listener;
+    listener = () => controller.add(notifier.value);
+    notifier.addListener(listener);
+    controller.onCancel = () => notifier.removeListener(listener);
+  });
 }
 
 /// Map les modes internes vers PlaybackMode

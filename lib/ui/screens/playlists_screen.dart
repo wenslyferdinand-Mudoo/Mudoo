@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/haptic_service.dart';
+import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
+import '../../models/audio_track.dart';
 import '../../models/playlist_model.dart';
+import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import 'playlist_detail_screen.dart';
 
 // ─── Neon palette ─────────────────────────────────────────────────────────────
 const Color _kOrange = Color(0xFFFF7043);
@@ -32,6 +36,79 @@ class PlaylistsScreen extends ConsumerStatefulWidget {
 class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _shimmerCtrl;
+
+  // ── Navigation ───────────────────────────────────────────────
+
+  void _openSystemPlaylist(_SysPlaylist sp) {
+    final libState = ref.read(libraryProvider);
+    final history = PlayHistoryService();
+
+    List<AudioTrack> tracks;
+    Color color;
+    switch (sp.id) {
+      case 'sys_fav':
+        final favIds = history.favoriteTrackIds.toSet();
+        tracks = libState.tracks.where((t) => favIds.contains(t.id)).toList();
+        color = _kSysGradients[0][0];
+      case 'sys_added':
+        final sorted = [...libState.tracks]
+          ..sort(
+            (a, b) => (b.lastModified ?? DateTime(0)).compareTo(
+              a.lastModified ?? DateTime(0),
+            ),
+          );
+        tracks = sorted.take(30).toList();
+        color = _kSysGradients[1][0];
+      case 'sys_recent':
+        final recentIds = history.recentTrackIds;
+        final trackMap = {for (final t in libState.tracks) t.id: t};
+        tracks = recentIds
+            .map((id) => trackMap[id])
+            .whereType<AudioTrack>()
+            .take(30)
+            .toList();
+        color = _kSysGradients[2][0];
+      case 'sys_top':
+        final sorted = [...libState.tracks]
+          ..sort(
+            (a, b) => history
+                .getPlayCount(b.id)
+                .compareTo(history.getPlayCount(a.id)),
+          );
+        tracks = sorted.take(30).toList();
+        color = _kSysGradients[3][0];
+      default:
+        tracks = [];
+        color = _kSysGradients[0][0];
+    }
+
+    HapticService().tap();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaylistDetailScreen(
+          title: sp.name,
+          icon: sp.icon,
+          color: color,
+          tracks: tracks,
+        ),
+      ),
+    );
+  }
+
+  void _openUserPlaylist(Playlist playlist) {
+    HapticService().tap();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaylistDetailScreen(
+          title: playlist.name,
+          icon: Icons.playlist_play_rounded,
+          color: MudooTheme.accent,
+          tracks: playlist.tracks,
+          userPlaylist: playlist,
+        ),
+      ),
+    );
+  }
 
   // System playlists built dynamically with localized names
   List<_SysPlaylist> _buildSystemPlaylists(AppLocalizations l10n) => [
@@ -249,6 +326,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                     return _SystemPlaylistTile(
                       playlist: e.value,
                       gradientColors: _kSysGradients[e.value.gradientIdx],
+                      onTap: () => _openSystemPlaylist(e.value),
                     );
                   }),
 
@@ -294,6 +372,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                         playlist: e.value,
                         colorIndex: e.key,
                         onMoreTap: () => _showPlaylistMenu(context, e.value),
+                        onTap: () => _openUserPlaylist(e.value),
                       );
                     }),
                   ],
@@ -399,10 +478,12 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
 class _SystemPlaylistTile extends StatelessWidget {
   final _SysPlaylist playlist;
   final List<Color> gradientColors;
+  final VoidCallback onTap;
 
   const _SystemPlaylistTile({
     required this.playlist,
     required this.gradientColors,
+    required this.onTap,
   });
 
   @override
@@ -442,7 +523,7 @@ class _SystemPlaylistTile extends StatelessWidget {
         color: context.adaptiveMutedText,
         size: 20,
       ),
-      onTap: () {},
+      onTap: onTap,
     );
   }
 }
@@ -496,6 +577,7 @@ class _UserPlaylistTile extends StatelessWidget {
   final Playlist playlist;
   final int colorIndex;
   final VoidCallback onMoreTap;
+  final VoidCallback onTap;
 
   static const List<List<Color>> _colors = [
     [MudooTheme.accent, Color(0xFF8B5CF6)],
@@ -509,6 +591,7 @@ class _UserPlaylistTile extends StatelessWidget {
     required this.playlist,
     required this.colorIndex,
     required this.onMoreTap,
+    required this.onTap,
   });
 
   @override
@@ -576,7 +659,7 @@ class _UserPlaylistTile extends StatelessWidget {
           ),
         ),
       ),
-      onTap: () {},
+      onTap: onTap,
     );
   }
 }

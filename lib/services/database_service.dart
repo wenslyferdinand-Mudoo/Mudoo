@@ -26,7 +26,7 @@ class DatabaseService {
   Database? _database;
   bool _isInitialized = false;
   static const String _databaseName = 'mudoo.db';
-  static const int _databaseVersion = 1;
+  static const int _databaseVersion = 2;
 
   // Table names
   static const String _tracksTable = 'tracks';
@@ -36,6 +36,9 @@ class DatabaseService {
   static const String _listeningStatsTable = 'listening_stats';
   static const String _userPreferencesTable = 'user_preferences';
   static const String _searchIndexTable = 'search_index';
+  static const String _usersTable = 'users';
+  static const String _favoritesTable = 'favorites';
+  static const String _playbackHistoryTable = 'playback_history';
 
   /// Initialize the database — never throws, auto-recovers on corruption
   Future<void> initialize() async {
@@ -215,6 +218,39 @@ class DatabaseService {
       )
     ''');
 
+    // Create users table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_usersTable (
+        id TEXT PRIMARY KEY,
+        name TEXT,
+        email TEXT,
+        avatar TEXT,
+        created_at INTEGER DEFAULT (strftime('%s', 'now')),
+        updated_at INTEGER DEFAULT (strftime('%s', 'now'))
+      )
+    ''');
+
+    // Create favorites table (dedicated — timestamp of when favorited)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_favoritesTable (
+        id TEXT PRIMARY KEY,
+        track_id TEXT NOT NULL,
+        created_at INTEGER DEFAULT (strftime('%s', 'now')),
+        FOREIGN KEY (track_id) REFERENCES $_tracksTable (id) ON DELETE CASCADE
+      )
+    ''');
+
+    // Create playback_history table (per-play event log)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_playbackHistoryTable (
+        id TEXT PRIMARY KEY,
+        track_id TEXT NOT NULL,
+        played_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+        duration_played INTEGER DEFAULT 0,
+        FOREIGN KEY (track_id) REFERENCES $_tracksTable (id) ON DELETE CASCADE
+      )
+    ''');
+
     // Create indexes for performance
     await _createIndexes(db);
 
@@ -281,10 +317,48 @@ class DatabaseService {
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     Logger.info('Upgrading database from version $oldVersion to $newVersion');
 
-    // Handle schema migrations here
     if (oldVersion < 2) {
-      // Example: Add new column in version 2
-      // await db.execute('ALTER TABLE $_tracksTable ADD COLUMN new_column TEXT');
+      // v1 → v2: add users, favorites, playback_history tables
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS $_usersTable (
+          id TEXT PRIMARY KEY,
+          name TEXT,
+          email TEXT,
+          avatar TEXT,
+          created_at INTEGER DEFAULT (strftime('%s', 'now')),
+          updated_at INTEGER DEFAULT (strftime('%s', 'now'))
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS $_favoritesTable (
+          id TEXT PRIMARY KEY,
+          track_id TEXT NOT NULL,
+          created_at INTEGER DEFAULT (strftime('%s', 'now')),
+          FOREIGN KEY (track_id) REFERENCES $_tracksTable (id) ON DELETE CASCADE
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS $_playbackHistoryTable (
+          id TEXT PRIMARY KEY,
+          track_id TEXT NOT NULL,
+          played_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
+          duration_played INTEGER DEFAULT 0,
+          FOREIGN KEY (track_id) REFERENCES $_tracksTable (id) ON DELETE CASCADE
+        )
+      ''');
+
+      // Migrate favorites: copy is_favorite=1 rows from tracks to favorites table
+      await db.rawQuery('''
+        INSERT OR IGNORE INTO $_favoritesTable (id, track_id, created_at)
+        SELECT 'fav_' || id, id, strftime('%s', 'now') * 1000
+        FROM $_tracksTable WHERE is_favorite = 1
+      ''');
+
+      Logger.info(
+        'DB migration v1→v2 complete: users, favorites, playback_history added',
+      );
     }
   }
 
@@ -733,6 +807,313 @@ class DatabaseService {
           ? DateTime.fromMillisecondsSinceEpoch(map['classified_at'] as int)
           : null,
     );
+  }
+
+  // ========== USERS OPERATIONS ==========
+
+  /// Insert or update the current user profile
+  Future<void> upsertUser(Map<String, dynamic> user) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.insert(_usersTable, {
+        ...user,
+        'updated_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      Logger.debug('User upserted: ${user['id']}');
+    } catch (e) {
+      Logger.error('Failed to upsert user: $e');
+    }
+  }
+
+  /// Get user by id
+  Future<Map<String, dynamic>?> getUser(String id) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return null;
+
+    try {
+      final rows = await _database!.query(
+        _usersTable,
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+      return rows.isEmpty ? null : rows.first;
+    } catch (e) {
+      Logger.error('Failed to get user: $e');
+      return null;
+    }
+  }
+
+  /// Get the first stored user (single-user app)
+  Future<Map<String, dynamic>?> getCurrentUser() async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return null;
+
+    try {
+      final rows = await _database!.query(
+        _usersTable,
+        orderBy: 'created_at DESC',
+        limit: 1,
+      );
+      return rows.isEmpty ? null : rows.first;
+    } catch (e) {
+      Logger.error('Failed to get current user: $e');
+      return null;
+    }
+  }
+
+  /// Delete user
+  Future<void> deleteUser(String id) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.delete(_usersTable, where: 'id = ?', whereArgs: [id]);
+      Logger.debug('User deleted: $id');
+    } catch (e) {
+      Logger.error('Failed to delete user: $e');
+    }
+  }
+
+  // ========== FAVORITES OPERATIONS ==========
+
+  /// Add track to favorites (dedicated table)
+  Future<void> addFavorite(String trackId) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      final id = 'fav_$trackId';
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+      await _database!.insert(_favoritesTable, {
+        'id': id,
+        'track_id': trackId,
+        'created_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      // Keep the legacy is_favorite column in sync
+      await _database!.rawQuery(
+        'UPDATE $_tracksTable SET is_favorite = 1 WHERE id = ?',
+        [trackId],
+      );
+      Logger.debug('Favorite added: $trackId');
+    } catch (e) {
+      Logger.error('Failed to add favorite: $e');
+    }
+  }
+
+  /// Remove track from favorites
+  Future<void> removeFavorite(String trackId) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.delete(
+        _favoritesTable,
+        where: 'track_id = ?',
+        whereArgs: [trackId],
+      );
+      // Keep the legacy is_favorite column in sync
+      await _database!.rawQuery(
+        'UPDATE $_tracksTable SET is_favorite = 0 WHERE id = ?',
+        [trackId],
+      );
+      Logger.debug('Favorite removed: $trackId');
+    } catch (e) {
+      Logger.error('Failed to remove favorite: $e');
+    }
+  }
+
+  /// Toggle favorite status for a track
+  Future<bool> toggleFavoriteDb(String trackId) async {
+    final already = await isFavorite(trackId);
+    if (already) {
+      await removeFavorite(trackId);
+      return false;
+    } else {
+      await addFavorite(trackId);
+      return true;
+    }
+  }
+
+  /// Check if a track is favorited
+  Future<bool> isFavorite(String trackId) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return false;
+
+    try {
+      final rows = await _database!.query(
+        _favoritesTable,
+        columns: ['id'],
+        where: 'track_id = ?',
+        whereArgs: [trackId],
+        limit: 1,
+      );
+      return rows.isNotEmpty;
+    } catch (e) {
+      Logger.error('Failed to check favorite: $e');
+      return false;
+    }
+  }
+
+  /// Get all favorite track IDs
+  Future<List<String>> getFavoriteTrackIds() async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      final rows = await _database!.query(
+        _favoritesTable,
+        columns: ['track_id'],
+        orderBy: 'created_at DESC',
+      );
+      return rows.map((r) => r['track_id'] as String).toList();
+    } catch (e) {
+      Logger.error('Failed to get favorite track ids: $e');
+      return [];
+    }
+  }
+
+  /// Get full track records for all favorites
+  Future<List<AudioTrack>> getFavoriteTracksDb({int limit = 200}) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      final maps = await _database!.rawQuery(
+        '''
+        SELECT t.* FROM $_tracksTable t
+        INNER JOIN $_favoritesTable f ON t.id = f.track_id
+        ORDER BY f.created_at DESC
+        LIMIT ?
+        ''',
+        [limit],
+      );
+      return maps.map(_mapToTrack).toList();
+    } catch (e) {
+      Logger.error('Failed to get favorite tracks: $e');
+      return [];
+    }
+  }
+
+  // ========== PLAYBACK HISTORY OPERATIONS ==========
+
+  /// Record a play event in playback_history
+  Future<void> recordPlaybackEvent({
+    required String trackId,
+    int durationPlayedMs = 0,
+  }) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      final id = '${trackId}_${DateTime.now().millisecondsSinceEpoch}';
+      final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+      await _database!.insert(_playbackHistoryTable, {
+        'id': id,
+        'track_id': trackId,
+        'played_at': now,
+        'duration_played': durationPlayedMs,
+      });
+
+      // Also update the aggregated listening_stats
+      await incrementPlayCount(trackId);
+
+      Logger.debug('Playback recorded for track: $trackId');
+    } catch (e) {
+      Logger.error('Failed to record playback event: $e');
+    }
+  }
+
+  /// Get recent playback events (newest first)
+  Future<List<Map<String, dynamic>>> getPlaybackHistory({
+    int limit = 100,
+    String? trackId,
+  }) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      if (trackId != null) {
+        return await _database!.query(
+          _playbackHistoryTable,
+          where: 'track_id = ?',
+          whereArgs: [trackId],
+          orderBy: 'played_at DESC',
+          limit: limit,
+        );
+      }
+      return await _database!.rawQuery(
+        '''
+        SELECT ph.*, t.title, t.artist, t.album, t.album_art_path
+        FROM $_playbackHistoryTable ph
+        JOIN $_tracksTable t ON ph.track_id = t.id
+        ORDER BY ph.played_at DESC
+        LIMIT ?
+        ''',
+        [limit],
+      );
+    } catch (e) {
+      Logger.error('Failed to get playback history: $e');
+      return [];
+    }
+  }
+
+  /// Get recently played unique tracks (deduplicated)
+  Future<List<AudioTrack>> getRecentlyPlayedUnique({int limit = 50}) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return [];
+
+    try {
+      final maps = await _database!.rawQuery(
+        '''
+        SELECT t.*, MAX(ph.played_at) as last_play
+        FROM $_tracksTable t
+        INNER JOIN $_playbackHistoryTable ph ON t.id = ph.track_id
+        GROUP BY t.id
+        ORDER BY last_play DESC
+        LIMIT ?
+        ''',
+        [limit],
+      );
+      return maps.map(_mapToTrack).toList();
+    } catch (e) {
+      Logger.error('Failed to get recently played unique: $e');
+      return [];
+    }
+  }
+
+  /// Count total play events for a track
+  Future<int> getPlayEventCount(String trackId) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return 0;
+
+    try {
+      final result = await _database!.rawQuery(
+        'SELECT COUNT(*) as cnt FROM $_playbackHistoryTable WHERE track_id = ?',
+        [trackId],
+      );
+      return (result.first['cnt'] as int?) ?? 0;
+    } catch (e) {
+      Logger.error('Failed to get play event count: $e');
+      return 0;
+    }
+  }
+
+  /// Clear all playback history
+  Future<void> clearPlaybackHistory() async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    try {
+      await _database!.delete(_playbackHistoryTable);
+      Logger.info('Playback history cleared');
+    } catch (e) {
+      Logger.error('Failed to clear playback history: $e');
+    }
   }
 
   /// Close database connection

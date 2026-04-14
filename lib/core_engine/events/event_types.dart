@@ -1,7 +1,13 @@
 /// Event type constants for Mudoo workflows.
 /// All event types are centralized here to avoid string duplication.
 class EventTypes {
-  // ── Playback events ─────────────────────────────────────
+  // ── Player action events (UI → Service) ─────────────────
+  static const playTrack = 'PLAY_TRACK';
+  static const pauseTrack = 'PAUSE_TRACK';
+  static const nextTrack = 'NEXT_TRACK';
+  static const previousTrack = 'PREVIOUS_TRACK';
+
+  // ── Playback state events (Service → Bus) ────────────────
   static const songPlayed = 'SONG_PLAYED';
   static const songPaused = 'SONG_PAUSED';
   static const songResumed = 'SONG_RESUMED';
@@ -23,6 +29,20 @@ class EventTypes {
   /// Triggered for incremental scan of new/changed files only.
   static const incrementalScanRequested = 'INCREMENTAL_SCAN_REQUESTED';
   static const incrementalScanCompleted = 'INCREMENTAL_SCAN_COMPLETED';
+
+  // ── Data layer events ────────────────────────────────────
+  static const trackAdded = 'TRACK_ADDED';
+  static const trackDeleted = 'TRACK_DELETED';
+  static const playlistUpdated = 'PLAYLIST_UPDATED';
+
+  // ── User profile / settings events ──────────────────────
+  static const profileUpdated = 'PROFILE_UPDATED';
+  static const settingsChanged = 'SETTINGS_CHANGED';
+
+  // ── System events ─────────────────────────────────────────
+  static const mediaSessionSync = 'MEDIA_SESSION_SYNC';
+  static const notificationUpdated = 'NOTIFICATION_UPDATED';
+  static const widgetRefresh = 'WIDGET_REFRESH';
 
   // ── User interaction events ──────────────────────────────
   static const playlistCreated = 'PLAYLIST_CREATED';

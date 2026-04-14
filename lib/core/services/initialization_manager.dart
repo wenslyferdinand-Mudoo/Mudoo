@@ -3,6 +3,7 @@ import '../../services/database_service.dart';
 import '../../services/hive_database_service.dart';
 import '../../services/media_library_service.dart';
 import '../../services/unified_audio_service.dart';
+import '../../services/app_event_service.dart';
 import '../engines/duplicate_detector.dart';
 import 'bluetooth_audio_service.dart';
 import 'equalizer_service.dart';
@@ -110,6 +111,11 @@ class InitializationManager {
     // 10. Unified Audio Service (must be initialized before UI)
     await _runStep('Service Audio', () async {
       await UnifiedAudioService.initialize();
+    });
+
+    // 10.5 App Event Service (bridges audio + data → EventBus)
+    await _runStep('Event Service', () async {
+      AppEventService.instance.initialize();
     });
 
     // 11. Widget Settings

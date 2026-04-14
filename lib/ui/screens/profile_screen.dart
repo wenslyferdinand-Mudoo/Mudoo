@@ -40,8 +40,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   late Animation<double> _barAnim;
 
   // ── Profile data ──────────────────────────
-  String _userName = 'Wensly Ferdinand';
-  String _userInitials = 'WF';
+  String _userName = 'Prénom Nom';
+  String _userInitials = 'PN';
   String _userBio = 'Passionné de musique Compas & Gospel';
   final String _memberSince = '2026';
   File? _avatarFile;

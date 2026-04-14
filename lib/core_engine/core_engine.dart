@@ -6,6 +6,7 @@ export 'events/event_bus.dart';
 export 'events/event_types.dart';
 export 'events/adapters/audio_event_bridge.dart';
 export 'events/adapters/state_event_bridge.dart';
+export 'events/adapters/data_event_bridge.dart';
 
 // ── Orchestrator ─────────────────────────────────────────────
 export 'orchestrator/mudoo_orchestrator.dart';

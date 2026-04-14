@@ -109,6 +109,26 @@ class PlayHistoryService {
     }
   }
 
+  /// Record a play event using only the track ID (used by UnifiedAudioService)
+  Future<void> recordPlayById(String trackId) async {
+    try {
+      final existing = _statsCache[trackId];
+      _statsCache[trackId] =
+          (existing ?? TrackStats(trackId: trackId, playCount: 0)).copyWith(
+            playCount: (existing?.playCount ?? 0) + 1,
+            lastPlayed: DateTime.now(),
+          );
+      _recentTrackIds.remove(trackId);
+      _recentTrackIds.insert(0, trackId);
+      if (_recentTrackIds.length > _maxRecentTracks) {
+        _recentTrackIds = _recentTrackIds.take(_maxRecentTracks).toList();
+      }
+      await _persist();
+    } catch (e) {
+      Logger.error('recordPlayById error: $e');
+    }
+  }
+
   /// Record a play event for a track
   Future<void> recordPlay(AudioTrack track) async {
     try {
