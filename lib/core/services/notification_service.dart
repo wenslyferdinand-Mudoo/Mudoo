@@ -94,6 +94,16 @@ class NotificationService {
 
   static const String _channelIdPlayback = 'mudoo_playback';
 
+  /// Callback invoked when a notification action button is tapped.
+  /// Set via [setActionCallback] after UnifiedAudioService is ready.
+  void Function(String actionId)? _onActionCallback;
+
+  /// Register a handler for notification action button taps.
+  /// Must be called after UnifiedAudioService is initialized.
+  set actionCallback(void Function(String actionId) callback) {
+    _onActionCallback = callback;
+  }
+
   /// Initialize notification service
   Future<void> initialize() async {
     if (_isInitialized) return;
@@ -111,7 +121,15 @@ class NotificationService {
         iOS: iosSettings,
       );
 
-      await _plugin.initialize(settings);
+      await _plugin.initialize(
+        settings,
+        onDidReceiveNotificationResponse: (NotificationResponse response) {
+          final actionId = response.actionId;
+          if (actionId != null) {
+            _onActionCallback?.call(actionId);
+          }
+        },
+      );
 
       if (Platform.isAndroid) {
         await _createChannels();
@@ -287,10 +305,12 @@ class NotificationService {
   Future<void> showPlaybackNotification({
     required String title,
     required String artist,
+    String? coverPath,
     bool isPlaying = true,
   }) async {
     if (!_isInitialized) return;
     try {
+      final largeIcon = _resolveLargeIcon(coverPath);
       await _plugin.show(
         _idPlayback,
         title,
@@ -305,6 +325,7 @@ class NotificationService {
             ongoing: isPlaying,
             autoCancel: !isPlaying,
             icon: '@mipmap/ic_launcher',
+            largeIcon: largeIcon,
             playSound: false,
             enableVibration: false,
             category: AndroidNotificationCategory.transport,
@@ -341,10 +362,12 @@ class NotificationService {
     required String title,
     required String artist,
     required bool isPlaying,
+    String? coverPath,
   }) => showPlaybackNotification(
     title: title,
     artist: artist,
     isPlaying: isPlaying,
+    coverPath: coverPath,
   );
 
   /// Supprime la notification de lecture en cours
@@ -400,5 +423,12 @@ class NotificationService {
       Logger.error('requestPermission error: $e');
       return false;
     }
+  }
+
+  AndroidBitmap<Object>? _resolveLargeIcon(String? coverPath) {
+    if (coverPath == null || coverPath.isEmpty) return null;
+    final file = File(coverPath);
+    if (!file.existsSync()) return null;
+    return FilePathAndroidBitmap(coverPath);
   }
 }

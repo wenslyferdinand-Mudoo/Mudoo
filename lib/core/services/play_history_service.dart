@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../../models/audio_track.dart';
@@ -62,6 +63,16 @@ class PlayHistoryService {
 
   bool _isInitialized = false;
 
+  /// Broadcast stream — emits whenever play stats or favorites change.
+  /// Riverpod providers can watch this via [playHistoryStreamProvider].
+  final StreamController<void> _changeStream =
+      StreamController<void>.broadcast();
+  Stream<void> get changes => _changeStream.stream;
+
+  void _notifyChange() {
+    if (!_changeStream.isClosed) _changeStream.add(null);
+  }
+
   /// Initialize — loads cache from SharedPreferences
   Future<void> initialize() async {
     if (_isInitialized) return;
@@ -124,6 +135,7 @@ class PlayHistoryService {
         _recentTrackIds = _recentTrackIds.take(_maxRecentTracks).toList();
       }
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('recordPlayById error: $e');
     }
@@ -147,6 +159,7 @@ class PlayHistoryService {
       }
 
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('recordPlay error: $e');
     }
@@ -161,6 +174,7 @@ class PlayHistoryService {
         isFavorite: !existing.isFavorite,
       );
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('toggleFavorite error: $e');
     }
@@ -199,6 +213,7 @@ class PlayHistoryService {
       if (existing.isFavorite == favorite) return;
       _statsCache[trackId] = existing.copyWith(isFavorite: favorite);
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('setFavorite error: $e');
     }
@@ -214,6 +229,7 @@ class PlayHistoryService {
         }
       }
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('clearFavorites error: $e');
     }
@@ -241,6 +257,7 @@ class PlayHistoryService {
       _statsCache.clear();
       _recentTrackIds.clear();
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('clearHistory error: $e');
     }

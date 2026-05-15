@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Services
 import 'services/unified_audio_service.dart';
+import 'services/intent_handler_service.dart';
 import 'core/services/initialization_manager.dart';
 
 // Core Engine - Event-driven workflow orchestrator & State Intelligence
@@ -50,6 +51,14 @@ void main() async {
     } catch (e) {
       debugPrint('⚠️ AudioService init failed: $e');
     }
+  }
+
+  // Initialize Android "Open With" intent handler
+  // Must be after UnifiedAudioService + AudioService.init are ready
+  try {
+    await IntentHandlerService.instance.initialize();
+  } catch (e) {
+    debugPrint('⚠️ IntentHandlerService init failed: $e');
   }
 
   // Initialize and start the workflow orchestrator

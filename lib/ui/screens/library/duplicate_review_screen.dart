@@ -49,7 +49,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
             style: TextStyle(color: ctx.adaptiveText),
           ),
           content: Text(
-            'Supprimer $_selectedCount fichier${_selectedCount > 1 ? 's' : ''} ?\nCette action est irréversible.',
+            '${dl10n.deleteDuplicates} ($_selectedCount)\n${dl10n.deleteFromDeviceDesc}',
             style: TextStyle(color: ctx.adaptiveTextOnSurface),
           ),
           actions: [
@@ -122,7 +122,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
               onPressed: _isDeleting ? null : _confirmDelete,
               icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
               label: Text(
-                'Supprimer ($_selectedCount)',
+                '${AppLocalizations.of(context).deleteDuplicates} ($_selectedCount)',
                 style: const TextStyle(color: Colors.redAccent),
               ),
             ),
@@ -136,7 +136,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
                   const CircularProgressIndicator(color: MudooTheme.accent),
                   const SizedBox(height: 16),
                   Text(
-                    'Suppression en cours...',
+                    AppLocalizations.of(context).scanningInProgress,
                     style: TextStyle(color: context.adaptiveTextOnSurface),
                   ),
                 ],
@@ -154,7 +154,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Aucun doublon trouvé !',
+                    AppLocalizations.of(context).duplicatesFound(0),
                     style: TextStyle(
                       color: context.adaptiveText,
                       fontSize: 18,
@@ -223,10 +223,7 @@ class _DuplicateReviewScreenState extends State<DuplicateReviewScreen> {
       child: Row(
         children: [
           if (isKeep)
-            const Tooltip(
-              message: 'Conserver',
-              child: Icon(Icons.star, color: MudooTheme.accent, size: 20),
-            )
+            const Icon(Icons.star, color: MudooTheme.accent, size: 20)
           else
             Checkbox(
               value: isSelected,

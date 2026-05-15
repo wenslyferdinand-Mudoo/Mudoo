@@ -19,6 +19,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/services/playlist_service.dart';
 import '../../models/audio_track.dart' show AudioTrack;
+import '../../services/sleep_timer_service.dart';
 
 /// ============================================
 /// FUTURISTIC NOW PLAYING SCREEN - MUDOO 2026
@@ -167,8 +168,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   SleepTimerOption _sleepTimer = SleepTimerOption.off;
   Timer? _visualizerTimer;
   Timer? _beatTimer;
-  Timer? _sleepTimerCountdown;
-  int? _sleepTimerSecondsRemaining;
+  // Sleep timer countdown is now sourced from SleepTimerService (background-safe)
+  int? get _sleepTimerSecondsRemaining =>
+      SleepTimerService.instance.remainingSeconds.value;
+  late VoidCallback _sleepTimerListener;
 
   final ScrollController _lyricsScrollController = ScrollController();
 
@@ -198,6 +201,22 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     _startRealVisualizer();
     _startBeatDetection();
     _detectMoodFromMetadata();
+    // Sync sleep timer state from background service
+    _sleepTimerListener = () {
+      if (!mounted) return;
+      final svc = SleepTimerService.instance;
+      setState(() {
+        _sleepTimer = svc.isActive.value
+            ? SleepTimerOption
+                  .minutes15 // marker: timer active
+            : SleepTimerOption.off;
+      });
+    };
+    SleepTimerService.instance.isActive.addListener(_sleepTimerListener);
+    // Restore UI state if timer was already active before screen opened
+    if (SleepTimerService.instance.isActive.value) {
+      _sleepTimer = SleepTimerOption.minutes15;
+    }
 
     final isPlaying = UnifiedAudioService.instance.isPlaying.value;
     if (isPlaying) _startAnimations();
@@ -416,14 +435,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   void _setSleepTimer(SleepTimerOption option) {
-    _sleepTimerCountdown?.cancel();
-
-    setState(() {
-      _sleepTimer = option;
-      _sleepTimerSecondsRemaining = null;
-    });
+    setState(() => _sleepTimer = option);
 
     if (option == SleepTimerOption.off) {
+      SleepTimerService.instance.cancel();
       _showFeatureToast('Sleep timer off');
       return;
     }
@@ -452,27 +467,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         return;
     }
 
-    setState(() => _sleepTimerSecondsRemaining = seconds);
-
-    _sleepTimerCountdown = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-
-      setState(() {
-        if (_sleepTimerSecondsRemaining != null &&
-            _sleepTimerSecondsRemaining! > 0) {
-          _sleepTimerSecondsRemaining = _sleepTimerSecondsRemaining! - 1;
-        } else {
-          timer.cancel();
-          final audioController = ref.read(audioControlProvider);
-          audioController.pause();
-          setState(() => _sleepTimer = SleepTimerOption.off);
-        }
-      });
-    });
-
+    // Delegate to background-safe service
+    SleepTimerService.instance.setSeconds(seconds);
     _showFeatureTimerToast();
   }
 
@@ -547,7 +543,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     _lyricsScrollController.dispose();
     _visualizerTimer?.cancel();
     _beatTimer?.cancel();
-    _sleepTimerCountdown?.cancel();
+    SleepTimerService.instance.isActive.removeListener(_sleepTimerListener);
     super.dispose();
   }
 
@@ -1999,18 +1995,25 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                     child: ValueListenableBuilder<Duration>(
                       valueListenable: UnifiedAudioService.instance.position,
                       builder: (_, pos, __) {
-                        final dur = UnifiedAudioService.instance.duration.value;
-                        final progress = dur.inMilliseconds > 0
-                            ? pos.inMilliseconds / dur.inMilliseconds
-                            : 0.0;
-                        return ClipRRect(
-                          borderRadius: BorderRadius.circular(2),
-                          child: LinearProgressIndicator(
-                            value: progress.clamp(0.0, 1.0),
-                            backgroundColor: Colors.white10,
-                            valueColor: AlwaysStoppedAnimation(_moodColors[0]),
-                            minHeight: 2,
-                          ),
+                        return ValueListenableBuilder<Duration>(
+                          valueListenable:
+                              UnifiedAudioService.instance.duration,
+                          builder: (_, dur, __) {
+                            final progress = dur.inMilliseconds > 0
+                                ? pos.inMilliseconds / dur.inMilliseconds
+                                : 0.0;
+                            return ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                value: progress.clamp(0.0, 1.0),
+                                backgroundColor: Colors.white10,
+                                valueColor: AlwaysStoppedAnimation(
+                                  _moodColors[0],
+                                ),
+                                minHeight: 2,
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
@@ -2068,127 +2071,132 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     return ValueListenableBuilder<Duration>(
       valueListenable: UnifiedAudioService.instance.position,
       builder: (_, pos, __) {
-        final dur = UnifiedAudioService.instance.duration.value;
-        final progress = dur.inMilliseconds > 0
-            ? pos.inMilliseconds / dur.inMilliseconds
-            : 0.0;
-        final activeIndex = (progress * lines.length).floor().clamp(
-          0,
-          lines.length - 1,
-        );
-
-        // Auto-scroll to active line
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_lyricsScrollController.hasClients) {
-            const lineHeight = 72.0;
-            final targetOffset =
-                (activeIndex * lineHeight -
-                        _lyricsScrollController.position.viewportDimension / 2 +
-                        lineHeight / 2)
-                    .clamp(
-                      0.0,
-                      _lyricsScrollController.position.maxScrollExtent,
-                    );
-            _lyricsScrollController.animateTo(
-              targetOffset,
-              duration: const Duration(milliseconds: 600),
-              curve: Curves.easeInOutCubic,
-            );
-          }
-        });
-
-        return ListView.builder(
-          controller: _lyricsScrollController,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-          itemCount: lines.length,
-          itemBuilder: (ctx, index) {
-            final isActive = index == activeIndex;
-            final isPast = index < activeIndex;
-            final distance = (index - activeIndex).abs();
-            final proximity = (1.0 - (distance / 5)).clamp(0.0, 1.0);
-
-            // Beat pulse for active line
-            final beatScale = isActive ? (1.0 + _beatPhase * 0.04) : 1.0;
-            final beatGlow = isActive
-                ? (_bassIntensity * 0.6).clamp(0.0, 1.0)
+        return ValueListenableBuilder<Duration>(
+          valueListenable: UnifiedAudioService.instance.duration,
+          builder: (_, dur, __) {
+            final progress = dur.inMilliseconds > 0
+                ? pos.inMilliseconds / dur.inMilliseconds
                 : 0.0;
+            final activeIndex = (progress * lines.length).floor().clamp(
+              0,
+              lines.length - 1,
+            );
 
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              margin: EdgeInsets.symmetric(vertical: isActive ? 10 : 6),
-              child: Transform.scale(
-                scale: beatScale,
-                child: AnimatedOpacity(
+            // Auto-scroll to active line
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (_lyricsScrollController.hasClients) {
+                const lineHeight = 72.0;
+                final targetOffset =
+                    (activeIndex * lineHeight -
+                            _lyricsScrollController.position.viewportDimension /
+                                2 +
+                            lineHeight / 2)
+                        .clamp(
+                          0.0,
+                          _lyricsScrollController.position.maxScrollExtent,
+                        );
+                _lyricsScrollController.animateTo(
+                  targetOffset,
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.easeInOutCubic,
+                );
+              }
+            });
+
+            return ListView.builder(
+              controller: _lyricsScrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+              itemCount: lines.length,
+              itemBuilder: (ctx, index) {
+                final isActive = index == activeIndex;
+                final isPast = index < activeIndex;
+                final distance = (index - activeIndex).abs();
+                final proximity = (1.0 - (distance / 5)).clamp(0.0, 1.0);
+
+                // Beat pulse for active line
+                final beatScale = isActive ? (1.0 + _beatPhase * 0.04) : 1.0;
+                final beatGlow = isActive
+                    ? (_bassIntensity * 0.6).clamp(0.0, 1.0)
+                    : 0.0;
+
+                return AnimatedContainer(
                   duration: const Duration(milliseconds: 300),
-                  opacity: isActive
-                      ? 1.0
-                      : isPast
-                      ? (0.3 + proximity * 0.25)
-                      : (0.25 + proximity * 0.3),
-                  child: Container(
-                    padding: isActive
-                        ? const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 10,
-                          )
-                        : EdgeInsets.zero,
-                    decoration: isActive
-                        ? BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                _moodColors[0].withAlpha(
-                                  (40 + beatGlow * 60).round(),
+                  margin: EdgeInsets.symmetric(vertical: isActive ? 10 : 6),
+                  child: Transform.scale(
+                    scale: beatScale,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 300),
+                      opacity: isActive
+                          ? 1.0
+                          : isPast
+                          ? (0.3 + proximity * 0.25)
+                          : (0.25 + proximity * 0.3),
+                      child: Container(
+                        padding: isActive
+                            ? const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              )
+                            : EdgeInsets.zero,
+                        decoration: isActive
+                            ? BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    _moodColors[0].withAlpha(
+                                      (40 + beatGlow * 60).round(),
+                                    ),
+                                    _moodColors.length > 1
+                                        ? _moodColors[1].withAlpha(
+                                            (20 + beatGlow * 40).round(),
+                                          )
+                                        : _moodColors[0].withAlpha(20),
+                                  ],
                                 ),
-                                _moodColors.length > 1
-                                    ? _moodColors[1].withAlpha(
-                                        (20 + beatGlow * 40).round(),
-                                      )
-                                    : _moodColors[0].withAlpha(20),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              BoxShadow(
-                                color: _moodColors[0].withAlpha(
-                                  (beatGlow * 80).round(),
-                                ),
-                                blurRadius: 20,
-                                spreadRadius: 2,
-                              ),
-                            ],
-                          )
-                        : null,
-                    child: Text(
-                      lines[index],
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: isActive ? 22 : (16 + proximity * 2),
-                        fontWeight: isActive
-                            ? FontWeight.bold
-                            : isPast
-                            ? FontWeight.w400
-                            : FontWeight.w300,
-                        color: isActive
-                            ? _moodColors[0]
-                            : isPast
-                            ? Colors.white38
-                            : Colors.white54,
-                        height: 1.4,
-                        shadows: isActive
-                            ? [
-                                Shadow(
-                                  color: _moodColors[0].withAlpha(
-                                    (beatGlow * 200).round(),
+                                borderRadius: BorderRadius.circular(12),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _moodColors[0].withAlpha(
+                                      (beatGlow * 80).round(),
+                                    ),
+                                    blurRadius: 20,
+                                    spreadRadius: 2,
                                   ),
-                                  blurRadius: 12,
-                                ),
-                              ]
+                                ],
+                              )
                             : null,
+                        child: Text(
+                          lines[index],
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: isActive ? 22 : (16 + proximity * 2),
+                            fontWeight: isActive
+                                ? FontWeight.bold
+                                : isPast
+                                ? FontWeight.w400
+                                : FontWeight.w300,
+                            color: isActive
+                                ? _moodColors[0]
+                                : isPast
+                                ? Colors.white38
+                                : Colors.white54,
+                            height: 1.4,
+                            shadows: isActive
+                                ? [
+                                    Shadow(
+                                      color: _moodColors[0].withAlpha(
+                                        (beatGlow * 200).round(),
+                                      ),
+                                      blurRadius: 12,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             );
           },
         );

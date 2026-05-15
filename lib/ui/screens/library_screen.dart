@@ -1,9 +1,11 @@
 // cspell:disable
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/haptic_service.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
@@ -11,9 +13,14 @@ import '../../models/playlist_model.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
 import '../../services/audio_library_manager.dart';
+import '../../services/unified_audio_service.dart';
+import '../../ui/navigation/playback_navigation.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
-import 'futurist_now_playing_screen.dart';
+import '../../ui/screens/edit_track_screen.dart';
+import '../../ui/screens/library/duplicate_review_screen.dart';
+import '../../ui/widgets/common/track_overflow_menu.dart';
+import '../../widgets/multi_select_toolbar.dart';
 
 /// ============================================
 /// LIBRARY SCREEN - MUDOO
@@ -39,6 +46,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   int _selectedFilterIndex = 0;
   // Guard: index being synced from tab→chip (-1 = none in progress)
   int _syncTargetRealIndex = -1;
+
+  // Multi-select state
+  bool _isSelectionMode = false;
+  final Set<String> _selectedTrackIds = {};
+  DateTime? _lastHandledScanReportAt;
 
   // Catégories de filtres horizontaux
   final List<Map<String, dynamic>> _filterCategories = [
@@ -74,6 +86,95 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(libraryProvider.notifier).loadLibrary();
     });
+  }
+
+  Widget _buildLastScanReportCard(LibraryState state) {
+    final report = state.lastScanReport;
+    if (report == null) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(
+        MudooTheme.spaceMd,
+        0,
+        MudooTheme.spaceMd,
+        MudooTheme.spaceSm,
+      ),
+      padding: const EdgeInsets.all(MudooTheme.spaceMd),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
+        borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+        border: Border.all(
+          color: context.adaptiveOutline.withValues(alpha: 0.4),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${l10n.scanCompleted} • ${report.uniqueTracks}/${report.totalTracksFound} • ${l10n.duplicatesFound(report.duplicateTracks)}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: context.adaptiveText),
+            ),
+          ),
+          if (report.duplicateTracks > 0)
+            TextButton(
+              onPressed: () => _openDuplicateReview(state),
+              child: Text(l10n.duplicatesDetected),
+            ),
+        ],
+      ),
+    );
+  }
+
+  void _handleScanReport(LibraryState state) {
+    final report = state.lastScanReport;
+    if (report == null || state.isScanning) return;
+    if (_lastHandledScanReportAt == report.generatedAt) return;
+
+    _lastHandledScanReportAt = report.generatedAt;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      final hasDuplicates = report.duplicateTracks > 0;
+      if (hasDuplicates) {
+        NotificationService().showDuplicatesDetected(report.duplicateTracks);
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            hasDuplicates
+                ? l10n.duplicatesFound(report.duplicateTracks)
+                : l10n.scanCompleted,
+          ),
+          backgroundColor: hasDuplicates
+              ? MudooTheme.surfaceVariant
+              : MudooTheme.accent,
+          action: hasDuplicates
+              ? SnackBarAction(
+                  label: l10n.duplicatesDetected,
+                  onPressed: () => _openDuplicateReview(state),
+                )
+              : null,
+        ),
+      );
+    });
+  }
+
+  void _openDuplicateReview(LibraryState state) {
+    final report = state.lastScanReport;
+    if (report == null || report.duplicateGroups.isEmpty) return;
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DuplicateReviewScreen(groups: report.duplicateGroups),
+      ),
+    );
   }
 
   /// Tab animation → real-time chip carousel sync (fires every frame at 60fps).
@@ -158,22 +259,44 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final libState = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
 
+    _handleScanReport(libState);
+
     return Scaffold(
       backgroundColor: context.adaptiveBackground,
       extendBodyBehindAppBar: true,
-      body: SafeArea(
-        child: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            SliverToBoxAdapter(
-              child: _buildFuturisticHeader(l10n, libState, notifier),
+      body: Stack(
+        children: [
+          SafeArea(
+            bottom: !_isSelectionMode,
+            child: NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverToBoxAdapter(
+                  child: _buildFuturisticHeader(l10n, libState, notifier),
+                ),
+                SliverToBoxAdapter(child: _buildSearchBar(l10n)),
+                SliverToBoxAdapter(child: _buildHorizontalCategories(libState)),
+                if (libState.isScanning)
+                  SliverToBoxAdapter(child: _buildScanBanner(libState)),
+                if (!libState.isScanning && libState.lastScanReport != null)
+                  SliverToBoxAdapter(child: _buildLastScanReportCard(libState)),
+              ],
+              body: _buildContent(libState, notifier),
             ),
-            SliverToBoxAdapter(child: _buildSearchBar(l10n)),
-            SliverToBoxAdapter(child: _buildHorizontalCategories(libState)),
-            if (libState.isScanning)
-              SliverToBoxAdapter(child: _buildScanBanner(libState)),
-          ],
-          body: _buildContent(libState, notifier),
-        ),
+          ),
+          if (_isSelectionMode)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: MultiSelectToolbar(
+                selectedCount: _selectedTrackIds.length,
+                totalCount: libState.trackCount,
+                onCancel: _exitSelectionMode,
+                onSelectAll: _toggleSelectAll,
+                onDeleteSelected: _deleteSelectedPermanently,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -268,6 +391,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     ],
                   ),
                 ),
+                if ((libState.lastScanReport?.duplicateTracks ?? 0) > 0) ...[
+                  _FuturisticIconBtn(
+                    icon: Icons.content_copy_rounded,
+                    onTap: () => _openDuplicateReview(libState),
+                    tooltip: l10n.duplicatesDetected,
+                    iconColor: Colors.orangeAccent,
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 _FuturisticIconBtn(
                   icon: Icons.sort_rounded,
                   onTap: _showSortMenu,
@@ -830,18 +962,33 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       itemCount: tracks.length,
       itemBuilder: (_, i) => _LibraryTrackTile(
         track: tracks[i],
-        onTap: () => _play(tracks[i], tracks),
+        isSelected: _selectedTrackIds.contains(tracks[i].id),
+        onTap: () {
+          if (_isSelectionMode) {
+            _toggleTrackSelection(tracks[i].id);
+          } else {
+            _play(tracks[i], tracks);
+          }
+        },
+        onLongPress: () => _isSelectionMode
+            ? _toggleTrackSelection(tracks[i].id)
+            : _enterSelectionMode(tracks[i].id),
         onFavTap: () async {
           await PlayHistoryService().toggleFavorite(tracks[i].id);
           setState(() {});
         },
+        onOverflowTap: _isSelectionMode
+            ? null
+            : () => _showTrackOverflowMenu(tracks[i], tracks),
         isFav: PlayHistoryService().isFavorite(tracks[i].id),
       ),
     );
   }
 
   Widget _buildGenreTab(LibraryState libState, LibraryNotifier notifier) {
-    final genres = notifier.allGenres;
+    // O(1) lookup per card — index built once per library state change
+    final index = ref.watch(genreIndexProvider);
+    final genres = index.keys.toList()..sort();
 
     if (genres.isEmpty) {
       return _buildEmptyState(
@@ -861,7 +1008,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       itemCount: genres.length,
       itemBuilder: (_, i) {
         final genre = genres[i];
-        final count = notifier.getByGenre(genre).length;
+        final tracks = index[genre] ?? [];
+        final count = tracks.length;
         final colors = [
           [MudooTheme.accent, MudooTheme.secondaryAccent],
           [MudooTheme.secondaryAccent, MudooTheme.tertiaryAccent],
@@ -870,7 +1018,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ];
         final colorPair = colors[i % colors.length];
         return GestureDetector(
-          onTap: () => HapticService().tap(),
+          onTap: () {
+            HapticService().tap();
+            _showGenreTracks(genre, tracks, colorPair[0]);
+          },
           child: Container(
             decoration: BoxDecoration(
               gradient: LinearGradient(
@@ -1724,6 +1875,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     onFavTap: () async {
                       await PlayHistoryService().toggleFavorite(tracks[i].id);
                     },
+                    onOverflowTap: () =>
+                        _showTrackOverflowMenu(tracks[i], tracks),
                     isFav: PlayHistoryService().isFavorite(tracks[i].id),
                   ),
                 ),
@@ -1737,6 +1890,305 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   void _showStyleTracks(String style, List<AudioTrack> tracks) {
     _showLanguageTracks(style, tracks);
+  }
+
+  void _showGenreTracks(String genre, List<AudioTrack> tracks, Color accent) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        minChildSize: 0.5,
+        maxChildSize: 0.95,
+        builder: (_, controller) => Container(
+          decoration: BoxDecoration(
+            color: ctx.adaptiveBackground,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: ctx.adaptiveOutline,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(MudooTheme.spaceMd),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [accent, accent.withValues(alpha: 0.7)],
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.queue_music_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            genre,
+                            style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                              color: ctx.adaptiveText,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          Text(
+                            '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
+                            style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                              color: ctx.adaptiveMutedText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.play_circle_fill_rounded),
+                      color: accent,
+                      iconSize: 48,
+                      onPressed: () {
+                        if (tracks.isNotEmpty) {
+                          _play(tracks.first, tracks);
+                          Navigator.pop(ctx);
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  controller: controller,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: MudooTheme.spaceMd,
+                  ),
+                  itemCount: tracks.length,
+                  itemBuilder: (_, i) => _LibraryTrackTile(
+                    track: tracks[i],
+                    onTap: () {
+                      _play(tracks[i], tracks);
+                      Navigator.pop(ctx);
+                    },
+                    onFavTap: () async {
+                      await PlayHistoryService().toggleFavorite(tracks[i].id);
+                    },
+                    onOverflowTap: () =>
+                        _showTrackOverflowMenu(tracks[i], tracks),
+                    isFav: PlayHistoryService().isFavorite(tracks[i].id),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Show track overflow menu with actions (play next, queue, favorite, delete, etc)
+  void _showTrackOverflowMenu(AudioTrack track, List<AudioTrack> tracks) {
+    showTrackOverflowMenu(
+      context: context,
+      track: track,
+      onPlayNext: () {
+        // Add track to play next (after current)
+        final service = UnifiedAudioService.instance;
+        final entity = AudioLibraryManager().convertToEntity(track);
+        service.addNext(entity);
+        HapticService().light();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${track.displayTitle} — Ajouté à la file'),
+            backgroundColor: MudooTheme.accent,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      onAddToQueue: () {
+        // Add track to end of queue
+        final service = UnifiedAudioService.instance;
+        final entity = AudioLibraryManager().convertToEntity(track);
+        service.addToQueue(entity);
+        HapticService().light();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${track.displayTitle} — Ajouté à la file'),
+            backgroundColor: MudooTheme.accent,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      },
+      onToggleFavorite: () async {
+        await PlayHistoryService().toggleFavorite(track.id);
+        HapticService().light();
+        setState(() {});
+      },
+      onEditMetadata: () {
+        HapticService().tap();
+        final entity = AudioLibraryManager().convertToEntity(track);
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => EditTrackScreen(
+              track: entity.toSong(),
+              onSave: (_) {
+                // Recharger la bibliothèque pour refléter les nouvelles métadonnées.
+                ref.read(libraryProvider.notifier).loadLibrary();
+              },
+            ),
+          ),
+        );
+      },
+      onDeletePermanently: () async {
+        // Hard-delete from device — confirmation already shown in overflow menu
+        try {
+          final deleted = await AudioLibraryManager().deleteTrack(
+            track.id,
+            deleteFromDisk: true,
+          );
+          if (deleted && mounted) {
+            HapticService().action();
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Fichier supprimé définitivement'),
+                backgroundColor: MudooTheme.surfaceVariant,
+              ),
+            );
+          } else if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Erreur lors de la suppression'),
+                backgroundColor: MudooTheme.error,
+              ),
+            );
+          }
+        } catch (e) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Erreur lors de la suppression'),
+                backgroundColor: MudooTheme.error,
+              ),
+            );
+          }
+        }
+      },
+    );
+  }
+
+  // ── Multi-select helpers ─────────────────────────────────────────────
+
+  void _enterSelectionMode(String trackId) {
+    HapticService().action();
+    setState(() {
+      _isSelectionMode = true;
+      _selectedTrackIds.add(trackId);
+    });
+  }
+
+  void _exitSelectionMode() {
+    setState(() {
+      _isSelectionMode = false;
+      _selectedTrackIds.clear();
+    });
+  }
+
+  void _toggleTrackSelection(String trackId) {
+    setState(() {
+      if (_selectedTrackIds.contains(trackId)) {
+        _selectedTrackIds.remove(trackId);
+        if (_selectedTrackIds.isEmpty) _isSelectionMode = false;
+      } else {
+        _selectedTrackIds.add(trackId);
+      }
+    });
+  }
+
+  void _toggleSelectAll() {
+    final libState = ref.read(libraryProvider);
+    final all = libState.tracks.map((t) => t.id).toSet();
+    setState(() {
+      if (_selectedTrackIds.length == all.length) {
+        _selectedTrackIds.clear();
+      } else {
+        _selectedTrackIds
+          ..clear()
+          ..addAll(all);
+      }
+    });
+  }
+
+  Future<void> _deleteSelectedPermanently() async {
+    if (_selectedTrackIds.isEmpty) return;
+
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: context.adaptiveSurface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+        ),
+        title: Text(
+          l10n.deleteFromDevice,
+          style: TextStyle(color: context.adaptiveText),
+        ),
+        content: Text(
+          l10n.deleteFromDeviceDesc,
+          style: TextStyle(color: context.adaptiveMutedText),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: MudooTheme.error,
+              foregroundColor: Colors.white,
+            ),
+            child: Text(l10n.deleteFromDevice),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final ids = Set<String>.from(_selectedTrackIds);
+    _exitSelectionMode();
+    int deleted = 0;
+    for (final id in ids) {
+      final ok = await AudioLibraryManager().deleteTrack(
+        id,
+        deleteFromDisk: true,
+      );
+      if (ok) deleted++;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '$deleted ${AppLocalizations.of(context).deleteFromDevice}',
+        ),
+        backgroundColor: MudooTheme.surfaceVariant,
+        duration: const Duration(seconds: 3),
+      ),
+    );
   }
 
   void _showSortMenu() {
@@ -1970,15 +2422,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   void _play(AudioTrack track, List<AudioTrack> queue) {
     HapticService().action();
-    AudioLibraryManager().playTrack(track, queue: queue);
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => NowPlayingScreen(
-          song: {'title': track.displayTitle, 'artist': track.artist},
-        ),
-      ),
-    );
+    PlaybackNavigation.playAndOpenNowPlaying(context, track, queue);
   }
 
   Widget _buildEmptyState({
@@ -2178,11 +2622,13 @@ class _FuturisticIconBtn extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
   final String? tooltip;
+  final Color? iconColor;
 
   const _FuturisticIconBtn({
     required this.icon,
     required this.onTap,
     this.tooltip,
+    this.iconColor,
   });
 
   @override
@@ -2202,7 +2648,11 @@ class _FuturisticIconBtn extends StatelessWidget {
               color: context.adaptiveOutline.withValues(alpha: 0.5),
             ),
           ),
-          child: Icon(icon, color: context.adaptiveTextOnSurface, size: 20),
+          child: Icon(
+            icon,
+            color: iconColor ?? context.adaptiveTextOnSurface,
+            size: 20,
+          ),
         ),
       ),
     );
@@ -2216,28 +2666,41 @@ class _FuturisticIconBtn extends StatelessWidget {
 class _LibraryTrackTile extends StatelessWidget {
   final AudioTrack track;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
   final VoidCallback onFavTap;
+  final VoidCallback? onOverflowTap;
   final bool isFav;
+  final bool isSelected;
 
   const _LibraryTrackTile({
     required this.track,
     required this.onTap,
+    this.onLongPress,
     required this.onFavTap,
+    this.onOverflowTap,
     required this.isFav,
+    this.isSelected = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      onLongPress: onLongPress,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
         margin: const EdgeInsets.only(bottom: MudooTheme.spaceSm),
         padding: const EdgeInsets.all(MudooTheme.spaceSm),
         decoration: BoxDecoration(
-          color: context.adaptiveSurface,
+          color: isSelected
+              ? MudooTheme.accent.withValues(alpha: 0.12)
+              : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
           border: Border.all(
-            color: context.adaptiveOutline.withValues(alpha: 0.5),
+            color: isSelected
+                ? MudooTheme.accent.withValues(alpha: 0.5)
+                : context.adaptiveOutline.withValues(alpha: 0.5),
+            width: isSelected ? 1.5 : 1,
           ),
         ),
         child: Row(
@@ -2250,10 +2713,25 @@ class _LibraryTrackTile extends StatelessWidget {
                 gradient: MudooTheme.accentGradient,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
-              child: Icon(
-                Icons.music_note_rounded,
-                color: context.adaptiveText,
-                size: 24,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+                child: track.albumArtPath != null
+                    ? Image.file(
+                        File(track.albumArtPath!),
+                        width: 50,
+                        height: 50,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.music_note_rounded,
+                          color: context.adaptiveText,
+                          size: 24,
+                        ),
+                      )
+                    : Icon(
+                        Icons.music_note_rounded,
+                        color: context.adaptiveText,
+                        size: 24,
+                      ),
               ),
             ),
             const SizedBox(width: MudooTheme.spaceSm),
@@ -2329,6 +2807,28 @@ class _LibraryTrackTile extends StatelessWidget {
                 ),
               ),
             ),
+            // Overflow / selection indicator
+            if (isSelected)
+              const Padding(
+                padding: EdgeInsets.all(MudooTheme.spaceSm),
+                child: Icon(
+                  Icons.check_circle_rounded,
+                  color: MudooTheme.accent,
+                  size: 22,
+                ),
+              )
+            else
+              GestureDetector(
+                onTap: onOverflowTap,
+                child: Padding(
+                  padding: const EdgeInsets.all(MudooTheme.spaceSm),
+                  child: Icon(
+                    Icons.more_vert_rounded,
+                    color: context.adaptiveMutedText,
+                    size: 22,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

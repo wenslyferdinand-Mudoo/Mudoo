@@ -11,6 +11,8 @@ import '../../localization/app_localizations.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../services/sleep_timer_service.dart';
+import '../../services/user_settings_service.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'about_screen.dart';
@@ -29,6 +31,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _fadeAnimation;
+  late VoidCallback _notificationControlsListener;
 
   String _appVersion = '1.0.0';
   String _buildNumber = '1';
@@ -42,6 +45,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   bool _soundEnabled = true;
   bool _pushNotifications = true;
   bool _scanNotifications = true;
+  bool _notifControls = true;
   String _sortBy = 'title';
   bool _showHiddenFiles = false;
   bool _trackHistory = true;
@@ -113,12 +117,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       curve: Curves.easeOutCubic,
     );
     _animController.forward();
+    _notificationControlsListener = () {
+      if (!mounted) return;
+      setState(() {
+        _notifControls =
+            UserSettingsService.instance.notificationControls.value;
+      });
+    };
+    UserSettingsService.instance.notificationControls.addListener(
+      _notificationControlsListener,
+    );
     _loadAppInfo();
     _loadPrefs();
   }
 
   @override
   void dispose() {
+    UserSettingsService.instance.notificationControls.removeListener(
+      _notificationControlsListener,
+    );
     _animController.dispose();
     super.dispose();
   }
@@ -152,6 +169,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               prefs.getBool('s_sound') ?? HapticService().isSoundEnabled;
           _pushNotifications = prefs.getBool('s_push_notif') ?? true;
           _scanNotifications = prefs.getBool('s_scan_notif') ?? true;
+          _notifControls =
+              UserSettingsService.instance.notificationControls.value;
           _sortBy = prefs.getString('s_sort') ?? 'title';
           _showHiddenFiles = prefs.getBool('s_hidden') ?? false;
           _trackHistory = prefs.getBool('s_history') ?? true;
@@ -703,6 +722,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             onSelected: (v) {
               setState(() => _sleepTimer = v);
               _savePref('s_sleep', v);
+              // Activate the background-safe sleep timer
+              if (v == 'off') {
+                SleepTimerService().cancel();
+              } else {
+                final minutes = int.tryParse(v) ?? 0;
+                if (minutes > 0) SleepTimerService().set(minutes);
+              }
             },
           ),
         ),
@@ -781,8 +807,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           iconColor: MudooTheme.warning,
           title: 'Contrôles notifications',
           subtitle: 'Afficher les contrôles de lecture',
-          value: true,
-          onChanged: null,
+          value: _notifControls,
+          onChanged: (v) {
+            setState(() => _notifControls = v);
+            UserSettingsService.instance.setNotificationControls(v);
+          },
         ),
       ],
     );

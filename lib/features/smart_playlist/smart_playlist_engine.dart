@@ -15,8 +15,8 @@ enum SmartPlaylistRule {
   byMood,
   neverPlayed,
   leastPlayed,
-  discoverWeekly,    // ML-style local scoring
-  dailyMix,         // Genre + mood cluster
+  discoverWeekly, // ML-style local scoring
+  dailyMix, // Genre + mood cluster
 }
 
 /// Smart playlist definition.
@@ -24,7 +24,7 @@ class SmartPlaylistDefinition {
   final int? id;
   final String name;
   final SmartPlaylistRule ruleType;
-  final Map<String, dynamic> params;  // Rule-specific params
+  final Map<String, dynamic> params; // Rule-specific params
   final bool isAutoRefresh;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -56,7 +56,9 @@ class SmartPlaylistDefinition {
           (r) => r.name == m['rule_type'],
           orElse: () => SmartPlaylistRule.mostPlayed,
         ),
-        params: jsonDecode(m['params_json'] as String? ?? '{}') as Map<String, dynamic>,
+        params:
+            jsonDecode(m['params_json'] as String? ?? '{}')
+                as Map<String, dynamic>,
         isAutoRefresh: (m['is_auto_refresh'] as int? ?? 1) == 1,
         createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
         updatedAt: DateTime.fromMillisecondsSinceEpoch(m['updated_at'] as int),
@@ -83,44 +85,62 @@ class SmartPlaylistEngine {
     List<AudioTrack> library,
   ) async {
     final results = await Future.wait([
-      generate(SmartPlaylistDefinition(
-        name: '🔥 Most Played',
-        ruleType: SmartPlaylistRule.mostPlayed,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ), library),
-      generate(SmartPlaylistDefinition(
-        name: '🆕 Recently Added',
-        ruleType: SmartPlaylistRule.recentlyAdded,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ), library),
-      generate(SmartPlaylistDefinition(
-        name: '🕐 Recently Played',
-        ruleType: SmartPlaylistRule.recentlyPlayed,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ), library),
-      generate(SmartPlaylistDefinition(
-        name: '❤️ Favorites',
-        ruleType: SmartPlaylistRule.favorites,
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ), library),
-      generate(SmartPlaylistDefinition(
-        name: '🔭 Discover Weekly',
-        ruleType: SmartPlaylistRule.discoverWeekly,
-        params: {'limit': 25},
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ), library),
-      generate(SmartPlaylistDefinition(
-        name: '🎵 Daily Mix',
-        ruleType: SmartPlaylistRule.dailyMix,
-        params: {'limit': 20},
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ), library),
+      generate(
+        SmartPlaylistDefinition(
+          name: '🔥 Most Played',
+          ruleType: SmartPlaylistRule.mostPlayed,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+        library,
+      ),
+      generate(
+        SmartPlaylistDefinition(
+          name: '🆕 Recently Added',
+          ruleType: SmartPlaylistRule.recentlyAdded,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+        library,
+      ),
+      generate(
+        SmartPlaylistDefinition(
+          name: '🕐 Recently Played',
+          ruleType: SmartPlaylistRule.recentlyPlayed,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+        library,
+      ),
+      generate(
+        SmartPlaylistDefinition(
+          name: '❤️ Favorites',
+          ruleType: SmartPlaylistRule.favorites,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+        library,
+      ),
+      generate(
+        SmartPlaylistDefinition(
+          name: '🔭 Discover Weekly',
+          ruleType: SmartPlaylistRule.discoverWeekly,
+          params: {'limit': 25},
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+        library,
+      ),
+      generate(
+        SmartPlaylistDefinition(
+          name: '🎵 Daily Mix',
+          ruleType: SmartPlaylistRule.dailyMix,
+          params: {'limit': 20},
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+        library,
+      ),
     ]);
     return results;
   }
@@ -168,18 +188,29 @@ class SmartPlaylistEngine {
         return _dailyMix(library, limit: limit);
       case SmartPlaylistRule.byGenre:
         final genre = def.params['genre'] as String? ?? '';
-        return library.where((t) =>
-          t.genre?.toLowerCase() == genre.toLowerCase()).take(limit).toList();
+        return library
+            .where((t) => t.genre?.toLowerCase() == genre.toLowerCase())
+            .take(limit)
+            .toList();
       case SmartPlaylistRule.byArtist:
         final artist = def.params['artist'] as String? ?? '';
-        return library.where((t) =>
-          t.artist.toLowerCase() == artist.toLowerCase()).take(limit).toList();
+        return library
+            .where((t) => t.artist.toLowerCase() == artist.toLowerCase())
+            .take(limit)
+            .toList();
       case SmartPlaylistRule.byMood:
-        return _byMood(library, def.params['mood'] as String? ?? '', limit: limit);
+        return _byMood(
+          library,
+          def.params['mood'] as String? ?? '',
+          limit: limit,
+        );
     }
   }
 
-  Future<List<AudioTrack>> _mostPlayed(List<AudioTrack> lib, {required int limit}) async {
+  Future<List<AudioTrack>> _mostPlayed(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
     final rows = await _db.query(
       'listening_history',
       orderBy: 'song_id, timestamp DESC',
@@ -194,14 +225,23 @@ class SmartPlaylistEngine {
     return sorted.take(limit).toList();
   }
 
-  Future<List<AudioTrack>> _recentlyAdded(List<AudioTrack> lib, {required int limit}) {
+  Future<List<AudioTrack>> _recentlyAdded(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) {
     final sorted = lib.toList()
-      ..sort((a, b) => (b.lastModified ?? DateTime(2000))
-          .compareTo(a.lastModified ?? DateTime(2000)));
+      ..sort(
+        (a, b) => (b.lastModified ?? DateTime(2000)).compareTo(
+          a.lastModified ?? DateTime(2000),
+        ),
+      );
     return Future.value(sorted.take(limit).toList());
   }
 
-  Future<List<AudioTrack>> _recentlyPlayed(List<AudioTrack> lib, {required int limit}) async {
+  Future<List<AudioTrack>> _recentlyPlayed(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
     final rows = await _db.query(
       'listening_history',
       orderBy: 'timestamp DESC',
@@ -211,25 +251,45 @@ class SmartPlaylistEngine {
     final ids = <String>[];
     for (final r in rows) {
       final id = r['song_id'] as String? ?? '';
-      if (!seen.contains(id)) { seen.add(id); ids.add(id); }
+      if (!seen.contains(id)) {
+        seen.add(id);
+        ids.add(id);
+      }
     }
     final trackMap = {for (final t in lib) t.id: t};
-    return ids.where(trackMap.containsKey).map((id) => trackMap[id]!).take(limit).toList();
+    return ids
+        .where(trackMap.containsKey)
+        .map((id) => trackMap[id]!)
+        .take(limit)
+        .toList();
   }
 
-  Future<List<AudioTrack>> _favorites(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query('favorites', orderBy: 'added_at DESC', limit: limit);
+  Future<List<AudioTrack>> _favorites(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
+    final rows = await _db.query(
+      'favorites',
+      orderBy: 'added_at DESC',
+      limit: limit,
+    );
     final ids = rows.map((r) => r['song_id'] as String).toSet();
     return lib.where((t) => ids.contains(t.id)).take(limit).toList();
   }
 
-  Future<List<AudioTrack>> _neverPlayed(List<AudioTrack> lib, {required int limit}) async {
+  Future<List<AudioTrack>> _neverPlayed(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
     final rows = await _db.query('listening_history');
     final played = rows.map((r) => r['song_id'] as String? ?? '').toSet();
     return lib.where((t) => !played.contains(t.id)).take(limit).toList();
   }
 
-  Future<List<AudioTrack>> _leastPlayed(List<AudioTrack> lib, {required int limit}) async {
+  Future<List<AudioTrack>> _leastPlayed(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
     final rows = await _db.query('listening_history');
     final counts = <String, int>{};
     for (final r in rows) {
@@ -243,14 +303,24 @@ class SmartPlaylistEngine {
 
   /// Discover Weekly: scores tracks by co-play patterns and genre diversity.
   /// Pure local heuristic — no ML model needed.
-  Future<List<AudioTrack>> _discoverWeekly(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query('listening_history', orderBy: 'timestamp DESC', limit: 200);
+  Future<List<AudioTrack>> _discoverWeekly(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
+    final rows = await _db.query(
+      'listening_history',
+      orderBy: 'timestamp DESC',
+      limit: 200,
+    );
     final played = rows.map((r) => r['song_id'] as String? ?? '').toSet();
     final recentGenres = <String, int>{};
 
     for (final r in rows) {
       final id = r['song_id'] as String? ?? '';
-      final track = lib.firstWhere((t) => t.id == id, orElse: () => _dummyTrack);
+      final track = lib.firstWhere(
+        (t) => t.id == id,
+        orElse: () => _dummyTrack,
+      );
       final genre = track.genre ?? 'Unknown';
       recentGenres[genre] = (recentGenres[genre] ?? 0) + 1;
     }
@@ -266,13 +336,19 @@ class SmartPlaylistEngine {
   }
 
   /// Daily Mix: blends top genre with mood diversity.
-  Future<List<AudioTrack>> _dailyMix(List<AudioTrack> lib, {required int limit}) async {
+  Future<List<AudioTrack>> _dailyMix(
+    List<AudioTrack> lib, {
+    required int limit,
+  }) async {
     final mostPlayed = await _mostPlayed(lib, limit: 10);
     if (mostPlayed.isEmpty) return lib.take(limit).toList();
 
     final seedGenre = mostPlayed.first.genre ?? '';
-    final candidates = lib.where((t) =>
-      t.genre == seedGenre && !mostPlayed.any((p) => p.id == t.id)).toList();
+    final candidates = lib
+        .where(
+          (t) => t.genre == seedGenre && !mostPlayed.any((p) => p.id == t.id),
+        )
+        .toList();
 
     // Blend: 50% same genre + 50% from other genres
     final halfLimit = limit ~/ 2;
@@ -285,18 +361,23 @@ class SmartPlaylistEngine {
     return [...sameGenre, ...other]..shuffle();
   }
 
-  List<AudioTrack> _byMood(List<AudioTrack> lib, String mood, {required int limit}) {
+  List<AudioTrack> _byMood(
+    List<AudioTrack> lib,
+    String mood, {
+    required int limit,
+  }) {
     // Heuristic: map mood to genre keywords
     final moodGenreMap = {
       'energetic': ['hip-hop', 'rap', 'electronic', 'dance', 'pop'],
-      'calm':      ['classical', 'jazz', 'ambient', 'acoustic', 'piano'],
-      'focus':     ['lofi', 'ambient', 'instrumental', 'study'],
-      'intense':   ['rock', 'metal', 'punk', 'alternative'],
+      'calm': ['classical', 'jazz', 'ambient', 'acoustic', 'piano'],
+      'focus': ['lofi', 'ambient', 'instrumental', 'study'],
+      'intense': ['rock', 'metal', 'punk', 'alternative'],
     };
     final genres = moodGenreMap[mood.toLowerCase()] ?? [];
     return lib
-        .where((t) => genres.any((g) =>
-            t.genre?.toLowerCase().contains(g) ?? false))
+        .where(
+          (t) => genres.any((g) => t.genre?.toLowerCase().contains(g) ?? false),
+        )
         .take(limit)
         .toList();
   }
@@ -310,15 +391,24 @@ class SmartPlaylistEngine {
 
   String _description(SmartPlaylistRule rule) {
     switch (rule) {
-      case SmartPlaylistRule.mostPlayed:      return 'Tracks you can\'t stop listening to';
-      case SmartPlaylistRule.recentlyAdded:   return 'Fresh additions to your library';
-      case SmartPlaylistRule.recentlyPlayed:  return 'Your recent listening session';
-      case SmartPlaylistRule.favorites:       return 'All your loved tracks';
-      case SmartPlaylistRule.discoverWeekly:  return 'New discoveries based on your taste';
-      case SmartPlaylistRule.dailyMix:        return 'A personalized mix for today';
-      case SmartPlaylistRule.neverPlayed:     return 'Tracks waiting to be discovered';
-      case SmartPlaylistRule.leastPlayed:     return 'Forgotten gems in your library';
-      default:                                return '';
+      case SmartPlaylistRule.mostPlayed:
+        return 'Tracks you can\'t stop listening to';
+      case SmartPlaylistRule.recentlyAdded:
+        return 'Fresh additions to your library';
+      case SmartPlaylistRule.recentlyPlayed:
+        return 'Your recent listening session';
+      case SmartPlaylistRule.favorites:
+        return 'All your loved tracks';
+      case SmartPlaylistRule.discoverWeekly:
+        return 'New discoveries based on your taste';
+      case SmartPlaylistRule.dailyMix:
+        return 'A personalized mix for today';
+      case SmartPlaylistRule.neverPlayed:
+        return 'Tracks waiting to be discovered';
+      case SmartPlaylistRule.leastPlayed:
+        return 'Forgotten gems in your library';
+      default:
+        return '';
     }
   }
 

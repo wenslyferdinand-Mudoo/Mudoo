@@ -1116,6 +1116,119 @@ class DatabaseService {
     }
   }
 
+  // ========== USER PREFERENCES OPERATIONS ==========
+
+  /// Persist a typed preference to the user_preferences table.
+  Future<void> setDbPreference(String key, dynamic value) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+
+    final String type;
+    final String stringValue;
+    if (value is bool) {
+      type = 'bool';
+      stringValue = value ? '1' : '0';
+    } else if (value is int) {
+      type = 'int';
+      stringValue = value.toString();
+    } else if (value is double) {
+      type = 'double';
+      stringValue = value.toString();
+    } else {
+      type = 'string';
+      stringValue = value.toString();
+    }
+
+    try {
+      await _database!.insert(_userPreferencesTable, {
+        'key': key,
+        'value': stringValue,
+        'type': type,
+        'updated_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    } catch (e) {
+      Logger.error('Failed to set db preference $key: $e');
+    }
+  }
+
+  /// Read a typed preference. Returns null if not found.
+  Future<T?> getDbPreference<T>(String key, {T? defaultValue}) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return defaultValue;
+
+    try {
+      final rows = await _database!.query(
+        _userPreferencesTable,
+        where: 'key = ?',
+        whereArgs: [key],
+        limit: 1,
+      );
+      if (rows.isEmpty) return defaultValue;
+      final row = rows.first;
+      final raw = row['value'] as String;
+      final type = row['type'] as String;
+      dynamic parsed;
+      switch (type) {
+        case 'bool':
+          parsed = raw == '1';
+        case 'int':
+          parsed = int.tryParse(raw);
+        case 'double':
+          parsed = double.tryParse(raw);
+        default:
+          parsed = raw;
+      }
+      return parsed as T? ?? defaultValue;
+    } catch (e) {
+      Logger.error('Failed to get db preference $key: $e');
+      return defaultValue;
+    }
+  }
+
+  /// Delete a preference entry.
+  Future<void> deleteDbPreference(String key) async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return;
+    try {
+      await _database!.delete(
+        _userPreferencesTable,
+        where: 'key = ?',
+        whereArgs: [key],
+      );
+    } catch (e) {
+      Logger.error('Failed to delete db preference $key: $e');
+    }
+  }
+
+  /// Get all stored preferences as a map.
+  Future<Map<String, dynamic>> getAllDbPreferences() async {
+    if (!_isInitialized) await initialize();
+    if (_database == null) return {};
+    try {
+      final rows = await _database!.query(_userPreferencesTable);
+      final result = <String, dynamic>{};
+      for (final row in rows) {
+        final key = row['key'] as String;
+        final raw = row['value'] as String;
+        final type = row['type'] as String;
+        switch (type) {
+          case 'bool':
+            result[key] = raw == '1';
+          case 'int':
+            result[key] = int.tryParse(raw);
+          case 'double':
+            result[key] = double.tryParse(raw);
+          default:
+            result[key] = raw;
+        }
+      }
+      return result;
+    } catch (e) {
+      Logger.error('Failed to get all db preferences: $e');
+      return {};
+    }
+  }
+
   /// Close database connection
   Future<void> close() async {
     if (_database != null) {

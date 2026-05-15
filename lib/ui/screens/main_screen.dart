@@ -61,13 +61,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
             // Écran actif
             IndexedStack(index: _currentIndex, children: _screens),
 
-            // Mini Player (visible uniquement si une chanson est en cours)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 64,
-              child: _buildMiniPlayer(),
-            ),
+            // Mini Player — attached just above bottom nav
+            Positioned(left: 0, right: 0, bottom: 8, child: _buildMiniPlayer()),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -118,17 +113,17 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     final hasArt = track.coverUrl != null && track.coverUrl!.isNotEmpty;
     return AnimatedContainer(
       duration: const Duration(milliseconds: 300),
-      width: 48,
-      height: 48,
+      width: 44,
+      height: 44,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
         gradient: hasArt ? null : MudooTheme.accentGradient,
         boxShadow: isPlaying
             ? [
                 BoxShadow(
-                  color: MudooTheme.accent.withValues(alpha: 0.4),
-                  blurRadius: 12,
-                  spreadRadius: 1,
+                  color: MudooTheme.accent.withValues(alpha: 0.25),
+                  blurRadius: 10,
+                  spreadRadius: 0,
                 ),
               ]
             : null,
@@ -175,20 +170,25 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         }
       },
       child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         decoration: BoxDecoration(
           color: context.adaptiveSurfaceElevated,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: 0.3),
+            color: MudooTheme.accent.withValues(alpha: 0.25),
             width: 1,
           ),
           boxShadow: [
-            ...MudooTheme.shadowLg,
             BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: 0.1),
-              blurRadius: 20,
-              spreadRadius: 2,
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 16,
+              spreadRadius: 0,
+              offset: const Offset(0, 4),
+            ),
+            BoxShadow(
+              color: MudooTheme.accent.withValues(alpha: 0.07),
+              blurRadius: 14,
+              spreadRadius: 1,
             ),
           ],
         ),
@@ -213,12 +213,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   // Cover art with real image
                   _buildCoverArt(currentTrack, isPlaying),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   // Info with animated track change
                   Expanded(
                     child: Column(
@@ -269,8 +269,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
-                        icon: const Icon(Icons.skip_previous_rounded),
+                        icon: const Icon(Icons.skip_previous_rounded, size: 22),
                         color: context.adaptiveTextOnSurface,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         onPressed: () {
                           HapticService().tap();
                           UnifiedAudioService.instance.previous();
@@ -278,8 +286,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       ),
                       AnimatedContainer(
                         duration: const Duration(milliseconds: 200),
-                        width: 44,
-                        height: 44,
+                        width: 40,
+                        height: 40,
                         decoration: BoxDecoration(
                           gradient: MudooTheme.accentGradient,
                           shape: BoxShape.circle,
@@ -287,10 +295,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                               ? [
                                   BoxShadow(
                                     color: MudooTheme.accent.withValues(
-                                      alpha: 0.5,
+                                      alpha: 0.38,
                                     ),
-                                    blurRadius: 12,
-                                    spreadRadius: 2,
+                                    blurRadius: 10,
+                                    spreadRadius: 1,
                                   ),
                                 ]
                               : null,
@@ -303,8 +311,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                               key: ValueKey(isPlaying),
+                              size: 22,
                             ),
                           ),
+                          padding: EdgeInsets.zero,
                           color: context.adaptiveText,
                           onPressed: () {
                             HapticService().action();
@@ -317,8 +327,16 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.skip_next_rounded),
+                        icon: const Icon(Icons.skip_next_rounded, size: 22),
                         color: context.adaptiveTextOnSurface,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         onPressed: () {
                           HapticService().tap();
                           UnifiedAudioService.instance.next();

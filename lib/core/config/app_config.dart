@@ -34,8 +34,14 @@ class AppConfig {
   static const int scanBatchSize = 50;
   static const Duration libraryCacheMaxAge = Duration(hours: 24);
   static const List<String> supportedFormats = [
-    '.mp3', '.flac', '.m4a', '.aac', '.ogg', '.opus',
-    '.wav', '.wma',
+    '.mp3',
+    '.flac',
+    '.m4a',
+    '.aac',
+    '.ogg',
+    '.opus',
+    '.wav',
+    '.wma',
   ];
 
   // ── Notification Channels ─────────────────────────────────
@@ -56,6 +62,6 @@ class AppConfig {
   static const Duration animationFast = Duration(milliseconds: 150);
   static const Duration animationNormal = Duration(milliseconds: 300);
   static const Duration animationSlow = Duration(milliseconds: 500);
-  static const double miniPlayerHeight = 72.0;
+  static const double miniPlayerHeight = 78.0;
   static const double bottomNavHeight = 64.0;
 }

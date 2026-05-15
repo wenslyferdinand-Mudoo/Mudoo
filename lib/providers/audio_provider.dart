@@ -4,8 +4,11 @@ import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/unified_audio_service.dart';
 import '../services/app_event_service.dart';
+import '../services/user_profile_service.dart';
+import '../services/user_settings_service.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
+import '../models/user_profile.dart';
 
 /// ============================================================
 /// RIVERPOD PROVIDERS - Synchronisation Temps Réel
@@ -20,6 +23,38 @@ final unifiedAudioServiceProvider = Provider<UnifiedAudioService>((ref) {
 /// Provider pour le service d'événements (AppEventService — facade singleton)
 final appEventServiceProvider = Provider<AppEventService>((ref) {
   return AppEventService.instance;
+});
+
+/// Provider pour le profil utilisateur (réactif via ValueNotifier)
+final userProfileProvider = StreamProvider<UserProfile?>((ref) async* {
+  final service = UserProfileService.instance;
+  yield service.current.value;
+  await for (final profile in _valueNotifierToStream(service.current)) {
+    yield profile;
+  }
+});
+
+/// Provider pour les settings utilisateur (singleton service)
+final userSettingsProvider = Provider<UserSettingsService>((ref) {
+  return UserSettingsService.instance;
+});
+
+/// Provider réactif pour le thème courant
+final themeProvider = StreamProvider<String>((ref) async* {
+  final service = UserSettingsService.instance;
+  yield service.theme.value;
+  await for (final t in _valueNotifierToStream(service.theme)) {
+    yield t;
+  }
+});
+
+/// Provider réactif pour la langue courante
+final languageProvider = StreamProvider<String>((ref) async* {
+  final service = UserSettingsService.instance;
+  yield service.language.value;
+  await for (final l in _valueNotifierToStream(service.language)) {
+    yield l;
+  }
 });
 
 /// Provider pour la piste actuelle (observée en temps réel)

@@ -71,6 +71,52 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+
+            <!-- "Open With" — audio files from file managers & external apps -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <!-- Generic audio wildcard (catches all audio/* MIME types) -->
+                <data android:mimeType="audio/*"/>
+            </intent-filter>
+
+            <!-- "Open With" — file:// URIs (some file managers send without MIME) -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="file" android:mimeType="audio/*"/>
+                <data android:scheme="content" android:mimeType="audio/*"/>
+            </intent-filter>
+
+            <!-- Explicit MIME types for broad compatibility -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:mimeType="audio/mpeg"/>
+                <data android:mimeType="audio/mp3"/>
+                <data android:mimeType="audio/mp4"/>
+                <data android:mimeType="audio/flac"/>
+                <data android:mimeType="audio/x-flac"/>
+                <data android:mimeType="audio/ogg"/>
+                <data android:mimeType="audio/vorbis"/>
+                <data android:mimeType="audio/wav"/>
+                <data android:mimeType="audio/x-wav"/>
+                <data android:mimeType="audio/aac"/>
+                <data android:mimeType="audio/x-m4a"/>
+                <data android:mimeType="audio/opus"/>
+                <data android:mimeType="audio/3gpp"/>
+                <data android:mimeType="audio/amr"/>
+            </intent-filter>
+
+            <!-- ACTION_SEND — share audio file into Mudoo -->
+            <intent-filter android:label="@string/app_name">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="audio/*"/>
+            </intent-filter>
         </activity>
 
         <!-- cspell:disable -->
@@ -104,6 +150,31 @@
             android:permission="android.permission.BIND_JOB_SERVICE"
             android:exported="false"
             tools:replace="android:exported" />
+
+        <!-- Mudoo Player Home Screen Widget -->
+        <receiver
+            android:name=".MudooWidgetProvider"
+            android:exported="true"
+            android:label="Mudoo Player">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.mudoo.player.WIDGET_PLAY_PAUSE" />
+                <action android:name="com.mudoo.player.WIDGET_NEXT" />
+                <action android:name="com.mudoo.player.WIDGET_PREV" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mudoo_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".MudooBootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
     </application>
     <!-- Required to query activities that can process text, see:

@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import '../models/audio_track.dart';
 import '../core/errors/exceptions.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../core/logger.dart';
 import 'music_scanner_service.dart';
 
 /// ============================================
@@ -16,10 +19,16 @@ class MediaLibraryService {
 
   final _scanner = MusicScannerService();
 
+  static const String _cacheKey = 'media_library_cached_tracks_v1';
+
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
 
   List<AudioTrack> _cachedTracks = [];
+
+  /// Accès synchrone au cache en mémoire (déjà chargé depuis SharedPreferences
+  /// par [initialize]). Utilisé pour hydrater l'UI sans aucune latence.
+  List<AudioTrack> get cachedTracks => List.unmodifiable(_cachedTracks);
 
   final _libraryUpdateController = StreamController<void>.broadcast();
   Stream<void> get libraryUpdates => _libraryUpdateController.stream;
@@ -31,6 +40,7 @@ class MediaLibraryService {
   /// Initialise le service sans jamais lever d'exception
   Future<void> initialize() async {
     if (_isInitialized) return;
+    await _loadPersistedCache();
     _isInitialized = true;
   }
 
@@ -38,17 +48,27 @@ class MediaLibraryService {
   // SCAN & LECTURE
   // ──────────────────────────────────────────
 
-  /// Retourne toutes les chansons (scan réel via MusicScannerService)
+  /// Retourne toutes les chansons.
+  ///
+  /// Comportement :
+  /// - Par défaut, retourne uniquement le cache persistant (aucun scan
+  ///   implicite). Le cache vide signifie « aucune bibliothèque connue »,
+  ///   pas « il faut scanner ».
+  /// - `forceRefresh: true` est le SEUL moyen de déclencher un vrai scan
+  ///   via `MusicScannerService`. Réservé à un scan déclenché par
+  ///   l'utilisateur ou la politique de démarrage (`StartupScanPolicyService`).
   Future<List<AudioTrack>> getAllSongs({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedTracks.isNotEmpty) {
+    if (!forceRefresh) {
       return List.unmodifiable(_cachedTracks);
     }
 
     try {
       _cachedTracks = await _scanner.scanAllAudio();
+      await _persistCache();
       _libraryUpdateController.add(null);
       return List.unmodifiable(_cachedTracks);
     } catch (e) {
+      Logger.error('MediaLibraryService.getAllSongs: $e');
       return List.unmodifiable(_cachedTracks);
     }
   }
@@ -158,6 +178,47 @@ class MediaLibraryService {
   Future<void> refreshLibrary() async {
     _cachedTracks = [];
     await getAllSongs(forceRefresh: true);
+  }
+
+  Future<void> replaceCachedTracks(
+    List<AudioTrack> tracks, {
+    bool notifyListeners = true,
+  }) async {
+    _cachedTracks = List<AudioTrack>.from(tracks, growable: false);
+    await _persistCache();
+    if (notifyListeners) {
+      _libraryUpdateController.add(null);
+    }
+  }
+
+  Future<void> _loadPersistedCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_cacheKey);
+      if (raw == null || raw.isEmpty) return;
+
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+
+      _cachedTracks = decoded
+          .whereType<Map<String, dynamic>>()
+          .map(AudioTrack.fromMap)
+          .toList(growable: false);
+    } catch (e) {
+      Logger.error('MediaLibraryService._loadPersistedCache: $e');
+    }
+  }
+
+  Future<void> _persistCache() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = _cachedTracks
+          .map((t) => t.toMap())
+          .toList(growable: false);
+      await prefs.setString(_cacheKey, jsonEncode(payload));
+    } catch (e) {
+      Logger.error('MediaLibraryService._persistCache: $e');
+    }
   }
 
   void dispose() {

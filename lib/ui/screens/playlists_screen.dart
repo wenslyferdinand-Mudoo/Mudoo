@@ -7,6 +7,7 @@ import '../../models/audio_track.dart';
 import '../../models/playlist_model.dart';
 import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
+import '../../providers/quick_playlists_provider.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'playlist_detail_screen.dart';
@@ -16,10 +17,12 @@ const Color _kOrange = Color(0xFFFF7043);
 
 // System playlist accent colors
 const List<List<Color>> _kSysGradients = [
-  [Color(0xFF00C897), Color(0xFF00A67C)],
-  [Color(0xFF00D1FF), Color(0xFF0099CC)],
-  [Color(0xFF8B7EF0), Color(0xFF6C5CE7)],
-  [Color(0xFFFF6B9D), Color(0xFFE91E8C)],
+  [Color(0xFF00C897), Color(0xFF00A67C)], // 0 — favorites
+  [Color(0xFF00D1FF), Color(0xFF0099CC)], // 1 — recently added
+  [Color(0xFF8B7EF0), Color(0xFF6C5CE7)], // 2 — recently played
+  [Color(0xFFFF6B9D), Color(0xFFE91E8C)], // 3 — top tracks
+  [Color(0xFFFF9800), Color(0xFFE65100)], // 4 — never played
+  [Color(0xFF2196F3), Color(0xFF0D47A1)], // 5 — long tracks
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,6 +80,14 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
           );
         tracks = sorted.take(30).toList();
         color = _kSysGradients[3][0];
+      case 'sys_never':
+        final quick = ref.read(quickPlaylistsProvider);
+        tracks = quick.neverPlayed;
+        color = _kSysGradients[4][0];
+      case 'sys_long':
+        final quick = ref.read(quickPlaylistsProvider);
+        tracks = quick.longTracks;
+        color = _kSysGradients[5][0];
       default:
         tracks = [];
         color = _kSysGradients[0][0];
@@ -135,6 +146,18 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
       name: l10n.playlistTopTracks,
       icon: Icons.trending_up_rounded,
       gradientIdx: 3,
+    ),
+    _SysPlaylist(
+      id: 'sys_never',
+      name: l10n.neverPlayed,
+      icon: Icons.visibility_off_rounded,
+      gradientIdx: 4,
+    ),
+    _SysPlaylist(
+      id: 'sys_long',
+      name: l10n.moreThanFiveMin,
+      icon: Icons.timer_rounded,
+      gradientIdx: 5,
     ),
   ];
 

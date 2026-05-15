@@ -9,7 +9,7 @@ import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
 import '../../models/playlist_model.dart';
 import '../../providers/playlist_provider.dart';
-import '../../services/audio_library_manager.dart';
+import '../../ui/navigation/playback_navigation.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 
@@ -54,12 +54,16 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     final queue = shuffle
         ? (List<AudioTrack>.from(_displayTracks)..shuffle())
         : List<AudioTrack>.from(_displayTracks);
-    await AudioLibraryManager().playTrack(queue.first, queue: queue);
+    await PlaybackNavigation.playAndOpenNowPlaying(context, queue.first, queue);
   }
 
   Future<void> _playTrack(AudioTrack track) async {
     HapticService().tap();
-    await AudioLibraryManager().playTrack(track, queue: _displayTracks);
+    await PlaybackNavigation.playAndOpenNowPlaying(
+      context,
+      track,
+      _displayTracks,
+    );
   }
 
   // ── User-playlist track removal ───────────────────────────
@@ -74,7 +78,11 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   }
 
   // ── Track menu (user playlists only) ─────────────────────
-  void _showTrackMenu(BuildContext context, AppLocalizations l10n, AudioTrack track) {
+  void _showTrackMenu(
+    BuildContext context,
+    AppLocalizations l10n,
+    AudioTrack track,
+  ) {
     HapticService().tap();
     showModalBottomSheet<void>(
       context: context,
@@ -113,7 +121,10 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
-              leading: const Icon(Icons.delete_rounded, color: MudooTheme.error),
+              leading: const Icon(
+                Icons.delete_rounded,
+                color: MudooTheme.error,
+              ),
               title: Text(
                 l10n.removeFromPlaylist,
                 style: const TextStyle(color: MudooTheme.error),
@@ -173,10 +184,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       backgroundColor: context.adaptiveBackground,
       surfaceTintColor: Colors.transparent,
       leading: IconButton(
-        icon: Icon(
-          Icons.arrow_back_ios_rounded,
-          color: context.adaptiveText,
-        ),
+        icon: Icon(Icons.arrow_back_ios_rounded, color: context.adaptiveText),
         onPressed: () => Navigator.of(context).pop(),
       ),
       flexibleSpace: FlexibleSpaceBar(
@@ -277,9 +285,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
               child: OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: widget.color,
-                  side: BorderSide(
-                    color: widget.color.withValues(alpha: 0.5),
-                  ),
+                  side: BorderSide(color: widget.color.withValues(alpha: 0.5)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
@@ -358,9 +364,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
   // ── Cover art with fallback ───────────────────────────────
   Widget _buildCover(AudioTrack track) {
     final artPath = track.albumArtPath;
-    final hasCover = artPath != null &&
-        artPath.isNotEmpty &&
-        File(artPath).existsSync();
+    final hasCover =
+        artPath != null && artPath.isNotEmpty && File(artPath).existsSync();
 
     return Container(
       width: 46,
@@ -382,11 +387,8 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
     );
   }
 
-  Widget _iconFallback() => Icon(
-        Icons.music_note_rounded,
-        color: widget.color,
-        size: 22,
-      );
+  Widget _iconFallback() =>
+      Icon(Icons.music_note_rounded, color: widget.color, size: 22);
 
   // ── Empty state ───────────────────────────────────────────
   Widget _buildEmptyState(BuildContext context, AppLocalizations l10n) {

@@ -4,6 +4,10 @@ import '../../services/hive_database_service.dart';
 import '../../services/media_library_service.dart';
 import '../../services/unified_audio_service.dart';
 import '../../services/app_event_service.dart';
+import '../../services/user_profile_service.dart';
+import '../../services/user_settings_service.dart';
+import '../../services/persistence_engine.dart';
+import '../../services/language_correction_service.dart';
 import '../engines/duplicate_detector.dart';
 import 'bluetooth_audio_service.dart';
 import 'equalizer_service.dart';
@@ -13,6 +17,11 @@ import 'permission_service.dart';
 import 'play_history_service.dart';
 import 'widget_settings_service.dart';
 import 'work_manager_service.dart';
+import '../../services/home_widget_service.dart';
+import '../../services/dashboard_service.dart';
+import '../../services/achievement_service.dart';
+import '../../services/sleep_timer_service.dart';
+import '../../features/enrichment/cover_art_fetch_service.dart';
 import '../logger.dart';
 
 /// Statut d'initialisation global
@@ -111,6 +120,18 @@ class InitializationManager {
     // 10. Unified Audio Service (must be initialized before UI)
     await _runStep('Service Audio', () async {
       await UnifiedAudioService.initialize();
+      // Wire notification action buttons → audio engine (background-safe)
+      NotificationService().actionCallback = (actionId) {
+        if (!UnifiedAudioService.isInitialized) return;
+        switch (actionId) {
+          case 'action_prev':
+            UnifiedAudioService.instance.previous();
+          case 'action_play_pause':
+            UnifiedAudioService.instance.playPause();
+          case 'action_next':
+            UnifiedAudioService.instance.next();
+        }
+      };
     });
 
     // 10.5 App Event Service (bridges audio + data → EventBus)
@@ -118,9 +139,54 @@ class InitializationManager {
       AppEventService.instance.initialize();
     });
 
+    // 10.6 User Settings (load persisted settings before UI)
+    await _runStep('User Settings', () async {
+      await UserSettingsService.instance.initialize();
+    });
+
+    // 10.7 User Profile (load persisted profile)
+    await _runStep('User Profile', () async {
+      await UserProfileService.instance.initialize();
+    });
+
+    // 10.8 Persistence Engine (event-driven auto-save coordinator)
+    await _runStep('Persistence Engine', () async {
+      PersistenceEngine.instance.initialize();
+    });
+
+    // 10.9 Language Correction Service (metadata-based AI language classifier)
+    await _runStep('Language Correction', () async {
+      await LanguageCorrectionService.instance.initialize();
+    });
+
     // 11. Widget Settings
     await _runStep('Widget Settings', () async {
       await WidgetSettingsService.initialize();
+    });
+
+    // 11.5 Home Screen Widget (Android AppWidget bridge)
+    await _runStep('Home Widget', () async {
+      await HomeWidgetService().initialize();
+    });
+
+    // 11.6 Dashboard Service (listening time, streak, sessions)
+    await _runStep('Dashboard Stats', () async {
+      await DashboardService().initialize();
+    });
+
+    // 11.7 Achievement Service (evaluate + persist)
+    await _runStep('Achievements', () async {
+      await AchievementService().initialize();
+    });
+
+    // 11.8 Sleep Timer Service (resume persisted timer on restart)
+    await _runStep('Sleep Timer', () async {
+      await SleepTimerService().initialize();
+    });
+
+    // 11.9 Cover Art Fetch Service (auto-fetch artwork when online)
+    await _runStep('Cover Art Service', () async {
+      await CoverArtFetchService().initialize();
     });
 
     // 12. WorkManager (tâches en arrière-plan)

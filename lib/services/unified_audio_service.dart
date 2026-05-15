@@ -9,6 +9,8 @@ import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
 import '../core/services/play_history_service.dart';
+import '../core/services/notification_service.dart';
+import 'user_settings_service.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -164,6 +166,11 @@ class UnifiedAudioService extends BaseAudioHandler
       // 4. Initialize MediaSession state
       _updateMediaSessionState();
 
+      // 5. Sync notification controls when user setting changes
+      UserSettingsService.instance.notificationControls.addListener(
+        _syncPlaybackStateToMediaSession,
+      );
+
       _initialized = true;
     } catch (e) {
       error.value = 'Audio initialization failed: $e';
@@ -241,6 +248,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // Sync to MediaSession
       _syncPlaybackStateToMediaSession();
+      _syncPlaybackNotification().ignore();
 
       // Handle track completion
       if (processing == ja.ProcessingState.completed) {
@@ -274,21 +282,29 @@ class UnifiedAudioService extends BaseAudioHandler
   /// ============================================================
 
   void _syncPlaybackStateToMediaSession() {
-    final controls = _getMediaControls(isPlaying.value);
+    final showFullControls =
+        UserSettingsService.instance.notificationControls.value;
+    final controls = showFullControls
+        ? _getMediaControls(isPlaying.value)
+        : [isPlaying.value ? MediaControl.pause : MediaControl.play];
     final processingState = _mapProcessingState(player.processingState);
 
     playbackState.add(
       PlaybackState(
         controls: controls,
-        systemActions: const {
-          MediaAction.seek,
-          MediaAction.seekForward,
-          MediaAction.seekBackward,
-          MediaAction.fastForward,
-          MediaAction.rewind,
-          MediaAction.setRating,
-        },
-        androidCompactActionIndices: [0, 1, 2], // prev, play/pause, next
+        systemActions: showFullControls
+            ? const {
+                MediaAction.seek,
+                MediaAction.seekForward,
+                MediaAction.seekBackward,
+                MediaAction.fastForward,
+                MediaAction.rewind,
+                MediaAction.setRating,
+              }
+            : const {MediaAction.seek},
+        androidCompactActionIndices: showFullControls
+            ? [0, 1, 2]
+            : [0], // prev+play+next or play only
         playing: isPlaying.value,
         processingState: processingState,
         updatePosition: position.value,
@@ -586,6 +602,8 @@ class UnifiedAudioService extends BaseAudioHandler
 
     final track = _queue[_currentIndex];
     currentTrack.value = track;
+    position.value = Duration.zero;
+    duration.value = Duration.zero;
     mediaItem.add(_createMediaItem(track));
 
     try {
@@ -596,6 +614,11 @@ class UnifiedAudioService extends BaseAudioHandler
       );
 
       await player.setAudioSource(audioSource);
+      final resolvedDuration = player.duration ?? track.duration;
+      if (resolvedDuration > Duration.zero) {
+        duration.value = resolvedDuration;
+        _syncDurationToMediaSession(resolvedDuration);
+      }
       await player.play();
       isLoading.value = false;
 
@@ -607,6 +630,8 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // Estimate BPM
       _estimateBpm(track);
+
+      _syncPlaybackNotification().ignore();
     } catch (e) {
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
@@ -816,11 +841,17 @@ class UnifiedAudioService extends BaseAudioHandler
 
   MediaItem _createMediaItem(TrackEntity track, [Duration? dur]) {
     Uri? artUri;
-    if (track.coverUrl != null) {
-      final cover = track.coverUrl!;
+    final coverPath = track.coverPath;
+    final coverUrl = track.coverUrl;
+    final coverSource = (coverPath != null && coverPath.isNotEmpty)
+        ? coverPath
+        : (coverUrl != null && coverUrl.isNotEmpty ? coverUrl : null);
+    if (coverSource != null) {
       // Local file paths must use Uri.file() to produce a valid file:// URI
       // Remote URLs use Uri.parse() directly
-      artUri = cover.startsWith('http') ? Uri.parse(cover) : Uri.file(cover);
+      artUri = coverSource.startsWith('http')
+          ? Uri.parse(coverSource)
+          : Uri.file(coverSource);
     }
     return MediaItem(
       id: track.id,
@@ -830,6 +861,29 @@ class UnifiedAudioService extends BaseAudioHandler
       duration: dur ?? track.duration,
       artUri: artUri,
     );
+  }
+
+  Future<void> _syncPlaybackNotification() async {
+    final track = currentTrack.value;
+    if (track == null) return;
+    await NotificationService().updatePlaybackNotification(
+      title: track.title,
+      artist: track.artist,
+      isPlaying: isPlaying.value,
+      coverPath: _resolveTrackCoverPath(track),
+    );
+  }
+
+  String? _resolveTrackCoverPath(TrackEntity track) {
+    final coverPath = track.coverPath;
+    if (coverPath != null && coverPath.isNotEmpty) {
+      return coverPath;
+    }
+    final coverUrl = track.coverUrl;
+    if (coverUrl == null || coverUrl.isEmpty) {
+      return null;
+    }
+    return coverUrl.startsWith('http') ? null : coverUrl;
   }
 
   List<MediaControl> _getMediaControls(bool playing) {
@@ -898,6 +952,9 @@ class UnifiedAudioService extends BaseAudioHandler
 
   /// Dispose the service - call this on app shutdown
   Future<void> dispose() async {
+    UserSettingsService.instance.notificationControls.removeListener(
+      _syncPlaybackStateToMediaSession,
+    );
     _visualizerTimer?.cancel();
     _beatTimer?.cancel();
 

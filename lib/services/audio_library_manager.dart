@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import '../models/audio_track.dart';
 import '../models/track_entity.dart';
@@ -96,6 +97,9 @@ class AudioLibraryManager {
   /// =======================================================
   /// CONVERSION + CACHE
   /// =======================================================
+  /// Convert AudioTrack to TrackEntity (public API)
+  TrackEntity convertToEntity(AudioTrack track) => _convertToEntity(track);
+
   TrackEntity _convertToEntity(AudioTrack track) {
     if (_entityCache.containsKey(track.id)) {
       return _entityCache[track.id]!;
@@ -155,6 +159,50 @@ class AudioLibraryManager {
   /// SCAN CONTROL
   /// =======================================================
   void cancelScan() => _scannerService.cancelScan();
+
+  /// =======================================================
+  /// TRACK MANAGEMENT
+  /// =======================================================
+
+  /// Hard-delete a track from library and optionally from storage.
+  /// Returns true if successfully deleted from disk.
+  Future<bool> deleteTrack(String trackId, {bool deleteFromDisk = true}) async {
+    _ensureNotDisposed();
+
+    final index = _library.indexWhere((t) => t.id == trackId);
+    if (index < 0) return false;
+
+    final track = _library[index];
+    bool fileDeleted = false;
+
+    // Delete from disk if requested
+    if (deleteFromDisk) {
+      try {
+        final file = File(track.path);
+        if (await file.exists()) {
+          await file.delete();
+          fileDeleted = true;
+        }
+      } catch (e) {
+        // File deletion failed, but continue to remove from library
+        fileDeleted = false;
+      }
+    }
+
+    // Remove from library list
+    _library.removeAt(index);
+
+    // Remove from entity cache
+    _entityCache.remove(trackId);
+
+    // If currently playing, stop playback
+    final currentTrack = UnifiedAudioService.instance.currentTrack.value;
+    if (currentTrack?.id == trackId) {
+      await UnifiedAudioService.instance.stop();
+    }
+
+    return fileDeleted;
+  }
 
   /// =======================================================
   /// SAFETY

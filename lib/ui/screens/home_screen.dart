@@ -7,20 +7,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/bluetooth_audio_service.dart';
 import '../../core/services/haptic_service.dart';
 import '../../core/services/play_history_service.dart';
+import '../../core/services/startup_scan_policy_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
-import '../../services/audio_library_manager.dart';
+import '../../ui/navigation/playback_navigation.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import '../../models/playlist_model.dart';
-import '../../providers/playlist_provider.dart';
+import '../../providers/quick_playlists_provider.dart';
+import '../../providers/dashboard_provider.dart';
 import '../../core/services/widget_settings_service.dart';
 import 'playlist_detail_screen.dart';
+import 'playlists_screen.dart';
+import 'statistics_screen.dart';
 import '../../ui/widgets/common/music_player_widget.dart';
 import '../../ui/widgets/common/quick_actions_widget.dart';
 import 'equalizer_screen.dart';
-import 'futurist_now_playing_screen.dart';
+import 'search_screen.dart';
 
 /// ============================================
 /// HOME SCREEN - MUDOO
@@ -36,7 +40,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with TickerProviderStateMixin {
   String _selectedGenre = 'Tous';
-  String _searchQuery = '';
   int _selectedMood = 0;
 
   final List<String> _staticGenres = [
@@ -92,8 +95,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       if (!mounted) return;
       final notifier = ref.read(libraryProvider.notifier);
       await notifier.loadLibrary();
-      if (mounted && ref.read(libraryProvider).isEmpty) {
-        notifier.scanMusic();
+      if (!mounted) return;
+
+      final hasLibraryData = !ref.read(libraryProvider).isEmpty;
+      final shouldAutoScan = await StartupScanPolicyService.instance
+          .shouldAutoScan(hasLibraryData: hasLibraryData);
+
+      if (mounted && shouldAutoScan) {
+        await notifier.scanMusic();
       }
     });
   }
@@ -153,6 +162,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               // Quick Actions
               SliverToBoxAdapter(child: _buildQuickActions(libState)),
 
+              // Dashboard Stats
+              SliverToBoxAdapter(child: _buildDashboardStats()),
+
               // Mood Selector
               SliverToBoxAdapter(child: _buildMoodSelector()),
 
@@ -164,7 +176,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: _buildSectionHeader(
                   l10n.recentlyPlayed,
                   Icons.history_rounded,
-                  onSeeAll: () {},
+                  onSeeAll: () => _openSection(
+                    title: l10n.recentlyPlayed,
+                    icon: Icons.history_rounded,
+                    color: MudooTheme.accent,
+                    tracks: _resolveRecentTracks(libState),
+                  ),
                 ),
               ),
               SliverToBoxAdapter(child: _buildRecentSection(libState)),
@@ -176,7 +193,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: _buildSectionHeader(
                   'Recommandé pour vous',
                   Icons.auto_awesome_rounded,
-                  onSeeAll: () {},
+                  onSeeAll: () => _openSection(
+                    title: 'Recommandé pour vous',
+                    icon: Icons.auto_awesome_rounded,
+                    color: MudooTheme.accent,
+                    tracks: _resolveAIRecommendations(libState),
+                  ),
                   accentColor: MudooTheme.accent,
                 ),
               ),
@@ -189,7 +211,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: _buildSectionHeader(
                   'Top écoutées',
                   Icons.trending_up_rounded,
-                  onSeeAll: () {},
+                  onSeeAll: () => _openSection(
+                    title: 'Top écoutées',
+                    icon: Icons.trending_up_rounded,
+                    color: MudooTheme.accent,
+                    tracks: _resolveTopPlayedTracks(libState),
+                  ),
                 ),
               ),
               SliverToBoxAdapter(child: _buildTopPlayedSection(libState)),
@@ -201,7 +228,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: _buildSectionHeader(
                   l10n.favorites,
                   Icons.favorite_rounded,
-                  onSeeAll: () {},
+                  onSeeAll: () => _openSection(
+                    title: l10n.favorites,
+                    icon: Icons.favorite_rounded,
+                    color: Colors.red,
+                    tracks: _resolveFavoriteTracks(libState),
+                  ),
                 ),
               ),
               SliverToBoxAdapter(child: _buildFavoritesSection(libState)),
@@ -213,7 +245,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 child: _buildSectionHeader(
                   'Playlists rapides',
                   Icons.playlist_play_rounded,
-                  onSeeAll: () {},
+                  onSeeAll: () {
+                    HapticService().tap();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PlaylistsScreen(),
+                      ),
+                    );
+                  },
                 ),
               ),
               SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
@@ -690,15 +730,84 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _playTrack(AudioTrack track, List<AudioTrack> queue) {
     HapticService().action();
-    AudioLibraryManager().playTrack(track, queue: queue);
+    PlaybackNavigation.playAndOpenNowPlaying(context, track, queue);
+  }
+
+  // ── "VOIR TOUT" HELPERS ───────────────────────────────────
+
+  void _openSection({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required List<AudioTrack> tracks,
+  }) {
+    HapticService().tap();
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => NowPlayingScreen(
-          song: {'title': track.displayTitle, 'artist': track.artist},
+      MaterialPageRoute<void>(
+        builder: (_) => PlaylistDetailScreen(
+          title: title,
+          icon: icon,
+          color: color,
+          tracks: tracks,
         ),
       ),
     );
+  }
+
+  List<AudioTrack> _resolveRecentTracks(LibraryState libState) {
+    final recentIds = PlayHistoryService().recentTrackIds;
+    if (recentIds.isEmpty) return libState.tracks;
+    final byId = {for (final t in libState.tracks) t.id: t};
+    final tracks = recentIds
+        .map((id) => byId[id])
+        .whereType<AudioTrack>()
+        .toList();
+    return tracks.isEmpty ? libState.tracks : tracks;
+  }
+
+  List<AudioTrack> _resolveTopPlayedTracks(LibraryState libState) {
+    final mostPlayed = PlayHistoryService().getMostPlayed(limit: 100);
+    if (mostPlayed.isEmpty) return libState.tracks;
+    final byId = {for (final t in libState.tracks) t.id: t};
+    final tracks = mostPlayed
+        .map((s) => byId[s.trackId])
+        .whereType<AudioTrack>()
+        .toList();
+    return tracks.isEmpty ? libState.tracks : tracks;
+  }
+
+  List<AudioTrack> _resolveFavoriteTracks(LibraryState libState) {
+    final favIds = PlayHistoryService().favoriteTrackIds;
+    if (favIds.isEmpty) return const [];
+    final byId = {for (final t in libState.tracks) t.id: t};
+    return favIds.map((id) => byId[id]).whereType<AudioTrack>().toList();
+  }
+
+  List<AudioTrack> _resolveAIRecommendations(LibraryState libState) {
+    // Recommandations basées sur le top écouté + un sample aléatoire de la
+    // bibliothèque, en évitant les doublons. Reste fonctionnel même sans
+    // historique (fallback = shuffle de la library).
+    final byId = {for (final t in libState.tracks) t.id: t};
+    final topIds = PlayHistoryService()
+        .getMostPlayed(limit: 20)
+        .map((s) => s.trackId)
+        .toList();
+
+    final seen = <String>{};
+    final result = <AudioTrack>[];
+
+    for (final id in topIds) {
+      final t = byId[id];
+      if (t != null && seen.add(t.id)) result.add(t);
+    }
+
+    final pool = [...libState.tracks]..shuffle();
+    for (final t in pool) {
+      if (result.length >= 40) break;
+      if (seen.add(t.id)) result.add(t);
+    }
+    return result;
   }
 
   // ═══════════════════════════════════════════════════════════
@@ -858,34 +967,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: TextField(
-                    onChanged: (value) {
-                      setState(() => _searchQuery = value);
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticService().tap();
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const SearchScreen(),
+                        ),
+                      );
                     },
-                    style: TextStyle(color: context.adaptiveText, fontSize: 15),
-                    decoration: InputDecoration(
-                      hintText: 'Rechercher des morceaux, artistes...',
-                      hintStyle: TextStyle(
+                    child: Text(
+                      AppLocalizations.of(context).searchHint,
+                      style: TextStyle(
                         color: context.adaptiveMutedText,
                         fontSize: 15,
                       ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
                     ),
                   ),
                 ),
-                if (_searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      HapticService().tap();
-                      setState(() => _searchQuery = '');
-                    },
-                    child: Icon(
-                      Icons.close_rounded,
-                      color: context.adaptiveMutedText,
-                      size: 18,
-                    ),
-                  ),
                 const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.all(6),
@@ -958,9 +1058,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 HapticService().action();
                 if (libState.tracks.isNotEmpty) {
                   final shuffled = [...libState.tracks]..shuffle();
-                  AudioLibraryManager().playTrack(
+                  PlaybackNavigation.playAndOpenNowPlaying(
+                    context,
                     shuffled.first,
-                    queue: shuffled,
+                    shuffled,
                   );
                 }
               },
@@ -974,9 +1075,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               onTap: () {
                 HapticService().action();
                 if (libState.tracks.isNotEmpty) {
-                  AudioLibraryManager().playTrack(
+                  PlaybackNavigation.playAndOpenNowPlaying(
+                    context,
                     libState.tracks.first,
-                    queue: libState.tracks,
+                    libState.tracks,
                   );
                 }
               },
@@ -990,8 +1092,112 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               label: AppLocalizations.of(context).smartMix,
               onTap: () {
                 HapticService().action();
+                if (libState.tracks.isEmpty) return;
+                final mix = [...libState.tracks]..shuffle();
+                PlaybackNavigation.playAndOpenNowPlaying(
+                  context,
+                  mix.first,
+                  mix,
+                );
               },
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── DASHBOARD STATS ───────────────────────────────────────
+
+  Widget _buildDashboardStats() {
+    final data = ref.watch(dashboardProvider);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceSm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Section header with "See all" → StatisticsScreen
+          Row(
+            children: [
+              const Icon(
+                Icons.bar_chart_rounded,
+                color: MudooTheme.accent,
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Votre activité',
+                style: TextStyle(
+                  color: context.adaptiveText,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: () {
+                  HapticService().tap();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StatisticsScreen(),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'Voir tout',
+                  style: TextStyle(
+                    color: MudooTheme.accent,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: MudooTheme.spaceSm),
+          // 4 stat cards
+          Row(
+            children: [
+              Expanded(
+                child: _DashStatCard(
+                  icon: Icons.headphones_rounded,
+                  value: data.formattedListeningTime,
+                  label: 'Temps',
+                  color: MudooTheme.accent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DashStatCard(
+                  icon: Icons.music_note_rounded,
+                  value: '${data.totalPlays}',
+                  label: 'Lectures',
+                  color: MudooTheme.secondaryAccent,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DashStatCard(
+                  icon: Icons.local_fire_department_rounded,
+                  value: '${data.currentStreak}j',
+                  label: 'Série',
+                  color: const Color(0xFFFF7043),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _DashStatCard(
+                  icon: Icons.play_circle_outline_rounded,
+                  value: '${data.sessionsCount}',
+                  label: 'Sessions',
+                  color: const Color(0xFF00E5FF),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1078,7 +1284,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Widget _buildAIRecommendations(LibraryState libState) {
-    final recommendations = libState.tracks.take(5).toList();
+    final recommendations = _resolveAIRecommendations(
+      libState,
+    ).take(5).toList();
 
     if (recommendations.isEmpty) return const SizedBox.shrink();
 
@@ -1229,59 +1437,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   Widget _buildQuickPlaylists(LibraryState libState) {
     final l10n = AppLocalizations.of(context);
-    final userPlaylists = ref.watch(playlistProvider);
-    final history = PlayHistoryService();
-
-    // Compute filtered track lists from library
-    final sortedByDate = [...libState.tracks]
-      ..sort(
-        (a, b) => (b.lastModified ?? DateTime(0)).compareTo(
-          a.lastModified ?? DateTime(0),
-        ),
-      );
-    final recentTracks = sortedByDate.take(30).toList();
-
-    final favIds = history.favoriteTrackIds.toSet();
-    final favTracks = libState.tracks
-        .where((t) => favIds.contains(t.id))
-        .toList();
-
-    final neverPlayedTracks = libState.tracks
-        .where((t) => history.getPlayCount(t.id) == 0)
-        .toList();
-
-    final longTracks = libState.tracks
-        .where((t) => t.durationMs >= 300000)
-        .toList();
+    // quickPlaylistsProvider rebuilds on library changes + play/fav events
+    final quick = ref.watch(quickPlaylistsProvider);
 
     final staticItems = [
       _QuickPlaylistItem(
         name: l10n.playlistRecentlyAdded,
         icon: Icons.new_releases_rounded,
         color: Colors.green,
-        tracks: recentTracks,
+        tracks: quick.recentlyAdded,
       ),
       _QuickPlaylistItem(
         name: l10n.neverPlayed,
         icon: Icons.visibility_off_rounded,
         color: Colors.orange,
-        tracks: neverPlayedTracks,
+        tracks: quick.neverPlayed,
       ),
       _QuickPlaylistItem(
         name: l10n.moreThanFiveMin,
         icon: Icons.timer_rounded,
         color: Colors.blue,
-        tracks: longTracks,
+        tracks: quick.longTracks,
       ),
       _QuickPlaylistItem(
         name: l10n.favorites,
         icon: Icons.favorite_rounded,
         color: Colors.red,
-        tracks: favTracks,
+        tracks: quick.favorites,
       ),
     ];
 
-    final userItems = userPlaylists
+    final userItems = quick.userPlaylists
         .take(4)
         .map(
           (p) => _QuickPlaylistItem(
@@ -1830,9 +2016,9 @@ class _FavCard extends StatelessWidget {
                 ),
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.favorite_rounded,
-                color: context.adaptiveText,
+                color: MudooTheme.accent,
                 size: 16,
               ),
             ),
@@ -1864,6 +2050,58 @@ class _FavCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Dashboard stat card ──────────────────────────────────────
+
+class _DashStatCard extends StatelessWidget {
+  final IconData icon;
+  final String value;
+  final String label;
+  final Color color;
+
+  const _DashStatCard({
+    required this.icon,
+    required this.value,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
+        borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+        border: Border.all(color: color.withValues(alpha: 0.18), width: 1),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 20),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              color: context.adaptiveText,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              color: context.adaptiveText.withValues(alpha: 0.55),
+              fontSize: 10,
+            ),
+          ),
+        ],
       ),
     );
   }

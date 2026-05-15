@@ -119,20 +119,19 @@ class EqualizerService {
     );
   }
 
-  /// Apply a named preset and reset bassBoost/virtualizer/reverb if needed.
-  void applyPreset(String name) {
+  /// Apply a named preset and auto-save.
+  Future<void> applyPreset(String name) async {
     if (presets.containsKey(name)) {
       currentPreset = name;
       bandGains = List<double>.from(presets[name]!);
-      if (name != 'Custom') {
-        // keep bass/virt/reverb from user for non-custom
-      }
     }
+    await save();
   }
 
-  /// Call after manually adjusting a band to mark as Custom.
-  void markCustom() {
+  /// Call after manually adjusting a band to mark as Custom and auto-save.
+  Future<void> markCustom() async {
     currentPreset = 'Custom';
+    await save();
   }
 
   /// Activer/désactiver l'égaliseur
@@ -142,7 +141,8 @@ class EqualizerService {
     await save();
   }
 
-  void reset() {
+  /// Reset to defaults and auto-save.
+  Future<void> reset() async {
     bandGains = [0, 0, 0, 0, 0];
     bassBoost = 0;
     virtualizer = 0;
@@ -150,5 +150,6 @@ class EqualizerService {
     reverbPreset = 'None';
     currentPreset = 'Normal';
     amplifierEnabled = false;
+    await save();
   }
 }

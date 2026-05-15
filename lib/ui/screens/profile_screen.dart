@@ -8,6 +8,11 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/services/haptic_service.dart';
 import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
+import '../../providers/profile_provider.dart';
+import '../../services/achievement_service.dart';
+import '../../services/user_profile_service.dart';
+import '../../models/user_model.dart';
+import '../../services/audio_library_manager.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../theme/app_theme.dart';
@@ -46,24 +51,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   final String _memberSince = '2026';
   File? _avatarFile;
 
-  // ── Stats (mock until real service) ───────
-  final int _totalHours = 156;
-  final int _songsPlayed = 2400;
-  final int _favoriteSongs = 48;
-  final int _listeningDays = 247;
-  final int _artistsCount = 84;
-  final int _streakDays = 12;
+  // ── Real stats via provider (reactive) ────
+  ProfileStatsData _stats = const ProfileStatsData();
 
-  // ── Weekly activity (0.0 – 1.0 per day) ──
-  final List<double> _weeklyActivity = [
-    0.55,
-    0.80,
-    0.35,
-    1.0,
-    0.70,
-    0.45,
-    0.90,
-  ];
+  // ── Weekly activity (reactive from DashboardService) ──
+  List<double> get _weeklyActivity => _stats.weeklyActivityLast7Days;
 
   // ── History from service ──────────────────
   List<AudioTrackHistory> _recentHistory = [];
@@ -101,19 +93,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       }
     });
 
+    _loadProfile();
     _loadHistory();
+  }
+
+  void _loadProfile() {
+    final profile = UserProfileService.instance.profile;
+    if (profile != null) {
+      setState(() {
+        _userName = profile.displayName;
+        _userInitials = _initialsFromName(_userName);
+        if (profile.avatarPath != null) {
+          _avatarFile = File(profile.avatarPath!);
+        }
+      });
+    }
+  }
+
+  String _initialsFromName(String name) {
+    final parts = name.trim().split(' ').where((p) => p.isNotEmpty).toList();
+    if (parts.length >= 2) {
+      return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    }
+    if (parts.isNotEmpty && parts[0].isNotEmpty) {
+      return parts[0][0].toUpperCase();
+    }
+    return 'MU';
   }
 
   void _loadHistory() {
     final svc = PlayHistoryService();
     final ids = svc.recentTrackIds;
     if (ids.isEmpty) return;
+    // Build lookup map from library
+    final trackMap = {for (final t in AudioLibraryManager().library) t.id: t};
     setState(() {
       _recentHistory = ids.take(30).map((id) {
         final stats = svc.getStats(id);
+        final track = trackMap[id];
         return AudioTrackHistory(
-          title: id,
-          artist: '',
+          title: track?.title ?? id,
+          artist: track?.artist ?? '',
           timeAgo: _formatTimeAgo(stats?.lastPlayed),
         );
       }).toList();
@@ -149,6 +169,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
     ref.watch(localeProvider);
+    // Watch reactive stats from provider
+    _stats = ref.watch(profileStatsProvider);
 
     return Scaffold(
       backgroundColor: context.adaptiveBackground,
@@ -466,7 +488,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     const SizedBox(width: 8),
                     _infoBadge(
                       icon: Icons.local_fire_department_rounded,
-                      label: '$_streakDays jours',
+                      label: '${_stats.streakDays} jours',
                       color: MudooTheme.warning,
                     ),
                   ],
@@ -576,7 +598,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           children: [
             _animatedStatItem(
               context,
-              value: _totalHours,
+              value: _stats.totalHours,
               suffix: 'h',
               label: l10n.totalTime,
               icon: Icons.headphones_rounded,
@@ -585,7 +607,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             _verticalDivider(),
             _animatedStatItem(
               context,
-              value: _songsPlayed,
+              value: _stats.totalPlays,
               label: l10n.songsPlayed,
               icon: Icons.music_note_rounded,
               color: MudooTheme.secondaryAccent,
@@ -593,7 +615,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             _verticalDivider(),
             _animatedStatItem(
               context,
-              value: _favoriteSongs,
+              value: _stats.favoritesCount,
               label: l10n.favoriteSongs,
               icon: Icons.favorite_rounded,
               color: MudooTheme.error,
@@ -754,7 +776,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       children: [
         _quickStatCard(
           context,
-          value: '$_listeningDays',
+          value: '${_stats.listeningDays}',
           label: l10n.listeningDays,
           icon: Icons.calendar_month_rounded,
           color: MudooTheme.accent,
@@ -762,7 +784,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         const SizedBox(width: 10),
         _quickStatCard(
           context,
-          value: '$_artistsCount',
+          value: '${_stats.uniqueArtistsCount}',
           label: 'Artistes',
           icon: Icons.people_rounded,
           color: MudooTheme.secondaryAccent,
@@ -770,7 +792,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         const SizedBox(width: 10),
         _quickStatCard(
           context,
-          value: '$_streakDays🔥',
+          value: '${_stats.streakDays}🔥',
           label: 'Série',
           icon: Icons.local_fire_department_rounded,
           color: MudooTheme.warning,
@@ -1395,10 +1417,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Widget _buildXpBar(BuildContext context) {
-    const level = 7;
-    const xp = 1240;
-    const xpMax = 1500;
-    const progress = xp / xpMax;
+    final ach = AchievementService();
+    final level = ach.level;
+    final xpInLevel = ach.xpInLevel; // 0..99
+    const xpMax = 100;
+    final progress = xpInLevel / 100;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -1427,7 +1450,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 ),
                 child: Center(
                   child: Text(
-                    '7',
+                    '$level',
                     style: TextStyle(
                       color: context.adaptiveText,
                       fontSize: 20,
@@ -1445,7 +1468,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Niveau $level — Mélomane',
+                          'Niveau $level — ${ach.levelName}',
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(
                                 color: context.adaptiveText,
@@ -1453,7 +1476,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                               ),
                         ),
                         Text(
-                          '$xp / $xpMax XP',
+                          '$xpInLevel / $xpMax XP',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(
                                 color: MudooTheme.accent,
@@ -1497,7 +1520,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${xpMax - xp} XP pour le niveau ${level + 1}',
+                      '${xpMax - xpInLevel} XP pour le niveau ${level + 1}',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: context.adaptiveMutedText,
                         fontSize: 10,
@@ -1514,36 +1537,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Widget _buildUnlockedBadges(BuildContext context) {
-    final badges = [
-      const _BadgeData(
-        'Auditeur fidèle',
-        Icons.headphones_rounded,
-        MudooTheme.accent,
-        '100h d\'écoute',
-        1.0,
-      ),
-      const _BadgeData(
-        'Explorateur',
-        Icons.explore_rounded,
-        MudooTheme.secondaryAccent,
-        '50 artistes',
-        1.0,
-      ),
-      const _BadgeData(
-        'Collectionneur',
-        Icons.library_music_rounded,
-        MudooTheme.tertiaryAccent,
-        '1000 morceaux',
-        1.0,
-      ),
-      const _BadgeData(
-        'Fan inconditionnel',
-        Icons.favorite_rounded,
-        MudooTheme.error,
-        '100 favoris',
-        1.0,
-      ),
-    ];
+    final unlocked = AchievementService().unlocked;
+    if (unlocked.isEmpty) {
+      return Center(
+        child: Text(
+          'Aucun succès débloqué encore',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
+        ),
+      );
+    }
+    final badges = unlocked.map(_achievementToBadge).toList();
     return GridView.count(
       crossAxisCount: 2,
       crossAxisSpacing: 10,
@@ -1556,36 +1561,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   Widget _buildLockedBadges(BuildContext context) {
-    final badges = [
-      const _BadgeData(
-        'Marathon',
-        Icons.timer_rounded,
-        MudooTheme.accent,
-        '500h — 67%',
-        0.67,
-      ),
-      const _BadgeData(
-        'Découvreur',
-        Icons.travel_explore_rounded,
-        MudooTheme.secondaryAccent,
-        '100 artistes — 84%',
-        0.84,
-      ),
-      const _BadgeData(
-        'Playlist Master',
-        Icons.queue_music_rounded,
-        MudooTheme.tertiaryAccent,
-        '20 playlists — 40%',
-        0.40,
-      ),
-      const _BadgeData(
-        'Noctambule',
-        Icons.nightlight_round_rounded,
-        MudooTheme.warning,
-        'Écoute à 2h — 25%',
-        0.25,
-      ),
-    ];
+    final inProgress = AchievementService().inProgress;
+    if (inProgress.isEmpty) {
+      return Center(
+        child: Text(
+          'Tous les succès sont débloqués !',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
+        ),
+      );
+    }
+    final badges = inProgress.map(_achievementToBadge).toList();
     return GridView.count(
       crossAxisCount: 2,
       crossAxisSpacing: 10,
@@ -1595,6 +1582,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       childAspectRatio: 1.7,
       children: badges.map((b) => _badgeCard(context, b, false)).toList(),
     );
+  }
+
+  _BadgeData _achievementToBadge(Achievement a) {
+    // Map achievement color based on index for variety
+    final colors = [
+      MudooTheme.accent,
+      MudooTheme.secondaryAccent,
+      MudooTheme.tertiaryAccent,
+      MudooTheme.error,
+      MudooTheme.warning,
+    ];
+    final color = colors[a.title.length % colors.length];
+    return _BadgeData(a.title, a.icon, color, a.description, a.progress);
   }
 
   Widget _badgeCard(BuildContext context, _BadgeData b, bool unlocked) {
@@ -1869,7 +1869,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                             ),
                           ),
                         ),
-                        onPressed: () {
+                        onPressed: () async {
                           final trimmed = nameCtrl.text.trim();
                           if (trimmed.isNotEmpty) {
                             final parts = trimmed.split(' ');
@@ -1882,7 +1882,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                               _userBio = bioCtrl.text.trim();
                               if (tempAvatar != null) _avatarFile = tempAvatar;
                             });
+                            // Persist to service
+                            await UserProfileService.instance.updateName(
+                              trimmed,
+                            );
+                            if (tempAvatar != null) {
+                              await UserProfileService.instance.updateAvatar(
+                                tempAvatar!.path,
+                              );
+                            }
                           }
+                          if (!mounted || !ctx.mounted) return;
                           Navigator.pop(ctx);
                           HapticService().action();
                           ScaffoldMessenger.of(context).showSnackBar(

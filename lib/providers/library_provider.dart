@@ -3,8 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/media_library_service.dart';
 import '../services/music_scanner_service.dart';
+import '../services/language_correction_service.dart';
 import '../models/audio_track.dart';
 import '../core/logger.dart';
+import '../core/engines/duplicate_detector.dart';
+import '../core/services/startup_scan_policy_service.dart';
+import '../features/enrichment/cover_art_fetch_service.dart';
 
 // ============================================================
 // LIBRARY STATE
@@ -18,6 +22,7 @@ class LibraryState {
   final int foundCount;
   final String? scanMessage;
   final String? error;
+  final LibraryScanReport? lastScanReport;
 
   const LibraryState({
     this.tracks = const [],
@@ -27,6 +32,7 @@ class LibraryState {
     this.foundCount = 0,
     this.scanMessage,
     this.error,
+    this.lastScanReport,
   });
 
   bool get isEmpty => tracks.isEmpty;
@@ -40,6 +46,7 @@ class LibraryState {
     int? foundCount,
     String? scanMessage,
     String? error,
+    LibraryScanReport? lastScanReport,
     bool clearError = false,
   }) {
     return LibraryState(
@@ -50,8 +57,25 @@ class LibraryState {
       foundCount: foundCount ?? this.foundCount,
       scanMessage: scanMessage ?? this.scanMessage,
       error: clearError ? null : (error ?? this.error),
+      lastScanReport: lastScanReport ?? this.lastScanReport,
     );
   }
+}
+
+class LibraryScanReport {
+  final int totalTracksFound;
+  final int uniqueTracks;
+  final int duplicateTracks;
+  final List<DuplicateGroup> duplicateGroups;
+  final DateTime generatedAt;
+
+  const LibraryScanReport({
+    required this.totalTracksFound,
+    required this.uniqueTracks,
+    required this.duplicateTracks,
+    required this.duplicateGroups,
+    required this.generatedAt,
+  });
 }
 
 // ============================================================
@@ -61,6 +85,7 @@ class LibraryState {
 class LibraryNotifier extends StateNotifier<LibraryState> {
   final MediaLibraryService _library = MediaLibraryService();
   StreamSubscription<ScanProgress>? _progressSub;
+  final DuplicateDetector _duplicateDetector = DuplicateDetector();
 
   LibraryNotifier() : super(const LibraryState()) {
     _progressSub = _library.scanProgress.listen(_onScanProgress);
@@ -79,18 +104,49 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   Future<void> loadLibrary() async {
     if (state.isScanning) return;
     try {
+      final inMemoryCache = _library.cachedTracks;
+      if (inMemoryCache.isNotEmpty) {
+        final baselineReport = LibraryScanReport(
+          totalTracksFound: inMemoryCache.length,
+          uniqueTracks: inMemoryCache.length,
+          duplicateTracks: 0,
+          duplicateGroups: const [],
+          generatedAt: DateTime.now(),
+        );
+
+        state = state.copyWith(
+          tracks: inMemoryCache,
+          isScanning: false,
+          foundCount: 0,
+          scanMessage: null,
+          clearError: true,
+          lastScanReport: baselineReport,
+        );
+        return;
+      }
+
       state = state.copyWith(
         isScanning: true,
         scanMessage: 'Chargement...',
         clearError: true,
       );
-      final tracks = await _library.getAllSongs();
+
+      final cachedTracks = await _library.getAllSongs();
+      final baselineReport = LibraryScanReport(
+        totalTracksFound: cachedTracks.length,
+        uniqueTracks: cachedTracks.length,
+        duplicateTracks: 0,
+        duplicateGroups: const [],
+        generatedAt: DateTime.now(),
+      );
+
       state = state.copyWith(
-        tracks: tracks.toList(),
+        tracks: cachedTracks,
         isScanning: false,
         foundCount: 0,
         scanMessage: null,
         clearError: true,
+        lastScanReport: baselineReport,
       );
     } catch (e) {
       Logger.error('LibraryNotifier.loadLibrary: $e');
@@ -102,6 +158,35 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     }
   }
 
+  Future<_DeduplicationResult> _deduplicateTracks(
+    List<AudioTrack> tracks,
+  ) async {
+    final groups = await _duplicateDetector.detectDuplicates(tracks);
+    final duplicateIds = <String>{
+      for (final group in groups)
+        for (final track in group.removeCandidates) track.id,
+    };
+
+    final uniqueTracks = tracks
+        .where((track) => !duplicateIds.contains(track.id))
+        .toList(growable: false);
+
+    final report = LibraryScanReport(
+      totalTracksFound: tracks.length,
+      uniqueTracks: uniqueTracks.length,
+      duplicateTracks: duplicateIds.length,
+      duplicateGroups: groups,
+      generatedAt: DateTime.now(),
+    );
+
+    Logger.info(
+      'Library dedup report: total=${report.totalTracksFound}, unique=${report.uniqueTracks}, duplicates=${report.duplicateTracks}',
+      'LibraryNotifier',
+    );
+
+    return _DeduplicationResult(uniqueTracks: uniqueTracks, report: report);
+  }
+
   Future<void> scanMusic() async {
     if (state.isScanning) return;
     try {
@@ -110,14 +195,30 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         scanMessage: 'Scan en cours...',
         clearError: true,
       );
-      final tracks = await _library.getAllSongs(forceRefresh: true);
+      final rawTracks = await _library.getAllSongs(forceRefresh: true);
+      final tracks = await LanguageCorrectionService.instance.correctAll(
+        rawTracks,
+      );
+      final deduped = await _deduplicateTracks(tracks.toList());
+
+      await _library.replaceCachedTracks(
+        deduped.uniqueTracks,
+        notifyListeners: false,
+      );
+
       state = state.copyWith(
-        tracks: tracks.toList(),
+        tracks: deduped.uniqueTracks,
         isScanning: false,
         foundCount: 0,
         scanMessage: null,
         clearError: true,
+        lastScanReport: deduped.report,
       );
+
+      await StartupScanPolicyService.instance.markScanCompleted();
+
+      // Trigger cover art fetching for tracks without artwork
+      CoverArtFetchService().processQueue();
     } catch (e) {
       Logger.error('LibraryNotifier.scanMusic: $e');
       state = state.copyWith(
@@ -141,20 +242,19 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
         .toList();
   }
 
+  /// Pre-built genre index — O(1) lookup. Supports multi-genre tags
+  /// split by '/', ';' or ',' (e.g. "Pop/Rock", "Compas;Zouk").
+  Map<String, List<AudioTrack>> get byGenre {
+    return buildGenreIndex(state.tracks, includeUnknown: false);
+  }
+
   List<AudioTrack> getByGenre(String genre) {
-    return state.tracks
-        .where((t) => (t.genre ?? '').toLowerCase() == genre.toLowerCase())
-        .toList();
+    return byGenre[genre] ?? [];
   }
 
   List<String> get allGenres {
-    return state.tracks
-        .map((t) => t.genre)
-        .where((g) => g != null && g.isNotEmpty)
-        .cast<String>()
-        .toSet()
-        .toList()
-      ..sort();
+    final genres = byGenre.keys.toList()..sort();
+    return genres;
   }
 
   Map<String, List<AudioTrack>> get byArtist {
@@ -594,6 +694,16 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   }
 }
 
+class _DeduplicationResult {
+  final List<AudioTrack> uniqueTracks;
+  final LibraryScanReport report;
+
+  const _DeduplicationResult({
+    required this.uniqueTracks,
+    required this.report,
+  });
+}
+
 // ============================================================
 // PROVIDERS
 // ============================================================
@@ -606,6 +716,76 @@ final libraryTracksProvider = Provider<List<AudioTrack>>((ref) {
   return ref.watch(libraryProvider).tracks;
 });
 
+String normalizeGenreToken(String raw) {
+  final cleaned = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+  if (cleaned.isEmpty) return '';
+
+  final lower = cleaned.toLowerCase();
+  const aliases = <String, String>{
+    'hiphop': 'Hip Hop',
+    'hip-hop': 'Hip Hop',
+    'rnb': 'R&B',
+    'r&b': 'R&B',
+    'edm': 'EDM',
+    'afro beat': 'Afrobeat',
+  };
+  if (aliases.containsKey(lower)) return aliases[lower]!;
+
+  return cleaned[0].toUpperCase() + cleaned.substring(1);
+}
+
+List<String> splitAndNormalizeGenres(String raw) {
+  final parts = raw.split(RegExp('[/;,]'));
+  final normalized = <String>[];
+  final seen = <String>{};
+  for (final part in parts) {
+    final value = normalizeGenreToken(part);
+    if (value.isNotEmpty && seen.add(value.toLowerCase())) {
+      normalized.add(value);
+    }
+  }
+  return normalized;
+}
+
+Map<String, List<AudioTrack>> buildGenreIndex(
+  List<AudioTrack> tracks, {
+  bool includeUnknown = true,
+}) {
+  final map = <String, List<AudioTrack>>{};
+
+  for (final t in tracks) {
+    final raw = (t.genre ?? '').trim();
+    final genres = splitAndNormalizeGenres(raw);
+
+    if (genres.isEmpty) {
+      if (includeUnknown) {
+        map.putIfAbsent('Unknown', () => []).add(t);
+      }
+      continue;
+    }
+
+    for (final g in genres) {
+      map.putIfAbsent(g, () => []).add(t);
+    }
+  }
+
+  for (final list in map.values) {
+    list.sort((a, b) => a.displayTitle.compareTo(b.displayTitle));
+  }
+
+  return map;
+}
+
+/// Reactive genre list — rebuilds when library changes.
 final libraryGenresProvider = Provider<List<String>>((ref) {
-  return ref.read(libraryProvider.notifier).allGenres;
+  final tracks = ref.watch(libraryProvider).tracks;
+  final map = buildGenreIndex(tracks, includeUnknown: false);
+  return map.keys.toList()..sort();
+});
+
+/// Pre-built genre → tracks index — O(1) lookup, reactive.
+/// Rebuilt only when library state changes (not on every widget rebuild).
+final genreIndexProvider = Provider<Map<String, List<AudioTrack>>>((ref) {
+  final tracks = ref.watch(libraryProvider).tracks;
+  return buildGenreIndex(tracks);
 });
