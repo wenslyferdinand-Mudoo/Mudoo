@@ -674,7 +674,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final notifier = ref.read(libraryProvider.notifier);
     final raw = _searchQuery.isEmpty
         ? libState.tracks
-        : notifier.searchTracks(_searchQuery);
+        : notifier.searchTracksSync(_searchQuery);
     final tracks = _sortTracks(raw);
 
     if (libState.isEmpty && !libState.isScanning) {

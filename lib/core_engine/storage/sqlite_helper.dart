@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
+@Deprecated('Use MudooDatabase in lib/core/database/database_service.dart instead')
 /// SQLite database helper for Mudoo's local storage needs.
 /// Manages database creation, migrations, and core CRUD operations.
 class SQLiteHelper {

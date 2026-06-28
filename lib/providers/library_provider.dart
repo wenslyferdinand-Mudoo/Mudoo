@@ -1,6 +1,7 @@
 // cspell:disable
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../core/database/database_service.dart';
 import '../services/media_library_service.dart';
 import '../services/music_scanner_service.dart';
 import '../models/audio_track.dart';
@@ -128,7 +129,32 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     }
   }
 
-  List<AudioTrack> searchTracks(String query) {
+  Future<Map<String, List<dynamic>>> searchLibrary(String query) async {
+    if (query.isEmpty) {
+      return {
+        'tracks': state.tracks,
+        'playlists': [],
+        'albums': [],
+        'artists': [],
+        'lyrics': [],
+      };
+    }
+
+    final db = MudooDatabase();
+    final results = await db.searchAll(query);
+
+    return {
+      'tracks': (results['tracks'] as List)
+          .map((m) => AudioTrack.fromMap(m as Map<String, dynamic>))
+          .toList(),
+      'playlists': results['playlists'] ?? [],
+      'albums': results['albums'] ?? [],
+      'artists': results['artists'] ?? [],
+      'lyrics': results['lyrics'] ?? [],
+    };
+  }
+
+  List<AudioTrack> searchTracksSync(String query) {
     if (query.isEmpty) return state.tracks;
     final q = query.toLowerCase();
     return state.tracks
