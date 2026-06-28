@@ -1,8 +1,7 @@
 // cspell:disable
 import 'dart:convert';
 import 'dart:math';
-import 'package:sqflite/sqflite.dart';
-import '../database/database_service.dart';
+import '../../features/analytics/repositories/analytics_repository.dart';
 
 /// =====================================================
 /// ANALYTICS MODELS
@@ -79,7 +78,7 @@ class AnalyticsService {
   factory AnalyticsService() => _instance;
   AnalyticsService._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  final AnalyticsRepository _repository = AnalyticsRepository();
 
   /// =====================================================
   /// STATS CALCULATION
@@ -89,99 +88,36 @@ class AnalyticsService {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    final db = await _database.database;
     final start = startDate?.millisecondsSinceEpoch ??
         DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
     final end = endDate?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch;
 
     // Basic stats
-    final playStats = await db.rawQuery('''
-      SELECT 
-        COUNT(*) as total_plays,
-        SUM(duration_listened_ms) as total_duration,
-        COUNT(DISTINCT track_id) as unique_tracks
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-    ''', [start, end]);
+    final playStats = await _repository.getBasicPlayStats(start, end);
 
     // Top tracks
-    final topTracksData = await db.rawQuery('''
-      SELECT 
-        t.id,
-        t.title,
-        t.artist,
-        COUNT(*) as play_count,
-        SUM(lh.duration_listened_ms) as duration
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-      GROUP BY t.id
-      ORDER BY play_count DESC
-      LIMIT 10
-    ''', [start, end]);
+    final topTracksData = await _repository.getTopTracks(start, end, 10);
 
     // Top artists
-    final topArtistsData = await db.rawQuery('''
-      SELECT 
-        t.artist,
-        COUNT(*) as play_count,
-        SUM(lh.duration_listened_ms) as duration
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-      GROUP BY t.artist
-      ORDER BY play_count DESC
-      LIMIT 10
-    ''', [start, end]);
+    final topArtistsData = await _repository.getTopArtists(start, end, 10);
 
     // Top genres
-    final topGenresData = await db.rawQuery('''
-      SELECT 
-        t.genre,
-        COUNT(*) as play_count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ? AND t.genre IS NOT NULL
-      GROUP BY t.genre
-      ORDER BY play_count DESC
-      LIMIT 10
-    ''', [start, end]);
+    final topGenresData = await _repository.getTopGenres(start, end, 10);
 
     // Listening patterns by hour
-    final hourlyData = await db.rawQuery('''
-      SELECT 
-        (played_at / 3600000 % 24) as hour,
-        COUNT(*) as count
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-      GROUP BY hour
-      ORDER BY hour
-    ''', [start, end]);
+    final hourlyData = await _repository.getHourlyPatterns(start, end);
 
     // Listening patterns by day
-    final dailyData = await db.rawQuery('''
-      SELECT 
-        (played_at / 86400000 % 7) as day,
-        COUNT(*) as count
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-      GROUP BY day
-      ORDER BY day
-    ''', [start, end]);
+    final dailyData = await _repository.getDailyPatterns(start, end);
 
     // Unique artists count
-    final artistCount = await db.rawQuery('''
-      SELECT COUNT(DISTINCT t.artist) as count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-    ''', [start, end]);
+    final artistCount = await _repository.getUniqueArtistCount(start, end);
 
     return ListeningStats(
-      totalPlays: playStats.first['total_plays'] as int? ?? 0,
-      totalDurationMs: playStats.first['total_duration'] as int? ?? 0,
-      uniqueTracks: playStats.first['unique_tracks'] as int? ?? 0,
-      uniqueArtists: artistCount.first['count'] as int? ?? 0,
+      totalPlays: playStats['total_plays'] as int? ?? 0,
+      totalDurationMs: playStats['total_duration'] as int? ?? 0,
+      uniqueTracks: playStats['unique_tracks'] as int? ?? 0,
+      uniqueArtists: artistCount,
       topTracks: topTracksData.map((t) => TopItem(
         id: t['id'] as String,
         name: t['title'] as String,
@@ -225,72 +161,33 @@ class AnalyticsService {
   /// =====================================================
 
   Future<YearlyWrapped> getYearlyWrapped(int year) async {
-    final db = await _database.database;
     final start = DateTime(year, 1, 1).millisecondsSinceEpoch;
     final end = DateTime(year + 1, 1, 1).millisecondsSinceEpoch;
 
     // Total listening time
-    final durationData = await db.rawQuery('''
-      SELECT SUM(duration_listened_ms) as total
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-    ''', [start, end]);
-
-    final totalMinutes = ((durationData.first['total'] as int? ?? 0) / 60000).round();
+    final totalDurationMs = await _repository.getTotalListeningTime(start, end);
+    final totalMinutes = ((totalDurationMs ?? 0) / 60000).round();
 
     // Top track
-    final topTrackData = await db.rawQuery('''
-      SELECT t.id, t.title, t.artist, COUNT(*) as count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-      GROUP BY t.id
-      ORDER BY count DESC
-      LIMIT 1
-    ''', [start, end]);
-
+    final topTrackData = await _repository.getTopTrackOfYear(start, end);
     final topTrackId = topTrackData.isNotEmpty
         ? topTrackData.first['id'] as String
         : '';
 
     // Top artist
-    final topArtistData = await db.rawQuery('''
-      SELECT t.artist, COUNT(*) as count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-      GROUP BY t.artist
-      ORDER BY count DESC
-      LIMIT 1
-    ''', [start, end]);
-
+    final topArtistData = await _repository.getTopArtistOfYear(start, end);
     final topArtist = topArtistData.isNotEmpty
         ? topArtistData.first['artist'] as String
         : '';
 
     // Top genre
-    final topGenreData = await db.rawQuery('''
-      SELECT t.genre, COUNT(*) as count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ? AND t.genre IS NOT NULL
-      GROUP BY t.genre
-      ORDER BY count DESC
-      LIMIT 1
-    ''', [start, end]);
-
+    final topGenreData = await _repository.getTopGenreOfYear(start, end);
     final topGenre = topGenreData.isNotEmpty
         ? topGenreData.first['genre'] as String
         : '';
 
     // Total unique tracks
-    final tracksData = await db.rawQuery('''
-      SELECT COUNT(DISTINCT track_id) as count
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-    ''', [start, end]);
-
-    final totalTracks = tracksData.first['count'] as int? ?? 0;
+    final totalTracks = await _repository.getUniqueTrackCount(start, end);
 
     // Calculate streak (consecutive days with listening)
     final streakDays = await _calculateStreak(year);
@@ -311,21 +208,13 @@ class AnalyticsService {
   }
 
   Future<int> _calculateStreak(int year) async {
-    final db = await _database.database;
     final start = DateTime(year, 1, 1).millisecondsSinceEpoch;
     final end = DateTime(year + 1, 1, 1).millisecondsSinceEpoch;
 
     // Get all days with listening activity
-    final daysData = await db.rawQuery('''
-      SELECT DISTINCT (played_at / 86400000) as day
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-      ORDER BY day
-    ''', [start, end]);
+    final days = await _repository.getActiveDays(start, end);
 
-    if (daysData.isEmpty) return 0;
-
-    final days = daysData.map((d) => d['day'] as int).toList();
+    if (days.isEmpty) return 0;
     
     int maxStreak = 1;
     int currentStreak = 1;
@@ -343,64 +232,38 @@ class AnalyticsService {
   }
 
   Future<Map<String, dynamic>> _generateInsights(int year, int start, int end) async {
-    final db = await _database.database;
     final insights = <String, dynamic>{};
 
     // Peak listening month
-    final peakMonth = await db.rawQuery('''
-      SELECT (played_at / 2628000000 % 12) as month, COUNT(*) as count
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-      GROUP BY month
-      ORDER BY count DESC
-      LIMIT 1
-    ''', [start, end]);
+    final peakMonthData = await _repository.getPeakMonth(start, end);
 
-    if (peakMonth.isNotEmpty) {
+    if (peakMonthData.isNotEmpty) {
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
                       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-      insights['peakMonth'] = months[peakMonth.first['month'] as int];
+      insights['peakMonth'] = months[peakMonthData.first['month'] as int];
     }
 
     // Weekend vs weekday listening
-    final weekendVsWeekday = await db.rawQuery('''
-      SELECT 
-        SUM(CASE WHEN (played_at / 86400000 % 7) >= 5 THEN 1 ELSE 0 END) as weekend,
-        SUM(CASE WHEN (played_at / 86400000 % 7) < 5 THEN 1 ELSE 0 END) as weekday
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-    ''', [start, end]);
+    final weekendVsWeekday = await _repository.getWeekendVsWeekday(start, end);
 
-    if (weekendVsWeekday.isNotEmpty) {
-      final weekend = weekendVsWeekday.first['weekend'] as int? ?? 0;
-      final weekday = weekendVsWeekday.first['weekday'] as int? ?? 0;
+    if (weekendVsWeekday != null) {
+      final weekend = weekendVsWeekday['weekend'] as int? ?? 0;
+      final weekday = weekendVsWeekday['weekday'] as int? ?? 0;
       insights['weekendRatio'] = weekend / (weekend + weekday);
     }
 
     // Average session length
-    final avgSession = await db.rawQuery('''
-      SELECT AVG(duration_listened_ms) as avg
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-    ''', [start, end]);
+    final avgMs = await _repository.getAvgSessionLength(start, end);
 
-    if (avgSession.isNotEmpty) {
-      final avgMs = avgSession.first['avg'] as int? ?? 0;
+    if (avgMs != null) {
       insights['avgSessionMinutes'] = (avgMs / 60000).round();
     }
 
     // Most active hour
-    final peakHour = await db.rawQuery('''
-      SELECT (played_at / 3600000 % 24) as hour, COUNT(*) as count
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-      GROUP BY hour
-      ORDER BY count DESC
-      LIMIT 1
-    ''', [start, end]);
+    final peakHourData = await _repository.getPeakHour(start, end);
 
-    if (peakHour.isNotEmpty) {
-      insights['peakHour'] = '${peakHour.first['hour']}:00';
+    if (peakHourData.isNotEmpty) {
+      insights['peakHour'] = '${peakHourData.first['hour']}:00';
     }
 
     return insights;
@@ -414,7 +277,6 @@ class AnalyticsService {
     DateTime? startDate,
     DateTime? endDate,
   }) async {
-    final db = await _database.database;
     final start = startDate?.millisecondsSinceEpoch ??
         DateTime.now().subtract(const Duration(days: 30)).millisecondsSinceEpoch;
     final end = endDate?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch;
@@ -435,13 +297,7 @@ class AnalyticsService {
       'blues': 'melancholic',
     };
 
-    final genreData = await db.rawQuery('''
-      SELECT LOWER(t.genre) as genre, COUNT(*) as count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ? AND t.genre IS NOT NULL
-      GROUP BY LOWER(t.genre)
-    ''', [start, end]);
+    final genreData = await _repository.getGenreData(start, end);
 
     final moodCounts = <String, int>{};
     var total = 0;
@@ -475,7 +331,6 @@ class AnalyticsService {
   /// =====================================================
 
   Future<void> aggregateDailyStats() async {
-    final db = await _database.database;
     final yesterday = DateTime.now().subtract(const Duration(days: 1));
     final start = DateTime(yesterday.year, yesterday.month, yesterday.day).millisecondsSinceEpoch;
     final end = start + 86400000;
@@ -487,8 +342,7 @@ class AnalyticsService {
     );
 
     // Store aggregated data
-    await db.insert(
-      'listening_analytics',
+    await _repository.saveDailyStats(
       {
         'period_type': 'daily',
         'period_start': start,
@@ -500,7 +354,6 @@ class AnalyticsService {
         'top_genres': jsonEncode(stats.topGenres.take(5).map((g) => g.name).toList()),
         'top_artists': jsonEncode(stats.topArtists.take(5).map((a) => a.name).toList()),
       },
-      conflictAlgorithm: ConflictAlgorithm.replace,
     );
   }
 
@@ -510,7 +363,6 @@ class AnalyticsService {
     required DateTime end,
     String granularity = 'daily', // daily, weekly, monthly
   }) async {
-    final db = await _database.database;
     final startMs = start.millisecondsSinceEpoch;
     final endMs = end.millisecondsSinceEpoch;
 
@@ -533,16 +385,7 @@ class AnalyticsService {
         break;
     }
 
-    final data = await db.rawQuery('''
-      SELECT 
-        $groupBy as period,
-        COUNT(*) as plays,
-        SUM(duration_listened_ms) as duration
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-      GROUP BY period
-      ORDER BY period
-    ''', [startMs, endMs]);
+    final data = await _repository.getTrendData(groupBy, startMs, endMs);
 
     return data.map((row) => {
       'date': DateTime.fromMillisecondsSinceEpoch((row['period'] as int) * interval).toIso8601String(),

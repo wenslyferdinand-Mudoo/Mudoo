@@ -85,6 +85,10 @@ class UnifiedAudioService extends BaseAudioHandler
   ja.AudioPlayer? _player;
   ja.AudioPlayer get player => _player ??= ja.AudioPlayer();
 
+  /// ==================== PLAYBACK SESSION ====================
+  String? _playbackSessionId;
+  String? get playbackSessionId => _playbackSessionId;
+
   /// ==================== AUDIO SESSION ====================
   AudioSession? _session;
   bool _audioSessionInitialized = false;
@@ -542,27 +546,47 @@ class UnifiedAudioService extends BaseAudioHandler
     if (_currentIndex >= _queue.length) return;
 
     final track = _queue[_currentIndex];
+
+    // Reset state IMMEDIATELY to prevent stale UI
     currentTrack.value = track;
+    position.value = Duration.zero;
+    duration.value = Duration.zero;
+    isLoading.value = true;
+    error.value = null;
+
+    // Create new session ID to cancel previous async tasks
+    final sessionId = DateTime.now().millisecondsSinceEpoch.toString();
+    _playbackSessionId = sessionId;
 
     try {
-      // Load audio
+      // 1. Prepare Audio Source
       final audioSource = ja.AudioSource.uri(
         Uri.parse(track.path),
         tag: _createMediaItem(track),
       );
 
+      // 2. Load Audio Source (Wait for completion)
       await player.setAudioSource(audioSource);
+
+      // 3. Verify session before starting playback
+      if (_playbackSessionId != sessionId) return;
+
+      // 4. Start Playback
       await player.play();
+
+      if (_playbackSessionId != sessionId) return;
       isLoading.value = false;
 
-      // Update queue in MediaSession
+      // 5. Update queue in MediaSession
       _updateQueueInMediaSession();
 
-      // Estimate BPM
+      // 6. Async Enrichment (checks session)
       _estimateBpm(track);
     } catch (e) {
-      error.value = 'Failed to load audio: $e';
-      isLoading.value = false;
+      if (_playbackSessionId == sessionId) {
+        error.value = 'Failed to load audio: $e';
+        isLoading.value = false;
+      }
     }
   }
 
@@ -736,6 +760,9 @@ class UnifiedAudioService extends BaseAudioHandler
   }
 
   void _estimateBpm(TrackEntity track) {
+    // Check if track is still current
+    if (currentTrack.value?.id != track.id) return;
+
     if (track.bpm != null && track.bpm! > 0) {
       bpm.value = track.bpm!;
       return;
@@ -743,15 +770,20 @@ class UnifiedAudioService extends BaseAudioHandler
 
     // Estimate par genre
     final genre = track.genre?.toLowerCase() ?? '';
-    bpm.value = switch (genre) {
-      _ when genre.contains('techno') || genre.contains('trance') => 128,
-      _ when genre.contains('house') => 124,
-      _ when genre.contains('dubstep') || genre.contains('trap') => 140,
-      _ when genre.contains('hip-hop') || genre.contains('rap') => 90,
-      _ when genre.contains('classical') => 100,
-      _ when genre.contains('compas') || genre.contains('zouk') => 120,
-      _ => 120, // Default
+    final estimatedBpm = switch (genre) {
+      _ when genre.contains('techno') || genre.contains('trance') => 128.0,
+      _ when genre.contains('house') => 124.0,
+      _ when genre.contains('dubstep') || genre.contains('trap') => 140.0,
+      _ when genre.contains('hip-hop') || genre.contains('rap') => 90.0,
+      _ when genre.contains('classical') => 100.0,
+      _ when genre.contains('compas') || genre.contains('zouk') => 120.0,
+      _ => 120.0, // Default
     };
+
+    // Re-verify before updating value
+    if (currentTrack.value?.id == track.id) {
+      bpm.value = estimatedBpm;
+    }
   }
 
   int _getRandomIndex() {
@@ -768,13 +800,20 @@ class UnifiedAudioService extends BaseAudioHandler
   /// ============================================================
 
   MediaItem _createMediaItem(TrackEntity track, [Duration? dur]) {
+    Uri? artUri;
+    if (track.coverPath != null && track.coverPath!.isNotEmpty) {
+      artUri = Uri.file(track.coverPath!);
+    } else if (track.coverUrl != null && track.coverUrl!.isNotEmpty) {
+      artUri = Uri.parse(track.coverUrl!);
+    }
+
     return MediaItem(
       id: track.id,
       title: track.title,
       artist: track.artist,
       album: track.album,
       duration: dur ?? track.duration,
-      artUri: track.coverUrl != null ? Uri.parse(track.coverUrl!) : null,
+      artUri: artUri,
     );
   }
 
@@ -851,6 +890,11 @@ class UnifiedAudioService extends BaseAudioHandler
     await _positionSub?.cancel();
     await _durationSub?.cancel();
     await _processingStateSub?.cancel();
+
+    _playerStateSub = null;
+    _positionSub = null;
+    _durationSub = null;
+    _processingStateSub = null;
 
     await player.dispose();
     _player = null;

@@ -11,8 +11,10 @@ import '../../core/services/play_history_service.dart';
 import '../../services/unified_audio_service.dart';
 import '../../models/track_entity.dart';
 import '../../localization/app_localizations.dart';
-import '../../models/audio_model.dart' show Song;
+import '../../models/audio_model.dart' show Song, PlaybackMode;
 import '../../providers/audio_provider.dart';
+import '../../features/lyrics/providers/lyrics_providers.dart';
+import '../../features/lyrics/lyrics_model.dart' as model;
 import '../../ui/screens/edit_track_screen.dart';
 import '../../ui/theme/theme_extensions.dart';
 
@@ -66,19 +68,6 @@ enum SleepTimerOption {
 
 // ==================== DATA MODELS ====================
 
-class LyricLine {
-  final String text;
-  final int startMs;
-  final int endMs;
-  final List<LyricWord> words;
-
-  const LyricLine({
-    required this.text,
-    required this.startMs,
-    required this.endMs,
-    required this.words,
-  });
-}
 
 class LyricWord {
   final String text;
@@ -148,7 +137,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   bool _spatialAudioEnabled = false;
   bool _motionReduced = false;
   final bool _beatHapticsEnabled = true;
-  final String _lyricsText = '';
   late TextEditingController _lyricsController;
   ListeningMode _currentMode = ListeningMode.chill;
   MusicMood _detectedMood = MusicMood.calm;
@@ -591,7 +579,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final audioService = UnifiedAudioService.instance;
+
+    final currentTrack = ref.watch(currentTrackStreamProvider).valueOrNull;
+    final isPlaying = ref.watch(isPlayingProvider).valueOrNull ?? false;
+    final position = ref.watch(positionProvider).valueOrNull ?? Duration.zero;
+    final duration = ref.watch(durationProvider).valueOrNull ?? Duration.zero;
+    final isShuffled = ref.watch(isShuffledProvider).valueOrNull ?? false;
+    final playbackMode = ref.watch(playbackModeProvider).valueOrNull ?? PlaybackMode.normal;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -613,17 +607,12 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             // Animated background particles - Synchronisé avec état lecture
             if (!_motionReduced)
               Positioned.fill(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: audioService.isPlaying,
-                  builder: (context, isPlaying, child) {
-                    return CustomPaint(
-                      painter: _ParticleFieldPainter(
-                        animation: _particleController.value,
-                        mood: _detectedMood,
-                        isPlaying: isPlaying,
-                      ),
-                    );
-                  },
+                child: CustomPaint(
+                  painter: _ParticleFieldPainter(
+                    animation: _particleController.value,
+                    mood: _detectedMood,
+                    isPlaying: isPlaying,
+                  ),
                 ),
               ),
 
@@ -680,156 +669,117 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
                     // Main content with real-time updates
                     Expanded(
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: audioService.isPlaying,
-                        builder: (context, isPlaying, child) {
-                          return ValueListenableBuilder<Duration>(
-                            valueListenable: audioService.position,
-                            builder: (context, position, child) {
-                              return ValueListenableBuilder<Duration>(
-                                valueListenable: audioService.duration,
-                                builder: (context, duration, child) {
-                                  return ValueListenableBuilder<TrackEntity?>(
-                                    valueListenable: audioService.currentTrack,
-                                    builder: (context, currentTrack, child) {
-                                      return ValueListenableBuilder<bool>(
-                                        valueListenable:
-                                            audioService.isShuffled,
-                                        builder: (context, isShuffled, child) {
-                                          return ValueListenableBuilder<
-                                            RepeatMode
-                                          >(
-                                            valueListenable:
-                                                audioService.repeatMode,
-                                            builder: (context, repeatMode, child) {
-                                              return ValueListenableBuilder<
-                                                bool
-                                              >(
-                                                valueListenable:
-                                                    audioService.isBuffering,
-                                                builder: (context, isBuffering, child) {
-                                                  final title =
-                                                      currentTrack
-                                                          ?.displayTitle ??
-                                                      widget.song?['title']
-                                                          as String? ??
-                                                      l10n.noMusic;
-                                                  final artist =
-                                                      currentTrack
-                                                          ?.displayArtist ??
-                                                      widget.song?['artist']
-                                                          as String? ??
-                                                      '—';
-                                                  final album =
-                                                      currentTrack
-                                                          ?.displayAlbum ??
-                                                      '';
-                                                  final genre =
-                                                      currentTrack?.genre ?? '';
-                                                  final qualityLabel =
-                                                      currentTrack
-                                                          ?.qualityLabel ??
-                                                      '';
+                      child: Builder(
+                        builder: (context) {
+                          final title =
+                              currentTrack
+                                  ?.displayTitle ??
+                              widget.song?['title']
+                                  as String? ??
+                              l10n.noMusic;
+                          final artist =
+                              currentTrack
+                                  ?.displayArtist ??
+                              widget.song?['artist']
+                                  as String? ??
+                              '—';
+                          final album =
+                              currentTrack
+                                  ?.displayAlbum ??
+                              '';
+                          final genre =
+                              currentTrack?.genre ?? '';
+                          final qualityLabel =
+                              currentTrack
+                                  ?.qualityLabel ??
+                              '';
 
-                                                  final posMs =
-                                                      position.inMilliseconds;
-                                                  final durMs =
-                                                      duration.inMilliseconds;
-                                                  final safeDur = durMs > 0
-                                                      ? durMs
-                                                      : 1;
-                                                  final progress =
-                                                      (posMs / safeDur)
-                                                          .clamp(0.0, 1.0)
-                                                          .toDouble();
-                                                  final isFav =
-                                                      currentTrack != null &&
-                                                      PlayHistoryService()
-                                                          .isFavorite(
-                                                            currentTrack.id,
-                                                          );
-
-                                                  // Update drag progress when not dragging
-                                                  if (!_isDragging) {
-                                                    _dragProgress = progress;
-                                                  }
-
-                                                  // Update visualizer data
-                                                  _updateVisualizerData();
-
-                                                  return SingleChildScrollView(
-                                                    physics:
-                                                        const BouncingScrollPhysics(),
-                                                    child: Column(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        // Audio-reactive visualizer core
-                                                        SizedBox(
-                                                          height:
-                                                              MediaQuery.of(
-                                                                context,
-                                                              ).size.height *
-                                                              0.42,
-                                                          child:
-                                                              _buildAudioReactiveVisualizer(
-                                                                isPlaying,
-                                                              ),
-                                                        ),
-
-                                                        // Enhanced track info with metadata
-                                                        _buildFuturisticTrackInfo(
-                                                          title,
-                                                          artist,
-                                                          album,
-                                                          genre,
-                                                          qualityLabel,
-                                                          isFav,
-                                                          currentTrack,
-                                                        ),
-
-                                                        // Interactive waveform progress bar
-                                                        _buildWaveformProgressBar(
-                                                          _dragProgress,
-                                                          posMs,
-                                                          durMs,
-                                                        ),
-
-                                                        // Enhanced controls with micro-interactions
-                                                        _buildFuturisticControls(
-                                                          isPlaying,
-                                                          isShuffled,
-                                                          repeatMode,
-                                                        ),
-
-                                                        // Smart features row
-                                                        _buildSmartFeaturesRow(
-                                                          l10n,
-                                                          currentTrack,
-                                                        ),
-
-                                                        // AI recommendation preview
-                                                        _buildAiRecommendationCard(
-                                                          currentTrack,
-                                                        ),
-
-                                                        const SizedBox(
-                                                          height: 40,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  );
-                                                },
-                                              );
-                                            },
-                                          );
-                                        },
-                                      );
-                                    },
+                          final posMs =
+                              position.inMilliseconds;
+                          final durMs =
+                              duration.inMilliseconds;
+                          final safeDur = durMs > 0
+                              ? durMs
+                              : 1;
+                          final progress =
+                              (posMs / safeDur)
+                                  .clamp(0.0, 1.0)
+                                  .toDouble();
+                          final isFav =
+                              currentTrack != null &&
+                              PlayHistoryService()
+                                  .isFavorite(
+                                    currentTrack.id,
                                   );
-                                },
-                              );
-                            },
+
+                          // Update drag progress when not dragging
+                          if (!_isDragging) {
+                            _dragProgress = progress;
+                          }
+
+                          // Update visualizer data
+                          _updateVisualizerData();
+
+                          return SingleChildScrollView(
+                            physics:
+                                const BouncingScrollPhysics(),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                // Audio-reactive visualizer core
+                                SizedBox(
+                                  height:
+                                      MediaQuery.of(
+                                        context,
+                                      ).size.height *
+                                      0.42,
+                                  child:
+                                      _buildAudioReactiveVisualizer(
+                                        isPlaying,
+                                      ),
+                                ),
+
+                                // Enhanced track info with metadata
+                                _buildFuturisticTrackInfo(
+                                  title,
+                                  artist,
+                                  album,
+                                  genre,
+                                  qualityLabel,
+                                  isFav,
+                                  currentTrack,
+                                ),
+
+                                // Interactive waveform progress bar
+                                _buildWaveformProgressBar(
+                                  _dragProgress,
+                                  posMs,
+                                  durMs,
+                                ),
+
+                                // Enhanced controls with micro-interactions
+                                _buildFuturisticControls(
+                                  isPlaying,
+                                  isShuffled,
+                                  playbackMode,
+                                ),
+
+                                // Smart features row
+                                _buildSmartFeaturesRow(
+                                  l10n,
+                                  currentTrack,
+                                ),
+
+                                // AI recommendation preview
+                                _buildAiRecommendationCard(
+                                  currentTrack,
+                                ),
+
+                                const SizedBox(
+                                  height: 40,
+                                ),
+                              ],
+                            ),
                           );
                         },
                       ),
@@ -840,7 +790,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             ),
 
             // Lyrics overlay
-            if (_showLyrics) _buildKaraokeLyricsOverlay(),
+            if (_showLyrics && currentTrack != null) _buildKaraokeLyricsOverlay(currentTrack.id),
 
             // Listening mode selector overlay
             if (_showListeningModes) _buildListeningModeSelector(),
@@ -849,12 +799,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             if (_showQueue) _buildQueueOverlay(),
 
             // Smart contextual menu overlay - Synchronisé avec état lecture
-            ValueListenableBuilder<bool>(
-              valueListenable: audioService.isPlaying,
-              builder: (context, isPlaying, child) {
-                return _buildSmartMenuButton(isPlaying);
-              },
-            ),
+            _buildSmartMenuButton(isPlaying),
           ],
         ),
       ),
@@ -1429,7 +1374,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             },
             onHorizontalDragEnd: (_) {
               final seekMs = (_dragProgress * durMs).round();
-              UnifiedAudioService.instance.seek(Duration(milliseconds: seekMs));
+              ref.read(audioControlProvider).seek(Duration(milliseconds: seekMs));
               setState(() => _isDragging = false);
               HapticService().tap();
             },
@@ -1439,7 +1384,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               final width = box.size.width - 48;
               final newProgress = (localPosition.dx / width).clamp(0.0, 1.0);
               final seekMs = (newProgress * durMs).round();
-              UnifiedAudioService.instance.seek(Duration(milliseconds: seekMs));
+              ref.read(audioControlProvider).seek(Duration(milliseconds: seekMs));
               HapticService().tap();
             },
             child: Container(
@@ -1501,10 +1446,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   Widget _buildFuturisticControls(
     bool isPlaying,
     bool isShuffled,
-    RepeatMode repeatMode,
+    PlaybackMode playbackMode,
   ) {
-    final isRepeatOne = repeatMode == RepeatMode.one;
-    final isRepeat = repeatMode == RepeatMode.all || isRepeatOne;
+    final isRepeatOne = playbackMode == PlaybackMode.repeatOne;
+    final isRepeat = playbackMode == PlaybackMode.repeatAll || isRepeatOne;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
@@ -1517,7 +1462,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             isActive: isShuffled,
             onTap: () {
               HapticService().tap();
-              UnifiedAudioService.instance.toggleShuffle();
+              ref.read(audioControlProvider).toggleShuffle();
             },
           ),
 
@@ -1527,7 +1472,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             size: 32,
             onTap: () {
               HapticService().tap();
-              UnifiedAudioService.instance.skipToPrevious();
+              ref.read(audioControlProvider).previous();
             },
           ),
 
@@ -1540,7 +1485,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             size: 32,
             onTap: () {
               HapticService().tap();
-              UnifiedAudioService.instance.skipToNext();
+              ref.read(audioControlProvider).next();
             },
           ),
 
@@ -1550,7 +1495,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             isActive: isRepeat,
             onTap: () {
               HapticService().tap();
-              UnifiedAudioService.instance.toggleRepeat();
+              ref.read(audioControlProvider).toggleRepeat();
             },
           ),
         ],
@@ -1610,7 +1555,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     return GestureDetector(
       onTap: () {
         HapticService().action();
-        UnifiedAudioService.instance.playPause();
+        ref.read(audioControlProvider).playPause();
       },
       child: AnimatedBuilder(
         animation: _glowPulseController,
@@ -1893,7 +1838,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   // Karaoke-style lyrics overlay
-  Widget _buildKaraokeLyricsOverlay() {
+  Widget _buildKaraokeLyricsOverlay(String songId) {
+    final lyricsAsync = ref.watch(lyricsProvider(songId));
+    final activeIndex = ref.watch(activeLyricIndexProvider(songId));
+
     return Positioned.fill(
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
@@ -1927,9 +1875,16 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
                 // Karaoke lyrics content
                 Expanded(
-                  child: _lyricsText.isEmpty
-                      ? _buildEmptyLyricsState()
-                      : _buildKaraokeLyricsContent(),
+                  child: lyricsAsync.when(
+                    data: (lyrics) {
+                      if (lyrics == null || lyrics.lines.isEmpty) {
+                        return _buildEmptyLyricsState();
+                      }
+                      return _buildKaraokeLyricsContent(lyrics.lines, activeIndex);
+                    },
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (e, _) => Center(child: Text('Error: $e', style: const TextStyle(color: Colors.white))),
+                  ),
                 ),
               ],
             ),
@@ -1968,19 +1923,27 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  Widget _buildKaraokeLyricsContent() {
-    // Simulate karaoke highlighting based on progress
-    return SingleChildScrollView(
+  Widget _buildKaraokeLyricsContent(List<model.LyricLine> lines, int activeIndex) {
+    return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 24),
-      child: Text(
-        _lyricsText,
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: Colors.white.withAlpha(200),
-          height: 2,
-          fontSize: 20,
-        ),
-        textAlign: TextAlign.center,
-      ),
+      itemCount: lines.length,
+      itemBuilder: (context, index) {
+        final line = lines[index];
+        final isCurrent = index == activeIndex;
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Text(
+            line.text,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: isCurrent ? _moodColors[0] : Colors.white.withAlpha(150),
+              fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
+              fontSize: isCurrent ? 24 : 20,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        );
+      },
     );
   }
 

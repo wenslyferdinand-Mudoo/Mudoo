@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../features/local_share/repositories/local_share_repository.dart';
 import '../database/database_service.dart';
 
 /// =====================================================
@@ -56,6 +57,7 @@ class LocalShareService {
   LocalShareService._internal();
 
   final MudooDatabase _database = MudooDatabase();
+  final LocalShareRepository _repository = LocalShareRepository();
   bool _initialized = false;
 
   Future<void> initialize() async {
@@ -101,17 +103,11 @@ class LocalShareService {
 
   /// Create QR data for playlist
   Future<String> createPlaylistQR(String playlistId) async {
-    final db = await _database.database;
-    final playlistData = await db.query(
-      'playlists',
-      where: 'id = ?',
-      whereArgs: [playlistId],
-      limit: 1,
-    );
+    final playlistData = await _repository.getPlaylistById(playlistId);
 
-    if (playlistData.isEmpty) throw Exception('Playlist not found');
+    if (playlistData == null) throw Exception('Playlist not found');
 
-    final tracks = await _database.getPlaylistTracks(playlistId);
+    final tracks = await _repository.getPlaylistTracks(playlistId);
     final trackIds = tracks.map((t) => t['id'] as String).toList();
 
     final package = SharePackage(
@@ -119,8 +115,8 @@ class LocalShareService {
       type: 'playlist',
       data: {
         'playlist_id': playlistId,
-        'name': playlistData.first['name'],
-        'description': playlistData.first['description'],
+        'name': playlistData['name'],
+        'description': playlistData['description'],
         'track_ids': trackIds,
       },
       createdAt: DateTime.now(),
@@ -145,20 +141,13 @@ class LocalShareService {
 
   /// Export playlist to .mudoo file
   Future<File> exportPlaylistToFile(String playlistId) async {
-    final db = await _database.database;
-
     // Get playlist metadata
-    final playlist = await db.query(
-      'playlists',
-      where: 'id = ?',
-      whereArgs: [playlistId],
-      limit: 1,
-    );
+    final playlist = await _repository.getPlaylistById(playlistId);
 
-    if (playlist.isEmpty) throw Exception('Playlist not found');
+    if (playlist == null) throw Exception('Playlist not found');
 
     // Get full track data
-    final tracks = await _database.getPlaylistTracks(playlistId);
+    final tracks = await _repository.getPlaylistTracks(playlistId);
     final trackData = <Map<String, dynamic>>[];
 
     for (final track in tracks) {
@@ -178,7 +167,7 @@ class LocalShareService {
       'version': '1.0',
       'type': 'playlist',
       'exported_at': DateTime.now().toIso8601String(),
-      'playlist': playlist.first,
+      'playlist': playlist,
       'tracks': trackData,
     };
 
@@ -254,7 +243,6 @@ class LocalShareService {
   }
 
   Future<ImportResult> _importPlaylist(Map<String, dynamic> data) async {
-    final db = await _database.database;
     final playlistData = data['playlist'] as Map<String, dynamic>;
     final tracks = data['tracks'] as List<dynamic>;
 
@@ -262,7 +250,7 @@ class LocalShareService {
     final newId = DateTime.now().millisecondsSinceEpoch.toString();
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    await db.insert('playlists', {
+    await _repository.insertPlaylist({
       'id': newId,
       'name': '${playlistData['name']} (Imported)',
       'description': playlistData['description'],
@@ -279,15 +267,10 @@ class LocalShareService {
       final trackMap = trackData as Map<String, dynamic>;
 
       // Search for matching track
-      final matches = await db.query(
-        'tracks',
-        where: 'title = ? AND artist = ?',
-        whereArgs: [trackMap['title'], trackMap['artist']],
-        limit: 1,
-      );
+      final matches = await _repository.findMatchingTrack(trackMap['title'] as String, trackMap['artist'] as String);
 
       if (matches.isNotEmpty) {
-        await db.insert('playlist_tracks', {
+        await _repository.insertPlaylistTrack({
           'playlist_id': newId,
           'track_id': matches.first['id'],
           'position': position++,
@@ -365,13 +348,7 @@ class LocalShareService {
     final trackData = package.data;
 
     // Try to find in local library
-    final db = await _database.database;
-    final matches = await db.query(
-      'tracks',
-      where: 'title = ? AND artist = ?',
-      whereArgs: [trackData['title'], trackData['artist']],
-      limit: 1,
-    );
+    final matches = await _repository.findMatchingTrack(trackData['title'] as String, trackData['artist'] as String);
 
     if (matches.isNotEmpty) {
       return ImportResult(
@@ -390,12 +367,11 @@ class LocalShareService {
 
   Future<ImportResult> _processSharedPlaylist(SharePackage package) async {
     final trackIds = package.data['track_ids'] as List<dynamic>;
-    final db = await _database.database;
 
     final newId = DateTime.now().millisecondsSinceEpoch.toString();
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    await db.insert('playlists', {
+    await _repository.insertPlaylist({
       'id': newId,
       'name': '${package.data['name']} (Shared)',
       'description': package.data['description'],
@@ -410,7 +386,7 @@ class LocalShareService {
     for (final trackId in trackIds) {
       final track = await _database.getTrack(trackId as String);
       if (track != null) {
-        await db.insert('playlist_tracks', {
+        await _repository.insertPlaylistTrack({
           'playlist_id': newId,
           'track_id': trackId,
           'position': position++,

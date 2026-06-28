@@ -1,9 +1,10 @@
 // cspell:disable
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../features/lyrics/providers/lyrics_providers.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart';
-import '../../services/unified_audio_service.dart';
+import '../../providers/audio_provider.dart';
 import '../../models/track_entity.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
@@ -28,14 +29,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   late AnimationController _playController;
   bool _isFavorite = false;
   bool _showLyrics = false;
-
-  final List<Map<String, String>> _lyrics = [
-    {'time': '0:00', 'text': '♪ Instrumental ♪'},
-    {'time': '0:15', 'text': 'Lanmou nou sé yon flanm ki pé brilé'},
-    {'time': '0:30', 'text': 'San nou pa ka kontrann li'},
-    {'time': '0:45', 'text': 'Chak jou ki pasé sé yon nouvo istwa'},
-    {'time': '1:00', 'text': 'Ki nou ka ekri ansanm'},
-  ];
 
   @override
   void initState() {
@@ -64,61 +57,44 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final audioService = UnifiedAudioService.instance;
+    final currentTrack = ref.watch(currentTrackStreamProvider).valueOrNull;
+    final isPlaying = ref.watch(isPlayingProvider).valueOrNull ?? false;
+    final position = ref.watch(positionProvider).valueOrNull ?? Duration.zero;
+    final duration = ref.watch(durationProvider).valueOrNull ?? Duration.zero;
 
-    // Use ValueListenableBuilder for real-time sync with UnifiedAudioService
-    return ValueListenableBuilder<TrackEntity?>(
-      valueListenable: audioService.currentTrack,
-      builder: (context, currentTrack, _) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: audioService.isPlaying,
-          builder: (context, isPlaying, _) {
-            return ValueListenableBuilder<Duration>(
-              valueListenable: audioService.position,
-              builder: (context, position, _) {
-                return ValueListenableBuilder<Duration>(
-                  valueListenable: audioService.duration,
-                  builder: (context, duration, _) {
-                    // Update animation based on actual playing state
-                    _updatePlayAnimation(isPlaying);
+    // Update animation based on actual playing state
+    _updatePlayAnimation(isPlaying);
 
-                    return Scaffold(
-                      backgroundColor: context.adaptiveBackground,
-                      body: Stack(
-                        children: [
-                          _buildBackground(),
-                          SafeArea(
-                            child: Column(
-                              children: [
-                                _buildHeader(context),
-                                Expanded(
-                                  flex: 5,
-                                  child: _buildCoverSection(isPlaying),
-                                ),
-                                _buildSongInfo(context, currentTrack),
-                                Expanded(
-                                  flex: 4,
-                                  child: _buildControlsSection(
-                                    context,
-                                    isPlaying,
-                                    position,
-                                    duration,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (_showLyrics) _buildLyricsOverlay(context),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
+    return Scaffold(
+      backgroundColor: context.adaptiveBackground,
+      body: Stack(
+        children: [
+          _buildBackground(),
+          SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(context),
+                Expanded(
+                  flex: 5,
+                  child: _buildCoverSection(isPlaying),
+                ),
+                _buildSongInfo(context, currentTrack),
+                Expanded(
+                  flex: 4,
+                  child: _buildControlsSection(
+                    context,
+                    isPlaying,
+                    position,
+                    duration,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_showLyrics && currentTrack != null)
+            _buildLyricsOverlay(context, currentTrack.id),
+        ],
+      ),
     );
   }
 
@@ -376,8 +352,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     Duration position,
     Duration? duration,
   ) {
-    final audioService = UnifiedAudioService.instance;
-    final playbackMode = audioService.playbackMode.value;
+    final playbackMode = ref.watch(playbackModeProvider).valueOrNull ?? PlaybackMode.normal;
+    final audioController = ref.read(audioControlProvider);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -392,18 +368,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               _buildControlButton(
                 icon: Icons.shuffle_rounded,
                 isActive: playbackMode == PlaybackMode.shuffle,
-                onTap: () => audioService.toggleShuffle(),
+                onTap: () => audioController.toggleShuffle(),
               ),
               _buildControlButton(
                 icon: Icons.skip_previous_rounded,
                 isLarge: true,
-                onTap: () => audioService.previous(),
+                onTap: () => audioController.previous(),
               ),
               _buildPlayPauseButton(isPlaying),
               _buildControlButton(
                 icon: Icons.skip_next_rounded,
                 isLarge: true,
-                onTap: () => audioService.next(),
+                onTap: () => audioController.next(),
               ),
               _buildControlButton(
                 icon: playbackMode == PlaybackMode.repeatOne
@@ -412,7 +388,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 isActive:
                     playbackMode == PlaybackMode.repeatAll ||
                     playbackMode == PlaybackMode.repeatOne,
-                onTap: () => audioService.toggleRepeat(),
+                onTap: () => audioController.toggleRepeat(),
               ),
             ],
           ),
@@ -481,7 +457,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 final newPosition = Duration(
                   milliseconds: (value * duration.inMilliseconds).round(),
                 );
-                UnifiedAudioService.instance.seek(newPosition);
+                ref.read(audioControlProvider).seek(newPosition);
               }
             },
           ),
@@ -547,11 +523,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Widget _buildPlayPauseButton(bool isPlaying) {
     return GestureDetector(
       onTap: () {
-        if (isPlaying) {
-          UnifiedAudioService.instance.pause();
-        } else {
-          UnifiedAudioService.instance.play();
-        }
+        ref.read(audioControlProvider).playPause();
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -613,7 +585,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Widget _buildLyricsOverlay(BuildContext context) {
+  Widget _buildLyricsOverlay(BuildContext context, String songId) {
+    final lyricsAsync = ref.watch(lyricsProvider(songId));
+    final activeIndex = ref.watch(activeLyricIndexProvider(songId));
+
     return Positioned.fill(
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
@@ -640,48 +615,69 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ),
                 Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    itemCount: _lyrics.length,
-                    itemBuilder: (context, index) {
-                      final line = _lyrics[index];
-                      final isCurrent = index == 2;
+                  child: lyricsAsync.when(
+                    data: (lyrics) {
+                      if (lyrics == null || lyrics.lines.isEmpty) {
+                        return Center(
+                          child: Text(
+                            'Aucune parole disponible',
+                            style: TextStyle(color: context.adaptiveMutedText),
+                          ),
+                        );
+                      }
+                      return ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 32),
+                        itemCount: lyrics.lines.length,
+                        itemBuilder: (context, index) {
+                          final line = lyrics.lines[index];
+                          final isCurrent = index == activeIndex;
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              line['time']!,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: isCurrent
-                                        ? MudooTheme.accent
-                                        : context.adaptiveMutedText,
+                          String formatMs(int ms) {
+                            final d = Duration(milliseconds: ms);
+                            final m = d.inMinutes.remainder(60).toString();
+                            final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+                            return '$m:$s';
+                          }
+
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  formatMs(line.timestampMs),
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: isCurrent
+                                            ? MudooTheme.accent
+                                            : context.adaptiveMutedText,
+                                      ),
+                                ),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Text(
+                                    line.text,
+                                    style: Theme.of(context).textTheme.bodyLarge
+                                        ?.copyWith(
+                                          color: isCurrent
+                                              ? context.adaptiveText
+                                              : context.adaptiveTextOnSurface,
+                                          fontWeight: isCurrent
+                                              ? FontWeight.w600
+                                              : FontWeight.w400,
+                                          height: 1.5,
+                                        ),
                                   ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Text(
-                                line['text']!,
-                                style: Theme.of(context).textTheme.bodyLarge
-                                    ?.copyWith(
-                                      color: isCurrent
-                                          ? context.adaptiveText
-                                          : context.adaptiveTextOnSurface,
-                                      fontWeight: isCurrent
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                      height: 1.5,
-                                    ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       );
                     },
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (e, _) => Center(child: Text('Erreur: $e')),
                   ),
                 ),
               ],

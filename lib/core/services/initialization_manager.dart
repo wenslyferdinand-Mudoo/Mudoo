@@ -4,6 +4,7 @@ import '../../services/hive_database_service.dart';
 import '../../services/media_library_service.dart';
 import '../../services/unified_audio_service.dart';
 import '../engines/duplicate_detector.dart';
+import 'media_cache_manager.dart';
 import 'bluetooth_audio_service.dart';
 import 'equalizer_service.dart';
 import 'haptic_service.dart';
@@ -104,6 +105,11 @@ class InitializationManager {
     // 9. Bluetooth Audio
     await _runStep('Bluetooth Audio', () async {
       await BluetoothAudioService().initialize();
+    });
+
+    // 9.1 Media Cache Maintenance
+    await _runStep('Nettoyage cache', () async {
+      await MediaCacheManager().performMaintenance();
     });
 
     // 10. Unified Audio Service (must be initialized before UI)
