@@ -1,11 +1,12 @@
-import '../../core_engine/storage/sqlite_helper.dart';
+import 'package:sqflite/sqflite.dart';
+import '../../core/database/database_service.dart';
 import 'lyrics_model.dart';
 
 /// LRC timestamp pattern: [mm:ss.xx] or [mm:ss:xx]
 final _lrcLinePattern = RegExp(r'^\[(\d+):(\d+)[.:]([\d]+)\]\s*(.*)$');
 
 /// Parses raw LRC content into [LyricLine] list.
-List<LyricLine> parseLrc(String content, int lyricsId) {
+List<LyricLine> parseLrc(String content, {int lyricsId = 0}) {
   final lines = <LyricLine>[];
   int tempId = 0;
   for (final rawLine in content.split('\n')) {
@@ -37,102 +38,127 @@ List<LyricLine> parseLrc(String content, int lyricsId) {
   return lines;
 }
 
-/// Persist and retrieve lyrics from SQLite.
+/// Persist and retrieve lyrics from SQLite using MudooDatabase.
 class LyricsRepository {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  LyricsRepository({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  LyricsRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── Write ─────────────────────────────────────────────────
 
-  /// Save lyrics for [songId].
+  /// Save lyrics for [trackId].
   /// If user-edited lyrics already exist, they are NEVER overwritten unless
   /// [forceOverwrite] is true (user action only).
   Future<int> save(Lyrics lyrics, {bool forceOverwrite = false}) async {
     final existing = await getForSong(lyrics.songId);
+
     if (existing != null && existing.isUserEdited && !forceOverwrite) {
       return existing.id!;
     }
-    final id = await _db.insert('lyrics', lyrics.toMap());
 
-    // Persist synced lines
-    if (lyrics.isSynced && lyrics.lines.isNotEmpty) {
-      await _saveLyricLines(id, lyrics.lines);
-    } else if (lyrics.format == LyricsFormat.lrc) {
-      final parsed = parseLrc(lyrics.content, id);
-      if (parsed.isNotEmpty) await _saveLyricLines(id, parsed);
+    // For FTS, we want the plain text even if it's synced
+    String plainText = lyrics.content;
+    if (lyrics.isSynced) {
+      // Strip timestamps for plain_text if possible
+      final lines = lyrics.lines.isNotEmpty ? lyrics.lines : parseLrc(lyrics.content);
+      if (lines.isNotEmpty) {
+        plainText = lines.map((l) => l.text).join('\n');
+      }
     }
 
-    // Update FTS index
-    await _db.execute(
-      "INSERT OR REPLACE INTO lyrics_fts(song_id, content) VALUES('${lyrics.songId}', ?)",
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final row = {
+      'track_id': lyrics.songId,
+      'source': lyrics.source.name,
+      'is_synced': lyrics.isSynced ? 1 : 0,
+      'plain_text': plainText,
+      'synced_data': lyrics.isSynced ? lyrics.content : null,
+      'last_modified': now,
+      'date_fetched': lyrics.createdAt.millisecondsSinceEpoch,
+    };
+
+    final db = await _db.database;
+    final id = await db.insert(
+      'lyrics',
+      row,
+      conflictAlgorithm: ConflictAlgorithm.replace,
     );
+
     return id;
-  }
-
-  Future<void> _saveLyricLines(int lyricsId, List<LyricLine> lines) async {
-    await _db.delete(
-      'lyric_lines',
-      where: 'lyrics_id = ?',
-      whereArgs: [lyricsId],
-    );
-    for (final line in lines) {
-      await _db.insert('lyric_lines', {
-        'lyrics_id': lyricsId,
-        'timestamp_ms': line.timestampMs,
-        'text': line.text,
-      });
-    }
   }
 
   // ── Read ──────────────────────────────────────────────────
 
   /// Returns lyrics for a song with parsed lines attached.
   Future<Lyrics?> getForSong(String songId) async {
-    final rows = await _db.query(
-      'lyrics',
-      where: 'song_id = ?',
-      whereArgs: [songId],
-    );
-    if (rows.isEmpty) return null;
-    final lyricsRow = rows.first;
-    final lyricsId = lyricsRow['id'] as int;
-    final lines = await _getLyricLines(lyricsId);
-    return Lyrics.fromMap(lyricsRow, lines: lines);
-  }
-
-  Future<List<LyricLine>> _getLyricLines(int lyricsId) async {
-    final rows = await _db.query(
-      'lyric_lines',
-      where: 'lyrics_id = ?',
-      whereArgs: [lyricsId],
-      orderBy: 'timestamp_ms ASC',
-    );
-    return rows.map((r) => LyricLine.fromMap(r)).toList();
-  }
-
-  /// Full-text search across all stored lyrics.
-  Future<List<String>> searchLyrics(String query) async {
     final db = await _db.database;
-    final rows = await db.rawQuery(
-      'SELECT song_id FROM lyrics_fts WHERE content MATCH ?',
-      [query],
+    final rows = await db.query(
+      'lyrics',
+      where: 'track_id = ?',
+      whereArgs: [songId],
+      limit: 1,
     );
-    return rows.map((r) => r['song_id'] as String).toList();
+
+    if (rows.isEmpty) return null;
+
+    final data = rows.first;
+    final isSynced = (data['is_synced'] as int? ?? 0) == 1;
+    final content = isSynced
+        ? (data['synced_data'] as String? ?? data['plain_text'] as String)
+        : (data['plain_text'] as String);
+
+    final lyricsId = data['id'] as int;
+    List<LyricLine> lines = [];
+    if (isSynced) {
+      lines = parseLrc(content, lyricsId: lyricsId);
+    }
+
+    // Mapping back to model
+    return Lyrics(
+      id: lyricsId,
+      songId: songId,
+      content: content,
+      format: isSynced ? LyricsFormat.lrc : LyricsFormat.plain,
+      isSynced: isSynced,
+      source: LyricsSource.values.firstWhere(
+        (s) => s.name == data['source'],
+        orElse: () => LyricsSource.local,
+      ),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(data['date_fetched'] as int? ?? 0),
+      isUserEdited: data['source'] == LyricsSource.userEdited.name,
+      lines: lines,
+    );
+  }
+
+  /// Full-text search across all stored lyrics using FTS5.
+  Future<List<String>> searchLyrics(String query) async {
+    // MudooDatabase has built-in triggers and search method
+    final results = await _db.searchLyrics(query);
+    return results.map((r) => r['track_id'] as String).toList();
   }
 
   // ── Delete ────────────────────────────────────────────────
 
   Future<void> deleteForSong(String songId) async {
-    await _db.delete('lyrics', where: 'song_id = ?', whereArgs: [songId]);
+    final db = await _db.database;
+    await db.delete('lyrics', where: 'track_id = ?', whereArgs: [songId]);
   }
 
   Future<bool> hasLyrics(String songId) async {
-    final rows = await _db.query(
+    final db = await _db.database;
+    final rows = await db.query(
       'lyrics',
-      where: 'song_id = ?',
+      where: 'track_id = ?',
       whereArgs: [songId],
+      columns: ['id'],
     );
     return rows.isNotEmpty;
+  }
+
+  /// Get all track IDs that have lyrics stored.
+  Future<List<String>> getAllTrackIds() async {
+    final db = await _db.database;
+    final results = await db.query('lyrics', columns: ['track_id']);
+    return results.map((r) => r['track_id'] as String).toList();
   }
 }
