@@ -24,6 +24,8 @@ export 'enrichment/metadata_enrichment_service.dart'
     hide MetadataEnrichmentService;
 
 // ── Metadata Enrichment (v2) — uses MediaTrack model ─────────
+export 'metadata/repositories/artwork_repository.dart';
+export 'metadata/services/cover_art_fetch_service.dart';
 export 'metadata/services/metadata_enrichment_service.dart';
 
 // ── Offline Wrapped Analytics — Yearly local report ──────────
