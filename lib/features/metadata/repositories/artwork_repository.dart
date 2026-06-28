@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import '../../../core/database/database_service.dart';
 import '../../../core/logger.dart';
 
@@ -23,13 +24,28 @@ class ArtworkRepository {
 
   /// Saves artwork bytes to the local storage using hash-based deduplication.
   /// Returns the path to the saved artwork file.
-  Future<String?> saveArtwork(List<int> bytes, {String extension = 'jpg'}) async {
+  Future<String?> saveArtwork(
+    List<int> bytes, {
+    String extension = 'jpg',
+  }) async {
     try {
       if (bytes.isEmpty) return null;
 
+      // Security check: validate extension and prevent path traversal
+      const allowedExtensions = {'jpg', 'jpeg', 'png', 'webp'};
+      final cleanExtension = extension.toLowerCase().replaceAll('.', '');
+      if (!allowedExtensions.contains(cleanExtension) ||
+          extension.contains('/') ||
+          extension.contains('\\')) {
+        Logger.warning(
+          'ArtworkRepository: blocked saving artwork with invalid extension: $extension',
+        );
+        return null;
+      }
+
       final hash = md5.convert(bytes).toString();
       final dir = await _artDir;
-      final fileName = '$hash.$extension';
+      final fileName = '$hash.$cleanExtension';
       final file = File('${dir.path}/$fileName');
 
       // Hash-based deduplication: if file exists, it's the same content
@@ -50,6 +66,15 @@ class ArtworkRepository {
   /// Deletes an artwork file by its path.
   Future<bool> deleteArtwork(String path) async {
     try {
+      final dir = await _artDir;
+      // Security check: ensure path is within the designated artwork directory
+      if (!p.isWithin(dir.path, path)) {
+        Logger.warning(
+          'ArtworkRepository: blocked deletion of file outside artwork directory: $path',
+        );
+        return false;
+      }
+
       final file = File(path);
       if (await file.exists()) {
         await file.delete();
@@ -58,7 +83,12 @@ class ArtworkRepository {
       }
       return false;
     } catch (e, st) {
-      Logger.error('ArtworkRepository: failed to delete artwork: $path', 'artwork_repository', e, st);
+      Logger.error(
+        'ArtworkRepository: failed to delete artwork: $path',
+        'artwork_repository',
+        e,
+        st,
+      );
       return false;
     }
   }
