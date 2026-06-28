@@ -39,7 +39,7 @@ class LyricsService {
 
   /// Save synced LRC lyrics for a track.
   Future<int> saveSyncedLyrics(String songId, String lrcContent) async {
-    final parsed = parseLrc(lrcContent);
+    final parsed = parseLrc(lrcContent, 0);
     return _repo.save(
       Lyrics(
         songId: songId,

@@ -1,0 +1,111 @@
+// cspell:disable
+import 'package:sqflite/sqflite.dart';
+import '../../../../core/database/database_service.dart';
+import '../../../../models/playlist_model.dart';
+import '../../../../models/audio_track.dart';
+import '../../../../core/logger.dart';
+
+/// ============================================================
+/// PLAYLIST DAO — Data Access Object for playlists
+/// Uses MudooDatabase for SQLite persistence.
+/// ============================================================
+class PlaylistDao {
+  static const String _table = 'playlists';
+  static const String _pivotTable = 'playlist_tracks';
+
+  final MudooDatabase _db = MudooDatabase();
+
+  // ── Insert / Upsert ───────────────────────────────────────
+
+  Future<void> upsertPlaylist(Playlist playlist) async {
+    try {
+      final db = await _db.database;
+      await db.insert(
+        _table,
+        _toRow(playlist),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (e) {
+      Logger.error('PlaylistDao.upsertPlaylist error: $e');
+    }
+  }
+
+  // ── Queries ───────────────────────────────────────────────
+
+  Future<List<Map<String, dynamic>>> getAllRaw() async {
+    try {
+      final db = await _db.database;
+      return await db.query(_table, orderBy: 'created_at DESC');
+    } catch (e) {
+      Logger.error('PlaylistDao.getAllRaw error: $e');
+      return [];
+    }
+  }
+
+  Future<Map<String, dynamic>?> getRawById(String id) async {
+    try {
+      final db = await _db.database;
+      final rows = await db.query(_table, where: 'id = ?', whereArgs: [id]);
+      return rows.isEmpty ? null : rows.first;
+    } catch (e) {
+      Logger.error('PlaylistDao.getRawById error: $e');
+      return null;
+    }
+  }
+
+  // ── Delete ────────────────────────────────────────────────
+
+  Future<void> deleteById(String id) async {
+    try {
+      final db = await _db.database;
+      await db.delete(_table, where: 'id = ?', whereArgs: [id]);
+      await db.delete(_pivotTable, where: 'playlist_id = ?', whereArgs: [id]);
+    } catch (e) {
+      Logger.error('PlaylistDao.deleteById error: $e');
+    }
+  }
+
+  // ── Pivot (playlist ↔ tracks) ─────────────────────────────
+
+  Future<void> addTrackLink(String playlistId, AudioTrack track, int position) async {
+    try {
+      final db = await _db.database;
+      await db.insert(
+        _pivotTable,
+        {
+          'playlist_id': playlistId,
+          'track_id': track.id,
+          'position': position,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } catch (e) {
+      Logger.error('PlaylistDao.addTrackLink error: $e');
+    }
+  }
+
+  Future<void> removeTrackLink(String playlistId, String trackId) async {
+    try {
+      final db = await _db.database;
+      await db.delete(
+        _pivotTable,
+        where: 'playlist_id = ? AND track_id = ?',
+        whereArgs: [playlistId, trackId],
+      );
+    } catch (e) {
+      Logger.error('PlaylistDao.removeTrackLink error: $e');
+    }
+  }
+
+  // ── Serialization ─────────────────────────────────────────
+
+  Map<String, dynamic> _toRow(Playlist p) => {
+    'id': p.id,
+    'name': p.name,
+    'description': p.description,
+    'cover_url': p.coverUrl,
+    'is_system': p.isSystemPlaylist ? 1 : 0,
+    'created_at': p.createdAt.millisecondsSinceEpoch,
+    'updated_at': p.updatedAt.millisecondsSinceEpoch,
+  };
+}
