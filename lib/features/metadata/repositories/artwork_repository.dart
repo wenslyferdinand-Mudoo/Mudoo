@@ -12,7 +12,7 @@ class ArtworkRepository {
   ArtworkRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   /// Gets the directory where artwork is stored.
-  Future<Directory> get _artDir async {
+  Future<Directory> getArtworkDirectory() async {
     final appDir = await getApplicationDocumentsDirectory();
     final dir = Directory('${appDir.path}/$_artDirName');
     if (!await dir.exists()) {
@@ -20,6 +20,9 @@ class ArtworkRepository {
     }
     return dir;
   }
+
+  /// Gets the directory where artwork is stored (internal getter).
+  Future<Directory> get _artDir => getArtworkDirectory();
 
   /// Saves artwork bytes to the local storage using hash-based deduplication.
   /// Returns the path to the saved artwork file.

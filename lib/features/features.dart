@@ -23,7 +23,7 @@ export 'fingerprint/services/fingerprint_service.dart';
 export 'enrichment/metadata_enrichment_service.dart'
     hide MetadataEnrichmentService;
 
-// ── Metadata Enrichment (v2) — uses MediaTrack model ─────────
+// ── Metadata Enrichment (v2) ─────────
 export 'metadata/repositories/artwork_repository.dart';
 export 'metadata/services/cover_art_fetch_service.dart';
 export 'metadata/services/metadata_enrichment_service.dart';
@@ -37,9 +37,8 @@ export 'smart_playlist/smart_playlist_engine.dart';
 // ── Multi-Device Session Transfer — WiFi Direct / BLE ────────
 export 'session_transfer/session_transfer_service.dart';
 
-// ── Media Library Intelligence — FTS Index + MediaTrack model ─
-export 'media_library/models/media_track.dart';
-export 'media_library/services/media_index.dart';
+// ── Media Library Intelligence — FTS Index ─
+export 'media_library/repositories/track_repository.dart';
 
 // ── Playlist Service — CRUD + smart playlists ────────────────
 export 'playlist/repositories/playlist_repository.dart';

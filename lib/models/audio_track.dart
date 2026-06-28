@@ -30,6 +30,9 @@ class AudioTrack {
   final double? languageConfidence;
   final String? country;
   final bool hasEmbeddedArt;
+  final bool hasUserEdits;
+  final String? fileHash;
+  final String? contentHash;
 
   /// Formats supportés
   static const List<String> supportedFormats = [
@@ -66,6 +69,9 @@ class AudioTrack {
     this.languageConfidence,
     this.country,
     this.hasEmbeddedArt = false,
+    this.hasUserEdits = false,
+    this.fileHash,
+    this.contentHash,
   });
 
   /// Créer un ID unique basé sur le chemin
@@ -134,24 +140,27 @@ class AudioTrack {
       'title': title,
       'artist': artist,
       'album': album,
-      'albumArtist': albumArtist,
-      'durationMs': durationMs,
-      'trackNumber': trackNumber,
-      'trackTotal': trackTotal,
+      'album_artist': albumArtist,
+      'duration_ms': durationMs,
+      'track_number': trackNumber,
+      'track_total': trackTotal,
       'year': year,
       'genre': genre,
       'composer': composer,
       'comment': comment,
       'lyrics': lyrics,
       'bitrate': bitrate,
-      'sampleRate': sampleRate,
-      'fileSize': fileSize,
-      'lastModified': lastModified?.millisecondsSinceEpoch,
-      'albumArtPath': albumArtPath,
+      'sample_rate': sampleRate,
+      'file_size': fileSize,
+      'last_modified': lastModified?.millisecondsSinceEpoch,
+      'cover_art_path': albumArtPath,
       'language': language,
-      'languageConfidence': languageConfidence,
+      'language_confidence': languageConfidence,
       'country': country,
-      'hasEmbeddedArt': hasEmbeddedArt,
+      'has_embedded_art': hasEmbeddedArt ? 1 : 0,
+      'has_user_edits': hasUserEdits ? 1 : 0,
+      'file_hash': fileHash,
+      'content_hash': contentHash,
     };
   }
 
@@ -163,26 +172,29 @@ class AudioTrack {
       title: map['title'] as String? ?? 'Unknown Title',
       artist: map['artist'] as String? ?? 'Unknown Artist',
       album: map['album'] as String? ?? 'Unknown Album',
-      albumArtist: map['albumArtist'] as String?,
-      durationMs: map['durationMs'] as int? ?? 0,
-      trackNumber: map['trackNumber'] as int?,
-      trackTotal: map['trackTotal'] as int?,
+      albumArtist: map['album_artist'] as String?,
+      durationMs: map['duration_ms'] as int? ?? 0,
+      trackNumber: map['track_number'] as int?,
+      trackTotal: map['track_total'] as int?,
       year: map['year'] as int?,
       genre: map['genre'] as String?,
       composer: map['composer'] as String?,
       comment: map['comment'] as String?,
       lyrics: map['lyrics'] as String?,
       bitrate: map['bitrate'] as int?,
-      sampleRate: map['sampleRate'] as int?,
-      fileSize: map['fileSize'] as int?,
-      lastModified: map['lastModified'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(map['lastModified'] as int)
+      sampleRate: map['sample_rate'] as int?,
+      fileSize: map['file_size'] as int?,
+      lastModified: map['last_modified'] != null
+          ? DateTime.fromMillisecondsSinceEpoch(map['last_modified'] as int)
           : null,
-      albumArtPath: map['albumArtPath'] as String?,
+      albumArtPath: map['cover_art_path'] as String?,
       language: map['language'] as String?,
-      languageConfidence: map['languageConfidence'] as double?,
+      languageConfidence: (map['language_confidence'] as num?)?.toDouble(),
       country: map['country'] as String?,
-      hasEmbeddedArt: map['hasEmbeddedArt'] as bool? ?? false,
+      hasEmbeddedArt: (map['has_embedded_art'] as int? ?? 0) == 1,
+      hasUserEdits: (map['has_user_edits'] as int? ?? 0) == 1,
+      fileHash: map['file_hash'] as String?,
+      contentHash: map['content_hash'] as String?,
     );
   }
 
@@ -219,6 +231,9 @@ class AudioTrack {
     double? languageConfidence,
     String? country,
     bool? hasEmbeddedArt,
+    bool? hasUserEdits,
+    String? fileHash,
+    String? contentHash,
   }) {
     return AudioTrack(
       id: id ?? this.id,
@@ -244,6 +259,9 @@ class AudioTrack {
       languageConfidence: languageConfidence ?? this.languageConfidence,
       country: country ?? this.country,
       hasEmbeddedArt: hasEmbeddedArt ?? this.hasEmbeddedArt,
+      hasUserEdits: hasUserEdits ?? this.hasUserEdits,
+      fileHash: fileHash ?? this.fileHash,
+      contentHash: contentHash ?? this.contentHash,
     );
   }
 

@@ -80,6 +80,12 @@ class MudooDatabase {
         'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre) SELECT id, title, artist, album, genre FROM tracks',
       );
     }
+
+    if (oldVersion < 3) {
+      // Migration for Version 3: Add has_user_edits and content_hash to tracks
+      await db.execute('ALTER TABLE tracks ADD COLUMN content_hash TEXT');
+      await db.execute('ALTER TABLE tracks ADD COLUMN has_user_edits INTEGER DEFAULT 0');
+    }
   }
 
   /// Close database connection

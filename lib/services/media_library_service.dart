@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../models/audio_track.dart';
 import '../core/errors/exceptions.dart';
+import '../features/media_library/repositories/track_repository.dart';
 import 'music_scanner_service.dart';
 
 /// ============================================
@@ -15,6 +16,7 @@ class MediaLibraryService {
   MediaLibraryService._internal();
 
   final _scanner = MusicScannerService();
+  final _trackRepo = TrackRepository();
 
   bool _isInitialized = false;
   bool get isInitialized => _isInitialized;
@@ -38,14 +40,30 @@ class MediaLibraryService {
   // SCAN & LECTURE
   // ──────────────────────────────────────────
 
-  /// Retourne toutes les chansons (scan réel via MusicScannerService)
+  /// Retourne toutes les chansons (lecture depuis la DB ou scan réel via MusicScannerService)
   Future<List<AudioTrack>> getAllSongs({bool forceRefresh = false}) async {
     if (!forceRefresh && _cachedTracks.isNotEmpty) {
       return List.unmodifiable(_cachedTracks);
     }
 
     try {
+      // Tenter de charger depuis la DB d'abord
+      if (!forceRefresh) {
+        final tracks = await _trackRepo.getAll();
+        if (tracks.isNotEmpty) {
+          _cachedTracks = tracks;
+          return List.unmodifiable(_cachedTracks);
+        }
+      }
+
+      // Si forceRefresh ou DB vide, scanner le disque
       _cachedTracks = await _scanner.scanAllAudio();
+
+      // Sauvegarder les nouvelles pistes en DB
+      if (_cachedTracks.isNotEmpty) {
+        await _trackRepo.insertBatch(_cachedTracks);
+      }
+
       _libraryUpdateController.add(null);
       return List.unmodifiable(_cachedTracks);
     } catch (e) {

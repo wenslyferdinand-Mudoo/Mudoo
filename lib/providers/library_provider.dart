@@ -1,7 +1,9 @@
 // cspell:disable
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../core/database/database_service.dart';
+import 'track_service_provider.dart';
+import '../features/lyrics/lyrics_repository.dart';
+import '../features/playlist/repositories/playlist_repository.dart';
 import '../services/media_library_service.dart';
 import '../services/music_scanner_service.dart';
 import '../models/audio_track.dart';
@@ -61,9 +63,10 @@ class LibraryState {
 
 class LibraryNotifier extends StateNotifier<LibraryState> {
   final MediaLibraryService _library = MediaLibraryService();
+  final Ref _ref;
   StreamSubscription<ScanProgress>? _progressSub;
 
-  LibraryNotifier() : super(const LibraryState()) {
+  LibraryNotifier(this._ref) : super(const LibraryState()) {
     _progressSub = _library.scanProgress.listen(_onScanProgress);
   }
 
@@ -140,17 +143,55 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       };
     }
 
-    final db = MudooDatabase();
-    final results = await db.searchAll(query);
+    // Use TrackService instead of direct repository/database access
+    final trackService = _ref.read(trackServiceProvider);
+    final tracks = await trackService.searchTracks(query);
+
+    // Extract unique albums and artists from tracks results
+    final albums = <String, Map<String, dynamic>>{};
+    final artists = <String, Map<String, dynamic>>{};
+
+    for (final track in tracks) {
+      if (track.album.isNotEmpty) {
+        albums.putIfAbsent(
+          track.album,
+          () => {
+            'name': track.album,
+            'artist': track.artist,
+            'cover_art_path': track.albumArtPath,
+          },
+        );
+      }
+      if (track.artist.isNotEmpty) {
+        artists.putIfAbsent(
+          track.artist,
+          () => {
+            'name': track.artist,
+            'cover_art_path': track.albumArtPath,
+          },
+        );
+      }
+    }
+
+    // Search lyrics
+    final lyricsRepo = LyricsRepository();
+    final lyricTrackIds = await lyricsRepo.searchLyrics(query);
+    final lyricTracks = <AudioTrack>[];
+    for (final id in lyricTrackIds) {
+      final t = await trackService.getTrackById(id);
+      if (t != null) lyricTracks.add(t);
+    }
+
+    // Search playlists
+    final playlistRepo = PlaylistRepository();
+    final playlists = await playlistRepo.search(query);
 
     return {
-      'tracks': (results['tracks'] as List)
-          .map((m) => AudioTrack.fromMap(m as Map<String, dynamic>))
-          .toList(),
-      'playlists': results['playlists'] ?? [],
-      'albums': results['albums'] ?? [],
-      'artists': results['artists'] ?? [],
-      'lyrics': results['lyrics'] ?? [],
+      'tracks': tracks,
+      'playlists': playlists,
+      'albums': albums.values.toList(),
+      'artists': artists.values.toList(),
+      'lyrics': lyricTracks,
     };
   }
 
@@ -625,7 +666,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 // ============================================================
 
 final libraryProvider = StateNotifierProvider<LibraryNotifier, LibraryState>(
-  (ref) => LibraryNotifier(),
+  (ref) => LibraryNotifier(ref),
 );
 
 final libraryTracksProvider = Provider<List<AudioTrack>>((ref) {

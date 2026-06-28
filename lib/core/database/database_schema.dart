@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 2;
+const int MEDIA_LIBRARY_DB_VERSION = 3;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -30,9 +30,11 @@ CREATE TABLE IF NOT EXISTS tracks (
   sample_rate INTEGER,
   file_size INTEGER,
   file_hash TEXT,
+  content_hash TEXT,
   format TEXT,
   cover_art_path TEXT,
   lyrics_path TEXT,
+  has_user_edits INTEGER DEFAULT 0,
   play_count INTEGER DEFAULT 0,
   skip_count INTEGER DEFAULT 0,
   last_played INTEGER,

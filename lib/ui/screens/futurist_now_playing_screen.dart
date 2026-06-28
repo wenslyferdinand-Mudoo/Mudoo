@@ -12,6 +12,8 @@ import '../../services/unified_audio_service.dart';
 import '../../models/track_entity.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart' show Song;
+import '../../providers/lyrics_provider.dart';
+import '../../features/lyrics/lyrics_model.dart' as lyrics_model;
 import '../../providers/audio_provider.dart';
 import '../../ui/screens/edit_track_screen.dart';
 import '../../ui/theme/theme_extensions.dart';
@@ -66,31 +68,6 @@ enum SleepTimerOption {
 
 // ==================== DATA MODELS ====================
 
-class LyricLine {
-  final String text;
-  final int startMs;
-  final int endMs;
-  final List<LyricWord> words;
-
-  const LyricLine({
-    required this.text,
-    required this.startMs,
-    required this.endMs,
-    required this.words,
-  });
-}
-
-class LyricWord {
-  final String text;
-  final int startMs;
-  final int durationMs;
-
-  const LyricWord({
-    required this.text,
-    required this.startMs,
-    required this.durationMs,
-  });
-}
 
 class QueueItem {
   final Song song;
@@ -148,7 +125,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   bool _spatialAudioEnabled = false;
   bool _motionReduced = false;
   final bool _beatHapticsEnabled = true;
-  final String _lyricsText = '';
   late TextEditingController _lyricsController;
   ListeningMode _currentMode = ListeningMode.chill;
   MusicMood _detectedMood = MusicMood.calm;
@@ -840,7 +816,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             ),
 
             // Lyrics overlay
-            if (_showLyrics) _buildKaraokeLyricsOverlay(),
+            if (_showLyrics)
+              _buildKaraokeLyricsOverlay(
+                audioService.currentTrack.value,
+                audioService.position.value,
+              ),
 
             // Listening mode selector overlay
             if (_showListeningModes) _buildListeningModeSelector(),
@@ -1893,7 +1873,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   // Karaoke-style lyrics overlay
-  Widget _buildKaraokeLyricsOverlay() {
+  Widget _buildKaraokeLyricsOverlay(TrackEntity? track, Duration position) {
+    if (track == null) return const SizedBox.shrink();
+
+    final lyricsAsync = ref.watch(lyricsProvider(track.id));
+
     return Positioned.fill(
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
@@ -1927,9 +1911,27 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
                 // Karaoke lyrics content
                 Expanded(
-                  child: _lyricsText.isEmpty
-                      ? _buildEmptyLyricsState()
-                      : _buildKaraokeLyricsContent(),
+                  child: lyricsAsync.when(
+                    data:
+                        (lyrics) =>
+                            (lyrics == null)
+                                ? _buildEmptyLyricsState()
+                                : lyrics.isSynced
+                                ? _buildKaraokeLyricsContent(
+                                  lyrics,
+                                  lyrics.activeIndexAt(position.inMilliseconds),
+                                )
+                                : _buildPlainLyricsContent(lyrics),
+                    loading:
+                        () => const Center(child: CircularProgressIndicator()),
+                    error:
+                        (e, _) => Center(
+                          child: Text(
+                            'Error loading lyrics',
+                            style: TextStyle(color: Colors.redAccent),
+                          ),
+                        ),
+                  ),
                 ),
               ],
             ),
@@ -1968,14 +1970,52 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  Widget _buildKaraokeLyricsContent() {
-    // Simulate karaoke highlighting based on progress
+  Widget _buildKaraokeLyricsContent(
+    lyrics_model.Lyrics lyrics,
+    int activeIndex,
+  ) {
+    final lines = lyrics.lines;
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      itemCount: lines.length,
+      itemBuilder: (context, index) {
+        final line = lines[index];
+        final isCurrent = index == activeIndex;
+
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          margin: const EdgeInsets.only(bottom: 24),
+          child: Text(
+            line.text,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color:
+                  isCurrent ? Colors.white : Colors.white.withValues(alpha: 0.3),
+              fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+              fontSize: isCurrent ? 28 : 22,
+              shadows:
+                  isCurrent
+                      ? [
+                        Shadow(
+                          color: _moodColors[0].withValues(alpha: 0.5),
+                          blurRadius: 20,
+                        ),
+                      ]
+                      : null,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPlainLyricsContent(lyrics_model.Lyrics lyrics) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
       child: Text(
-        _lyricsText,
+        lyrics.content,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: Colors.white.withAlpha(200),
+          color: Colors.white.withValues(alpha: 0.8),
           height: 2,
           fontSize: 20,
         ),

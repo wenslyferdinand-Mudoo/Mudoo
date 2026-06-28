@@ -19,14 +19,14 @@ class MediaCacheManager {
   static const Duration cacheExpiration = Duration(days: 30);
 
   /// Performs a full cache cleanup.
-  /// 1. Deletes unused artwork from the database perspective.
+  /// 1. Deletes unused artwork from the database perspective (delegated to ArtworkRepository).
   /// 2. Deletes expired temporary files.
   /// 3. Enforces cache size limits by deleting oldest files if necessary.
   Future<void> performMaintenance() async {
     try {
       Logger.info('MediaCacheManager: starting maintenance...');
 
-      // 1. Cleanup unused artwork
+      // 1. Cleanup unused artwork (Delegated to ArtworkRepository)
       final deletedArtCount = await _artworkRepo.cleanupUnusedArtwork();
       Logger.info('MediaCacheManager: cleaned up $deletedArtCount unused artwork files');
 
@@ -67,10 +67,10 @@ class MediaCacheManager {
   }
 
   /// Enforces the maximum cache size limit by deleting the oldest files.
+  /// This maintains the single source of truth for artwork directory location.
   Future<void> _enforceCacheSizeLimit() async {
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final artDir = Directory('${appDir.path}/mudoo_art');
+      final artDir = await _artworkRepo.getArtworkDirectory();
       if (!await artDir.exists()) return;
 
       final files = <File>[];
@@ -105,8 +105,7 @@ class MediaCacheManager {
   Future<int> getTotalCacheSize() async {
     int totalSize = 0;
     try {
-      final appDir = await getApplicationDocumentsDirectory();
-      final artDir = Directory('${appDir.path}/mudoo_art');
+      final artDir = await _artworkRepo.getArtworkDirectory();
       if (await artDir.exists()) {
         await for (final entity in artDir.list()) {
           if (entity is File) totalSize += await entity.length();

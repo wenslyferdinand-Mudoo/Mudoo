@@ -5,6 +5,8 @@ import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart';
 import '../../services/unified_audio_service.dart';
 import '../../models/track_entity.dart';
+import '../../providers/lyrics_provider.dart';
+import '../../features/lyrics/lyrics_model.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
 
@@ -28,14 +30,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   late AnimationController _playController;
   bool _isFavorite = false;
   bool _showLyrics = false;
-
-  final List<Map<String, String>> _lyrics = [
-    {'time': '0:00', 'text': '♪ Instrumental ♪'},
-    {'time': '0:15', 'text': 'Lanmou nou sé yon flanm ki pé brilé'},
-    {'time': '0:30', 'text': 'San nou pa ka kontrann li'},
-    {'time': '0:45', 'text': 'Chak jou ki pasé sé yon nouvo istwa'},
-    {'time': '1:00', 'text': 'Ki nou ka ekri ansanm'},
-  ];
 
   @override
   void initState() {
@@ -108,7 +102,12 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ],
                             ),
                           ),
-                          if (_showLyrics) _buildLyricsOverlay(context),
+                          if (_showLyrics)
+                            _buildLyricsOverlay(
+                              context,
+                              currentTrack,
+                              position,
+                            ),
                         ],
                       ),
                     );
@@ -613,7 +612,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     );
   }
 
-  Widget _buildLyricsOverlay(BuildContext context) {
+  Widget _buildLyricsOverlay(
+    BuildContext context,
+    TrackEntity? track,
+    Duration position,
+  ) {
+    if (track == null) return const SizedBox.shrink();
+
+    final lyricsAsync = ref.watch(lyricsProvider(track.id));
+
     return Positioned.fill(
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
@@ -640,48 +647,33 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 ),
                 Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    itemCount: _lyrics.length,
-                    itemBuilder: (context, index) {
-                      final line = _lyrics[index];
-                      final isCurrent = index == 2;
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              line['time']!,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: isCurrent
-                                        ? MudooTheme.accent
-                                        : context.adaptiveMutedText,
-                                  ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Text(
-                                line['text']!,
-                                style: Theme.of(context).textTheme.bodyLarge
-                                    ?.copyWith(
-                                      color: isCurrent
-                                          ? context.adaptiveText
-                                          : context.adaptiveTextOnSurface,
-                                      fontWeight: isCurrent
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                      height: 1.5,
+                  child: lyricsAsync.when(
+                    data:
+                        (lyrics) =>
+                            (lyrics == null)
+                                ? Center(
+                                  child: Text(
+                                    'Pas de paroles disponibles',
+                                    style: TextStyle(
+                                      color: context.adaptiveMutedText,
                                     ),
-                              ),
-                            ),
-                          ],
+                                  ),
+                                )
+                                : lyrics.isSynced
+                                ? _buildSyncedLyrics(
+                                  lyrics,
+                                  lyrics.activeIndexAt(position.inMilliseconds),
+                                )
+                                : _buildPlainLyrics(lyrics),
+                    loading:
+                        () => const Center(child: CircularProgressIndicator()),
+                    error:
+                        (e, _) => Center(
+                          child: Text(
+                            'Erreur lors du chargement des paroles',
+                            style: TextStyle(color: MudooTheme.error),
+                          ),
                         ),
-                      );
-                    },
                   ),
                 ),
               ],
@@ -690,6 +682,70 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         ),
       ),
     );
+  }
+
+  Widget _buildSyncedLyrics(Lyrics lyrics, int activeIndex) {
+    final lines = lyrics.lines;
+    return ListView.builder(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      itemCount: lines.length,
+      itemBuilder: (context, index) {
+        final line = lines[index];
+        final isCurrent = index == activeIndex;
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _formatTimestamp(line.timestampMs),
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color:
+                      isCurrent ? MudooTheme.accent : context.adaptiveMutedText,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  line.text,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color:
+                        isCurrent
+                            ? context.adaptiveText
+                            : context.adaptiveTextOnSurface,
+                    fontWeight: isCurrent ? FontWeight.w600 : FontWeight.w400,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPlainLyrics(Lyrics lyrics) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+      child: Text(
+        lyrics.content,
+        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+          color: context.adaptiveTextOnSurface,
+          height: 1.8,
+        ),
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
+
+  String _formatTimestamp(int ms) {
+    final d = Duration(milliseconds: ms);
+    final m = d.inMinutes;
+    final s = d.inSeconds.remainder(60);
+    return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   void _showMoreOptions(BuildContext context) {

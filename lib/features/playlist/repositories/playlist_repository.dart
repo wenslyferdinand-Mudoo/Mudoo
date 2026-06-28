@@ -147,4 +147,20 @@ class PlaylistRepository {
       playlistId,
     ]);
   }
+
+  // ─── Search ───────────────────────────────────────────────
+
+  Future<List<Playlist>> search(String query) async {
+    final results = await _db.searchPlaylists(query);
+
+    final List<Playlist> playlists = [];
+    for (final map in results) {
+      final tracks = await getTracks(map['id'] as String);
+      playlists.add(Playlist.fromMap({
+        ...map,
+        'tracks': tracks.map((t) => t.toMap()).toList(),
+      }));
+    }
+    return playlists;
+  }
 }

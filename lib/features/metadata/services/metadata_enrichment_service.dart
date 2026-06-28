@@ -1,5 +1,5 @@
-import '../../media_library/models/media_track.dart';
-import '../../media_library/services/media_index.dart';
+import '../../../models/audio_track.dart';
+import '../../media_library/repositories/track_repository.dart';
 import '../../../utils/logger.dart';
 
 /// Metadata field category for enrichment.
@@ -47,28 +47,28 @@ class EnrichmentTask {
 /// Behavior:
 ///   1. During library scan, [scheduleEnrichment] queues tracks with missing fields.
 ///   2. When network becomes available, [processQueue] fetches metadata from providers.
-///   3. User edits are NEVER overwritten (checked via [hasUserEdits] flag).
+///   3. User edits are NEVER overwritten.
 ///   4. All fetched data is stored permanently offline.
 ///   5. Failed tasks retry up to [maxRetries] times.
 class MetadataEnrichmentService {
-  final MediaIndex _index;
+  final TrackRepository _trackRepo;
   final List<MetadataProvider> _providers;
 
   static const int maxRetries = 3;
 
-  // In-memory queue (also persisted via MediaIndex tables)
+  // In-memory queue
   final List<EnrichmentTask> _queue = [];
 
   MetadataEnrichmentService({
-    MediaIndex? index,
+    TrackRepository? trackRepo,
     List<MetadataProvider>? providers,
-  })  : _index = index ?? MediaIndex.instance,
+  })  : _trackRepo = trackRepo ?? TrackRepository(),
         _providers = providers ?? [];
 
   // ── Queue management ───────────────────────────────────────
 
   /// Schedule a track for enrichment if it has missing fields.
-  void scheduleEnrichment(MediaTrack track) {
+  void scheduleEnrichment(AudioTrack track) {
     final missing = _detectMissing(track);
     if (missing.isEmpty) return;
 
@@ -86,7 +86,7 @@ class MetadataEnrichmentService {
   }
 
   /// Detect which metadata fields are missing from a track.
-  List<MetadataField> _detectMissing(MediaTrack track) {
+  List<MetadataField> _detectMissing(AudioTrack track) {
     final missing = <MetadataField>[];
     if (track.genre == null || track.genre!.isEmpty) {
       missing.add(MetadataField.genre);
@@ -94,7 +94,7 @@ class MetadataEnrichmentService {
     if (track.year == null) {
       missing.add(MetadataField.year);
     }
-    if (track.artworkPath == null || track.artworkPath!.isEmpty) {
+    if (track.albumArtPath == null || track.albumArtPath!.isEmpty) {
       missing.add(MetadataField.albumArt);
     }
     return missing;
@@ -120,13 +120,13 @@ class MetadataEnrichmentService {
         .toList();
 
     for (final task in pending) {
-      final track = await _index.getById(task.trackId);
+      final track = await _trackRepo.getById(task.trackId);
       if (track == null) {
         skipped++;
         continue;
       }
 
-      // NEVER overwrite user edits
+      // MetadataEnrichmentService Rule: User edits are NEVER overwritten.
       if (track.hasUserEdits) {
         skipped++;
         _markStatus(task, EnrichStatus.skipped);
@@ -135,8 +135,8 @@ class MetadataEnrichmentService {
       }
 
       final data = await _fetchFromProviders(
-        title: track.title ?? track.displayTitle,
-        artist: track.artist ?? track.displayArtist,
+        title: track.title,
+        artist: track.artist,
         album: track.album,
         fields: task.fieldsNeeded,
       );
@@ -149,7 +149,7 @@ class MetadataEnrichmentService {
 
       // Apply enrichment to track
       final updated = _applyEnrichment(track, data);
-      await _index.upsertTrack(updated);
+      await _trackRepo.update(updated);
       enriched++;
       _markStatus(task, EnrichStatus.done);
       Logger.info('MetadataEnrichment: enriched ${track.displayTitle}');
@@ -183,12 +183,11 @@ class MetadataEnrichmentService {
   }
 
   /// Apply fetched data to a track model (immutable update).
-  MediaTrack _applyEnrichment(MediaTrack track, Map<String, dynamic> data) {
+  AudioTrack _applyEnrichment(AudioTrack track, Map<String, dynamic> data) {
     return track.copyWith(
       genre: data['genre'] as String? ?? track.genre,
       year: data['year'] as int? ?? track.year,
-      artworkPath: data['artworkPath'] as String? ?? track.artworkPath,
-      isMetadataComplete: true,
+      albumArtPath: data['artworkPath'] as String? ?? track.albumArtPath,
     );
   }
 
