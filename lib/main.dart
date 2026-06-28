@@ -19,6 +19,7 @@ import 'providers/theme_provider.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/screens/splash_screen.dart';
 import 'localization/app_localizations.dart';
+import 'core_engine/workflows/duplicate_workflow.dart';
 
 /// Point d'entrée principal de l'application Mudoo
 void main() async {
@@ -85,6 +86,9 @@ MudooOrchestrator _initOrchestrator() {
   registry.register(EventTypes.libraryScanCompleted, ScanWorkflow());
   registry.register(EventTypes.newSongsAdded, ScanWorkflow());
   registry.register(EventTypes.duplicatesFound, ScanWorkflow());
+
+  registry.register(EventTypes.newSongsAdded, DuplicateWorkflow());
+  registry.register('SCAN_DUPLICATES_REQUESTED', DuplicateWorkflow());
 
   registry.register(EventTypes.userPreferenceDetected, AIPlaylistWorkflow());
   registry.register(EventTypes.sessionStarted, AIPlaylistWorkflow());

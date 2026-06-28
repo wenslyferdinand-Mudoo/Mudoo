@@ -38,6 +38,7 @@ class MediaTrack {
   // ── Duplicate detection ────────────────────────────────────
   final String fileHash; // FNV-1a 32-bit of file bytes
   final String? contentHash; // FNV of audio content (excludes tags)
+  final String? fingerprint; // FFT constellation map data
 
   // ── Embedded metadata flags ────────────────────────────────
   final bool hasEmbeddedArt;
@@ -73,6 +74,7 @@ class MediaTrack {
     this.indexStatus = IndexStatus.unindexed,
     required this.fileHash,
     this.contentHash,
+    this.fingerprint,
     this.hasEmbeddedArt = false,
     this.hasEmbeddedLyrics = false,
     this.isMetadataComplete = false,
@@ -158,6 +160,7 @@ class MediaTrack {
     'index_status': indexStatus.name,
     'file_hash': fileHash,
     'content_hash': contentHash,
+    'fingerprint': fingerprint,
     'has_embedded_art': hasEmbeddedArt ? 1 : 0,
     'has_embedded_lyrics': hasEmbeddedLyrics ? 1 : 0,
     'is_metadata_complete': isMetadataComplete ? 1 : 0,
@@ -200,6 +203,7 @@ class MediaTrack {
     ),
     fileHash: m['file_hash'] as String? ?? '',
     contentHash: m['content_hash'] as String?,
+    fingerprint: m['fingerprint'] as String?,
     hasEmbeddedArt: (m['has_embedded_art'] as int? ?? 0) == 1,
     hasEmbeddedLyrics: (m['has_embedded_lyrics'] as int? ?? 0) == 1,
     isMetadataComplete: (m['is_metadata_complete'] as int? ?? 0) == 1,
@@ -217,6 +221,7 @@ class MediaTrack {
     MediaType? mediaType,
     IndexStatus? indexStatus,
     String? contentHash,
+    String? fingerprint,
     bool? hasEmbeddedArt,
     bool? hasEmbeddedLyrics,
     bool? isMetadataComplete,
@@ -247,6 +252,7 @@ class MediaTrack {
     indexStatus: indexStatus ?? this.indexStatus,
     fileHash: fileHash,
     contentHash: contentHash ?? this.contentHash,
+    fingerprint: fingerprint ?? this.fingerprint,
     hasEmbeddedArt: hasEmbeddedArt ?? this.hasEmbeddedArt,
     hasEmbeddedLyrics: hasEmbeddedLyrics ?? this.hasEmbeddedLyrics,
     isMetadataComplete: isMetadataComplete ?? this.isMetadataComplete,

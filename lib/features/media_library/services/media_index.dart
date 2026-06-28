@@ -1,6 +1,7 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import '../models/media_track.dart';
+import 'duplicate_detection_service.dart';
 import '../../../utils/logger.dart';
 
 /// Indexed media library entry with FTS data.
@@ -81,6 +82,7 @@ class MediaIndex {
         index_status TEXT NOT NULL DEFAULT 'unindexed',
         file_hash TEXT NOT NULL,
         content_hash TEXT,
+        fingerprint TEXT,
         has_embedded_art INTEGER NOT NULL DEFAULT 0,
         has_embedded_lyrics INTEGER NOT NULL DEFAULT 0,
         is_metadata_complete INTEGER NOT NULL DEFAULT 0
@@ -110,6 +112,25 @@ class MediaIndex {
       )
     ''');
 
+    // Duplicate groups persistence (Priority 2)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS duplicate_groups (
+        id TEXT PRIMARY KEY,
+        reason TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS duplicate_group_tracks (
+        group_id TEXT NOT NULL,
+        track_id TEXT NOT NULL,
+        FOREIGN KEY (group_id) REFERENCES duplicate_groups (id) ON DELETE CASCADE,
+        FOREIGN KEY (track_id) REFERENCES media_tracks (id) ON DELETE CASCADE,
+        PRIMARY KEY (group_id, track_id)
+      )
+    ''');
+
     // Indexes for fast queries
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_tracks_artist ON media_tracks(artist)',
@@ -125,6 +146,9 @@ class MediaIndex {
     );
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_tracks_status ON media_tracks(index_status)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON media_tracks(fingerprint)',
     );
 
     Logger.info('MediaIndex: schema created');
@@ -494,7 +518,52 @@ class MediaIndex {
     await _db!.delete('media_tracks');
     await _db!.execute('DELETE FROM media_tracks_fts');
     await _db!.delete('media_hashes');
+    await _db!.delete('duplicate_groups');
     Logger.info('MediaIndex: cleared all data');
+  }
+
+  // ── Duplicate Persistence Methods ─────────────────────────
+
+  Future<void> saveDuplicateGroups(List<DuplicateGroup> groups) async {
+    _ensureInitialized();
+    final db = _db!;
+
+    await db.transaction((txn) async {
+      // Clear existing duplicates before refreshing
+      await txn.delete('duplicate_groups');
+      await txn.delete('duplicate_group_tracks');
+
+      for (final group in groups) {
+        await txn.insert('duplicate_groups', {
+          'id': group.id,
+          'reason': group.reason.name,
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+        });
+
+        for (final track in group.tracks) {
+          await txn.insert('duplicate_group_tracks', {
+            'group_id': group.id,
+            'track_id': track.id,
+          });
+        }
+      }
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getStoredDuplicateGroups() async {
+    _ensureInitialized();
+    return await _db!.query('duplicate_groups', orderBy: 'created_at DESC');
+  }
+
+  Future<List<MediaTrack>> getTracksForDuplicateGroup(String groupId) async {
+    _ensureInitialized();
+    final rows = await _db!.rawQuery('''
+      SELECT mt.* FROM media_tracks mt
+      INNER JOIN duplicate_group_tracks dgt ON mt.id = dgt.track_id
+      WHERE dgt.group_id = ?
+    ''', [groupId]);
+
+    return rows.map(MediaTrack.fromMap).toList();
   }
 
   // ── Lifecycle ──────────────────────────────────────────────
