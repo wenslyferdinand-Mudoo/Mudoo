@@ -29,7 +29,15 @@ class MudooDatabase {
       version: MEDIA_LIBRARY_DB_VERSION,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
+      onConfigure: _onConfigure,
     );
+  }
+
+  Future<void> _onConfigure(Database db) async {
+    await db.execute('PRAGMA journal_mode = WAL');
+    await db.execute('PRAGMA synchronous = NORMAL');
+    await db.execute('PRAGMA cache_size = -2000'); // 2MB cache
+    await db.execute('PRAGMA foreign_keys = ON');
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -41,7 +49,36 @@ class MudooDatabase {
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     // Handle future migrations
     if (oldVersion < 2) {
-      // Migration code for version 2
+      // Migration for Version 2: Add FTS indexes and Triggers
+      await db.execute(CREATE_FTS_INDEX_LYRICS);
+      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+
+      for (final trigger in CREATE_TRIGGERS_FTS) {
+        await db.execute(trigger);
+      }
+
+      // Check if tracks_fts needs update or creation
+      final tableInfo = await db.rawQuery('PRAGMA table_info(tracks_fts)');
+      final hasGenre = tableInfo.any((column) => column['name'] == 'genre');
+
+      if (!hasGenre) {
+        // Recreate tracks_fts with genre if missing
+        await db.execute('DROP TABLE IF EXISTS tracks_fts');
+        await db.execute(CREATE_FTS_INDEX_TRACKS);
+      }
+
+      // Populate new FTS tables with existing data
+      await db.execute(
+        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
+      );
+      await db.execute(
+        'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
+      );
+
+      // Populate tracks_fts
+      await db.execute(
+        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre) SELECT id, title, artist, album, genre FROM tracks',
+      );
     }
   }
 
@@ -128,11 +165,109 @@ class MudooDatabase {
       final searchTerm = '%$query%';
       return await db.query(
         'tracks',
-        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ?',
-        whereArgs: [searchTerm, searchTerm, searchTerm],
+        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ?',
+        whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
         orderBy: 'title',
       );
     }
+  }
+
+  Future<List<Map<String, dynamic>>> searchPlaylists(String query) async {
+    final db = await database;
+    try {
+      return await db.rawQuery(
+        '''
+        SELECT p.* FROM playlists p
+        JOIN playlists_fts fts ON p.id = fts.rowid
+        WHERE playlists_fts MATCH ?
+        ORDER BY rank
+      ''',
+        ['$query*'],
+      );
+    } catch (e) {
+      final searchTerm = '%$query%';
+      return await db.query(
+        'playlists',
+        where: 'name LIKE ? OR description LIKE ?',
+        whereArgs: [searchTerm, searchTerm],
+        orderBy: 'name',
+      );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> searchLyrics(String query) async {
+    final db = await database;
+    try {
+      return await db.rawQuery(
+        '''
+        SELECT l.*, t.title, t.artist FROM lyrics l
+        JOIN tracks t ON l.track_id = t.id
+        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        WHERE lyrics_fts MATCH ?
+        ORDER BY rank
+      ''',
+        ['$query*'],
+      );
+    } catch (e) {
+      final searchTerm = '%$query%';
+      return await db.rawQuery(
+        '''
+        SELECT l.*, t.title, t.artist FROM lyrics l
+        JOIN tracks t ON l.track_id = t.id
+        WHERE l.plain_text LIKE ?
+        ''',
+        [searchTerm],
+      );
+    }
+  }
+
+  /// Categorized search across tracks, artists, albums, playlists, and lyrics
+  Future<Map<String, List<Map<String, dynamic>>>> searchAll(
+    String query,
+  ) async {
+    final results = await Future.wait([
+      searchTracks(query),
+      searchPlaylists(query),
+      searchLyrics(query),
+    ]);
+
+    final tracks = results[0];
+    final playlists = results[1];
+    final lyrics = results[2];
+
+    // Extract unique albums and artists from tracks results
+    final albums = <String, Map<String, dynamic>>{};
+    final artists = <String, Map<String, dynamic>>{};
+
+    for (final track in tracks) {
+      if (track['album'] != null) {
+        albums.putIfAbsent(
+          track['album'] as String,
+          () => {
+            'name': track['album'],
+            'artist': track['artist'],
+            'cover_art_path': track['cover_art_path'],
+          },
+        );
+      }
+      if (track['artist'] != null) {
+        artists.putIfAbsent(
+          track['artist'] as String,
+          () => {
+            'name': track['artist'],
+            'cover_art_path': track['cover_art_path'],
+          },
+        );
+      }
+    }
+
+    return {
+      'tracks': tracks,
+      'playlists': playlists,
+      'lyrics': lyrics,
+      'albums': albums.values.toList(),
+      'artists': artists.values.toList(),
+    };
   }
 
   /// =====================================================
@@ -141,17 +276,15 @@ class MudooDatabase {
 
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
     final db = await database;
-    await db.transaction((txn) async {
-      final batch = txn.batch();
-      for (final track in tracks) {
-        batch.insert(
-          'tracks',
-          track,
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
-      }
-      await batch.commit(noResult: true);
-    });
+    final batch = db.batch();
+    for (final track in tracks) {
+      batch.insert(
+        'tracks',
+        track,
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+    await batch.commit(noResult: true);
   }
 
   /// =====================================================

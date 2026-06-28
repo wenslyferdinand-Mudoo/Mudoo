@@ -7,6 +7,7 @@ import '../models/audio_track.dart';
 import '../models/music_classification.dart';
 import '../core/logger.dart';
 
+@Deprecated('Use MudooDatabase in lib/core/database/database_service.dart instead')
 /// Local Database Service for Mudoo Music Player
 /// SQLite-based persistent storage for all application data
 ///
