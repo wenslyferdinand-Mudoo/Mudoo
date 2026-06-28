@@ -1,0 +1,47 @@
+appId: com.mudoo.player
+---
+# ── AUDIO PLAYBACK TEST — flux lecture critique
+- launchApp
+
+# Aller dans la Library
+- tapOn:
+    id: "nav_library_tab"
+- assertVisible:
+    id: "library_scroll_view"
+
+# Taper sur le premier morceau
+- tapOn:
+    id: "library_track_item"
+
+# Mini player doit apparaître
+- assertVisible:
+    id: "player_mini_player"
+
+# Ouvrir le full player
+- tapOn:
+    id: "player_mini_player"
+
+# Vérifier les boutons du player
+- assertVisible:
+    id: "player_seek_slider"
+
+# Play/Pause cycle
+- assertVisible:
+    id: "player_pause_button"
+- tapOn:
+    id: "player_pause_button"
+- assertVisible:
+    id: "player_play_button"
+- tapOn:
+    id: "player_play_button"
+- assertVisible:
+    id: "player_pause_button"
+
+# Next / Previous
+- tapOn:
+    id: "player_next_button"
+- tapOn:
+    id: "player_previous_button"
+
+# Retour
+- back

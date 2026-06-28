@@ -1,0 +1,24 @@
+appId: com.mudoo.player
+---
+# ── SMOKE TEST — vérifie le lancement et la navigation de base
+- launchApp
+
+# Home visible
+- assertVisible:
+    id: "nav_home_tab"
+
+# Aller sur Library
+- tapOn:
+    id: "nav_library_tab"
+- assertVisible:
+    id: "library_scroll_view"
+
+# Aller sur Profile
+- tapOn:
+    id: "nav_profile_tab"
+- assertVisible:
+    id: "profile_avatar"
+
+# Retour Home
+- tapOn:
+    id: "nav_home_tab"

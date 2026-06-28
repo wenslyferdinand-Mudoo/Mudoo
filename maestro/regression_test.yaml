@@ -1,0 +1,74 @@
+appId: com.mudoo.player
+---
+# ── REGRESSION TEST — flux complet non-régression
+
+# 1. Lancement propre
+- launchApp
+- assertVisible:
+    id: "nav_home_tab"
+
+# 2. Navigation complète
+- tapOn:
+    id: "nav_library_tab"
+- assertVisible:
+    id: "library_scroll_view"
+- tapOn:
+    id: "nav_profile_tab"
+- assertVisible:
+    id: "profile_avatar"
+- tapOn:
+    id: "nav_home_tab"
+
+# 3. Mini player — play depuis Library
+- tapOn:
+    id: "nav_library_tab"
+- tapOn:
+    id: "library_track_item"
+- assertVisible:
+    id: "player_mini_player"
+
+# 4. Full player
+- tapOn:
+    id: "player_mini_player"
+- assertVisible:
+    id: "player_pause_button"
+- assertVisible:
+    id: "player_seek_slider"
+- assertVisible:
+    id: "player_next_button"
+- assertVisible:
+    id: "player_previous_button"
+
+# 5. Pause et reprise
+- tapOn:
+    id: "player_pause_button"
+- assertVisible:
+    id: "player_play_button"
+- tapOn:
+    id: "player_play_button"
+
+# 6. Retour et mini player toujours présent
+- back
+- assertVisible:
+    id: "player_mini_player"
+
+# 7. Album tab
+- tapOn:
+    text: "Album"
+- assertVisible:
+    id: "library_album_item"
+
+# 8. Favori toggle
+- tapOn:
+    id: "nav_library_tab"
+- tapOn:
+    id: "favorites_toggle_button"
+
+# 9. Settings depuis Profile
+- tapOn:
+    id: "nav_profile_tab"
+- tapOn:
+    id: "settings_screen"
+- assertVisible:
+    id: "logout_button"
+- back

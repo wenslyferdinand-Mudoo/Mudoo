@@ -1,0 +1,37 @@
+appId: com.mudoo.player
+---
+# ── NAVIGATION FLOW — vérifie tous les onglets et transitions
+- launchApp
+
+# Tab Home
+- tapOn:
+    id: "nav_home_tab"
+- assertVisible:
+    id: "nav_home_tab"
+
+# Tab Library → vérifier scroll view
+- tapOn:
+    id: "nav_library_tab"
+- assertVisible:
+    id: "library_scroll_view"
+
+# Library → ouvrir écran Search
+- tapOn:
+    text: "Search"
+- assertVisible:
+    id: "search_input_field"
+- tapOn:
+    id: "nav_home_tab"
+
+# Tab Profile → vérifier avatar
+- tapOn:
+    id: "nav_profile_tab"
+- assertVisible:
+    id: "profile_avatar"
+
+# Profile → Settings
+- tapOn:
+    id: "settings_screen"
+
+# Retour
+- back

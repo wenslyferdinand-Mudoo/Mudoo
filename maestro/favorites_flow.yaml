@@ -1,0 +1,32 @@
+appId: com.mudoo.player
+---
+# ── FAVORITES FLOW — ajouter un favori et le retrouver
+- launchApp
+
+# Library
+- tapOn:
+    id: "nav_library_tab"
+- assertVisible:
+    id: "library_scroll_view"
+
+# Toggler le favori sur le premier item
+- tapOn:
+    id: "favorites_toggle_button"
+
+# Aller dans la playlist Favoris (via Playlists tab dans Library)
+- tapOn:
+    text: "Playlists"
+- assertVisible:
+    id: "playlist_item"
+
+# Ouvrir la playlist Favoris (premier item = Favoris)
+- tapOn:
+    id: "playlist_item"
+    index: 0
+
+# Le morceau favori doit être présent
+- assertVisible:
+    id: "favorites_list_item"
+
+- back
+- back

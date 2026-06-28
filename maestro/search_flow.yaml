@@ -1,0 +1,36 @@
+appId: com.mudoo.player
+---
+# ── SEARCH FLOW — vérifie la recherche end-to-end
+- launchApp
+
+# Naviguer vers Library (contient un bouton Search)
+- tapOn:
+    id: "nav_library_tab"
+
+# Ouvrir l'écran de recherche via l'icône search dans l'appbar
+- tapOn:
+    text: "Search"
+
+# Campo de saisie visible
+- assertVisible:
+    id: "search_input_field"
+
+# Taper une requête
+- tapOn:
+    id: "search_input_field"
+- inputText: "music"
+- hideKeyboard
+
+# Résultats visibles
+- assertVisible:
+    id: "search_result_item"
+
+# Clear
+- tapOn:
+    id: "search_clear_button"
+
+# Retour à l'état vide
+- assertNotVisible:
+    id: "search_result_item"
+
+- back
