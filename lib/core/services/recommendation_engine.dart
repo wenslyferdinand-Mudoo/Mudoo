@@ -188,7 +188,7 @@ class RecommendationEngine {
       SELECT DISTINCT t.genre, COUNT(*) as count
       FROM listening_history lh
       JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at > ?
+      WHERE lh.played_at > ? AND t.genre IS NOT NULL
       GROUP BY t.genre
       ORDER BY count DESC
       LIMIT 3

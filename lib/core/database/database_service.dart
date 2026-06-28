@@ -1,8 +1,11 @@
-// cspell:disable
+// ignore_for_file: constant_identifier_names
+import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'database_schema.dart';
+import '../logger.dart';
 
 /// =====================================================
 /// MUDOO DATABASE SERVICE
@@ -15,6 +18,10 @@ class MudooDatabase {
 
   Database? _database;
 
+  Future<void> initialize() async {
+    await database;
+  }
+
   Future<Database> get database async {
     _database ??= await _initDatabase();
     return _database!;
@@ -24,12 +31,17 @@ class MudooDatabase {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, 'mudoo_library.db');
 
-    return await openDatabase(
+    final db = await openDatabase(
       path,
       version: MEDIA_LIBRARY_DB_VERSION,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
+
+    // Run migration from concurrent sources if necessary
+    await _migrateFromLegacySources(db);
+
+    return db;
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -39,9 +51,43 @@ class MudooDatabase {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Handle future migrations
     if (oldVersion < 2) {
-      // Migration code for version 2
+      // Version 2 added many tables and columns
+
+      // 1. Add missing columns to existing tables
+      final tables = await db.rawQuery("SELECT name FROM sqlite_master WHERE type='table'");
+      final tableNames = tables.map((row) => row['name'] as String).toList();
+
+      if (tableNames.contains('tracks')) {
+        await _addColumnIfNotExists(db, 'tracks', 'language', 'TEXT');
+        await _addColumnIfNotExists(db, 'tracks', 'language_confidence', 'REAL DEFAULT 0.0');
+      }
+
+      if (tableNames.contains('lyrics')) {
+        await _addColumnIfNotExists(db, 'lyrics', 'is_user_edited', 'INTEGER NOT NULL DEFAULT 0');
+        await _addColumnIfNotExists(db, 'lyrics', 'format', 'TEXT NOT NULL DEFAULT \'plain\'');
+      }
+
+      if (tableNames.contains('audio_fingerprints')) {
+        await _addColumnIfNotExists(db, 'audio_fingerprints', 'file_hash', 'TEXT UNIQUE');
+        await _addColumnIfNotExists(db, 'audio_fingerprints', 'is_identified', 'INTEGER NOT NULL DEFAULT 0');
+        await _addColumnIfNotExists(db, 'audio_fingerprints', 'identified_title', 'TEXT');
+        await _addColumnIfNotExists(db, 'audio_fingerprints', 'identified_artist', 'TEXT');
+        await _addColumnIfNotExists(db, 'audio_fingerprints', 'identified_album', 'TEXT');
+      }
+
+      // 2. Create new tables
+      for (final sql in ALL_CREATE_TABLES) {
+        await db.execute(sql);
+      }
+    }
+  }
+
+  Future<void> _addColumnIfNotExists(Database db, String table, String column, String type) async {
+    final info = await db.rawQuery("PRAGMA table_info($table)");
+    final columnExists = info.any((row) => row['name'] == column);
+    if (!columnExists) {
+      await db.execute("ALTER TABLE $table ADD COLUMN $column $type");
     }
   }
 
@@ -52,15 +98,165 @@ class MudooDatabase {
   }
 
   /// =====================================================
+  /// MIGRATION LOGIC
+  /// =====================================================
+
+  Future<void> _migrateFromLegacySources(Database db) async {
+    final prefs = await db.query('settings', where: 'key = ?', whereArgs: ['migration_completed']);
+    if (prefs.isNotEmpty && prefs.first['value'] == 'true') return;
+
+    Logger.info('Starting migration from legacy sources...');
+
+    // 1. Migrate from Hive
+    await _migrateFromHive(db);
+
+    // 2. Migrate from legacy SQLite (mudoo.db)
+    await _migrateFromLegacySQLite(db);
+
+    await db.insert('settings', {
+      'key': 'migration_completed',
+      'value': 'true',
+      'value_type': 'bool',
+      'date_modified': DateTime.now().millisecondsSinceEpoch,
+    });
+    Logger.info('Migration completed successfully.');
+  }
+
+  Future<void> _migrateFromHive(Database db) async {
+    try {
+      // This assumes Hive.initFlutter() has been called or we call it here
+      // Since we want to move AWAY from Hive, we do it carefully
+      if (!Hive.isBoxOpen('favorites')) {
+        await Hive.initFlutter();
+      }
+
+      // Favorites
+      final favoritesBox = await Hive.openBox<String>('favorites');
+      for (final songId in favoritesBox.values) {
+        await db.update('tracks', {'is_favorite': 1}, where: 'id = ?', whereArgs: [songId]);
+      }
+      await favoritesBox.close();
+
+      // History
+      final historyBox = await Hive.openBox<Map>('history');
+      for (final entry in historyBox.values) {
+        await db.insert('listening_history', {
+          'track_id': entry['songId'],
+          'played_at': DateTime.parse(entry['played_at'] as String).millisecondsSinceEpoch,
+          'duration_listened_ms': 0, // Unknown from Hive
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+      await historyBox.close();
+
+      // Preferences
+      final prefsBox = await Hive.openBox<dynamic>('preferences');
+      for (final key in prefsBox.keys) {
+        final value = prefsBox.get(key);
+        await db.insert('settings', {
+          'key': key.toString(),
+          'value': value.toString(),
+          'value_type': value.runtimeType.toString(),
+          'date_modified': DateTime.now().millisecondsSinceEpoch,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      await prefsBox.close();
+
+      // Play counts
+      final statsBox = await Hive.openBox<int>('stats');
+      for (final key in statsBox.keys) {
+        final count = statsBox.get(key);
+        await db.update('tracks', {'play_count': count}, where: 'id = ?', whereArgs: [key.toString()]);
+      }
+      await statsBox.close();
+
+      Logger.info('Hive migration done.');
+    } catch (e) {
+      Logger.error('Hive migration failed: $e');
+    }
+  }
+
+  Future<void> _migrateFromLegacySQLite(Database db) async {
+    try {
+      final documentsDirectory = await getApplicationDocumentsDirectory();
+      final legacyPath = join(documentsDirectory.path, 'mudoo.db');
+
+      if (!await File(legacyPath).exists()) return;
+
+      final legacyDb = await openDatabase(legacyPath);
+
+      // Migrate tracks if they don't exist
+      final legacyTracks = await legacyDb.query('tracks');
+      for (final track in legacyTracks) {
+        await db.insert('tracks', track, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+
+      // Migrate playlists
+      final legacyPlaylists = await legacyDb.query('playlists');
+      for (final pl in legacyPlaylists) {
+        await db.insert('playlists', pl, conflictAlgorithm: ConflictAlgorithm.ignore);
+      }
+
+      // Migrate playlist tracks
+      // Check if table exists (it might be playlist_songs in one of the legacy ones)
+      try {
+        final legacyPT = await legacyDb.query('playlist_tracks');
+        for (final pt in legacyPT) {
+          await db.insert('playlist_tracks', pt, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      } catch (_) {
+         try {
+           final legacyPS = await legacyDb.query('playlist_songs');
+           for (final ps in legacyPS) {
+             await db.insert('playlist_tracks', {
+               'playlist_id': ps['playlist_id'],
+               'track_id': ps['song_id'],
+               'position': ps['position'],
+               'date_added': DateTime.now().millisecondsSinceEpoch,
+             }, conflictAlgorithm: ConflictAlgorithm.ignore);
+           }
+         } catch (_) {}
+      }
+
+      // Migrate classifications
+      try {
+        final legacyClass = await legacyDb.query('classifications');
+        for (final c in legacyClass) {
+          await db.insert('classifications', c, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      } catch (_) {}
+
+      // Migrate lyrics
+      try {
+        final legacyLyrics = await legacyDb.query('lyrics');
+        for (final l in legacyLyrics) {
+          await db.insert('lyrics', l, conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      } catch (_) {}
+
+      await legacyDb.close();
+      Logger.info('Legacy SQLite migration done.');
+    } catch (e) {
+      Logger.error('Legacy SQLite migration failed: $e');
+    }
+  }
+
+  /// =====================================================
   /// CRUD OPERATIONS FOR TRACKS
   /// =====================================================
 
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
+    final id = track['id'];
+    if (id != null) {
+      final existing = await getTrack(id.toString());
+      if (existing != null) {
+        return await updateTrack(id.toString(), track);
+      }
+    }
     return await db.insert(
       'tracks',
       track,
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 
@@ -112,7 +308,6 @@ class MudooDatabase {
 
   Future<List<Map<String, dynamic>>> searchTracks(String query) async {
     final db = await database;
-    // Use FTS if available, fallback to LIKE
     try {
       return await db.rawQuery(
         '''
@@ -124,7 +319,6 @@ class MudooDatabase {
         ['$query*'],
       );
     } catch (e) {
-      // Fallback to LIKE search
       final searchTerm = '%$query%';
       return await db.query(
         'tracks',
@@ -221,7 +415,6 @@ class MudooDatabase {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    // Get max position if not specified
     if (position == null) {
       final result = await db.rawQuery(
         '''
@@ -239,7 +432,6 @@ class MudooDatabase {
       'date_added': now,
     }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
-    // Update playlist stats
     await _updatePlaylistStats(playlistId);
   }
 
@@ -318,7 +510,6 @@ class MudooDatabase {
       'repeat_mode': repeatMode,
     });
 
-    // Update track stats
     await db.rawQuery(
       '''
       UPDATE tracks 
@@ -352,7 +543,7 @@ class MudooDatabase {
   }
 
   /// =====================================================
-  /// SMART PLAYLIST GENERATION
+  /// SMART PLAYLIST GENERATION HELPERS
   /// =====================================================
 
   Future<List<Map<String, dynamic>>> getMostPlayedTracks({
@@ -398,127 +589,18 @@ class MudooDatabase {
   }
 
   /// =====================================================
-  /// ANALYTICS QUERIES
+  /// CLASSIFICATION OPERATIONS
   /// =====================================================
 
-  Future<Map<String, dynamic>> getListeningStats({
-    required DateTime startDate,
-    required DateTime endDate,
-  }) async {
+  Future<void> saveClassification(Map<String, dynamic> classification) async {
     final db = await database;
-    final start = startDate.millisecondsSinceEpoch;
-    final end = endDate.millisecondsSinceEpoch;
-
-    // Total plays and duration
-    final playStats = await db.rawQuery(
-      '''
-      SELECT 
-        COUNT(*) as total_plays,
-        SUM(duration_listened_ms) as total_duration,
-        COUNT(DISTINCT track_id) as unique_tracks
-      FROM listening_history
-      WHERE played_at BETWEEN ? AND ?
-    ''',
-      [start, end],
-    );
-
-    // Top tracks
-    final topTracks = await db.rawQuery(
-      '''
-      SELECT t.*, COUNT(*) as play_count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-      GROUP BY t.id
-      ORDER BY play_count DESC
-      LIMIT 10
-    ''',
-      [start, end],
-    );
-
-    // Top artists
-    final topArtists = await db.rawQuery(
-      '''
-      SELECT artist, COUNT(*) as play_count, SUM(duration_listened_ms) as total_duration
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ?
-      GROUP BY artist
-      ORDER BY play_count DESC
-      LIMIT 10
-    ''',
-      [start, end],
-    );
-
-    // Top genres
-    final topGenres = await db.rawQuery(
-      '''
-      SELECT genre, COUNT(*) as play_count
-      FROM listening_history lh
-      JOIN tracks t ON lh.track_id = t.id
-      WHERE lh.played_at BETWEEN ? AND ? AND t.genre IS NOT NULL
-      GROUP BY genre
-      ORDER BY play_count DESC
-      LIMIT 10
-    ''',
-      [start, end],
-    );
-
-    return {
-      'total_plays': playStats.first['total_plays'] ?? 0,
-      'total_duration_ms': playStats.first['total_duration'] ?? 0,
-      'unique_tracks': playStats.first['unique_tracks'] ?? 0,
-      'top_tracks': topTracks,
-      'top_artists': topArtists,
-      'top_genres': topGenres,
-    };
+    await db.insert('classifications', classification, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
-  /// =====================================================
-  /// FINGERPRINT OPERATIONS
-  /// =====================================================
-
-  Future<int> queueFingerprint(
-    String fingerprintData,
-    String? recordingPath,
-  ) async {
+  Future<Map<String, dynamic>?> getClassification(String trackId) async {
     final db = await database;
-    return await db.insert('audio_fingerprints', {
-      'fingerprint_data': fingerprintData,
-      'recording_path': recordingPath,
-      'recorded_at': DateTime.now().millisecondsSinceEpoch,
-      'is_processed': 0,
-    });
-  }
-
-  Future<List<Map<String, dynamic>>> getUnprocessedFingerprints() async {
-    final db = await database;
-    return await db.query(
-      'audio_fingerprints',
-      where: 'is_processed = 0',
-      orderBy: 'recorded_at',
-    );
-  }
-
-  Future<void> updateFingerprintResult(
-    int id, {
-    required String? trackId,
-    required double? confidence,
-    required String? metadata,
-  }) async {
-    final db = await database;
-    await db.update(
-      'audio_fingerprints',
-      {
-        'is_processed': 1,
-        'result_track_id': trackId,
-        'result_confidence': confidence,
-        'result_metadata': metadata,
-        'processed_at': DateTime.now().millisecondsSinceEpoch,
-      },
-      where: 'id = ?',
-      whereArgs: [id],
-    );
+    final results = await db.query('classifications', where: 'track_id = ?', whereArgs: [trackId], limit: 1);
+    return results.isNotEmpty ? results.first : null;
   }
 
   /// =====================================================
@@ -567,6 +649,43 @@ class MudooDatabase {
       await txn.delete('genres');
       await txn.delete('metadata_cache');
       await txn.delete('audio_fingerprints');
+      await txn.delete('classifications');
+      await txn.delete('settings');
     });
+  }
+
+  /// =====================================================
+  /// GENERIC CRUD (Helper for Repository integration)
+  /// =====================================================
+
+  Future<int> insert(String table, Map<String, dynamic> data) async {
+    final db = await database;
+    return await db.insert(table, data, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<List<Map<String, dynamic>>> query(
+    String table, {
+    String? where,
+    List<dynamic>? whereArgs,
+    String? orderBy,
+    int? limit,
+  }) async {
+    final db = await database;
+    return await db.query(table, where: where, whereArgs: whereArgs, orderBy: orderBy, limit: limit);
+  }
+
+  Future<int> update(String table, Map<String, dynamic> data, {String? where, List<dynamic>? whereArgs}) async {
+    final db = await database;
+    return await db.update(table, data, where: where, whereArgs: whereArgs);
+  }
+
+  Future<int> delete(String table, {String? where, List<dynamic>? whereArgs}) async {
+    final db = await database;
+    return await db.delete(table, where: where, whereArgs: whereArgs);
+  }
+
+  Future<void> execute(String sql) async {
+    final db = await database;
+    await db.execute(sql);
   }
 }

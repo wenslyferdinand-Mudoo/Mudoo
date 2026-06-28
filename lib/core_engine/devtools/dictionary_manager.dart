@@ -9,7 +9,7 @@ const List<String> _kBaseVocabulary = [
   'WorkflowOrchestrator',
   'AIPlaylist',
   'PrefsManager',
-  'SQLiteHelper',
+  'MudooDatabase',
   'EventBus',
   'WorkflowRegistry',
   'WorkflowScheduler',

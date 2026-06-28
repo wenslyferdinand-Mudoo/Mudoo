@@ -1,11 +1,11 @@
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import 'audio_fingerprint.dart';
 
 /// CRUD for audio fingerprints and recognition queue.
 class FingerprintRepository {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  FingerprintRepository({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  FingerprintRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── Fingerprints ───────────────────────────────────────────
 

@@ -1,5 +1,5 @@
 // cspell:disable
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../utils/logger.dart';
 
 /// Metadata fields that can be enriched from online sources.
@@ -33,13 +33,13 @@ abstract interface class MetadataApiConnector {
 /// - Fetched data is stored permanently offline
 /// - Failed enrichments are retried up to [maxAttempts] times
 class MetadataEnrichmentService {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
   final MetadataApiConnector? _connector; // Null = offline only
 
   static const int maxAttempts = 3;
 
-  MetadataEnrichmentService({SQLiteHelper? db, MetadataApiConnector? connector})
-    : _db = db ?? SQLiteHelper(),
+  MetadataEnrichmentService({MudooDatabase? db, MetadataApiConnector? connector})
+    : _db = db ?? MudooDatabase(),
       _connector = connector;
 
   // ── Queue management ───────────────────────────────────────
@@ -55,13 +55,13 @@ class MetadataEnrichmentService {
 
     final existing = await _db.query(
       'enrichment_queue',
-      where: "song_id = ? AND status NOT IN ('completed', 'skipped')",
+      where: "track_id = ? AND status NOT IN ('completed', 'skipped')",
       whereArgs: [songId],
     );
     if (existing.isNotEmpty) return; // Already queued
 
     await _db.insert('enrichment_queue', {
-      'song_id': songId,
+      'track_id': songId,
       'fields_needed': missing.map((f) => f.name).join(','),
       'attempts': 0,
       'status': EnrichmentStatus.pending.name,
@@ -78,7 +78,7 @@ class MetadataEnrichmentService {
     if ((meta['year'] as int?) == null) {
       missing.add(EnrichableField.year);
     }
-    if ((meta['albumArtPath'] as String?).isNullOrEmpty) {
+    if ((meta['cover_art_path'] as String?).isNullOrEmpty) {
       missing.add(EnrichableField.albumArt);
     }
     return missing;
@@ -111,7 +111,7 @@ class MetadataEnrichmentService {
     int enriched = 0, failed = 0, skipped = 0;
 
     for (final row in rows) {
-      final songId = row['song_id'] as String;
+      final songId = row['track_id'] as String;
       final id = row['id'] as int;
       final attempts = (row['attempts'] as int? ?? 0) + 1;
 

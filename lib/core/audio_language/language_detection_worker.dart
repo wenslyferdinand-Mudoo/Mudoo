@@ -5,7 +5,7 @@ import 'package:workmanager/workmanager.dart';
 import 'language_detector.dart';
 import 'language_cache_service.dart';
 import 'language_repository.dart';
-import '../../services/database_service.dart';
+import '../database/database_service.dart';
 import '../../models/audio_track.dart';
 import '../logger.dart';
 
@@ -35,7 +35,7 @@ class LanguageDetectionWorker {
   final _detector = LanguageDetector();
   final _cache = LanguageCacheService();
   final _repository = LanguageRepository();
-  final _db = DatabaseService();
+  final _db = MudooDatabase();
 
   bool _isInitialized = false;
   bool _isRunning = false;
@@ -105,9 +105,13 @@ class LanguageDetectionWorker {
 
     try {
       // Get tracks pending analysis
-      final pendingTracks = await _db.getTracksPendingLanguageAnalysis(
+      final maps = await _db.query(
+        'tracks',
+        where: 'language IS NULL OR language = ? OR language_confidence < ?',
+        whereArgs: ['unknown', 0.65],
         limit: maxTracks,
       );
+      final pendingTracks = maps.map((m) => AudioTrack.fromMap(m)).toList();
 
       if (pendingTracks.isEmpty) {
         Logger.info('No tracks pending language analysis', 'LanguageWorker');
@@ -171,20 +175,30 @@ class LanguageDetectionWorker {
         // Check cache first
         final cached = await _cache.getCachedResult(track.path);
         if (cached != null && !cached.isExpired) {
-          await _db.updateTrackLanguage(
-            track.id,
-            cached.language,
-            cached.confidence,
+          await _db.update(
+            'tracks',
+            {
+              'language': cached.language,
+              'language_confidence': cached.confidence,
+              'date_modified': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [track.id],
           );
           _processedCount++;
         } else {
           // Run detection
           final result = await _detector.detectLanguage(track.path);
           await _cache.cacheResult(track.path, result);
-          await _db.updateTrackLanguage(
-            track.id,
-            result.detectedLanguage,
-            result.confidence,
+          await _db.update(
+            'tracks',
+            {
+              'language': result.detectedLanguage,
+              'language_confidence': result.confidence,
+              'date_modified': DateTime.now().millisecondsSinceEpoch,
+            },
+            where: 'id = ?',
+            whereArgs: [track.id],
           );
           _processedCount++;
         }
@@ -211,11 +225,11 @@ class LanguageDetectionWorker {
 Future<void> _isolateEntryPoint(_IsolateData data) async {
   final detector = LanguageDetector();
   final cache = LanguageCacheService();
-  final db = DatabaseService();
+  final db = MudooDatabase();
 
   await detector.initialize();
   await cache.initialize();
-  await db.initialize();
+  await db.database;
 
   var processed = 0;
   var failed = 0;
@@ -227,10 +241,15 @@ Future<void> _isolateEntryPoint(_IsolateData data) async {
 
       // Update database
       final trackId = path.hashCode.toString();
-      await db.updateTrackLanguage(
-        trackId,
-        result.detectedLanguage,
-        result.confidence,
+      await db.update(
+        'tracks',
+        {
+          'language': result.detectedLanguage,
+          'language_confidence': result.confidence,
+          'date_modified': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [trackId],
       );
 
       processed++;

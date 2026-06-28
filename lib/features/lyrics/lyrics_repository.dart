@@ -1,4 +1,4 @@
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import 'lyrics_model.dart';
 
 /// LRC timestamp pattern: [mm:ss.xx] or [mm:ss:xx]
@@ -39,9 +39,9 @@ List<LyricLine> parseLrc(String content, int lyricsId) {
 
 /// Persist and retrieve lyrics from SQLite.
 class LyricsRepository {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  LyricsRepository({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  LyricsRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── Write ─────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 // cspell:disable
 import 'dart:async';
-import '../../services/database_service.dart';
+import '../database/database_service.dart';
 import '../../models/audio_track.dart';
 import '../logger.dart';
 
@@ -18,13 +18,12 @@ class LanguageRepository {
   factory LanguageRepository() => _instance ??= LanguageRepository._();
   LanguageRepository._();
 
-  DatabaseService? _db;
+  final MudooDatabase _db = MudooDatabase();
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    _db = DatabaseService();
-    await _db!.initialize();
+    await _db.database;
     _initialized = true;
     Logger.info('LanguageRepository initialized', 'LanguageRepository');
   }
@@ -38,7 +37,16 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackLanguage(trackId, language, confidence);
+      await _db.update(
+        'tracks',
+        {
+          'language': language,
+          'language_confidence': confidence,
+          'date_modified': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
       Logger.info(
         'Updated language for track $trackId: $language ($confidence)',
         'LanguageRepository',
@@ -58,7 +66,13 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksByLanguage(language);
+      final maps = await _db.query(
+        'tracks',
+        where: 'language = ?',
+        whereArgs: [language],
+        orderBy: 'title ASC',
+      );
+      return maps.map((m) => AudioTrack.fromMap(m)).toList();
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks by language',
@@ -77,7 +91,13 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksWithUnknownLanguage(limit: limit);
+      final maps = await _db.query(
+        'tracks',
+        where: 'language IS NULL OR language = ?',
+        whereArgs: ['unknown'],
+        limit: limit,
+      );
+      return maps.map((m) => AudioTrack.fromMap(m)).toList();
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks with unknown language',
@@ -94,7 +114,13 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksPendingLanguageAnalysis(limit: limit);
+      final maps = await _db.query(
+        'tracks',
+        where: 'language IS NULL OR language = ? OR language_confidence < ?',
+        whereArgs: ['unknown', 0.65],
+        limit: limit,
+      );
+      return maps.map((m) => AudioTrack.fromMap(m)).toList();
     } catch (e, st) {
       Logger.error('Failed to get pending tracks', 'LanguageRepository', e, st);
       return [];
@@ -106,7 +132,8 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      final tracks = await _db!.getAllTracks();
+      final maps = await _db.query('tracks');
+      final tracks = maps.map((m) => AudioTrack.fromMap(m)).toList();
       final distribution = <String, int>{};
 
       for (final track in tracks) {
@@ -131,7 +158,8 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      final tracks = await _db!.getAllTracks();
+      final maps = await _db.query('tracks');
+      final tracks = maps.map((m) => AudioTrack.fromMap(m)).toList();
       var analyzed = 0;
       var unknown = 0;
       var highConfidence = 0;
@@ -166,8 +194,16 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackField(trackId, 'language', null);
-      await _db!.updateTrackField(trackId, 'languageConfidence', null);
+      await _db.update(
+        'tracks',
+        {
+          'language': null,
+          'language_confidence': null,
+          'date_modified': DateTime.now().millisecondsSinceEpoch,
+        },
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
       Logger.info('Marked track $trackId for reanalysis', 'LanguageRepository');
     } catch (e, st) {
       Logger.error(
@@ -184,7 +220,11 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.resetAllLanguages();
+      await _db.update('tracks', {
+        'language': null,
+        'language_confidence': 0.0,
+        'date_modified': DateTime.now().millisecondsSinceEpoch,
+      });
       Logger.info('Reset all language data', 'LanguageRepository');
     } catch (e, st) {
       Logger.error('Failed to reset languages', 'LanguageRepository', e, st);

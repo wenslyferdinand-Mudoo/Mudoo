@@ -148,5 +148,4 @@ export 'workflows/engineering_report_workflow.dart';
 export 'workflows/module_completion_workflow.dart';
 
 // ── Storage ──────────────────────────────────────────────────
-export 'storage/sqlite_helper.dart';
 export 'storage/prefs_manager.dart';

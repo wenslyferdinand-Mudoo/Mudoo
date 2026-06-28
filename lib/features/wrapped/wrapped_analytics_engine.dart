@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../utils/logger.dart';
 
 /// Full yearly analytics snapshot — "Mudoo Wrapped".
@@ -126,9 +126,9 @@ class RankedEntry {
 /// Data source: [listening_history] table (existing in DB v1).
 /// No server required. No tracking. Fully private.
 class WrappedAnalyticsEngine {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  WrappedAnalyticsEngine({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  WrappedAnalyticsEngine({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── Generate ───────────────────────────────────────────────
 
@@ -165,7 +165,7 @@ class WrappedAnalyticsEngine {
 
     final history = await _db.query(
       'listening_history',
-      where: 'timestamp >= ? AND timestamp < ?',
+      where: 'played_at >= ? AND played_at < ?',
       whereArgs: [yearStart, yearEnd],
     );
 
@@ -193,11 +193,12 @@ class WrappedAnalyticsEngine {
     final datesPlayed = <String>{};
 
     for (final row in history) {
-      final songId    = row['song_id'] as String? ?? '';
+      final songId    = row['track_id'] as String? ?? '';
       final title     = row['song_title'] as String? ?? songId;
       final artist    = row['artist'] as String? ?? 'Unknown';
-      final durationS = row['duration_seconds'] as int? ?? 0;
-      final ts        = row['timestamp'] as int;
+      final durationMs = row['duration_listened_ms'] as int? ?? 0;
+      final durationS = durationMs ~/ 1000;
+      final ts        = row['played_at'] as int;
       final dt        = DateTime.fromMillisecondsSinceEpoch(ts);
       final mins      = durationS ~/ 60;
       final dateStr   = '${dt.year}-${dt.month}-${dt.day}';

@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart';
 import '../../models/playlist_model.dart';
 import '../../models/audio_track.dart';
 import '../database/database_service.dart';
+import '../logger.dart';
 
 /// Smart playlist types for auto-generated playlists
 enum SmartPlaylistType {
@@ -19,178 +18,203 @@ enum SmartPlaylistType {
 }
 
 /// Service CRUD pour les playlists utilisateur Mudoo.
-/// Persistance via SharedPreferences (JSON) + SQLite for smart playlists.
-/// Clé : mudoo_playlists
+/// Centralized in MudooDatabase.
 class PlaylistService {
-  PlaylistService._();
+  static final PlaylistService _instance = PlaylistService._internal();
+  factory PlaylistService() => _instance;
+  PlaylistService._internal();
 
-  static const String _kKey = 'mudoo_playlists';
-  static const String _kSmartKey = 'mudoo_smart_playlists';
-
-  static final MudooDatabase _database = MudooDatabase();
-  static final _updateController = StreamController<String>.broadcast();
+  final MudooDatabase _database = MudooDatabase();
+  final _updateController = StreamController<String>.broadcast();
 
   /// Stream of playlist update events
-  static Stream<String> get updateStream => _updateController.stream;
+  Stream<String> get updateStream => _updateController.stream;
 
   // ─── Read ─────────────────────────────────────────────────
 
-  static Future<List<Playlist>> loadAll() async {
+  Future<List<Playlist>> loadAll() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_kKey);
-      if (raw == null || raw.isEmpty) return [];
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
-          .map((e) => Playlist.fromMap(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {
+      final db = await _database.database;
+      final results = await db.query('playlists', orderBy: 'date_modified DESC');
+
+      List<Playlist> playlists = [];
+      for (final r in results) {
+        final trackResults = await _database.getPlaylistTracks(r['id'] as String);
+        final tracks = trackResults.map((t) => AudioTrack.fromMap(t)).toList();
+
+        playlists.add(Playlist(
+          id: r['id'] as String,
+          name: r['name'] as String,
+          description: r['description'] as String?,
+          tracks: tracks,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(r['date_created'] as int),
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(r['date_modified'] as int),
+        ));
+      }
+      return playlists;
+    } catch (e) {
+      Logger.error('Failed to load playlists: $e');
       return [];
     }
   }
 
-  // ─── Write ────────────────────────────────────────────────
+  Future<Playlist?> getById(String id) async {
+    final db = await _database.database;
+    final results = await db.query('playlists', where: 'id = ?', whereArgs: [id], limit: 1);
+    if (results.isEmpty) return null;
 
-  static Future<void> _persist(List<Playlist> all) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _kKey,
-        jsonEncode(all.map((p) => p.toMap()).toList()),
-      );
-    } catch (_) {}
+    final r = results.first;
+    final trackResults = await _database.getPlaylistTracks(r['id'] as String);
+    final tracks = trackResults.map((t) => AudioTrack.fromMap(t)).toList();
+
+    return Playlist(
+      id: r['id'] as String,
+      name: r['name'] as String,
+      description: r['description'] as String?,
+      tracks: tracks,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(r['date_created'] as int),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(r['date_modified'] as int),
+    );
   }
 
   // ─── CRUD ─────────────────────────────────────────────────
 
-  static Future<Playlist> create(String name, {String? description}) async {
-    final all = await loadAll();
-    final playlist = Playlist(
-      id: DateTime.now().millisecondsSinceEpoch.toString(),
+  Future<Playlist> create(String name, {String? description, String type = 'manual'}) async {
+    final id = await _database.createPlaylist(
       name: name.trim(),
       description: description?.trim(),
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
+      type: type,
     );
-    all.add(playlist);
-    await _persist(all);
-    _updateController.add(playlist.id);
-    return playlist;
+
+    final playlist = await getById(id);
+    _updateController.add(id);
+    return playlist!;
   }
 
-  static Future<void> delete(String id) async {
-    final all = await loadAll();
-    all.removeWhere((p) => p.id == id);
-    await _persist(all);
+  Future<void> delete(String id) async {
+    final db = await _database.database;
+    await db.transaction((txn) async {
+      await txn.delete('playlist_tracks', where: 'playlist_id = ?', whereArgs: [id]);
+      await txn.delete('playlists', where: 'id = ?', whereArgs: [id]);
+    });
     _updateController.add(id);
   }
 
-  static Future<void> rename(
-    String id,
-    String newName, {
-    String? description,
-  }) async {
-    final all = await loadAll();
-    final i = all.indexWhere((p) => p.id == id);
-    if (i == -1) return;
-    all[i] = all[i].copyWith(
-      name: newName.trim(),
-      description: description?.trim(),
-      updatedAt: DateTime.now(),
-    );
-    await _persist(all);
+  Future<void> rename(String id, String newName, {String? description}) async {
+    final db = await _database.database;
+    await db.update('playlists', {
+      'name': newName.trim(),
+      'description': description?.trim(),
+      'date_modified': DateTime.now().millisecondsSinceEpoch,
+    }, where: 'id = ?', whereArgs: [id]);
     _updateController.add(id);
   }
 
-  static Future<void> addTrack(String playlistId, AudioTrack track) async {
-    final all = await loadAll();
-    final i = all.indexWhere((p) => p.id == playlistId);
-    if (i == -1) return;
-    all[i] = all[i].addTrack(track);
-    await _persist(all);
+  Future<void> addTrack(String playlistId, AudioTrack track) async {
+    await _database.addTrackToPlaylist(playlistId, track.id);
     _updateController.add(playlistId);
   }
 
-  static Future<void> removeTrack(String playlistId, String trackId) async {
-    final all = await loadAll();
-    final i = all.indexWhere((p) => p.id == playlistId);
-    if (i == -1) return;
-    all[i] = all[i].removeTrack(trackId);
-    await _persist(all);
+  Future<void> removeTrack(String playlistId, String trackId) async {
+    final db = await _database.database;
+    await db.delete('playlist_tracks', where: 'playlist_id = ? AND track_id = ?', whereArgs: [playlistId, trackId]);
+
+    // Update stats
+    await _updatePlaylistStats(playlistId);
     _updateController.add(playlistId);
   }
 
-  static Future<void> reorder(
-    String playlistId,
-    int oldIndex,
-    int newIndex,
-  ) async {
-    final all = await loadAll();
-    final i = all.indexWhere((p) => p.id == playlistId);
-    if (i == -1) return;
-    all[i] = all[i].reorder(oldIndex, newIndex);
-    await _persist(all);
+  Future<void> reorder(String playlistId, int oldIndex, int newIndex) async {
+    final db = await _database.database;
+    await db.transaction((txn) async {
+      final tracks = await txn.query('playlist_tracks',
+        where: 'playlist_id = ?',
+        whereArgs: [playlistId],
+        orderBy: 'position ASC'
+      );
+
+      final mutableTracks = List<Map<String, dynamic>>.from(tracks);
+      final movedTrack = mutableTracks.removeAt(oldIndex);
+      mutableTracks.insert(newIndex, movedTrack);
+
+      for (int i = 0; i < mutableTracks.length; i++) {
+        await txn.update('playlist_tracks',
+          {'position': i},
+          where: 'playlist_id = ? AND track_id = ?',
+          whereArgs: [playlistId, mutableTracks[i]['track_id']]
+        );
+      }
+    });
     _updateController.add(playlistId);
+  }
+
+  Future<void> _updatePlaylistStats(String playlistId) async {
+    final db = await _database.database;
+    await db.rawQuery(
+      '''
+      UPDATE playlists
+      SET track_count = (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?),
+          duration_ms = (SELECT SUM(t.duration_ms) FROM playlist_tracks pt
+                         JOIN tracks t ON pt.track_id = t.id
+                         WHERE pt.playlist_id = ?),
+          date_modified = ?
+      WHERE id = ?
+    ''',
+      [
+        playlistId,
+        playlistId,
+        DateTime.now().millisecondsSinceEpoch,
+        playlistId,
+      ],
+    );
   }
 
   // ─── SMART PLAYLISTS ─────────────────────────────────────
 
-  /// Create a smart auto-generated playlist
-  static Future<String> createSmartPlaylist({
+  Future<String> createSmartPlaylist({
     required String name,
     required SmartPlaylistType type,
     String? description,
   }) async {
-    final id = 'smart_${DateTime.now().millisecondsSinceEpoch}';
-    final prefs = await SharedPreferences.getInstance();
+    final id = await _database.createPlaylist(
+      name: name,
+      type: type.name,
+      description: description,
+    );
 
-    final smartPlaylists = await _loadSmartPlaylists();
-    smartPlaylists.add({
-      'id': id,
+    // Save rules in smart_playlists table
+    final db = await _database.database;
+    await db.insert('smart_playlists', {
       'name': name,
-      'type': type.name,
-      'description': description,
-      'createdAt': DateTime.now().millisecondsSinceEpoch,
+      'rule_type': type.name,
+      'params_json': jsonEncode({'type': type.name}),
+      'is_auto_refresh': 1,
+      'created_at': DateTime.now().millisecondsSinceEpoch,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
     });
 
-    await prefs.setString(_kSmartKey, jsonEncode(smartPlaylists));
-
-    // Generate initial tracks
     await refreshSmartPlaylist(id, type);
     _updateController.add(id);
 
     return id;
   }
 
-  static Future<List<Map<String, dynamic>>> _loadSmartPlaylists() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_kSmartKey);
-      if (raw == null || raw.isEmpty) return [];
-      return (jsonDecode(raw) as List<dynamic>).cast<Map<String, dynamic>>();
-    } catch (_) {
-      return [];
-    }
-  }
-
-  /// Refresh all smart playlists with current data
-  static Future<void> refreshAllSmartPlaylists() async {
-    final smartPlaylists = await _loadSmartPlaylists();
+  Future<void> refreshAllSmartPlaylists() async {
+    final db = await _database.database;
+    final smartPlaylists = await db.query('playlists', where: "type != 'manual'");
 
     for (final playlist in smartPlaylists) {
       final type = SmartPlaylistType.values.firstWhere(
         (t) => t.name == playlist['type'],
         orElse: () => SmartPlaylistType.manual,
       );
-      await refreshSmartPlaylist(playlist['id'] as String, type);
+      if (type != SmartPlaylistType.manual) {
+        await refreshSmartPlaylist(playlist['id'] as String, type);
+      }
     }
   }
 
-  /// Refresh a specific smart playlist
-  static Future<void> refreshSmartPlaylist(
-    String playlistId,
-    SmartPlaylistType type,
-  ) async {
+  Future<void> refreshSmartPlaylist(String playlistId, SmartPlaylistType type) async {
     List<Map<String, dynamic>> tracks;
 
     switch (type) {
@@ -219,18 +243,10 @@ class PlaylistService {
         tracks = [];
     }
 
-    // Store in database as a virtual playlist
     final db = await _database.database;
 
     await db.transaction((txn) async {
-      // Clear old tracks
-      await txn.delete(
-        'playlist_tracks',
-        where: 'playlist_id = ?',
-        whereArgs: [playlistId],
-      );
-
-      // Insert new tracks
+      await txn.delete('playlist_tracks', where: 'playlist_id = ?', whereArgs: [playlistId]);
       final now = DateTime.now().millisecondsSinceEpoch;
       for (int i = 0; i < tracks.length; i++) {
         await txn.insert('playlist_tracks', {
@@ -241,21 +257,16 @@ class PlaylistService {
         });
       }
 
-      // Update playlist stats
-      await txn.insert('playlists', {
-        'id': playlistId,
-        'name': type.name,
-        'type': type.name,
+      await txn.update('playlists', {
         'track_count': tracks.length,
-        'date_created': now,
         'date_modified': now,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+      }, where: 'id = ?', whereArgs: [playlistId]);
     });
 
     _updateController.add(playlistId);
   }
 
-  static Future<List<Map<String, dynamic>>> _getNeverPlayedTracks() async {
+  Future<List<Map<String, dynamic>>> _getNeverPlayedTracks() async {
     final db = await _database.database;
     return await db.query(
       'tracks',
@@ -265,13 +276,12 @@ class PlaylistService {
     );
   }
 
-  static Future<List<Map<String, dynamic>>> _generateDiscoverWeekly() async {
+  Future<List<Map<String, dynamic>>> _generateDiscoverWeekly() async {
     final db = await _database.database;
     final thirtyDaysAgo = DateTime.now()
         .subtract(const Duration(days: 30))
         .millisecondsSinceEpoch;
 
-    // Get top genres from listening history
     final topGenres = await db.rawQuery(
       '''
       SELECT t.genre, COUNT(*) as count
@@ -292,23 +302,19 @@ class PlaylistService {
     final genreList = topGenres.map((g) => g['genre'] as String).toList();
     final placeholders = List.filled(genreList.length, '?').join(',');
 
-    // Get unplayed tracks from those genres
-    final tracks = await db.rawQuery('''
+    return await db.rawQuery('''
       SELECT t.* FROM tracks t
       WHERE t.genre IN ($placeholders)
         AND (t.play_count = 0 OR t.play_count IS NULL)
       ORDER BY RANDOM()
       LIMIT 30
     ''', genreList);
-
-    return tracks;
   }
 
-  static Future<List<Map<String, dynamic>>> _generateDailyMix() async {
+  Future<List<Map<String, dynamic>>> _generateDailyMix() async {
     final db = await _database.database;
     final mix = <Map<String, dynamic>>[];
 
-    // 40% favorites
     final favorites = await db.rawQuery('''
       SELECT t.* FROM tracks t
       WHERE t.is_favorite = 1 OR t.play_count > 10
@@ -317,7 +323,6 @@ class PlaylistService {
     ''');
     mix.addAll(favorites);
 
-    // 30% recently played
     final recent = await db.rawQuery('''
       SELECT DISTINCT t.* FROM tracks t
       JOIN listening_history lh ON t.id = lh.track_id
@@ -326,7 +331,6 @@ class PlaylistService {
     ''');
     mix.addAll(recent);
 
-    // 30% variety
     final variety = await db.rawQuery('''
       SELECT t.* FROM tracks t
       WHERE t.genre IN (
@@ -342,16 +346,9 @@ class PlaylistService {
     return mix.take(30).toList();
   }
 
-  /// Get tracks for a smart playlist
-  static Future<List<Map<String, dynamic>>> getSmartPlaylistTracks(
-    String playlistId,
-  ) async {
-    return await _database.getPlaylistTracks(playlistId);
-  }
-
-  /// Create default smart playlists if none exist
-  static Future<void> createDefaultSmartPlaylists() async {
-    final existing = await _loadSmartPlaylists();
+  Future<void> createDefaultSmartPlaylists() async {
+    final db = await _database.database;
+    final existing = await db.query('playlists', where: "type != 'manual'");
 
     if (existing.isEmpty) {
       await createSmartPlaylist(
@@ -386,7 +383,7 @@ class PlaylistService {
     }
   }
 
-  static void dispose() {
+  void dispose() {
     _updateController.close();
   }
 }

@@ -1,16 +1,16 @@
 import '../workflows/workflow.dart';
 import '../events/event.dart';
-import '../storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../storage/prefs_manager.dart';
 import '../../utils/logger.dart';
 
 /// Playback workflow - handles song playback events.
 class PlaybackWorkflow extends Workflow {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
   final PrefsManager _prefs;
 
-  PlaybackWorkflow({SQLiteHelper? db, PrefsManager? prefs})
-    : _db = db ?? SQLiteHelper(),
+  PlaybackWorkflow({MudooDatabase? db, PrefsManager? prefs})
+    : _db = db ?? MudooDatabase(),
       _prefs = prefs ?? PrefsManager();
 
   @override
@@ -52,11 +52,9 @@ class PlaybackWorkflow extends Workflow {
 
     // Record play history
     await _db.insert('listening_history', {
-      'song_id': songId,
-      'song_title': songTitle ?? 'Unknown',
-      'artist': artist ?? 'Unknown',
-      'duration_seconds': duration ?? 0,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
+      'track_id': songId,
+      'played_at': DateTime.now().millisecondsSinceEpoch,
+      'duration_listened_ms': (duration ?? 0) * 1000,
     });
 
     // Update last session

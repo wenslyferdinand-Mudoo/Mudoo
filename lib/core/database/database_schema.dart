@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 1;
+const int MEDIA_LIBRARY_DB_VERSION = 2;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -50,7 +50,9 @@ CREATE TABLE IF NOT EXISTS tracks (
   last_metadata_sync INTEGER,
   fingerprint TEXT,
   is_identified INTEGER DEFAULT 0,
-  unidentified_fingerprint_data TEXT
+  unidentified_fingerprint_data TEXT,
+  language TEXT,
+  language_confidence REAL DEFAULT 0.0
 );
 ''';
 
@@ -195,7 +197,22 @@ CREATE TABLE IF NOT EXISTS lyrics (
   language TEXT,
   date_fetched INTEGER,
   last_modified INTEGER,
+  is_user_edited INTEGER NOT NULL DEFAULT 0,
+  format TEXT NOT NULL DEFAULT 'plain',
   FOREIGN KEY (track_id) REFERENCES tracks(id) ON DELETE CASCADE
+);
+''';
+
+/// =====================================================
+/// TABLE: lyric_lines - Synced lyric lines with timestamps
+/// =====================================================
+const String CREATE_TABLE_LYRIC_LINES = '''
+CREATE TABLE IF NOT EXISTS lyric_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lyrics_id INTEGER NOT NULL,
+  timestamp_ms INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  FOREIGN KEY (lyrics_id) REFERENCES lyrics (id) ON DELETE CASCADE
 );
 ''';
 
@@ -229,7 +246,41 @@ CREATE TABLE IF NOT EXISTS audio_fingerprints (
   result_track_id TEXT,
   result_confidence REAL,
   result_metadata TEXT,
-  processed_at INTEGER
+  processed_at INTEGER,
+  file_hash TEXT UNIQUE,
+  is_identified INTEGER NOT NULL DEFAULT 0,
+  identified_title TEXT,
+  identified_artist TEXT,
+  identified_album TEXT
+);
+''';
+
+/// =====================================================
+/// TABLE: recognition_queue - Recognition queue for deferred online lookup
+/// =====================================================
+const String CREATE_TABLE_RECOGNITION_QUEUE = '''
+CREATE TABLE IF NOT EXISTS recognition_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  fingerprint_id INTEGER NOT NULL,
+  audio_clip_path TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_attempt INTEGER,
+  status TEXT NOT NULL DEFAULT 'pending',
+  FOREIGN KEY (fingerprint_id) REFERENCES audio_fingerprints (id) ON DELETE CASCADE
+);
+''';
+
+/// =====================================================
+/// TABLE: enrichment_queue - Metadata enrichment queue
+/// =====================================================
+const String CREATE_TABLE_ENRICHMENT_QUEUE = '''
+CREATE TABLE IF NOT EXISTS enrichment_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  track_id TEXT NOT NULL,
+  fields_needed TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at INTEGER NOT NULL
 );
 ''';
 
@@ -251,6 +302,88 @@ CREATE TABLE IF NOT EXISTS scan_jobs (
   updated_tracks INTEGER DEFAULT 0,
   removed_tracks INTEGER DEFAULT 0,
   errors TEXT
+);
+''';
+
+/// =====================================================
+/// TABLE: user_states - User states for AI/DJ features
+/// =====================================================
+const String CREATE_TABLE_USER_STATES = '''
+CREATE TABLE IF NOT EXISTS user_states (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  state TEXT NOT NULL,
+  confidence REAL NOT NULL,
+  timestamp INTEGER NOT NULL
+);
+''';
+
+/// =====================================================
+/// TABLE: wrapped_snapshots - Yearly wrapped analytics snapshots
+/// =====================================================
+const String CREATE_TABLE_WRAPPED_SNAPSHOTS = '''
+CREATE TABLE IF NOT EXISTS wrapped_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  year INTEGER NOT NULL UNIQUE,
+  data_json TEXT NOT NULL,
+  generated_at INTEGER NOT NULL
+);
+''';
+
+/// =====================================================
+/// TABLE: smart_playlists - Smart playlist rules
+/// =====================================================
+const String CREATE_TABLE_SMART_PLAYLISTS = '''
+CREATE TABLE IF NOT EXISTS smart_playlists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  rule_type TEXT NOT NULL,
+  params_json TEXT,
+  is_auto_refresh INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''';
+
+/// =====================================================
+/// TABLE: dj_sessions - DJ mode sessions
+/// =====================================================
+const String CREATE_TABLE_DJ_SESSIONS = '''
+CREATE TABLE IF NOT EXISTS dj_sessions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  seed_track_id TEXT NOT NULL,
+  queue_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  is_active INTEGER NOT NULL DEFAULT 1
+);
+''';
+
+/// =====================================================
+/// TABLE: share_packages - Local share packages (.mudoo)
+/// =====================================================
+const String CREATE_TABLE_SHARE_PACKAGES = '''
+CREATE TABLE IF NOT EXISTS share_packages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  package_path TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  content_json TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER
+);
+''';
+
+/// =====================================================
+/// TABLE: classifications - Music classification data
+/// =====================================================
+const String CREATE_TABLE_CLASSIFICATIONS = '''
+CREATE TABLE IF NOT EXISTS classifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  track_id TEXT NOT NULL,
+  genre TEXT NOT NULL,
+  language TEXT NOT NULL,
+  confidence REAL DEFAULT 0.0,
+  source TEXT NOT NULL DEFAULT 'automatic',
+  classified_at INTEGER NOT NULL,
+  FOREIGN KEY (track_id) REFERENCES tracks (id) ON DELETE CASCADE
 );
 ''';
 
@@ -281,6 +414,15 @@ CREATE VIRTUAL TABLE IF NOT EXISTS tracks_fts USING fts5(
 ''';
 
 /// =====================================================
+/// FULL-TEXT SEARCH INDEX for lyrics
+/// =====================================================
+const String CREATE_FTS_INDEX_LYRICS = '''
+CREATE VIRTUAL TABLE IF NOT EXISTS lyrics_fts USING fts4(
+  song_id, content
+);
+''';
+
+/// =====================================================
 /// INDEXES for performance
 /// =====================================================
 const String CREATE_INDEXES = '''
@@ -296,6 +438,7 @@ CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(fingerprint);
 CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);
 CREATE INDEX IF NOT EXISTS idx_listening_history_track ON listening_history(track_id);
 CREATE INDEX IF NOT EXISTS idx_listening_history_played_at ON listening_history(played_at);
+CREATE INDEX IF NOT EXISTS idx_classifications_track ON classifications(track_id);
 ''';
 
 /// All table creation statements
@@ -309,10 +452,20 @@ const List<String> ALL_CREATE_TABLES = [
   CREATE_TABLE_LISTENING_HISTORY,
   CREATE_TABLE_LISTENING_ANALYTICS,
   CREATE_TABLE_LYRICS,
+  CREATE_TABLE_LYRIC_LINES,
   CREATE_TABLE_METADATA_CACHE,
   CREATE_TABLE_AUDIO_FINGERPRINTS,
+  CREATE_TABLE_RECOGNITION_QUEUE,
+  CREATE_TABLE_ENRICHMENT_QUEUE,
   CREATE_TABLE_SCAN_JOBS,
+  CREATE_TABLE_USER_STATES,
+  CREATE_TABLE_WRAPPED_SNAPSHOTS,
+  CREATE_TABLE_SMART_PLAYLISTS,
+  CREATE_TABLE_DJ_SESSIONS,
+  CREATE_TABLE_SHARE_PACKAGES,
+  CREATE_TABLE_CLASSIFICATIONS,
   CREATE_TABLE_SETTINGS,
   CREATE_FTS_INDEX_TRACKS,
+  CREATE_FTS_INDEX_LYRICS,
   CREATE_INDEXES,
 ];
