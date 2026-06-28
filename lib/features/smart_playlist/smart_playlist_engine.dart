@@ -138,10 +138,24 @@ class SmartPlaylistEngine {
       name: def.name,
       description: _description(def.ruleType),
       tracks: tracks,
+      type: _mapRuleToType(def.ruleType),
       createdAt: def.createdAt,
       updatedAt: DateTime.now(),
-      isSystemPlaylist: true,
+      trackCount: tracks.length,
+      durationMs: tracks.fold(0, (sum, t) => sum + t.durationMs),
     );
+  }
+
+  PlaylistType _mapRuleToType(SmartPlaylistRule rule) {
+    switch (rule) {
+      case SmartPlaylistRule.mostPlayed: return PlaylistType.most_played;
+      case SmartPlaylistRule.recentlyAdded: return PlaylistType.recently_added;
+      case SmartPlaylistRule.recentlyPlayed: return PlaylistType.recently_played;
+      case SmartPlaylistRule.favorites: return PlaylistType.favorites;
+      case SmartPlaylistRule.discoverWeekly:
+      case SmartPlaylistRule.dailyMix: return PlaylistType.discover;
+      default: return PlaylistType.smart;
+    }
   }
 
   Future<List<AudioTrack>> _applyRule(

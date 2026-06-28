@@ -1,6 +1,17 @@
 // ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
 import 'audio_track.dart';
 
+/// Types de playlist supportés par Mudoo (aligné sur le schéma SQLite)
+enum PlaylistType {
+  manual,
+  smart,
+  favorites,
+  recently_played,
+  recently_added,
+  most_played,
+  discover,
+}
+
 /// Modèle de playlist pour Mudoo
 class Playlist {
   final String id;
@@ -8,9 +19,11 @@ class Playlist {
   final String? description;
   final String? coverUrl;
   final List<AudioTrack> tracks;
+  final PlaylistType type;
   final DateTime createdAt;
   final DateTime updatedAt;
-  final bool isSystemPlaylist;
+  final int trackCount;
+  final int durationMs;
 
   const Playlist({
     required this.id,
@@ -18,19 +31,20 @@ class Playlist {
     this.description,
     this.coverUrl,
     this.tracks = const [],
+    this.type = PlaylistType.manual,
     required this.createdAt,
     required this.updatedAt,
-    this.isSystemPlaylist = false,
+    this.trackCount = 0,
+    this.durationMs = 0,
   });
 
   // ── Computed ────────────────────────────────────────────
 
-  int get trackCount => tracks.length;
-  bool get isEmpty => tracks.isEmpty;
-  bool get isNotEmpty => tracks.isNotEmpty;
+  bool get isEmpty => trackCount == 0;
+  bool get isNotEmpty => trackCount > 0;
+  bool get isSystemPlaylist => type != PlaylistType.manual;
 
-  Duration get totalDuration =>
-      Duration(milliseconds: tracks.fold(0, (s, t) => s + t.durationMs));
+  Duration get totalDuration => Duration(milliseconds: durationMs);
 
   String get formattedTotalDuration {
     final d = totalDuration;
@@ -48,13 +62,26 @@ class Playlist {
 
   Playlist addTrack(AudioTrack track) {
     if (hasTrack(track.id)) return this;
-    return copyWith(tracks: [...tracks, track], updatedAt: DateTime.now());
+    final newTracks = [...tracks, track];
+    return copyWith(
+      tracks: newTracks,
+      trackCount: newTracks.length,
+      durationMs: durationMs + track.durationMs,
+      updatedAt: DateTime.now(),
+    );
   }
 
-  Playlist removeTrack(String trackId) => copyWith(
-    tracks: tracks.where((t) => t.id != trackId).toList(),
-    updatedAt: DateTime.now(),
-  );
+  Playlist removeTrack(String trackId) {
+    final trackToRemove = tracks.where((t) => t.id == trackId).firstOrNull;
+    if (trackToRemove == null) return this;
+    final newTracks = tracks.where((t) => t.id != trackId).toList();
+    return copyWith(
+      tracks: newTracks,
+      trackCount: newTracks.length,
+      durationMs: durationMs - trackToRemove.durationMs,
+      updatedAt: DateTime.now(),
+    );
+  }
 
   Playlist reorder(int oldIndex, int newIndex) {
     final list = List<AudioTrack>.from(tracks);
@@ -66,34 +93,45 @@ class Playlist {
   // ── Serialization ────────────────────────────────────────
 
   Map<String, dynamic> toMap() => {
-    'id': id,
-    'name': name,
-    'description': description,
-    'coverUrl': coverUrl,
-    'tracks': tracks.map((t) => t.toMap()).toList(),
-    'createdAt': createdAt.millisecondsSinceEpoch,
-    'updatedAt': updatedAt.millisecondsSinceEpoch,
-    'isSystemPlaylist': isSystemPlaylist,
-  };
+        'id': id,
+        'name': name,
+        'description': description,
+        'type': type.name,
+        'cover_art_path': coverUrl,
+        'track_count': trackCount,
+        'duration_ms': durationMs,
+        'date_created': createdAt.millisecondsSinceEpoch,
+        'date_modified': updatedAt.millisecondsSinceEpoch,
+      };
 
   factory Playlist.fromMap(Map<String, dynamic> map) => Playlist(
-    id: map['id'] as String? ?? '',
-    name: map['name'] as String? ?? '',
-    description: map['description'] as String?,
-    coverUrl: map['coverUrl'] as String?,
-    tracks:
-        (map['tracks'] as List<dynamic>?)
-            ?.map((t) => AudioTrack.fromMap(t as Map<String, dynamic>))
-            .toList() ??
-        [],
-    createdAt: map['createdAt'] != null
-        ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
-        : DateTime.now(),
-    updatedAt: map['updatedAt'] != null
-        ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
-        : DateTime.now(),
-    isSystemPlaylist: map['isSystemPlaylist'] as bool? ?? false,
-  );
+        id: map['id'] as String? ?? '',
+        name: map['name'] as String? ?? '',
+        description: map['description'] as String?,
+        coverUrl: map['cover_art_path'] as String? ?? map['coverUrl'] as String?,
+        type: PlaylistType.values.firstWhere(
+          (e) => e.name == map['type'],
+          orElse: () => PlaylistType.manual,
+        ),
+        tracks: (map['tracks'] as List<dynamic>?)
+                ?.map((t) => AudioTrack.fromMap(t as Map<String, dynamic>))
+                .toList() ??
+            [],
+        createdAt: map['date_created'] != null
+            ? DateTime.fromMillisecondsSinceEpoch(map['date_created'] as int)
+            : map['createdAt'] != null
+                ? DateTime.fromMillisecondsSinceEpoch(map['createdAt'] as int)
+                : DateTime.now(),
+        updatedAt: map['date_modified'] != null
+            ? DateTime.fromMillisecondsSinceEpoch(map['date_modified'] as int)
+            : map['updatedAt'] != null
+                ? DateTime.fromMillisecondsSinceEpoch(map['updatedAt'] as int)
+                : DateTime.now(),
+        trackCount: map['track_count'] as int? ??
+            (map['tracks'] as List?)?.length ??
+            0,
+        durationMs: map['duration_ms'] as int? ?? 0,
+      );
 
   // ── copyWith ─────────────────────────────────────────────
 
@@ -103,19 +141,24 @@ class Playlist {
     String? description,
     String? coverUrl,
     List<AudioTrack>? tracks,
+    PlaylistType? type,
     DateTime? createdAt,
     DateTime? updatedAt,
-    bool? isSystemPlaylist,
-  }) => Playlist(
-    id: id ?? this.id,
-    name: name ?? this.name,
-    description: description ?? this.description,
-    coverUrl: coverUrl ?? this.coverUrl,
-    tracks: tracks ?? this.tracks,
-    createdAt: createdAt ?? this.createdAt,
-    updatedAt: updatedAt ?? this.updatedAt,
-    isSystemPlaylist: isSystemPlaylist ?? this.isSystemPlaylist,
-  );
+    int? trackCount,
+    int? durationMs,
+  }) =>
+      Playlist(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        description: description ?? this.description,
+        coverUrl: coverUrl ?? this.coverUrl,
+        tracks: tracks ?? this.tracks,
+        type: type ?? this.type,
+        createdAt: createdAt ?? this.createdAt,
+        updatedAt: updatedAt ?? this.updatedAt,
+        trackCount: trackCount ?? this.trackCount,
+        durationMs: durationMs ?? this.durationMs,
+      );
 
   @override
   bool operator ==(Object other) {
@@ -128,5 +171,5 @@ class Playlist {
 
   @override
   String toString() =>
-      'Playlist(id: $id, name: $name, tracks: ${tracks.length})';
+      'Playlist(id: $id, name: $name, tracks: $trackCount)';
 }
