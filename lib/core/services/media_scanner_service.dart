@@ -7,6 +7,7 @@ import 'package:id3tag/id3tag.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 import '../logger.dart';
+import '../../features/fingerprint/services/audio_processor.dart';
 
 /// =====================================================
 /// MEDIA SCANNER SERVICE
@@ -364,6 +365,17 @@ class MediaScannerService {
 
         if (needsUpdate || existingId == null) {
           final trackData = await _extractMetadata(file, existingId);
+
+          // Priority 1: Background-safe fingerprinting
+          try {
+            final fingerprint = await AudioProcessor.fingerprintFile(path);
+            if (fingerprint != null) {
+              trackData['fingerprint'] = fingerprint;
+              trackData['is_identified'] = 1;
+            }
+          } catch (e) {
+            Logger.debug('Fingerprinting failed for $path: $e');
+          }
 
           if (existingId == null) {
             await _database.insertTrack(trackData);

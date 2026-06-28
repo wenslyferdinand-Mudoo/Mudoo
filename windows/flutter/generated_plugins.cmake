@@ -3,6 +3,7 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  audio_decoder
   cloud_firestore
   connectivity_plus
   file_selector_windows
