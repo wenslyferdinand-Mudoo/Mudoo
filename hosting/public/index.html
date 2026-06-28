@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mudoo — Music Player</title>
+  <meta name="description" content="Mudoo is a powerful music player for Android. Download the latest APK now." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --accent:   #6C5CE7;
+      --accent2:  #a29bfe;
+      --bg:       #0d0d1a;
+      --surface:  #1a1a2e;
+      --card:     #16213e;
+      --text:     #e0e0f0;
+      --muted:    #8888aa;
+      --success:  #00b894;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      width: 100%;
+      max-width: 640px;
+      padding: 72px 24px 48px;
+      text-align: center;
+    }
+
+    .logo {
+      width: 96px;
+      height: 96px;
+      margin: 0 auto 28px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 48px rgba(108,92,231,.45);
+      font-size: 48px;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 800;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 14px;
+    }
+
+    .tagline {
+      font-size: 1.1rem;
+      color: var(--muted);
+      margin-bottom: 48px;
+      line-height: 1.6;
+    }
+
+    /* ── DOWNLOAD CARD ── */
+    .card {
+      background: var(--card);
+      border: 1px solid rgba(108,92,231,.25);
+      border-radius: 20px;
+      padding: 32px;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto 40px;
+      box-shadow: 0 8px 40px rgba(0,0,0,.4);
+    }
+
+    .version-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .version-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .version-number {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--accent2);
+    }
+    .release-date { font-size: 0.85rem; color: var(--muted); }
+
+    .btn-download {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 16px 24px;
+      background: linear-gradient(135deg, var(--accent), #8e7cf8);
+      border: none;
+      border-radius: 14px;
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      transition: opacity .2s, transform .15s;
+      box-shadow: 0 4px 24px rgba(108,92,231,.5);
+    }
+    .btn-download:hover { opacity: .9; transform: translateY(-1px); }
+    .btn-download:active { transform: translateY(0); }
+    .btn-download.loading { opacity: .5; pointer-events: none; }
+
+    .btn-icon { font-size: 1.3rem; }
+
+    .req {
+      margin-top: 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    /* ── FEATURES ── */
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 16px;
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto 56px;
+      padding: 0 24px;
+    }
+
+    .feature {
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,.06);
+      border-radius: 14px;
+      padding: 20px 16px;
+      text-align: center;
+    }
+
+    .feature-icon { font-size: 1.8rem; margin-bottom: 8px; }
+    .feature-title { font-size: 0.85rem; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .feature-desc { font-size: 0.75rem; color: var(--muted); line-height: 1.5; }
+
+    /* ── STATUS ── */
+    .status {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 16px;
+      min-height: 18px;
+      transition: color .3s;
+    }
+    .status.ok { color: var(--success); }
+    .status.err { color: #ff7675; }
+
+    /* ── FOOTER ── */
+    footer {
+      margin-top: auto;
+      padding: 32px 24px;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid rgba(255,255,255,.05);
+      width: 100%;
+    }
+    footer a { color: var(--accent2); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="logo">🎵</div>
+    <h1>Mudoo</h1>
+    <p class="tagline">The music player that understands your library.<br>Smart, fast, and offline-first.</p>
+  </section>
+
+  <!-- DOWNLOAD CARD -->
+  <div class="card">
+    <div class="version-row">
+      <div>
+        <div class="version-label">Latest release</div>
+        <div class="version-number" id="version">Loading…</div>
+        <div class="release-date" id="date"></div>
+      </div>
+    </div>
+
+    <a id="download-btn" href="#" class="btn-download loading" download>
+      <span class="btn-icon">⬇️</span>
+      <span id="btn-label">Fetching latest build…</span>
+    </a>
+    <p class="req">Android 6.0+ required · APK sideload</p>
+    <p class="status" id="status"></p>
+  </div>
+
+  <!-- FEATURES -->
+  <div class="features">
+    <div class="feature">
+      <div class="feature-icon">🧠</div>
+      <div class="feature-title">Smart Recognition</div>
+      <div class="feature-desc">ACRCloud fingerprint + HD covers auto-fetch</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🎵</div>
+      <div class="feature-title">Synced Lyrics</div>
+      <div class="feature-desc">Karaoke-style LRC lyrics in real time</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">📶</div>
+      <div class="feature-title">Offline First</div>
+      <div class="feature-desc">Full playback without internet connection</div>
+    </div>
+    <div class="feature">
+      <div class="feature-icon">🌍</div>
+      <div class="feature-title">4 Languages</div>
+      <div class="feature-desc">English · Français · Kreyòl · Español</div>
+    </div>
+  </div>
+
+  <footer>
+    <p>
+      <a href="https://github.com/wenslyferdinand-Mudoo/Mudoo" target="_blank" rel="noopener">GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/wenslyferdinand-Mudoo/Mudoo/releases" target="_blank" rel="noopener">All releases</a>
+    </p>
+    <p style="margin-top:8px">© 2026 Mudoo. Built with Flutter.</p>
+  </footer>
+
+  <script>
+    const GITHUB_REPO = 'wenslyferdinand-Mudoo/Mudoo';
+    const FALLBACK_JSON = '/mudoo-version.json';
+
+    const btn    = document.getElementById('download-btn');
+    const label  = document.getElementById('btn-label');
+    const verEl  = document.getElementById('version');
+    const dateEl = document.getElementById('date');
+    const status = document.getElementById('status');
+
+    function fmtDate(iso) {
+      try {
+        return new Date(iso).toLocaleDateString('en-US', {
+          year: 'numeric', month: 'short', day: 'numeric'
+        });
+      } catch { return iso; }
+    }
+
+    function applyRelease(version, url, date) {
+      verEl.textContent  = 'v' + version.replace(/^v/, '');
+      dateEl.textContent = fmtDate(date);
+      btn.href           = url;
+      btn.removeAttribute('download'); // let browser handle
+      btn.setAttribute('download', '');
+      label.textContent  = 'Download APK';
+      btn.classList.remove('loading');
+      status.textContent = '✓ Release ready';
+      status.className   = 'status ok';
+    }
+
+    async function loadFromGitHub() {
+      const res  = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`);
+      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
+      const data = await res.json();
+
+      // Find APK asset
+      const apk = (data.assets || []).find(a =>
+        a.name.endsWith('.apk') || a.browser_download_url?.endsWith('.apk')
+      );
+      if (!apk) throw new Error('No APK asset in release');
+
+      applyRelease(
+        data.tag_name || data.name,
+        apk.browser_download_url,
+        data.published_at
+      );
+    }
+
+    async function loadFromFallback() {
+      const res  = await fetch(FALLBACK_JSON + '?t=' + Date.now());
+      if (!res.ok) throw new Error('Fallback JSON not found');
+      const data = await res.json();
+      applyRelease(data.version, data.download_url, data.released_at);
+      status.textContent = '⚠ Served from cache';
+      status.className   = 'status';
+    }
+
+    (async () => {
+      try {
+        await loadFromGitHub();
+      } catch (e) {
+        console.warn('GitHub API failed, trying fallback:', e.message);
+        try {
+          await loadFromFallback();
+        } catch (e2) {
+          status.textContent = '✕ Could not load release info. Check back soon.';
+          status.className   = 'status err';
+          label.textContent  = 'Download unavailable';
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
