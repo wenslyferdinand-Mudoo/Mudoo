@@ -227,6 +227,17 @@ class UnifiedAudioService extends BaseAudioHandler
       }
     }, onError: (e) => error.value = 'Player state error: $e');
 
+    // Track index changes (coordinatied with just_audio's internal sequence)
+    player.currentIndexStream.listen((index) {
+      if (index != null && index < _queue.length) {
+        final newTrack = _queue[index];
+        if (newTrack.id != currentTrack.value?.id) {
+          _currentIndex = index;
+          currentTrack.value = newTrack;
+        }
+      }
+    });
+
     // Position updates (250ms par défaut)
     _positionSub = player.positionStream.listen((pos) {
       position.value = pos;
@@ -542,28 +553,47 @@ class UnifiedAudioService extends BaseAudioHandler
     if (_currentIndex >= _queue.length) return;
 
     final track = _queue[_currentIndex];
+
+    // 1. Immediately update currentTrack to trigger UI state reset (lyrics, art)
     currentTrack.value = track;
+    isLoading.value = true;
+    error.value = null;
 
     try {
-      // Load audio
+      // 2. Prepare audio source with metadata tag
       final audioSource = ja.AudioSource.uri(
         Uri.parse(track.path),
         tag: _createMediaItem(track),
       );
 
+      // 3. Load audio source - wait for completion to avoid race conditions
+      // with playback state and position streams
       await player.setAudioSource(audioSource);
+
+      // 4. Start playback
       await player.play();
+
+      // 5. Finalize loading state
       isLoading.value = false;
 
-      // Update queue in MediaSession
-      _updateQueueInMediaSession();
+      // 6. Async supplementary data loading (doesn't block playback)
+      _onTrackLoaded(track);
 
-      // Estimate BPM
-      _estimateBpm(track);
     } catch (e) {
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
     }
+  }
+
+  /// Sequence to handle supplementary data once playback starts
+  void _onTrackLoaded(TrackEntity track) {
+    // Update queue in MediaSession
+    _updateQueueInMediaSession();
+
+    // Estimate BPM for visualization
+    _estimateBpm(track);
+
+    // We could trigger metadata enrichment or lyrics pre-fetch here if needed
   }
 
   void _onTrackCompleted() {

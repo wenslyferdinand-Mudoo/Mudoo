@@ -5,6 +5,7 @@ import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart';
 import '../../services/unified_audio_service.dart';
 import '../../models/track_entity.dart';
+import '../../providers/audio_provider.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
 
@@ -29,13 +30,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   bool _isFavorite = false;
   bool _showLyrics = false;
 
-  final List<Map<String, String>> _lyrics = [
-    {'time': '0:00', 'text': '♪ Instrumental ♪'},
-    {'time': '0:15', 'text': 'Lanmou nou sé yon flanm ki pé brilé'},
-    {'time': '0:30', 'text': 'San nou pa ka kontrann li'},
-    {'time': '0:45', 'text': 'Chak jou ki pasé sé yon nouvo istwa'},
-    {'time': '1:00', 'text': 'Ki nou ka ekri ansanm'},
-  ];
 
   @override
   void initState() {
@@ -64,61 +58,43 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   @override
   Widget build(BuildContext context) {
-    final audioService = UnifiedAudioService.instance;
+    final isPlaying = ref.watch(isPlayingProvider).valueOrNull ?? false;
+    final currentTrack = ref.watch(currentTrackStreamProvider).valueOrNull;
+    final position = ref.watch(positionProvider).valueOrNull ?? Duration.zero;
+    final duration = ref.watch(durationProvider).valueOrNull ?? Duration.zero;
 
-    // Use ValueListenableBuilder for real-time sync with UnifiedAudioService
-    return ValueListenableBuilder<TrackEntity?>(
-      valueListenable: audioService.currentTrack,
-      builder: (context, currentTrack, _) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: audioService.isPlaying,
-          builder: (context, isPlaying, _) {
-            return ValueListenableBuilder<Duration>(
-              valueListenable: audioService.position,
-              builder: (context, position, _) {
-                return ValueListenableBuilder<Duration>(
-                  valueListenable: audioService.duration,
-                  builder: (context, duration, _) {
-                    // Update animation based on actual playing state
-                    _updatePlayAnimation(isPlaying);
+    // Update animation based on actual playing state
+    _updatePlayAnimation(isPlaying);
 
-                    return Scaffold(
-                      backgroundColor: context.adaptiveBackground,
-                      body: Stack(
-                        children: [
-                          _buildBackground(),
-                          SafeArea(
-                            child: Column(
-                              children: [
-                                _buildHeader(context),
-                                Expanded(
-                                  flex: 5,
-                                  child: _buildCoverSection(isPlaying),
-                                ),
-                                _buildSongInfo(context, currentTrack),
-                                Expanded(
-                                  flex: 4,
-                                  child: _buildControlsSection(
-                                    context,
-                                    isPlaying,
-                                    position,
-                                    duration,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (_showLyrics) _buildLyricsOverlay(context),
-                        ],
-                      ),
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
+    return Scaffold(
+      backgroundColor: context.adaptiveBackground,
+      body: Stack(
+        children: [
+          _buildBackground(),
+          SafeArea(
+            child: Column(
+              children: [
+                _buildHeader(context),
+                Expanded(
+                  flex: 5,
+                  child: _buildCoverSection(isPlaying),
+                ),
+                _buildSongInfo(context, currentTrack),
+                Expanded(
+                  flex: 4,
+                  child: _buildControlsSection(
+                    context,
+                    isPlaying,
+                    position,
+                    duration,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (_showLyrics) _buildLyricsOverlay(context),
+        ],
+      ),
     );
   }
 
@@ -614,81 +590,123 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Widget _buildLyricsOverlay(BuildContext context) {
-    return Positioned.fill(
-      child: GestureDetector(
-        onTap: () => setState(() => _showLyrics = false),
-        child: Container(
-          color: context.adaptiveBackground.withValues(alpha: 0.9),
-          child: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Paroles',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close_rounded),
-                        color: context.adaptiveMutedText,
-                        onPressed: () => setState(() => _showLyrics = false),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(horizontal: 32),
-                    itemCount: _lyrics.length,
-                    itemBuilder: (context, index) {
-                      final line = _lyrics[index];
-                      final isCurrent = index == 2;
+    return Consumer(
+      builder: (context, ref, _) {
+        final lyricsAsync = ref.watch(lyricsProvider);
+        final activeIndex = ref.watch(activeLyricIndexProvider);
 
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              line['time']!,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
-                                    color: isCurrent
-                                        ? MudooTheme.accent
-                                        : context.adaptiveMutedText,
-                                  ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
+        return Positioned.fill(
+          child: GestureDetector(
+            onTap: () => setState(() => _showLyrics = false),
+            child: Container(
+              color: context.adaptiveBackground.withValues(alpha: 0.9),
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Paroles',
+                            style: Theme.of(context).textTheme.headlineSmall,
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.close_rounded),
+                            color: context.adaptiveMutedText,
+                            onPressed:
+                                () => setState(() => _showLyrics = false),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: lyricsAsync.when(
+                        data: (lyrics) {
+                          if (lyrics == null || lyrics.content.isEmpty) {
+                            return Center(
                               child: Text(
-                                line['text']!,
-                                style: Theme.of(context).textTheme.bodyLarge
+                                'Aucune parole disponible',
+                                style: TextStyle(
+                                  color: context.adaptiveMutedText,
+                                ),
+                              ),
+                            );
+                          }
+
+                          if (!lyrics.isSynced) {
+                            return SingleChildScrollView(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                              ),
+                              child: Text(
+                                lyrics.content,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
                                     ?.copyWith(
-                                      color: isCurrent
-                                          ? context.adaptiveText
-                                          : context.adaptiveTextOnSurface,
-                                      fontWeight: isCurrent
-                                          ? FontWeight.w600
-                                          : FontWeight.w400,
-                                      height: 1.5,
+                                      color: context.adaptiveText,
+                                      height: 1.6,
+                                      fontSize: 18,
                                     ),
+                                textAlign: TextAlign.center,
+                              ),
+                            );
+                          }
+
+                          return ListView.builder(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            itemCount: lyrics.lines.length,
+                            itemBuilder: (context, index) {
+                              final line = lyrics.lines[index];
+                              final isCurrent = index == activeIndex;
+
+                              return Container(
+                                margin: const EdgeInsets.only(bottom: 24),
+                                child: Text(
+                                  line.text,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineSmall
+                                      ?.copyWith(
+                                        color: isCurrent
+                                            ? MudooTheme.accent
+                                            : context.adaptiveTextOnSurface
+                                                .withValues(alpha: 0.5),
+                                        fontWeight: isCurrent
+                                            ? FontWeight.bold
+                                            : FontWeight.w400,
+                                        height: 1.4,
+                                      ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        loading:
+                            () => const Center(
+                              child: CircularProgressIndicator(
+                                color: MudooTheme.accent,
                               ),
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+                        error:
+                            (e, _) => Center(
+                              child: Text(
+                                'Erreur lors du chargement des paroles',
+                                style: TextStyle(color: MudooTheme.error),
+                              ),
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

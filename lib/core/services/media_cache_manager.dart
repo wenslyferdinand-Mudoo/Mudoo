@@ -37,6 +37,9 @@ class MediaCacheManager {
       // 3. Enforce cache size limit
       await _enforceCacheSizeLimit();
 
+      // 4. Remove orphaned temp files in subdirectories
+      await _cleanupOrphanedTempFiles();
+
       Logger.info('MediaCacheManager: maintenance complete');
     } catch (e, st) {
       Logger.error('MediaCacheManager: maintenance failed', 'media_cache_manager', e, st);
@@ -98,6 +101,27 @@ class MediaCacheManager {
       }
     } catch (e) {
       Logger.warning('MediaCacheManager: failed to enforce cache size limit — $e');
+    }
+  }
+
+  /// Cleans up any files in temp that are not being accessed.
+  Future<void> _cleanupOrphanedTempFiles() async {
+    try {
+      final tempDir = await getTemporaryDirectory();
+      if (!await tempDir.exists()) return;
+
+      final now = DateTime.now();
+      await for (final entity in tempDir.list(recursive: true)) {
+        if (entity is File) {
+          final stats = await entity.stat();
+          // If not accessed for more than 7 days, it's likely orphaned
+          if (now.difference(stats.accessed) > const Duration(days: 7)) {
+            await entity.delete();
+          }
+        }
+      }
+    } catch (e) {
+      Logger.warning('MediaCacheManager: failed to cleanup orphaned temp files — $e');
     }
   }
 

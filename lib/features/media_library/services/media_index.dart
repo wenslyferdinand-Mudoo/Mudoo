@@ -16,6 +16,7 @@ class IndexedEntry {
   });
 }
 
+@Deprecated('Use MudooDatabase in lib/core/database/database_service.dart instead. This separate index database is deprecated in favor of the unified MudooDatabase.')
 /// Local media library index with Full-Text Search (FTS).
 ///
 /// Architecture:
