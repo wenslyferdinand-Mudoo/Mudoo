@@ -1,3 +1,6 @@
+# External repos / nested git dirs (must not be tracked as submodules)
+Anthropic-Cybersecurity-Skills/
+
 # Miscellaneous
 *.class
 *.log
@@ -43,3 +46,100 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# ─── SECURITY — NEVER COMMIT ────────────────────────────────────────────────
+# Signing credentials (contain real passwords)
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.cer
+
+# ─── BUILD ARTIFACTS / GENERATED ────────────────────────────────────────────
+# Flutter build outputs
+build/
+debug-info/
+*.symbols
+app.*.symbols
+app.*.map.json
+
+# Gradle
+.gradle/
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/local.properties
+
+# iOS CocoaPods
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+
+# macOS
+macos/Flutter/ephemeral/
+
+# Windows
+windows/flutter/generated_plugin_registrant.cc
+windows/flutter/generated_plugins.cmake
+
+# Linux
+linux/flutter/generated_plugin_registrant.cc
+linux/flutter/generated_plugins.cmake
+
+# ─── GARBAGE / TEMP FILES ────────────────────────────────────────────────────
+# Mistyped git commands saved as files
+tatus
+status
+tatus.txt
+
+# Flutter analyze output files (generated, not source)
+analyze_*.txt
+analyze_*.log
+build_errors.txt
+build_output.log
+
+# Signing reports (Gradle output)
+signing_report.txt
+
+# Local debug/trace
+*.trace
+*.heapsnapshot
+
+# ─── ENVIRONMENT / LOCAL CONFIG ──────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.env
+local.properties
+
+# ─── NESTED GIT REPOS (prevent accidental gitlink) ───────────────────────────
+Anthropic-Cybersecurity-Skills/
+
+# ─── IDE SPECIFIC ────────────────────────────────────────────────────────────
+# VS Code — keep .vscode/settings.json if needed, ignore launch/tasks
+# .vscode/
+
+# Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+.gradle/
+
+# ─── macOS ───────────────────────────────────────────────────────────────────
+.DS_Store
+**/.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# ─── Windows ─────────────────────────────────────────────────────────────────
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
