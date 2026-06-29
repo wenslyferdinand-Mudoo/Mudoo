@@ -1,11 +1,6 @@
 // cspell:disable
-// ignore_for_file: avoid_equals_and_hash_code_on_mutable_classes
-import 'dart:convert';
+import 'track_entity.dart';
 
-/// Modèle représentant une piste audio avec ses métadonnées
-///
-/// Supporte les formats : .mp3, .m4a, .wav, .aac, .flac
-/// Compatible Android et iOS uniquement
 class AudioTrack {
   final String id;
   final String path;
@@ -31,233 +26,73 @@ class AudioTrack {
   final String? country;
   final bool hasEmbeddedArt;
 
-  /// Formats supportés
-  static const List<String> supportedFormats = [
-    '.mp3',
-    '.m4a',
-    '.wav',
-    '.aac',
-    '.flac',
-    '.ogg',
-    '.opus',
-  ];
-
   AudioTrack({
-    required this.id,
-    required this.path,
-    required this.title,
-    this.artist = 'Unknown Artist',
-    this.album = 'Unknown Album',
-    this.albumArtist,
-    required this.durationMs,
-    this.trackNumber,
-    this.trackTotal,
-    this.year,
-    this.genre,
-    this.composer,
-    this.comment,
-    this.lyrics,
-    this.bitrate,
-    this.sampleRate,
-    this.fileSize,
-    this.lastModified,
-    this.albumArtPath,
-    this.language,
-    this.languageConfidence,
-    this.country,
-    this.hasEmbeddedArt = false,
+    required this.id, required this.path, required this.title,
+    this.artist = 'Unknown Artist', this.album = 'Unknown Album', this.albumArtist,
+    required this.durationMs, this.trackNumber, this.trackTotal, this.year,
+    this.genre, this.composer, this.comment, this.lyrics, this.bitrate,
+    this.sampleRate, this.fileSize, this.lastModified, this.albumArtPath,
+    this.language, this.languageConfidence, this.country, this.hasEmbeddedArt = false,
   });
 
-  /// Créer un ID unique basé sur le chemin
-  static String generateId(String path) {
-    return path.hashCode.toString();
-  }
+  String get displayTitle => (title.isNotEmpty && title != 'Unknown Title') ? title : path.split('/').last.split('\\').last.split('.').first;
 
-  /// Vérifier si un fichier est d'un format supporté
-  static bool isSupportedFormat(String filePath) {
-    final lowerPath = filePath.toLowerCase();
-    return supportedFormats.any((format) => lowerPath.endsWith(format));
-  }
+  String get extension => path.split('.').last.toLowerCase();
 
-  /// Durée formatée (mm:ss ou hh:mm:ss)
   String get formattedDuration {
-    final seconds = (durationMs / 1000).floor();
-    final minutes = (seconds / 60).floor();
-    final hours = (minutes / 60).floor();
-    final remainingMinutes = minutes % 60;
-    final remainingSeconds = seconds % 60;
-
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${remainingMinutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
-    }
-    return '${remainingMinutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
+    final s = (durationMs / 1000).floor();
+    final m = (s / 60).floor();
+    final rs = s % 60;
+    return '$m:${rs.toString().padLeft(2, "0")}';
   }
 
-  /// Titre affichable (utilise le nom de fichier si pas de titre)
-  String get displayTitle {
-    if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
-    }
-    // Extraire le nom de fichier sans extension
-    final fileName = path.split('/').last.split('\\').last;
-    return fileName.substring(
-      0,
-      fileName.lastIndexOf('.') == -1
-          ? fileName.length
-          : fileName.lastIndexOf('.'),
-    );
-  }
+  static String generateId(String path) => path.hashCode.toString();
 
-  /// Vérifie que le modèle est exploitable
-  bool get isValid => id.isNotEmpty && path.isNotEmpty && durationMs > 0;
+  Map<String, dynamic> toMap() => {
+    'id': id, 'path': path, 'title': title, 'artist': artist, 'album': album,
+    'albumArtist': albumArtist, 'durationMs': durationMs, 'trackNumber': trackNumber,
+    'trackTotal': trackTotal, 'year': year, 'genre': genre, 'composer': composer,
+    'comment': comment, 'lyrics': lyrics, 'bitrate': bitrate, 'sampleRate': sampleRate,
+    'fileSize': fileSize, 'lastModified': lastModified?.millisecondsSinceEpoch,
+    'albumArtPath': albumArtPath, 'language': language, 'languageConfidence': languageConfidence,
+    'country': country, 'hasEmbeddedArt': hasEmbeddedArt,
+  };
 
-  /// Taille du fichier formatée (KB / MB)
-  String get fileSizeFormatted {
-    if (fileSize == null || fileSize! <= 0) return '—';
-    if (fileSize! < 1024 * 1024) {
-      return '${(fileSize! / 1024).toStringAsFixed(1)} KB';
-    }
-    return '${(fileSize! / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
+  factory AudioTrack.fromMap(Map<String, dynamic> map) => AudioTrack(
+    id: map['id'] as String? ?? '',
+    path: map['path'] as String? ?? '',
+    title: map['title'] as String? ?? 'Unknown Title',
+    artist: map['artist'] as String? ?? 'Unknown Artist',
+    album: map['album'] as String? ?? 'Unknown Album',
+    albumArtist: map['albumArtist'] as String?,
+    durationMs: map['durationMs'] as int? ?? (map['duration_ms'] as int? ?? 0),
+    trackNumber: map['trackNumber'] as int?,
+    trackTotal: map['trackTotal'] as int?,
+    year: map['year'] as int?,
+    genre: map['genre'] as String?,
+    composer: map['composer'] as String?,
+    comment: map['comment'] as String?,
+    lyrics: map['lyrics'] as String?,
+    bitrate: map['bitrate'] as int?,
+    sampleRate: map['sampleRate'] as int?,
+    fileSize: map['fileSize'] as int?,
+    lastModified: map['lastModified'] != null ? DateTime.fromMillisecondsSinceEpoch(map['lastModified'] as int) : null,
+    albumArtPath: map['albumArtPath'] as String? ?? map['cover_art_path'] as String?,
+    language: map['language'] as String?,
+    languageConfidence: (map['languageConfidence'] as num? ?? map['language_confidence'] as num?)?.toDouble(),
+    country: map['country'] as String?,
+    hasEmbeddedArt: (map['hasEmbeddedArt'] as bool? ?? (map['has_embedded_art'] as int? ?? 0) == 1),
+  );
 
-  /// Extension du fichier (ex: ".mp3")
-  String get extension {
-    final dot = path.lastIndexOf('.');
-    return dot != -1 ? path.substring(dot).toLowerCase() : '';
-  }
+  factory AudioTrack.fromTrackEntity(TrackEntity entity) => AudioTrack(
+    id: entity.id, path: entity.path, title: entity.title, artist: entity.artist,
+    album: entity.album, durationMs: entity.duration.inMilliseconds, genre: entity.genre,
+    year: entity.year, trackNumber: entity.trackNumber, albumArtPath: entity.coverPath,
+  );
 
-  /// Convertir en Map pour stockage
-  Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'path': path,
-      'title': title,
-      'artist': artist,
-      'album': album,
-      'albumArtist': albumArtist,
-      'durationMs': durationMs,
-      'trackNumber': trackNumber,
-      'trackTotal': trackTotal,
-      'year': year,
-      'genre': genre,
-      'composer': composer,
-      'comment': comment,
-      'lyrics': lyrics,
-      'bitrate': bitrate,
-      'sampleRate': sampleRate,
-      'fileSize': fileSize,
-      'lastModified': lastModified?.millisecondsSinceEpoch,
-      'albumArtPath': albumArtPath,
-      'language': language,
-      'languageConfidence': languageConfidence,
-      'country': country,
-      'hasEmbeddedArt': hasEmbeddedArt,
-    };
-  }
-
-  /// Créer à partir d'un Map
-  factory AudioTrack.fromMap(Map<String, dynamic> map) {
-    return AudioTrack(
-      id: (map['id'] as String?) ?? generateId(map['path'] as String? ?? ''),
-      path: map['path'] as String? ?? '',
-      title: map['title'] as String? ?? 'Unknown Title',
-      artist: map['artist'] as String? ?? 'Unknown Artist',
-      album: map['album'] as String? ?? 'Unknown Album',
-      albumArtist: map['albumArtist'] as String?,
-      durationMs: map['durationMs'] as int? ?? 0,
-      trackNumber: map['trackNumber'] as int?,
-      trackTotal: map['trackTotal'] as int?,
-      year: map['year'] as int?,
-      genre: map['genre'] as String?,
-      composer: map['composer'] as String?,
-      comment: map['comment'] as String?,
-      lyrics: map['lyrics'] as String?,
-      bitrate: map['bitrate'] as int?,
-      sampleRate: map['sampleRate'] as int?,
-      fileSize: map['fileSize'] as int?,
-      lastModified: map['lastModified'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(map['lastModified'] as int)
-          : null,
-      albumArtPath: map['albumArtPath'] as String?,
-      language: map['language'] as String?,
-      languageConfidence: map['languageConfidence'] as double?,
-      country: map['country'] as String?,
-      hasEmbeddedArt: map['hasEmbeddedArt'] as bool? ?? false,
-    );
-  }
-
-  /// Convertir en JSON
-  String toJson() => jsonEncode(toMap());
-
-  /// Créer à partir de JSON
-  factory AudioTrack.fromJson(String json) {
-    return AudioTrack.fromMap(jsonDecode(json) as Map<String, dynamic>);
-  }
-
-  /// Copier avec modifications
-  AudioTrack copyWith({
-    String? id,
-    String? path,
-    String? title,
-    String? artist,
-    String? album,
-    String? albumArtist,
-    int? durationMs,
-    int? trackNumber,
-    int? trackTotal,
-    int? year,
-    String? genre,
-    String? composer,
-    String? comment,
-    String? lyrics,
-    int? bitrate,
-    int? sampleRate,
-    int? fileSize,
-    DateTime? lastModified,
-    String? albumArtPath,
-    String? language,
-    double? languageConfidence,
-    String? country,
-    bool? hasEmbeddedArt,
-  }) {
-    return AudioTrack(
-      id: id ?? this.id,
-      path: path ?? this.path,
-      title: title ?? this.title,
-      artist: artist ?? this.artist,
-      album: album ?? this.album,
-      albumArtist: albumArtist ?? this.albumArtist,
-      durationMs: durationMs ?? this.durationMs,
-      trackNumber: trackNumber ?? this.trackNumber,
-      trackTotal: trackTotal ?? this.trackTotal,
-      year: year ?? this.year,
-      genre: genre ?? this.genre,
-      composer: composer ?? this.composer,
-      comment: comment ?? this.comment,
-      lyrics: lyrics ?? this.lyrics,
-      bitrate: bitrate ?? this.bitrate,
-      sampleRate: sampleRate ?? this.sampleRate,
-      fileSize: fileSize ?? this.fileSize,
-      lastModified: lastModified ?? this.lastModified,
-      albumArtPath: albumArtPath ?? this.albumArtPath,
-      language: language ?? this.language,
-      languageConfidence: languageConfidence ?? this.languageConfidence,
-      country: country ?? this.country,
-      hasEmbeddedArt: hasEmbeddedArt ?? this.hasEmbeddedArt,
-    );
-  }
-
-  @override
-  String toString() {
-    return 'AudioTrack(id: $id, title: $displayTitle, artist: $artist, duration: $formattedDuration)';
-  }
-
-  @override
-  bool operator ==(Object other) {
-    if (identical(this, other)) return true;
-    return other is AudioTrack && other.id == id;
-  }
-
-  @override
-  int get hashCode => id.hashCode;
+  TrackEntity toTrackEntity() => TrackEntity(
+    id: id, path: path, title: title, artist: artist, album: album,
+    duration: Duration(milliseconds: durationMs), genre: genre, year: year,
+    trackNumber: trackNumber, coverPath: albumArtPath,
+  );
 }

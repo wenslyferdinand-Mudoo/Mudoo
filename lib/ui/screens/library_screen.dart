@@ -8,10 +8,9 @@ import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
-import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
-import 'futurist_now_playing_screen.dart';
+import 'now_playing_screen.dart';
 
 /// ============================================
 /// LIBRARY SCREEN - MUDOO
@@ -1207,7 +1206,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   void _play(AudioTrack track, List<AudioTrack> queue) {
     HapticService().action();
-    AudioLibraryManager().playTrack(track, queue: queue);
+    _play(track, queue);
     Navigator.push(
       context,
       MaterialPageRoute(

@@ -72,10 +72,19 @@ MudooOrchestrator _initOrchestrator() {
   final scheduler = WorkflowScheduler(resourceManager: resourceManager);
 
   // Register workflows to event types
-  registry.register(EventTypes.songPlayed, PlaybackWorkflow());
-  registry.register(EventTypes.songPaused, PlaybackWorkflow());
-  registry.register(EventTypes.songResumed, PlaybackWorkflow());
-  registry.register(EventTypes.songSkipped, PlaybackWorkflow());
+  final playbackWorkflow = PlaybackWorkflow();
+  registry.register(EventTypes.playbackPlayRequested, playbackWorkflow);
+  registry.register(EventTypes.playbackPauseRequested, playbackWorkflow);
+  registry.register(EventTypes.playbackToggleRequested, playbackWorkflow);
+  registry.register(EventTypes.playbackNextRequested, playbackWorkflow);
+  registry.register(EventTypes.playbackPrevRequested, playbackWorkflow);
+  registry.register(EventTypes.playbackStopRequested, playbackWorkflow);
+  registry.register(EventTypes.playbackSeekRequested, playbackWorkflow);
+
+  registry.register(EventTypes.songPlayed, playbackWorkflow);
+  registry.register(EventTypes.songPaused, playbackWorkflow);
+  registry.register(EventTypes.songResumed, playbackWorkflow);
+  registry.register(EventTypes.songSkipped, playbackWorkflow);
 
   registry.register(EventTypes.appOpened, AnalyticsWorkflow());
   registry.register(EventTypes.sessionStarted, AnalyticsWorkflow());

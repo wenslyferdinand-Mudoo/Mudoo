@@ -1,18 +1,18 @@
 import 'workflow.dart';
 import '../events/event.dart';
 import '../events/event_types.dart';
-import '../intelligence/mood_engine.dart';
+import '../heuristic_intelligence/mood_engine.dart';
 import '../../utils/logger.dart';
 
-/// Mood detection workflow — runs the MoodEngine on listening signals
+/// Mood detection workflow — runs the HeuristicMoodEngine on listening signals
 /// and emits MOOD_DETECTED events for the UI and other workflows.
 ///
 /// Priority: MEDIUM | Type: BACKGROUND
 class MoodDetectionWorkflow extends Workflow {
-  final MoodEngine _moodEngine;
+  final HeuristicMoodEngine _moodEngine;
 
-  MoodDetectionWorkflow({MoodEngine? moodEngine})
-      : _moodEngine = moodEngine ?? MoodEngine();
+  MoodDetectionWorkflow({HeuristicMoodEngine? moodEngine})
+      : _moodEngine = moodEngine ?? HeuristicMoodEngine();
 
   @override
   String get name => 'MoodDetectionWorkflow';

@@ -4,10 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
-import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
-import 'futurist_now_playing_screen.dart';
+import 'now_playing_screen.dart';
 
 /// ============================================
 /// SEARCH SCREEN - MUDOO
@@ -87,8 +86,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _playTrack(AudioTrack track) {
-    final libState = ref.read(libraryProvider);
-    AudioLibraryManager().playTrack(track, queue: libState.tracks);
+    _playTrack(track);
     Navigator.push(
       context,
       MaterialPageRoute(

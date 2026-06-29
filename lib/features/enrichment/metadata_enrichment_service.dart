@@ -1,5 +1,5 @@
 // cspell:disable
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../utils/logger.dart';
 
 /// Metadata fields that can be enriched from online sources.
@@ -33,13 +33,13 @@ abstract interface class MetadataApiConnector {
 /// - Fetched data is stored permanently offline
 /// - Failed enrichments are retried up to [maxAttempts] times
 class MetadataEnrichmentService {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
   final MetadataApiConnector? _connector; // Null = offline only
 
   static const int maxAttempts = 3;
 
-  MetadataEnrichmentService({SQLiteHelper? db, MetadataApiConnector? connector})
-    : _db = db ?? SQLiteHelper(),
+  MetadataEnrichmentService({MudooDatabase? db, MetadataApiConnector? connector})
+    : _db = db ?? MudooDatabase(),
       _connector = connector;
 
   // ── Queue management ───────────────────────────────────────
@@ -53,14 +53,15 @@ class MetadataEnrichmentService {
     final missing = _detectMissingFields(currentMetadata);
     if (missing.isEmpty) return;
 
-    final existing = await _db.query(
+    final db = await _db.database;
+    final existing = await db.query(
       'enrichment_queue',
       where: "song_id = ? AND status NOT IN ('completed', 'skipped')",
       whereArgs: [songId],
     );
     if (existing.isNotEmpty) return; // Already queued
 
-    await _db.insert('enrichment_queue', {
+    await db.insert('enrichment_queue', {
       'song_id': songId,
       'fields_needed': missing.map((f) => f.name).join(','),
       'attempts': 0,
@@ -102,7 +103,8 @@ class MetadataEnrichmentService {
       return EnrichmentSummary.empty;
     }
 
-    final rows = await _db.query(
+    final db = await _db.database;
+    final rows = await db.query(
       'enrichment_queue',
       where: "status = 'pending' AND attempts < $maxAttempts",
       orderBy: 'created_at ASC',
@@ -125,7 +127,7 @@ class MetadataEnrichmentService {
           )
           .toList();
 
-      await _db.update(
+      await db.update(
         'enrichment_queue',
         {'status': EnrichmentStatus.processing.name, 'attempts': attempts},
         where: 'id = ?',
@@ -180,7 +182,8 @@ class MetadataEnrichmentService {
       Map.fromEntries(data.entries.where((e) => !e.key.startsWith('user_')));
 
   Future<void> _updateStatus(int id, EnrichmentStatus status) async {
-    await _db.update(
+    final db = await _db.database;
+    await db.update(
       'enrichment_queue',
       {'status': status.name},
       where: 'id = ?',
@@ -191,7 +194,8 @@ class MetadataEnrichmentService {
   // ── Stats ──────────────────────────────────────────────────
 
   Future<int> get pendingCount async {
-    final rows = await _db.query(
+    final db = await _db.database;
+    final rows = await db.query(
       'enrichment_queue',
       where: "status = 'pending'",
     );
@@ -199,7 +203,8 @@ class MetadataEnrichmentService {
   }
 
   Future<Map<String, dynamic>> exportQueueAsJson() async {
-    final rows = await _db.query('enrichment_queue');
+    final db = await _db.database;
+    final rows = await db.query('enrichment_queue');
     return {
       'enrichment_queue': rows,
       'exported_at': DateTime.now().toIso8601String(),

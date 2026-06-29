@@ -26,11 +26,11 @@ class PredictionResult {
   };
 }
 
-/// Prediction Engine — content-level intelligence for Mudoo.
+/// Heuristic Prediction Engine — content-level intelligence for Mudoo.
 /// Distinct from StatePredictor (user-state prediction); this engine
 /// predicts what songs/moods the user will want next based on history.
 /// 100% local, no cloud calls.
-class PredictionEngine {
+class HeuristicPredictionEngine {
   final PrefsManager _prefs;
 
   static const _kHistoryKey = 'prediction_history';
@@ -39,15 +39,15 @@ class PredictionEngine {
 
   PredictionResult? _lastResult;
 
-  PredictionEngine({PrefsManager? prefs}) : _prefs = prefs ?? PrefsManager();
+  HeuristicPredictionEngine({PrefsManager? prefs}) : _prefs = prefs ?? PrefsManager();
 
   /// Initialize and load last known result from cache.
   Future<void> initialize() async {
     final raw = _prefs.getString(_kLastResultKey);
     if (raw != null) {
-      Logger.debug('PredictionEngine: loaded cached prediction');
+      Logger.debug('HeuristicPredictionEngine: loaded cached prediction');
     }
-    Logger.info('PredictionEngine initialized');
+    Logger.info('HeuristicPredictionEngine initialized');
   }
 
   /// Generate next-session prediction based on listening history and state.
@@ -72,7 +72,7 @@ class PredictionEngine {
     await _cacheResult(result);
 
     Logger.info(
-      'PredictionEngine: predicted mood=$mood, confidence=${(confidence * 100).toStringAsFixed(1)}%',
+      'HeuristicPredictionEngine: predicted mood=$mood, confidence=${(confidence * 100).toStringAsFixed(1)}%',
     );
     return result;
   }

@@ -2,10 +2,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../models/track_entity.dart';
-import '../../../services/unified_audio_service.dart';
+import '../../../providers/audio_provider.dart';
 import '../../../ui/theme/app_theme.dart';
 import '../../../core/services/haptic_service.dart';
-import '../../screens/futurist_now_playing_screen.dart';
+import '../../screens/now_playing_screen.dart';
 
 /// ============================================
 /// MINI PLAYER WIDGET — MUDOO
@@ -32,20 +32,6 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
       duration: const Duration(milliseconds: 900),
       vsync: this,
     );
-    final isPlaying = UnifiedAudioService.instance.isPlaying.value;
-    if (isPlaying) _waveController.repeat();
-
-    // Listen to playing state changes
-    UnifiedAudioService.instance.isPlaying.addListener(() {
-      if (mounted) {
-        final playing = UnifiedAudioService.instance.isPlaying.value;
-        if (playing) {
-          if (!_waveController.isAnimating) _waveController.repeat();
-        } else {
-          _waveController.stop();
-        }
-      }
-    });
   }
 
   @override
@@ -56,41 +42,28 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
 
   @override
   Widget build(BuildContext context) {
-    final audioService = UnifiedAudioService.instance;
+    final currentTrack = ref.watch(currentTrackStreamProvider).valueOrNull;
+    final isPlaying = ref.watch(isPlayingProvider).valueOrNull ?? false;
+    final position = ref.watch(positionProvider).valueOrNull ?? Duration.zero;
+    final duration = ref.watch(durationProvider).valueOrNull ?? Duration.zero;
 
-    return ValueListenableBuilder<TrackEntity?>(
-      valueListenable: audioService.currentTrack,
-      builder: (context, currentTrack, _) {
-        if (currentTrack == null) return const SizedBox.shrink();
+    if (isPlaying) {
+      if (!_waveController.isAnimating) _waveController.repeat();
+    } else {
+      _waveController.stop();
+    }
 
-        return ValueListenableBuilder<bool>(
-          valueListenable: audioService.isPlaying,
-          builder: (context, isPlaying, _) {
-            return ValueListenableBuilder<Duration>(
-              valueListenable: audioService.position,
-              builder: (context, position, _) {
-                return ValueListenableBuilder<Duration>(
-                  valueListenable: audioService.duration,
-                  builder: (context, duration, _) {
-                    final durMs = duration.inMilliseconds;
-                    final posMs = position.inMilliseconds;
-                    final progress = durMs > 0
-                        ? (posMs / durMs).clamp(0.0, 1.0)
-                        : 0.0;
+    if (currentTrack == null) return const SizedBox.shrink();
 
-                    return _buildMiniPlayer(
-                      context,
-                      currentTrack,
-                      isPlaying,
-                      progress,
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
+    final durMs = duration.inMilliseconds;
+    final posMs = position.inMilliseconds;
+    final progress = durMs > 0 ? (posMs / durMs).clamp(0.0, 1.0) : 0.0;
+
+    return _buildMiniPlayer(
+      context,
+      currentTrack,
+      isPlaying,
+      progress,
     );
   }
 
@@ -197,17 +170,13 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                     color: MudooTheme.onSurface,
                     onPressed: () {
                       HapticService().tap();
-                      UnifiedAudioService.instance.previous();
+                      ref.read(audioControlProvider).previous();
                     },
                   ),
                   GestureDetector(
                     onTap: () {
                       HapticService().action();
-                      if (isPlaying) {
-                        UnifiedAudioService.instance.pause();
-                      } else {
-                        UnifiedAudioService.instance.play();
-                      }
+                      ref.read(audioControlProvider).playPause();
                     },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
@@ -232,7 +201,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                     color: MudooTheme.onSurface,
                     onPressed: () {
                       HapticService().tap();
-                      UnifiedAudioService.instance.next();
+                      ref.read(audioControlProvider).next();
                     },
                   ),
                 ],

@@ -1,22 +1,24 @@
-import 'media_index.dart';
+import '../../../core/database/database_service.dart';
 import '../models/media_track.dart';
 import '../../../utils/logger.dart';
 import '../../fingerprint/audio_fingerprint.dart';
 
 /// Service to detect duplicate audio tracks in the library.
 class DuplicateDetectionService {
-  final MediaIndex _mediaIndex;
+  final MudooDatabase _db;
 
-  DuplicateDetectionService({MediaIndex? mediaIndex})
-      : _mediaIndex = mediaIndex ?? MediaIndex.instance;
+  DuplicateDetectionService({MudooDatabase? db})
+      : _db = db ?? MudooDatabase();
 
   /// Find and group duplicate tracks.
   /// Duplicates are identified by:
-  /// 1. Exact file hash (already indexed in MediaIndex)
+  /// 1. Exact file hash (already indexed)
   /// 2. Audio fingerprint match
   /// 3. Metadata similarity + Duration tolerance (±2 seconds)
   Future<List<DuplicateGroup>> findDuplicates() async {
-    final allTracks = await _mediaIndex.getAll();
+    final db = await _db.database;
+    final results = await db.query('tracks');
+    final allTracks = results.map((m) => MediaTrack.fromMap(m)).toList();
     final groups = <String, DuplicateGroup>{};
     final handledIds = <String>{};
 
@@ -108,33 +110,18 @@ class DuplicateDetectionService {
 
     Logger.info('DuplicateDetectionService: found ${finalGroups.length} duplicate groups');
 
-    // Priority 2: Persist results
-    await _mediaIndex.saveDuplicateGroups(finalGroups);
+    // Priority 2: Persist results - Note: In a consolidated architecture,
+    // we would save these to a 'duplicates' table in MudooDatabase.
+    // For now, we return the results to the caller (Workflow/Notifier).
 
     return finalGroups;
   }
 
   /// Load already identified duplicates from the database.
   Future<List<DuplicateGroup>> getStoredDuplicates() async {
-    final stored = await _mediaIndex.getStoredDuplicateGroups();
-    final List<DuplicateGroup> groups = [];
-
-    for (final row in stored) {
-      final id = row['id'] as String;
-      final reason = DuplicateReason.values.firstWhere(
-        (r) => r.name == row['reason'],
-        orElse: () => DuplicateReason.metadata,
-      );
-      final tracks = await _mediaIndex.getTracksForDuplicateGroup(id);
-
-      groups.add(DuplicateGroup(
-        id: id,
-        tracks: tracks,
-        reason: reason,
-      ));
-    }
-
-    return groups;
+    // Placeholder for when MudooDatabase has a dedicated duplicates table.
+    // For now, re-run detection or return empty.
+    return [];
   }
 
   bool _isMetadataDuplicate(MediaTrack t1, MediaTrack t2) {

@@ -29,10 +29,10 @@ class MoodReading {
   };
 }
 
-/// Mood Engine — detects listening mood from real-time signals.
+/// Heuristic Mood Engine — detects listening mood from real-time signals.
 /// Uses skip rate, listening session length, BPM average, and time-of-day.
 /// All computation is local — no cloud or ML model required at this stage.
-class MoodEngine {
+class HeuristicMoodEngine {
   final PrefsManager _prefs;
 
   static const _kCurrentMoodKey = 'mood_engine_current';
@@ -42,7 +42,7 @@ class MoodEngine {
   DetectedMood _currentMood = DetectedMood.neutral;
   final List<MoodReading> _history = [];
 
-  MoodEngine({PrefsManager? prefs}) : _prefs = prefs ?? PrefsManager();
+  HeuristicMoodEngine({PrefsManager? prefs}) : _prefs = prefs ?? PrefsManager();
 
   /// Initialize from persisted last-known mood.
   Future<void> initialize() async {
@@ -53,7 +53,7 @@ class MoodEngine {
         orElse: () => DetectedMood.neutral,
       );
     }
-    Logger.info('MoodEngine initialized — current mood: ${_currentMood.name}');
+    Logger.info('HeuristicMoodEngine initialized — current mood: ${_currentMood.name}');
   }
 
   /// Detect mood from current session signals.
@@ -81,7 +81,7 @@ class MoodEngine {
     await _persistHistory();
 
     Logger.info(
-      'MoodEngine: detected ${mood.name} (${(confidence * 100).toStringAsFixed(1)}%)',
+      'HeuristicMoodEngine: detected ${mood.name} (${(confidence * 100).toStringAsFixed(1)}%)',
     );
     return reading;
   }

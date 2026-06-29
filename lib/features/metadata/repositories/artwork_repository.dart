@@ -67,18 +67,21 @@ class ArtworkRepository {
   Future<bool> deleteArtwork(String path) async {
     try {
       final dir = await _artDir;
+      final canonicalDir = p.canonicalize(dir.path);
+      final canonicalPath = p.canonicalize(path);
+
       // Security check: ensure path is within the designated artwork directory
-      if (!p.isWithin(dir.path, path)) {
+      if (!p.isWithin(canonicalDir, canonicalPath)) {
         Logger.warning(
           'ArtworkRepository: blocked deletion of file outside artwork directory: $path',
         );
         return false;
       }
 
-      final file = File(path);
+      final file = File(canonicalPath);
       if (await file.exists()) {
         await file.delete();
-        Logger.info('ArtworkRepository: deleted artwork: $path');
+        Logger.info('ArtworkRepository: deleted artwork: $canonicalPath');
         return true;
       }
       return false;
@@ -96,7 +99,24 @@ class ArtworkRepository {
   /// Checks if artwork exists at the given path.
   Future<bool> artworkExists(String? path) async {
     if (path == null || path.isEmpty) return false;
-    return File(path).exists();
+
+    try {
+      final dir = await _artDir;
+      final canonicalDir = p.canonicalize(dir.path);
+      final canonicalPath = p.canonicalize(path);
+
+      // Security check: ensure path is within the designated artwork directory
+      if (!p.isWithin(canonicalDir, canonicalPath)) {
+        Logger.warning(
+          'ArtworkRepository: blocked access to file outside artwork directory: $path',
+        );
+        return false;
+      }
+
+      return File(canonicalPath).exists();
+    } catch (e) {
+      return false;
+    }
   }
 
   /// Cleans up unused artwork files.

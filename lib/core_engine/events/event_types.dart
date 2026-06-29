@@ -1,12 +1,21 @@
 /// Event type constants for Mudoo workflows.
 /// All event types are centralized here to avoid string duplication.
 class EventTypes {
-  // ── Playback events ─────────────────────────────────────
+  // ── Playback events (State Changes) ──────────────────────
   static const songPlayed = 'SONG_PLAYED';
   static const songPaused = 'SONG_PAUSED';
   static const songResumed = 'SONG_RESUMED';
   static const songSkipped = 'SONG_SKIPPED';
   static const playlistCompleted = 'PLAYLIST_COMPLETED';
+
+  // ── Playback events (Requests) ──────────────────────────
+  static const playbackPlayRequested = 'PLAYBACK_PLAY_REQUESTED';
+  static const playbackPauseRequested = 'PLAYBACK_PAUSE_REQUESTED';
+  static const playbackToggleRequested = 'PLAYBACK_TOGGLE_REQUESTED';
+  static const playbackNextRequested = 'PLAYBACK_NEXT_REQUESTED';
+  static const playbackPrevRequested = 'PLAYBACK_PREV_REQUESTED';
+  static const playbackSeekRequested = 'PLAYBACK_SEEK_REQUESTED';
+  static const playbackStopRequested = 'PLAYBACK_STOP_REQUESTED';
 
   // ── App lifecycle events ─────────────────────────────────
   static const appOpened = 'APP_OPENED';

@@ -1,7 +1,7 @@
 import 'workflow.dart';
 import '../events/event.dart';
 import '../events/event_types.dart';
-import '../intelligence/music_dna_engine.dart';
+import '../heuristic_intelligence/music_dna_engine.dart';
 import '../../utils/logger.dart';
 
 /// Music DNA workflow — triggers acoustic profile analysis for tracks.
@@ -10,10 +10,10 @@ import '../../utils/logger.dart';
 ///
 /// Priority: LOW | Type: IDLE — only runs when device is idle.
 class MusicDnaWorkflow extends Workflow {
-  final MusicDnaEngine _dnaEngine;
+  final HeuristicMusicDnaEngine _dnaEngine;
 
-  MusicDnaWorkflow({MusicDnaEngine? dnaEngine})
-      : _dnaEngine = dnaEngine ?? MusicDnaEngine();
+  MusicDnaWorkflow({HeuristicMusicDnaEngine? dnaEngine})
+      : _dnaEngine = dnaEngine ?? HeuristicMusicDnaEngine();
 
   @override
   String get name => 'MusicDnaWorkflow';

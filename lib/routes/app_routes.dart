@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../ui/screens/splash_screen.dart';
 import '../ui/screens/home_screen.dart';
 import '../ui/screens/library_screen.dart';
-import '../ui/screens/futurist_now_playing_screen.dart';
+import '../ui/screens/now_playing_screen.dart';
 import '../ui/screens/music_details_screen.dart';
 import '../ui/screens/metadata_editor_screen.dart';
 import '../ui/screens/search_screen.dart';

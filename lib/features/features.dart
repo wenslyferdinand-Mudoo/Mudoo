@@ -39,7 +39,6 @@ export 'session_transfer/session_transfer_service.dart';
 
 // ── Media Library Intelligence — FTS Index + MediaTrack model ─
 export 'media_library/models/media_track.dart';
-export 'media_library/services/media_index.dart';
 
 // ── Playlist Service — CRUD + smart playlists ────────────────
 export 'playlist/repositories/playlist_repository.dart';

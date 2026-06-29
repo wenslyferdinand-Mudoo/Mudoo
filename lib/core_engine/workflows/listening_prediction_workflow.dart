@@ -1,7 +1,7 @@
 import 'workflow.dart';
 import '../events/event.dart';
 import '../events/event_types.dart';
-import '../intelligence/prediction_engine.dart';
+import '../heuristic_intelligence/prediction_engine.dart';
 import '../state_intelligence/state_model.dart';
 import '../../utils/logger.dart';
 
@@ -10,10 +10,10 @@ import '../../utils/logger.dart';
 ///
 /// Priority: LOW | Type: BACKGROUND
 class ListeningPredictionWorkflow extends Workflow {
-  final PredictionEngine _predictionEngine;
+  final HeuristicPredictionEngine _predictionEngine;
 
-  ListeningPredictionWorkflow({PredictionEngine? predictionEngine})
-      : _predictionEngine = predictionEngine ?? PredictionEngine();
+  ListeningPredictionWorkflow({HeuristicPredictionEngine? predictionEngine})
+      : _predictionEngine = predictionEngine ?? HeuristicPredictionEngine();
 
   @override
   String get name => 'ListeningPredictionWorkflow';

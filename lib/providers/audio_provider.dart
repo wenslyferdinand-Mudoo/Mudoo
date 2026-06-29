@@ -2,6 +2,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../main.dart';
+import '../core_engine/core_engine.dart';
 import '../services/unified_audio_service.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
@@ -239,21 +241,26 @@ final activeLyricIndexProvider = Provider<int>((ref) {
 /// Notifier pour les actions de lecture
 final audioControlProvider = Provider<AudioController>((ref) {
   final service = ref.read(unifiedAudioServiceProvider);
-  return AudioController(service);
+  final orchestrator = ref.read(orchestratorProvider);
+  return AudioController(service, orchestrator);
 });
 
 class AudioController {
   final UnifiedAudioService _service;
+  final MudooOrchestrator _orchestrator;
 
-  AudioController(this._service);
+  AudioController(this._service, this._orchestrator);
 
-  Future<void> play() => _service.play();
-  Future<void> pause() => _service.pause();
-  Future<void> playPause() => _service.playPause();
-  Future<void> stop() => _service.stop();
-  Future<void> next() => _service.next();
-  Future<void> previous() => _service.previous();
-  Future<void> seek(Duration position) => _service.seek(position);
+  void play() => _orchestrator.emit(MudooEvent(type: EventTypes.playbackPlayRequested));
+  void pause() => _orchestrator.emit(MudooEvent(type: EventTypes.playbackPauseRequested));
+  void playPause() => _orchestrator.emit(MudooEvent(type: EventTypes.playbackToggleRequested));
+  void stop() => _orchestrator.emit(MudooEvent(type: EventTypes.playbackStopRequested));
+  void next() => _orchestrator.emit(MudooEvent(type: EventTypes.playbackNextRequested));
+  void previous() => _orchestrator.emit(MudooEvent(type: EventTypes.playbackPrevRequested));
+  void seek(Duration position) => _orchestrator.emit(MudooEvent(
+    type: EventTypes.playbackSeekRequested,
+    payload: {'position': position.inMilliseconds},
+  ));
   Future<void> seekRelative(Duration offset) => _service.seekToRelative(offset);
 
   Future<void> playSong(Song song) => _service.playSong(song);

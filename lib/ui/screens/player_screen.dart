@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart';
-import '../../services/unified_audio_service.dart';
 import '../../models/track_entity.dart';
 import '../../providers/audio_provider.dart';
 import '../theme/app_theme.dart';
@@ -352,8 +351,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     Duration position,
     Duration? duration,
   ) {
-    final audioService = UnifiedAudioService.instance;
-    final playbackMode = audioService.playbackMode.value;
+    final audioController = ref.read(audioControlProvider);
+    final playbackMode = ref.watch(playbackModeProvider).valueOrNull ?? PlaybackMode.normal;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -368,18 +367,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               _buildControlButton(
                 icon: Icons.shuffle_rounded,
                 isActive: playbackMode == PlaybackMode.shuffle,
-                onTap: () => audioService.toggleShuffle(),
+                onTap: () => audioController.toggleShuffle(),
               ),
               _buildControlButton(
                 icon: Icons.skip_previous_rounded,
                 isLarge: true,
-                onTap: () => audioService.previous(),
+                onTap: () => audioController.previous(),
               ),
               _buildPlayPauseButton(isPlaying),
               _buildControlButton(
                 icon: Icons.skip_next_rounded,
                 isLarge: true,
-                onTap: () => audioService.next(),
+                onTap: () => audioController.next(),
               ),
               _buildControlButton(
                 icon: playbackMode == PlaybackMode.repeatOne
@@ -388,7 +387,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 isActive:
                     playbackMode == PlaybackMode.repeatAll ||
                     playbackMode == PlaybackMode.repeatOne,
-                onTap: () => audioService.toggleRepeat(),
+                onTap: () => audioController.toggleRepeat(),
               ),
             ],
           ),
@@ -457,7 +456,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                 final newPosition = Duration(
                   milliseconds: (value * duration.inMilliseconds).round(),
                 );
-                UnifiedAudioService.instance.seek(newPosition);
+                ref.read(audioControlProvider).seek(newPosition);
               }
             },
           ),
@@ -523,11 +522,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Widget _buildPlayPauseButton(bool isPlaying) {
     return GestureDetector(
       onTap: () {
-        if (isPlaying) {
-          UnifiedAudioService.instance.pause();
-        } else {
-          UnifiedAudioService.instance.play();
-        }
+        ref.read(audioControlProvider).playPause();
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

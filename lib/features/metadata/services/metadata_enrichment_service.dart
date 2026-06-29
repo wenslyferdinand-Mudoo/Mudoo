@@ -1,5 +1,5 @@
 import '../../media_library/models/media_track.dart';
-import '../../media_library/services/media_index.dart';
+import '../../../core/database/database_service.dart';
 import '../../../utils/logger.dart';
 
 /// Metadata field category for enrichment.
@@ -51,18 +51,18 @@ class EnrichmentTask {
 ///   4. All fetched data is stored permanently offline.
 ///   5. Failed tasks retry up to [maxRetries] times.
 class MetadataEnrichmentService {
-  final MediaIndex _index;
+  final MudooDatabase _db;
   final List<MetadataProvider> _providers;
 
   static const int maxRetries = 3;
 
-  // In-memory queue (also persisted via MediaIndex tables)
+  // In-memory queue
   final List<EnrichmentTask> _queue = [];
 
   MetadataEnrichmentService({
-    MediaIndex? index,
+    MudooDatabase? db,
     List<MetadataProvider>? providers,
-  })  : _index = index ?? MediaIndex.instance,
+  })  : _db = db ?? MudooDatabase(),
         _providers = providers ?? [];
 
   // ── Queue management ───────────────────────────────────────
@@ -120,11 +120,12 @@ class MetadataEnrichmentService {
         .toList();
 
     for (final task in pending) {
-      final track = await _index.getById(task.trackId);
-      if (track == null) {
+      final trackData = await _db.getTrack(task.trackId);
+      if (trackData == null) {
         skipped++;
         continue;
       }
+      final track = MediaTrack.fromMap(trackData);
 
       // NEVER overwrite user edits
       if (track.hasUserEdits) {
@@ -149,7 +150,7 @@ class MetadataEnrichmentService {
 
       // Apply enrichment to track
       final updated = _applyEnrichment(track, data);
-      await _index.upsertTrack(updated);
+      await _db.updateTrack(updated.id, updated.toMap());
       enriched++;
       _markStatus(task, EnrichStatus.done);
       Logger.info('MetadataEnrichment: enriched ${track.displayTitle}');

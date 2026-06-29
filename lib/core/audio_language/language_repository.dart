@@ -1,6 +1,6 @@
 // cspell:disable
 import 'dart:async';
-import '../../services/database_service.dart';
+import '../database/database_service.dart';
 import '../../models/audio_track.dart';
 import '../logger.dart';
 
@@ -18,13 +18,12 @@ class LanguageRepository {
   factory LanguageRepository() => _instance ??= LanguageRepository._();
   LanguageRepository._();
 
-  DatabaseService? _db;
+  MudooDatabase? _db;
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    _db = DatabaseService();
-    await _db!.initialize();
+    _db = MudooDatabase();
     _initialized = true;
     Logger.info('LanguageRepository initialized', 'LanguageRepository');
   }
@@ -38,7 +37,10 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackLanguage(trackId, language, confidence);
+      await _db!.updateTrack(trackId, {
+        'language': language,
+        'language_confidence': confidence,
+      });
       Logger.info(
         'Updated language for track $trackId: $language ($confidence)',
         'LanguageRepository',
@@ -58,7 +60,12 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksByLanguage(language);
+      final results = await (await _db!.database).query(
+        'tracks',
+        where: 'language = ?',
+        whereArgs: [language],
+      );
+      return results.map((m) => _mapToAudioTrack(m)).toList();
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks by language',
@@ -77,7 +84,13 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksWithUnknownLanguage(limit: limit);
+      final results = await (await _db!.database).query(
+        'tracks',
+        where: 'language IS NULL OR language = ?',
+        whereArgs: ['unknown'],
+        limit: limit,
+      );
+      return results.map((m) => _mapToAudioTrack(m)).toList();
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks with unknown language',
@@ -94,7 +107,13 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksPendingLanguageAnalysis(limit: limit);
+      final results = await (await _db!.database).query(
+        'tracks',
+        where: 'language IS NULL OR language = ? OR language_confidence < ?',
+        whereArgs: ['unknown', 0.65],
+        limit: limit,
+      );
+      return results.map((m) => _mapToAudioTrack(m)).toList();
     } catch (e, st) {
       Logger.error('Failed to get pending tracks', 'LanguageRepository', e, st);
       return [];
@@ -110,7 +129,7 @@ class LanguageRepository {
       final distribution = <String, int>{};
 
       for (final track in tracks) {
-        final lang = track.language ?? 'unknown';
+        final lang = track['language'] as String? ?? 'unknown';
         distribution[lang] = (distribution[lang] ?? 0) + 1;
       }
 
@@ -137,10 +156,12 @@ class LanguageRepository {
       var highConfidence = 0;
 
       for (final track in tracks) {
-        if (track.language != null && track.language != 'unknown') {
+        final lang = track['language'] as String?;
+        final confidence = track['language_confidence'] as double?;
+
+        if (lang != null && lang != 'unknown') {
           analyzed++;
-          if (track.languageConfidence != null &&
-              track.languageConfidence! >= 0.65) {
+          if (confidence != null && confidence >= 0.65) {
             highConfidence++;
           }
         } else {
@@ -166,8 +187,10 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackField(trackId, 'language', null);
-      await _db!.updateTrackField(trackId, 'languageConfidence', null);
+      await _db!.updateTrack(trackId, {
+        'language': null,
+        'language_confidence': null,
+      });
       Logger.info('Marked track $trackId for reanalysis', 'LanguageRepository');
     } catch (e, st) {
       Logger.error(
@@ -184,11 +207,29 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.resetAllLanguages();
+      final db = await _db!.database;
+      await db.update('tracks', {
+        'language': null,
+        'language_confidence': 0.0,
+      });
       Logger.info('Reset all language data', 'LanguageRepository');
     } catch (e, st) {
       Logger.error('Failed to reset languages', 'LanguageRepository', e, st);
     }
+  }
+
+  AudioTrack _mapToAudioTrack(Map<String, dynamic> m) {
+    return AudioTrack(
+      id: m['id'] as String,
+      path: m['path'] as String,
+      title: m['title'] as String,
+      artist: m['artist'] as String,
+      album: m['album'] as String? ?? 'Unknown Album',
+      durationMs: m['duration_ms'] as int,
+      genre: m['genre'] as String?,
+      language: m['language'] as String?,
+      languageConfidence: (m['language_confidence'] as num?)?.toDouble(),
+    );
   }
 
   bool get isInitialized => _initialized;

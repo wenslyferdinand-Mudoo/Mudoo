@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/audio_provider.dart';
 import '../../../ui/theme/app_theme.dart';
 import '../../../core/services/haptic_service.dart';
-import '../../screens/futurist_now_playing_screen.dart';
+import '../../screens/now_playing_screen.dart';
 
 // ─── Local accent for quick actions ──────────────────────────────────────────
 const Color _kCyan = Color(0xFF00D1FF);

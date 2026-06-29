@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
-import '../../services/database_service.dart';
-import '../../services/hive_database_service.dart';
+import '../database/database_service.dart';
 import '../../services/media_library_service.dart';
 import '../../services/unified_audio_service.dart';
 import '../engines/duplicate_detector.dart';
@@ -71,14 +70,9 @@ class InitializationManager {
       await PlayHistoryService().initialize();
     });
 
-    // 4. Hive DB
-    await _runStep('Hive Database', () async {
-      await HiveDatabaseService().initialize();
-    });
-
-    // 5. SQLite — crash-safe (auto-recovery built in)
-    await _runStep('SQLite Database', () async {
-      await DatabaseService().initialize();
+    // 4. Canonical SQLite Database (MudooDatabase)
+    await _runStep('Database', () async {
+      await MudooDatabase().database;
     });
 
     // 6. Permissions

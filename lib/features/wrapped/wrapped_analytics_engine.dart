@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../utils/logger.dart';
 
 /// Full yearly analytics snapshot — "Mudoo Wrapped".
@@ -126,9 +126,9 @@ class RankedEntry {
 /// Data source: [listening_history] table (existing in DB v1).
 /// No server required. No tracking. Fully private.
 class WrappedAnalyticsEngine {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  WrappedAnalyticsEngine({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  WrappedAnalyticsEngine({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── Generate ───────────────────────────────────────────────
 

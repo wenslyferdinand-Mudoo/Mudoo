@@ -68,21 +68,21 @@ class MusicDna {
   );
 }
 
-/// Music DNA Engine — builds acoustic profiles for tracks using
+/// Heuristic Music DNA Engine — builds acoustic profiles for tracks using
 /// file metadata and improved heuristics.
 /// All analysis runs in background isolates (Priority 4).
-class MusicDnaEngine {
+class HeuristicMusicDnaEngine {
   final PrefsManager _prefs;
 
   static const _kProfileCountKey = 'dna_profile_count';
   final Map<String, MusicDna> _cache = {};
 
-  MusicDnaEngine({PrefsManager? prefs}) : _prefs = prefs ?? PrefsManager();
+  HeuristicMusicDnaEngine({PrefsManager? prefs}) : _prefs = prefs ?? PrefsManager();
 
   /// Initialize and report profile count.
   Future<void> initialize() async {
     final count = _prefs.getInt(_kProfileCountKey) ?? 0;
-    Logger.info('MusicDnaEngine initialized — $count profiles cached');
+    Logger.info('HeuristicMusicDnaEngine initialized — $count profiles cached');
   }
 
   /// Analyse a track and build its DNA profile.
@@ -108,7 +108,7 @@ class MusicDnaEngine {
 
     _cache[songId] = dna;
     await _persistCount();
-    Logger.debug('MusicDnaEngine: analysed $songId (BPM=${dna.bpm.toStringAsFixed(0)}, Mood=${dna.moodLabel})');
+    Logger.debug('HeuristicMusicDnaEngine: analysed $songId (BPM=${dna.bpm.toStringAsFixed(0)}, Mood=${dna.moodLabel})');
     return dna;
   }
 

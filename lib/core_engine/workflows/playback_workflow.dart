@@ -1,17 +1,24 @@
 import '../workflows/workflow.dart';
 import '../events/event.dart';
-import '../storage/sqlite_helper.dart';
+import '../events/event_types.dart';
+import '../../core/database/database_service.dart';
 import '../storage/prefs_manager.dart';
+import '../../services/unified_audio_service.dart';
 import '../../utils/logger.dart';
 
-/// Playback workflow - handles song playback events.
+/// Playback workflow - handles song playback events and requests.
 class PlaybackWorkflow extends Workflow {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
   final PrefsManager _prefs;
+  final UnifiedAudioService _audioService;
 
-  PlaybackWorkflow({SQLiteHelper? db, PrefsManager? prefs})
-    : _db = db ?? SQLiteHelper(),
-      _prefs = prefs ?? PrefsManager();
+  PlaybackWorkflow({
+    MudooDatabase? db,
+    PrefsManager? prefs,
+    UnifiedAudioService? audioService,
+  }) : _db = db ?? MudooDatabase(),
+       _prefs = prefs ?? PrefsManager(),
+       _audioService = audioService ?? UnifiedAudioService.instance;
 
   @override
   String get name => 'PlaybackWorkflow';
@@ -24,19 +31,46 @@ class PlaybackWorkflow extends Workflow {
     Logger.workflow(name, 'Executing for ${event.type}');
 
     switch (event.type) {
-      case 'SONG_PLAYED':
+      // ── Requests (Business Logic Entry Points) ────────────────
+      case EventTypes.playbackPlayRequested:
+        await _audioService.play();
+        break;
+      case EventTypes.playbackPauseRequested:
+        await _audioService.pause();
+        break;
+      case EventTypes.playbackToggleRequested:
+        await _audioService.playPause();
+        break;
+      case EventTypes.playbackNextRequested:
+        await _audioService.next();
+        break;
+      case EventTypes.playbackPrevRequested:
+        await _audioService.previous();
+        break;
+      case EventTypes.playbackStopRequested:
+        await _audioService.stop();
+        break;
+      case EventTypes.playbackSeekRequested:
+        final posMs = event.payload?['position'] as int?;
+        if (posMs != null) {
+          await _audioService.seek(Duration(milliseconds: posMs));
+        }
+        break;
+
+      // ── State Change Handlers (Side Effects) ──────────────────
+      case EventTypes.songPlayed:
         await _handleSongPlayed(event);
         break;
-      case 'SONG_PAUSED':
+      case EventTypes.songPaused:
         await _handleSongPaused(event);
         break;
-      case 'SONG_RESUMED':
+      case EventTypes.songResumed:
         await _handleSongResumed(event);
         break;
-      case 'SONG_SKIPPED':
+      case EventTypes.songSkipped:
         await _handleSongSkipped(event);
         break;
-      case 'PLAYLIST_COMPLETED':
+      case EventTypes.playlistCompleted:
         await _handlePlaylistCompleted(event);
         break;
     }

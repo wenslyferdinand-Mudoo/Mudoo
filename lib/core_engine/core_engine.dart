@@ -49,10 +49,10 @@ export 'state_intelligence/state_rules.dart';
 export 'state_intelligence/state_memory.dart';
 export 'state_intelligence/state_dispatcher.dart';
 
-// ── Intelligence Layer ───────────────────────────────────────
-export 'intelligence/prediction_engine.dart';
-export 'intelligence/music_dna_engine.dart';
-export 'intelligence/mood_engine.dart';
+// ── Heuristic Intelligence Layer ─────────────────────────────
+export 'heuristic_intelligence/prediction_engine.dart';
+export 'heuristic_intelligence/music_dna_engine.dart';
+export 'heuristic_intelligence/mood_engine.dart';
 
 // ── Performance ──────────────────────────────────────────────
 export 'performance/profiler.dart';
@@ -148,5 +148,4 @@ export 'workflows/engineering_report_workflow.dart';
 export 'workflows/module_completion_workflow.dart';
 
 // ── Storage ──────────────────────────────────────────────────
-export 'storage/sqlite_helper.dart';
 export 'storage/prefs_manager.dart';

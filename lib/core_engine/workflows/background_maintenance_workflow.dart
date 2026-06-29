@@ -2,7 +2,7 @@ import 'workflow.dart';
 import '../events/event.dart';
 import '../events/event_types.dart';
 import '../storage/prefs_manager.dart';
-import '../storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../utils/logger.dart';
 
 /// Background maintenance workflow — performs periodic housekeeping tasks:
@@ -13,14 +13,14 @@ import '../../utils/logger.dart';
 /// Priority: LOW | Type: IDLE — only runs when device is idle.
 class BackgroundMaintenanceWorkflow extends Workflow {
   final PrefsManager _prefs;
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
   static const _kLastMaintenanceKey = 'maintenance_last_run';
   static const _kMaxHistoryRows = 500;
 
-  BackgroundMaintenanceWorkflow({PrefsManager? prefs, SQLiteHelper? db})
+  BackgroundMaintenanceWorkflow({PrefsManager? prefs, MudooDatabase? db})
       : _prefs = prefs ?? PrefsManager(),
-        _db = db ?? SQLiteHelper();
+        _db = db ?? MudooDatabase();
 
   @override
   String get name => 'BackgroundMaintenanceWorkflow';
@@ -78,17 +78,18 @@ class BackgroundMaintenanceWorkflow extends Workflow {
 
   Future<void> _pruneListeningHistory() async {
     try {
-      final rows = await _db.query(
+      final db = await _db.database;
+      final rows = await db.query(
         'listening_history',
-        orderBy: 'timestamp DESC',
+        orderBy: 'played_at DESC',
         limit: _kMaxHistoryRows * 2,
       );
 
       if (rows.length > _kMaxHistoryRows) {
-        final cutoff = rows[_kMaxHistoryRows - 1]['timestamp'] as int? ?? 0;
-        final deleted = await _db.delete(
+        final cutoff = rows[_kMaxHistoryRows - 1]['played_at'] as int? ?? 0;
+        final deleted = await db.delete(
           'listening_history',
-          where: 'timestamp < ?',
+          where: 'played_at < ?',
           whereArgs: [cutoff],
         );
         Logger.debug('BackgroundMaintenanceWorkflow: pruned $deleted stale history rows');

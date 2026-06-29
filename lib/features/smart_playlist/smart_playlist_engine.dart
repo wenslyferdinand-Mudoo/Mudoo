@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../models/audio_track.dart';
 import '../../models/playlist_model.dart';
 import '../../utils/logger.dart';
@@ -72,9 +72,9 @@ class SmartPlaylistDefinition {
 ///
 /// Zero network calls. Fully offline. Zero performance impact when not active.
 class SmartPlaylistEngine {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  SmartPlaylistEngine({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  SmartPlaylistEngine({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── System playlists (always available) ───────────────────
 
