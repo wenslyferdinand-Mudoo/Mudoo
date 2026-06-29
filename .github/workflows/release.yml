@@ -7,7 +7,7 @@ on:
       - "v*"
 
 env:
-  FLUTTER_VERSION: "3.27.0"
+  FLUTTER_VERSION: "3.41.0"
   JAVA_VERSION: "17"
   GITHUB_REPO: "wenslyferdinand-Mudoo/Mudoo"
 
@@ -22,6 +22,8 @@ jobs:
       # ── 1. Checkout ─────────────────────────────────────────
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          submodules: false
 
       # ── 2. Parse version from tag ───────────────────────────
       - name: Extract version info
