@@ -186,6 +186,7 @@ dependencies:
   
   # Informations sur l'application (version, build pour updates)
   package_info_plus: ^8.1.2
+  audio_decoder: ^0.8.1
   
   # === DÉVELOPPEMENT & DEBUG ===
   # Logger avancé pour debugging et monitoring

@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/unified_audio_service.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
+import '../features/lyrics/lyrics_model.dart';
+import '../features/lyrics/lyrics_repository.dart';
 
 /// ============================================================
 /// RIVERPOD PROVIDERS - Synchronisation Temps Réel
@@ -17,12 +19,16 @@ final unifiedAudioServiceProvider = Provider<UnifiedAudioService>((ref) {
 });
 
 /// Provider pour la piste actuelle (observée en temps réel)
-final currentTrackProvider = StateProvider<TrackEntity?>((ref) {
-  final service = ref.watch(unifiedAudioServiceProvider);
-  return service.currentTrack.value;
+final currentTrackProvider = StreamProvider<TrackEntity?>((ref) async* {
+  final service = ref.read(unifiedAudioServiceProvider);
+  yield service.currentTrack.value;
+
+  await for (final track in _valueNotifierToStream(service.currentTrack)) {
+    yield track;
+  }
 });
 
-/// Stream provider pour la piste actuelle (mise à jour automatique)
+/// Stream provider pour la piste actuelle (alias pour compatibilité)
 final currentTrackStreamProvider = StreamProvider<TrackEntity?>((ref) async* {
   final service = ref.read(unifiedAudioServiceProvider);
   yield service.currentTrack.value;
@@ -206,6 +212,24 @@ final audioErrorProvider = StreamProvider<String?>((ref) async* {
   await for (final err in _valueNotifierToStream(service.error)) {
     yield err;
   }
+});
+
+/// Provider pour les paroles (Lyrics) de la piste actuelle
+final lyricsProvider = FutureProvider<Lyrics?>((ref) async {
+  final currentTrack = ref.watch(currentTrackProvider).valueOrNull;
+  if (currentTrack == null) return null;
+
+  final repo = LyricsRepository();
+  return await repo.getForSong(currentTrack.id);
+});
+
+/// Provider pour la ligne de paroles active (karaoke)
+final activeLyricIndexProvider = Provider<int>((ref) {
+  final lyrics = ref.watch(lyricsProvider).valueOrNull;
+  if (lyrics == null || !lyrics.isSynced) return -1;
+
+  final pos = ref.watch(positionProvider).valueOrNull ?? Duration.zero;
+  return lyrics.activeIndexAt(pos.inMilliseconds);
 });
 
 /// ============================================================

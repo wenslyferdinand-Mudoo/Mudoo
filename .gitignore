@@ -1,3 +1,6 @@
+# External repos / nested git dirs (must not be tracked as submodules)
+Anthropic-Cybersecurity-Skills/
+
 # Miscellaneous
 *.class
 *.log

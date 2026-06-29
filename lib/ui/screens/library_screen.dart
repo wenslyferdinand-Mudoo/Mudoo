@@ -107,6 +107,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     LibraryState libState,
     LibraryNotifier notifier,
   ) {
+    final categorized = ref.watch(libraryCategorizedProvider);
     return Container(
       margin: const EdgeInsets.all(MudooTheme.spaceMd),
       child: ClipRRect(
@@ -181,7 +182,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                       ),
                       if (libState.trackCount > 0)
                         Text(
-                          '${libState.trackCount} morceaux • ${notifier.allLanguages.length} langues',
+                          '${libState.trackCount} morceaux • ${categorized.allLanguages.length} langues',
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(color: context.adaptiveMutedText),
                         ),
@@ -495,15 +496,17 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       );
     }
 
+    final categorized = ref.watch(libraryCategorizedProvider);
+
     return TabBarView(
       controller: _tabController,
       children: [
         _buildAllTab(libState),
-        _buildLanguageTab(libState, notifier),
-        _buildStyleTab(libState, notifier),
-        _buildGenreTab(libState, notifier),
-        _buildArtistsTab(libState, notifier),
-        _buildAlbumsTab(libState, notifier),
+        _buildLanguageTab(libState, categorized),
+        _buildStyleTab(libState, categorized),
+        _buildGenreTab(libState, categorized),
+        _buildArtistsTab(libState, categorized),
+        _buildAlbumsTab(libState, categorized),
       ],
     );
   }
@@ -512,8 +515,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   // ONGLET: LANGUE (NOUVEAUTÉ PRINCIPALE)
   // ═══════════════════════════════════════════════════════════
 
-  Widget _buildLanguageTab(LibraryState libState, LibraryNotifier notifier) {
-    final languages = notifier.allLanguages;
+  Widget _buildLanguageTab(
+    LibraryState libState,
+    LibraryCategorizedData categorized,
+  ) {
+    final languages = categorized.allLanguages;
 
     if (languages.isEmpty) {
       return _buildEmptyState(
@@ -528,7 +534,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       itemCount: languages.length,
       itemBuilder: (_, i) {
         final language = languages[i];
-        final tracks = notifier.getByLanguage(language);
+        final tracks = categorized.byLanguage[language] ?? [];
         final color = _getLanguageColor(language);
 
         return Container(
@@ -596,8 +602,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   // ONGLET: STYLE
   // ═══════════════════════════════════════════════════════════
 
-  Widget _buildStyleTab(LibraryState libState, LibraryNotifier notifier) {
-    final styles = notifier.allStyles;
+  Widget _buildStyleTab(
+    LibraryState libState,
+    LibraryCategorizedData categorized,
+  ) {
+    final styles = categorized.allStyles;
 
     if (styles.isEmpty) {
       return _buildEmptyState(
@@ -618,7 +627,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       itemCount: styles.length,
       itemBuilder: (_, i) {
         final style = styles[i];
-        final tracks = notifier.byStyle[style] ?? [];
+        final tracks = categorized.byStyle[style] ?? [];
         final color = _getStyleColor(style);
 
         return GestureDetector(
@@ -709,8 +718,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildGenreTab(LibraryState libState, LibraryNotifier notifier) {
-    final genres = notifier.allGenres;
+  Widget _buildGenreTab(
+    LibraryState libState,
+    LibraryCategorizedData categorized,
+  ) {
+    final genres = categorized.allGenres;
 
     if (genres.isEmpty) {
       return _buildEmptyState(
@@ -730,7 +742,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       itemCount: genres.length,
       itemBuilder: (_, i) {
         final genre = genres[i];
-        final count = notifier.getByGenre(genre).length;
+        final count = (categorized.byGenre[genre] ?? []).length;
         final colors = [
           [MudooTheme.accent, MudooTheme.secondaryAccent],
           [MudooTheme.secondaryAccent, MudooTheme.tertiaryAccent],
@@ -782,9 +794,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildArtistsTab(LibraryState libState, LibraryNotifier notifier) {
-    final byArtist = notifier.byArtist;
-    final artists = byArtist.keys.toList()..sort();
+  Widget _buildArtistsTab(
+    LibraryState libState,
+    LibraryCategorizedData categorized,
+  ) {
+    final byArtist = categorized.byArtist;
+    final artists = categorized.allArtists;
 
     if (artists.isEmpty) {
       return _buildEmptyState(
@@ -852,9 +867,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildAlbumsTab(LibraryState libState, LibraryNotifier notifier) {
-    final byAlbum = notifier.byAlbum;
-    final albums = byAlbum.keys.toList()..sort();
+  Widget _buildAlbumsTab(
+    LibraryState libState,
+    LibraryCategorizedData categorized,
+  ) {
+    final byAlbum = categorized.byAlbum;
+    final albums = categorized.allAlbums;
 
     if (albums.isEmpty) {
       return _buildEmptyState(

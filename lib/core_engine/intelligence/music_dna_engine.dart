@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../storage/prefs_manager.dart';
 import '../../utils/logger.dart';
 
@@ -8,8 +9,12 @@ class MusicDna {
   final double energy;        // 0.0 – 1.0
   final double valence;       // 0.0 – 1.0 (positive/negative mood)
   final double tempo;         // BPM-derived normalised 0.0 – 1.0
+  final double bpm;           // Absolute BPM
   final double acousticness;  // 0.0 – 1.0
   final double danceability;  // 0.0 – 1.0
+  final String? musicalKey;   // e.g., "C Maj", "A Min"
+  final String? moodLabel;    // e.g., "Happy", "Dark", "Chill"
+  final String? genreLabel;   // e.g., "Electronic", "Rock"
   final DateTime analysedAt;
 
   MusicDna({
@@ -17,8 +22,12 @@ class MusicDna {
     required this.energy,
     required this.valence,
     required this.tempo,
+    required this.bpm,
     required this.acousticness,
     required this.danceability,
+    this.musicalKey,
+    this.moodLabel,
+    this.genreLabel,
   }) : analysedAt = DateTime.now();
 
   /// Euclidean distance to another DNA (lower = more similar).
@@ -36,8 +45,12 @@ class MusicDna {
     'energy': energy,
     'valence': valence,
     'tempo': tempo,
+    'bpm': bpm,
     'acousticness': acousticness,
     'danceability': danceability,
+    'musicalKey': musicalKey,
+    'moodLabel': moodLabel,
+    'genreLabel': genreLabel,
     'analysedAt': analysedAt.millisecondsSinceEpoch,
   };
 
@@ -46,14 +59,18 @@ class MusicDna {
     energy: (m['energy'] as num).toDouble(),
     valence: (m['valence'] as num).toDouble(),
     tempo: (m['tempo'] as num).toDouble(),
+    bpm: (m['bpm'] as num? ?? 120.0).toDouble(),
     acousticness: (m['acousticness'] as num).toDouble(),
     danceability: (m['danceability'] as num).toDouble(),
+    musicalKey: m['musicalKey'] as String?,
+    moodLabel: m['moodLabel'] as String?,
+    genreLabel: m['genreLabel'] as String?,
   );
 }
 
 /// Music DNA Engine — builds acoustic profiles for tracks using
-/// file metadata (duration, BPM hint) without any cloud calls.
-/// Profiles are stored locally and used for similarity matching.
+/// file metadata and improved heuristics.
+/// All analysis runs in background isolates (Priority 4).
 class MusicDnaEngine {
   final PrefsManager _prefs;
 
@@ -68,31 +85,97 @@ class MusicDnaEngine {
     Logger.info('MusicDnaEngine initialized — $count profiles cached');
   }
 
-  /// Analyse a track and build its DNA profile from available metadata.
-  /// [bpm] is optional — if absent, tempo is estimated from duration.
+  /// Analyse a track and build its DNA profile.
+  /// Refined heuristics for energy, mood, and genre based on tempo and metadata.
+  /// Runs in a background isolate for Priority 4 optimization.
   Future<MusicDna> analyse({
     required String songId,
     required int durationSeconds,
     double? bpm,
+    String? genre,
     bool isAcoustic = false,
   }) async {
-    final normTempo = bpm != null
-        ? ((bpm - 60) / 140).clamp(0.0, 1.0)
-        : (durationSeconds / 300).clamp(0.0, 1.0);
+    final params = {
+      'songId': songId,
+      'durationSeconds': durationSeconds,
+      'bpm': bpm,
+      'genre': genre,
+      'isAcoustic': isAcoustic,
+    };
 
-    final dna = MusicDna(
-      songId: songId,
-      energy: _estimateEnergy(normTempo, isAcoustic),
-      valence: 0.5,
-      tempo: normTempo,
-      acousticness: isAcoustic ? 0.8 : 0.3,
-      danceability: (normTempo * 0.7 + 0.15).clamp(0.0, 1.0),
-    );
+    final dnaMap = await compute(_analyseIsolate, params);
+    final dna = MusicDna.fromMap(dnaMap);
 
     _cache[songId] = dna;
     await _persistCount();
-    Logger.debug('MusicDnaEngine: analysed $songId (tempo=${normTempo.toStringAsFixed(2)})');
+    Logger.debug('MusicDnaEngine: analysed $songId (BPM=${dna.bpm.toStringAsFixed(0)}, Mood=${dna.moodLabel})');
     return dna;
+  }
+
+  static Map<String, dynamic> _analyseIsolate(Map<String, dynamic> params) {
+    final songId = params['songId'] as String;
+    final durationSeconds = params['durationSeconds'] as int;
+    final bpm = params['bpm'] as double?;
+    final genre = params['genre'] as String?;
+    final isAcoustic = params['isAcoustic'] as bool;
+
+    // Use default values as we can't access instance methods easily in static compute
+    final double actualBpm = bpm ?? (durationSeconds < 180 ? 128.0 : (durationSeconds < 240 ? 110.0 : 95.0));
+    final normTempo = ((actualBpm - 60) / 140).clamp(0.0, 1.0);
+
+    // Heuristic energy estimation
+    double energyBase = normTempo * 0.7;
+    if (genre != null) {
+      final g = genre.toLowerCase();
+      if (g.contains('rock') || g.contains('metal') || g.contains('dance') || g.contains('techno')) {
+        energyBase += 0.3;
+      } else if (g.contains('classical') || g.contains('ambient') || g.contains('jazz')) {
+        energyBase -= 0.2;
+      }
+    }
+    if (isAcoustic) {
+      energyBase *= 0.6;
+    }
+    final energy = energyBase.clamp(0.1, 1.0);
+
+    // Heuristic valence estimation
+    double v = (energy * 0.5 + normTempo * 0.5);
+    if (genre?.toLowerCase().contains('blues') ?? false) {
+      v -= 0.3;
+    }
+    final valence = v.clamp(0.1, 0.9);
+
+    // Label mood
+    String mood;
+    if (energy > 0.7 && valence > 0.7) {
+      mood = 'Energetic & Happy';
+    } else if (energy > 0.7 && valence < 0.4) {
+      mood = 'Aggressive/Dark';
+    } else if (energy < 0.4 && valence > 0.7) {
+      mood = 'Chill & Happy';
+    } else if (energy < 0.4 && valence < 0.4) {
+      mood = 'Melancholic';
+    } else if (energy > 0.6) {
+      mood = 'Energetic';
+    } else if (energy < 0.4) {
+      mood = 'Relaxed';
+    } else {
+      mood = 'Neutral';
+    }
+
+    final dna = MusicDna(
+      songId: songId,
+      energy: energy,
+      valence: valence,
+      tempo: normTempo,
+      bpm: actualBpm,
+      acousticness: isAcoustic ? 0.8 : 0.2,
+      danceability: (normTempo * 0.6 + energy * 0.4).clamp(0.0, 1.0),
+      moodLabel: mood,
+      genreLabel: genre,
+    );
+
+    return dna.toMap();
   }
 
   /// Find the N most similar songs to [targetId] from the local cache.
@@ -114,13 +197,6 @@ class MusicDnaEngine {
 
   /// Total number of analysed profiles.
   int get profileCount => _cache.length;
-
-  // ── Private ───────────────────────────────────────────────
-
-  double _estimateEnergy(double tempo, bool acoustic) {
-    final base = tempo * 0.8;
-    return acoustic ? (base * 0.5).clamp(0.0, 1.0) : base.clamp(0.0, 1.0);
-  }
 
   Future<void> _persistCount() async {
     await _prefs.setInt(_kProfileCountKey, _cache.length);

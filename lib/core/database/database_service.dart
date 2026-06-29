@@ -47,24 +47,42 @@ class MudooDatabase {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Handle future migrations
     if (oldVersion < 2) {
+      // Migration for Version 2: Add new columns to tracks table if they don't exist
+      final columns = await db.rawQuery('PRAGMA table_info(tracks)');
+      final columnNames = columns.map((c) => c['name'] as String).toSet();
+
+      final newColumns = {
+        'composer': 'TEXT',
+        'content_hash': 'TEXT',
+        'mime_type': 'TEXT',
+        'has_embedded_art': 'INTEGER DEFAULT 0',
+        'has_embedded_lyrics': 'INTEGER DEFAULT 0',
+        'is_metadata_complete': 'INTEGER DEFAULT 0',
+        'has_user_edits': 'INTEGER DEFAULT 0',
+        'indexed_at': 'INTEGER',
+        'index_status': "TEXT DEFAULT 'unindexed'",
+        'media_type': "TEXT DEFAULT 'music'",
+      };
+
+      for (final entry in newColumns.entries) {
+        if (!columnNames.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE tracks ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+
       // Migration for Version 2: Add FTS indexes and Triggers
       await db.execute(CREATE_FTS_INDEX_LYRICS);
       await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
 
+      // Recreate tracks_fts with genre and composer
+      await db.execute('DROP TABLE IF EXISTS tracks_fts');
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
+
       for (final trigger in CREATE_TRIGGERS_FTS) {
         await db.execute(trigger);
-      }
-
-      // Check if tracks_fts needs update or creation
-      final tableInfo = await db.rawQuery('PRAGMA table_info(tracks_fts)');
-      final hasGenre = tableInfo.any((column) => column['name'] == 'genre');
-
-      if (!hasGenre) {
-        // Recreate tracks_fts with genre if missing
-        await db.execute('DROP TABLE IF EXISTS tracks_fts');
-        await db.execute(CREATE_FTS_INDEX_TRACKS);
       }
 
       // Populate new FTS tables with existing data
@@ -77,7 +95,7 @@ class MudooDatabase {
 
       // Populate tracks_fts
       await db.execute(
-        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre) SELECT id, title, artist, album, genre FROM tracks',
+        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
       );
     }
   }

@@ -436,8 +436,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // ── GENRE CHIPS ───────────────────────────────────────────
 
   Widget _buildGenreChips(LibraryState libState) {
-    final notifier = ref.read(libraryProvider.notifier);
-    final dynamicGenres = notifier.allGenres;
+    final dynamicGenres = ref.watch(libraryCategorizedProvider).allGenres;
     final genres = [
       'Tous',
       ...dynamicGenres.isEmpty ? _staticGenres.skip(1) : dynamicGenres,
