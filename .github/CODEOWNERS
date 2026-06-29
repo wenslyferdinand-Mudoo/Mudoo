@@ -1,0 +1,32 @@
+# Mudoo CODEOWNERS
+# Controls who must review changes to critical files/directories.
+# Format: <pattern> <@owner>
+# Ref: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# ── Default: all files require owner review ─────────────────────────────────
+* @wenslyferdinand-Mudoo
+
+# ── CI/CD workflows — highest risk (any change here affects all automation) ──
+.github/workflows/         @wenslyferdinand-Mudoo
+.github/CODEOWNERS         @wenslyferdinand-Mudoo
+
+# ── Security-sensitive Android files ────────────────────────────────────────
+android/app/build.gradle   @wenslyferdinand-Mudoo
+android/app/build.gradle.kts @wenslyferdinand-Mudoo
+android/build.gradle       @wenslyferdinand-Mudoo
+android/build.gradle.kts   @wenslyferdinand-Mudoo
+
+# ── Flutter core configuration ───────────────────────────────────────────────
+pubspec.yaml               @wenslyferdinand-Mudoo
+pubspec.lock               @wenslyferdinand-Mudoo
+analysis_options.yaml      @wenslyferdinand-Mudoo
+
+# ── Git hygiene ───────────────────────────────────────────────────────────────
+.gitignore                 @wenslyferdinand-Mudoo
+.gitattributes             @wenslyferdinand-Mudoo
+
+# ── Agent configuration (authorized dirs — changes must be reviewed) ─────────
+.jules/                    @wenslyferdinand-Mudoo
+.windsurf/                 @wenslyferdinand-Mudoo
+.devin/                    @wenslyferdinand-Mudoo
+RULES.md                   @wenslyferdinand-Mudoo

@@ -1,6 +1,43 @@
-# External repos / nested git dirs (must not be tracked as submodules)
-Anthropic-Cybersecurity-Skills/
+# ═══════════════════════════════════════════════════════════════════════════
+# AGENT ARTIFACT HARDENING — DO NOT REMOVE
+# Prevents external AI agents from injecting skills, templates, or tool
+# artifacts into the Mudoo source tree.
+# Authorized agent config dirs (explicitly tracked): .jules/ .windsurf/ .devin/workflows/
+# ═══════════════════════════════════════════════════════════════════════════
 
+# Windsurf/Cursor IDE — skill packs (auto-populated by IDE, not source code)
+.agents/
+.agents/**
+
+# Devin — skills injection (only .devin/workflows/ is allowed, tracked explicitly)
+.devin/skills/
+.devin/skills/**
+.devin/memory/
+.devin/memory/**
+.devin/artifacts/
+.devin/artifacts/**
+.devin/tmp/
+.devin/tmp/**
+
+# Generic agent skill/template directories
+skills/
+**/skills/*.md
+cyber-security/
+cyber-security/**
+*-security/
+
+# External repo artifacts (nested git repos injected as submodules or plain dirs)
+Anthropic-Cybersecurity-Skills/
+Anthropic*/
+*-Skills/
+
+# Agent runtime state files (not source code)
+.guardian_state.json
+.agent_state.json
+.agent_memory.json
+agent_memory.json
+
+# ═══════════════════════════════════════════════════════════════════════════
 # Miscellaneous
 *.class
 *.log
