@@ -140,8 +140,8 @@ class MediaScannerService {
         return _createCancelledResult(stopwatch);
       }
 
-      // Get existing tracks for comparison
-      final existingTracks = await _getExistingTrackPaths();
+      // Get existing tracks for comparison (pre-fetch essential metadata)
+      final existingTracks = await _getExistingTrackMetadata();
       final Set<String> foundPaths = {};
 
       _reportProgress(
@@ -331,10 +331,12 @@ class MediaScannerService {
 
   Future<Map<String, dynamic>> _processBatch(
     List<File> files,
-    Map<String, String> existingTracks,
+    Map<String, Map<String, dynamic>> existingTracks,
     int totalFiles,
     int processedCount,
   ) async {
+    final db = await _database.database;
+    final batch = db.batch();
     int newCount = 0;
     int updatedCount = 0;
     final paths = <String>[];
@@ -350,21 +352,20 @@ class MediaScannerService {
       try {
         // Check if file needs processing
         final stat = await file.stat();
-        final existingId = existingTracks[path];
+        final existing = existingTracks[path];
+        final existingId = existing?['id'] as String?;
 
         bool needsUpdate = existingId == null;
 
-        if (!needsUpdate) {
-          // Check if file was modified
-          final existingTrack = await _database.getTrack(existingId);
-          if (existingTrack != null) {
-            final lastModified = existingTrack['date_modified'] as int? ?? 0;
-            needsUpdate = stat.modified.millisecondsSinceEpoch > lastModified;
-          }
+        if (!needsUpdate && existing != null) {
+          // Check if file was modified using pre-fetched metadata
+          final lastModified = existing['date_modified'] as int? ?? 0;
+          needsUpdate = stat.modified.millisecondsSinceEpoch > lastModified;
         }
 
         if (needsUpdate || existingId == null) {
-          final trackData = await _extractMetadata(file, existingId);
+          final dateAdded = existing?['date_added'] as int?;
+          final trackData = await _extractMetadata(file, existingId, dateAdded: dateAdded);
 
           // Priority 1: Background-safe fingerprinting
           try {
@@ -378,10 +379,10 @@ class MediaScannerService {
           }
 
           if (existingId == null) {
-            await _database.insertTrack(trackData);
+            batch.insert('tracks', trackData);
             newCount++;
           } else {
-            await _database.updateTrack(existingId, trackData);
+            batch.update('tracks', trackData, where: 'id = ?', whereArgs: [existingId]);
             updatedCount++;
           }
         }
@@ -402,6 +403,10 @@ class MediaScannerService {
       }
     }
 
+    if (!_shouldCancel && (newCount > 0 || updatedCount > 0)) {
+      await batch.commit(noResult: true);
+    }
+
     return {
       'new': newCount,
       'updated': updatedCount,
@@ -416,8 +421,9 @@ class MediaScannerService {
 
   Future<Map<String, dynamic>> _extractMetadata(
     File file,
-    String? existingId,
-  ) async {
+    String? existingId, {
+    int? dateAdded,
+  }) async {
     final path = file.path;
     final stat = await file.stat();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -426,20 +432,14 @@ class MediaScannerService {
     final fileHash = await _computeFileHash(file);
 
     // Basic file info
-    int dateAdded;
-    if (existingId != null) {
-      final existingTrack = await _database.getTrack(existingId);
-      dateAdded = existingTrack?['date_added'] as int? ?? now;
-    } else {
-      dateAdded = now;
-    }
+    final effectiveDateAdded = dateAdded ?? now;
 
     Map<String, dynamic> metadata = {
       'id': existingId ?? '${now}_${fileHash.substring(0, 16)}',
       'path': path,
       'file_size': stat.size,
       'date_modified': stat.modified.millisecondsSinceEpoch,
-      'date_added': dateAdded,
+      'date_added': effectiveDateAdded,
       'file_hash': fileHash,
       'format': path.split('.').last.toLowerCase(),
     };
@@ -527,18 +527,31 @@ class MediaScannerService {
     }
   }
 
-  Future<Map<String, String>> _getExistingTrackPaths() async {
-    final tracks = await _database.getAllTracks();
-    return {for (final t in tracks) t['path'] as String: t['id'] as String};
+  /// Pre-fetch essential metadata for all existing tracks to avoid redundant queries
+  Future<Map<String, Map<String, dynamic>>> _getExistingTrackMetadata() async {
+    final db = await _database.database;
+    final List<Map<String, dynamic>> results = await db.query(
+      'tracks',
+      columns: ['id', 'path', 'date_modified', 'date_added'],
+    );
+
+    return {
+      for (final r in results)
+        r['path'] as String: {
+          'id': r['id'] as String,
+          'date_modified': r['date_modified'] as int? ?? 0,
+          'date_added': r['date_added'] as int? ?? DateTime.now().millisecondsSinceEpoch,
+        }
+    };
   }
 
   Future<int> _removeDeletedTracks(Set<String> foundPaths) async {
     int removed = 0;
-    final existing = await _getExistingTrackPaths();
+    final existing = await _getExistingTrackMetadata();
 
     for (final path in existing.keys) {
       if (!foundPaths.contains(path)) {
-        final id = existing[path]!;
+        final id = existing[path]!['id'] as String;
         await _database.deleteTrack(id);
         removed++;
       }
