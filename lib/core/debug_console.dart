@@ -137,7 +137,7 @@ class DebugConsole {
       StreamController<List<LogEntry>>.broadcast();
 
   // Configuration
-  bool _isEnabled = true;
+  bool _isEnabled = kDebugMode;
   int _maxLogs = 1000;
   LogLevel _minLevel = LogLevel.debug;
 
