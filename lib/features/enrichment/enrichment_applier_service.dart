@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/logger.dart';
@@ -43,11 +44,24 @@ class EnrichmentApplierService {
       if (!ct.contains('image/')) return null;
 
       final appDir = await getApplicationDocumentsDirectory();
-      final dir = Directory('${appDir.path}/covers');
+      final dir = Directory(p.join(appDir.path, 'covers'));
       if (!dir.existsSync()) dir.createSync(recursive: true);
 
       final ext = ct.contains('png') ? 'png' : 'jpg';
-      final path = '${dir.path}/cover_${trackId}_hd.$ext';
+
+      // Security: Sanitize trackId to prevent path traversal
+      final safeTrackId = trackId.replaceAll(RegExp(r'[\\/]'), '_');
+      final fileName = 'cover_${safeTrackId}_hd.$ext';
+      final path = p.join(dir.path, fileName);
+
+      // Security: Final check to ensure we are still inside the covers directory
+      if (!p.isWithin(dir.path, path)) {
+        Logger.warning(
+          'EnrichmentApplierService: blocked potentially dangerous path: $path',
+        );
+        return null;
+      }
+
       await File(path).writeAsBytes(resp.bodyBytes);
       return path;
     } catch (e) {
