@@ -125,11 +125,7 @@ class MediaLibraryService {
     try {
       final allSongs = await getAllSongs();
       final lowerQuery = query.toLowerCase();
-      return allSongs.where((song) {
-        return song.title.toLowerCase().contains(lowerQuery) ||
-            song.artist.toLowerCase().contains(lowerQuery) ||
-            song.album.toLowerCase().contains(lowerQuery);
-      }).toList();
+      return allSongs.where((song) => song.matches(lowerQuery)).toList();
     } catch (e) {
       throw MediaScanException(
         'Erreur lors de la recherche: $e',

@@ -30,6 +30,8 @@ class AudioTrack {
   final double? languageConfidence;
   final String? country;
   final bool hasEmbeddedArt;
+  final String displayTitle;
+  final String _searchString;
 
   /// Formats supportés
   static const List<String> supportedFormats = [
@@ -66,7 +68,23 @@ class AudioTrack {
     this.languageConfidence,
     this.country,
     this.hasEmbeddedArt = false,
-  });
+  })  : displayTitle = _computeDisplayTitle(title, path),
+        _searchString =
+            '${_computeDisplayTitle(title, path).toLowerCase()} ${artist.toLowerCase()} ${album.toLowerCase()}';
+
+  static String _computeDisplayTitle(String title, String path) {
+    if (title.isNotEmpty && title != 'Unknown Title') {
+      return title;
+    }
+    // Extraire le nom de fichier sans extension
+    final fileName = path.split('/').last.split('\\').last;
+    final dotIndex = fileName.lastIndexOf('.');
+    return dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+  }
+
+  /// Vérifie si la piste correspond à une requête de recherche (optimisé)
+  bool matches(String lowercaseQuery) =>
+      _searchString.contains(lowercaseQuery);
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -93,20 +111,6 @@ class AudioTrack {
     return '${remainingMinutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
-  /// Titre affichable (utilise le nom de fichier si pas de titre)
-  String get displayTitle {
-    if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
-    }
-    // Extraire le nom de fichier sans extension
-    final fileName = path.split('/').last.split('\\').last;
-    return fileName.substring(
-      0,
-      fileName.lastIndexOf('.') == -1
-          ? fileName.length
-          : fileName.lastIndexOf('.'),
-    );
-  }
 
   /// Vérifie que le modèle est exploitable
   bool get isValid => id.isNotEmpty && path.isNotEmpty && durationMs > 0;

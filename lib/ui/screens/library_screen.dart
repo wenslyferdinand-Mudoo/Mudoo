@@ -1,4 +1,5 @@
 // cspell:disable
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -29,6 +30,7 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with TickerProviderStateMixin {
   late TabController _tabController;
+  Timer? _debounceTimer;
   final TextEditingController _searchCtrl = TextEditingController();
   String _searchQuery = '';
   String _sortBy = 'title';
@@ -66,6 +68,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
   @override
   void dispose() {
+    _debounceTimer?.cancel();
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _searchCtrl.dispose();
@@ -244,7 +247,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 Expanded(
                   child: TextField(
                     controller: _searchCtrl,
-                    onChanged: (v) => setState(() => _searchQuery = v),
+                    onChanged: (v) {
+                      _debounceTimer?.cancel();
+                      _debounceTimer = Timer(const Duration(milliseconds: 300), () {
+                        if (mounted) setState(() => _searchQuery = v);
+                      });
+                    },
                     style: TextStyle(color: context.adaptiveText, fontSize: 15),
                     decoration: InputDecoration(
                       hintText: l10n.searchHint,
