@@ -260,10 +260,10 @@ class SQLiteHelper {
     return await db.delete(table, where: where, whereArgs: whereArgs);
   }
 
-  /// Execute raw SQL
-  Future<void> execute(String sql) async {
+  /// Execute raw SQL with optional [arguments] for parameterization.
+  Future<void> execute(String sql, [List<dynamic>? arguments]) async {
     final db = await database;
-    await db.execute(sql);
+    await db.execute(sql, arguments);
   }
 
   /// Close database
