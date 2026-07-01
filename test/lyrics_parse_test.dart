@@ -7,7 +7,7 @@ void main() {
 [00:15.00] Lanmou nou sé yon flanm ki pé brilé
 [00:30.50] San nou pa ka kontrann li
 ''';
-    final lines = parseLrc(content);
+    final lines = parseLrc(content, 1);
     expect(lines.length, 2);
     expect(lines[0].timestampMs, 15000);
     expect(lines[0].text, 'Lanmou nou sé yon flanm ki pé brilé');
@@ -20,7 +20,7 @@ void main() {
 [invalid] line
 [00:10.00] Valid line
 ''';
-    final lines = parseLrc(content);
+    final lines = parseLrc(content, 2);
     expect(lines.length, 1);
     expect(lines[0].text, 'Valid line');
   });

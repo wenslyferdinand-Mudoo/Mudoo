@@ -31,6 +31,12 @@ class AudioTrack {
   final String? country;
   final bool hasEmbeddedArt;
 
+  /// Titre affichable pré-calculé pour la performance
+  final String displayTitle;
+
+  /// Chaîne de recherche normalisée (minuscule) pré-calculée
+  final String searchString;
+
   /// Formats supportés
   static const List<String> supportedFormats = [
     '.mp3',
@@ -66,7 +72,8 @@ class AudioTrack {
     this.languageConfidence,
     this.country,
     this.hasEmbeddedArt = false,
-  });
+  })  : displayTitle = _computeDisplayTitle(title, path),
+        searchString = _computeSearchString(title, artist, album, path);
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -93,19 +100,26 @@ class AudioTrack {
     return '${remainingMinutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
-  /// Titre affichable (utilise le nom de fichier si pas de titre)
-  String get displayTitle {
+  /// Calcule le titre affichable (interne)
+  static String _computeDisplayTitle(String title, String path) {
     if (title.isNotEmpty && title != 'Unknown Title') {
       return title;
     }
     // Extraire le nom de fichier sans extension
     final fileName = path.split('/').last.split('\\').last;
-    return fileName.substring(
-      0,
-      fileName.lastIndexOf('.') == -1
-          ? fileName.length
-          : fileName.lastIndexOf('.'),
-    );
+    final dotIndex = fileName.lastIndexOf('.');
+    return dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+  }
+
+  /// Calcule la chaîne de recherche normalisée (interne)
+  static String _computeSearchString(
+    String title,
+    String artist,
+    String album,
+    String path,
+  ) {
+    final dTitle = _computeDisplayTitle(title, path);
+    return '$dTitle $artist $album'.toLowerCase();
   }
 
   /// Vérifie que le modèle est exploitable
