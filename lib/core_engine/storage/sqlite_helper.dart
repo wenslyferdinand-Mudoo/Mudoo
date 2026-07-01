@@ -261,9 +261,9 @@ class SQLiteHelper {
   }
 
   /// Execute raw SQL
-  Future<void> execute(String sql) async {
+  Future<void> execute(String sql, [List<dynamic>? arguments]) async {
     final db = await database;
-    await db.execute(sql);
+    await db.execute(sql, arguments);
   }
 
   /// Close database

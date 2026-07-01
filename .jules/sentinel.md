@@ -44,3 +44,8 @@
 **Vulnerability:** The `EnrichmentApplierService.downloadCover` method used `trackId` directly in a file path, allowing potential arbitrary file writes via path traversal if `trackId` was manipulated to include directory separators.
 **Learning:** Even backend-to-backend services that receive identifiers (like `trackId`) from external sources or other modules must treat these identifiers as untrusted when using them in file system operations.
 **Prevention:** Sanitize all identifiers used in file paths by removing or replacing directory separators and validate the final destination path using `path.isWithin`.
+
+## 2026-07-01 - [SQL Injection in LyricsRepository & Path Traversal in CoverArtFetchService]
+**Vulnerability:** `LyricsRepository.save` used string interpolation for `songId` in a raw SQL FTS query. `CoverArtFetchService._saveCoverArt` used `trackId` directly in a file path without sanitization.
+**Learning:** Legacy database helpers like `SQLiteHelper` may lack parameter support, tempting developers to use unsafe interpolation. Identifier-based file paths are always untrusted.
+**Prevention:** Extend database helpers to support parameters immediately when needed. Always sanitize identifiers (remove `/`, `\`) and use `path.isWithin` for file operations.

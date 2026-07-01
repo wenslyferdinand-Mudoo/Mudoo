@@ -65,7 +65,8 @@ class LyricsRepository {
 
     // Update FTS index
     await _db.execute(
-      "INSERT OR REPLACE INTO lyrics_fts(song_id, content) VALUES('${lyrics.songId}', ?)",
+      "INSERT OR REPLACE INTO lyrics_fts(song_id, content) VALUES(?, ?)",
+      [lyrics.songId, lyrics.content],
     );
     return id;
   }
