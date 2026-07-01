@@ -202,14 +202,8 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   List<AudioTrack> searchTracksSync(String query) {
     if (query.isEmpty) return state.tracks;
     final q = query.toLowerCase();
-    return state.tracks
-        .where(
-          (t) =>
-              t.displayTitle.toLowerCase().contains(q) ||
-              t.artist.toLowerCase().contains(q) ||
-              t.album.toLowerCase().contains(q),
-        )
-        .toList();
+    // Utilisation de la chaîne de recherche pré-calculée pour éviter O(N) allocations et transformations
+    return state.tracks.where((t) => t.searchString.contains(q)).toList();
   }
 
 
