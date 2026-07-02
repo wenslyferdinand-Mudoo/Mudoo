@@ -35,6 +35,11 @@
 
 ---
 
+## 2025-05-16 - [Insecure Key Derivation in AesGcmEncryptor]
+**Vulnerability:** Initial implementation of AES-256-GCM key derivation used `String.substring(0, 32)` and `padRight(32)`, which is unsafe in Dart because it operates on UTF-16 code units rather than bytes. This could lead to runtime crashes or truncated keys if the input string contains multi-byte characters.
+**Learning:** Cryptographic keys must always be derived based on byte length, not string length. Padding with spaces is also a weak strategy compared to hashing.
+**Prevention:** Always use a robust hashing algorithm like SHA-256 to derive a fixed-length byte array from a string input before using it as a cryptographic key.
+
 ## 2025-05-14 - [Path Traversal in ArtworkRepository]
 **Vulnerability:** The `ArtworkRepository` allowed arbitrary file deletion and potential arbitrary file writes via path traversal in `deleteArtwork` and `saveArtwork` because paths were not validated against the designated storage directory.
 **Learning:** File management repositories that accept paths or extensions as parameters must explicitly verify that the resulting file operations are restricted to the intended sandbox directory.
