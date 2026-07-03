@@ -73,7 +73,8 @@ class AudioTrack {
     this.country,
     this.hasEmbeddedArt = false,
   })  : displayTitle = _computeDisplayTitle(title, path),
-        searchString = _computeSearchString(title, artist, album, path);
+        searchString =
+            _computeSearchString(title, artist, album, path, genre);
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -117,9 +118,10 @@ class AudioTrack {
     String artist,
     String album,
     String path,
+    String? genre,
   ) {
     final dTitle = _computeDisplayTitle(title, path);
-    return '$dTitle $artist $album'.toLowerCase();
+    return '$dTitle $artist $album ${genre ?? ""}'.toLowerCase();
   }
 
   /// Vérifie que le modèle est exploitable
