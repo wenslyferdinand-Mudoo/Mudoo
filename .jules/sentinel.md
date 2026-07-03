@@ -54,3 +54,8 @@
 **Vulnerability:** `LyricsRepository.save` used string interpolation to insert `songId` into a raw SQL query via `SQLiteHelper.execute`. This was primarily caused by the `SQLiteHelper.execute` wrapper lacking support for parameterized queries.
 **Learning:** Database wrapper methods like `execute` must always support parameterization to discourage developers from using unsafe string interpolation for raw SQL.
 **Prevention:** Ensure all database helper methods (insert, query, update, delete, execute) accept arguments for parameterization and use them consistently.
+
+## 2025-05-24 - [Path Traversal in CoverArtFetchService]
+**Vulnerability:** `CoverArtFetchService._saveCoverArt` used `trackId` directly in a file path without sanitization or validation, allowing potential arbitrary file writes via path traversal if `trackId` contained directory separators.
+**Learning:** Even internal services that receive identifiers (like `trackId`) from the database must treat these identifiers as untrusted when using them in file system operations, as database content can originate from external metadata.
+**Prevention:** Sanitize all identifiers used in file paths by removing or replacing directory separators and validate the final destination path using `path.isWithin`.
