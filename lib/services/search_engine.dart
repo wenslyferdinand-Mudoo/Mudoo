@@ -56,47 +56,52 @@ class SearchEngine {
 
     final q = query.toLowerCase().trim();
 
-    // ── Songs ────────────────────────────────────────────────
-    final songs = tracks
-        .where(
-          (t) =>
-              t.displayTitle.toLowerCase().contains(q) ||
-              t.artist.toLowerCase().contains(q) ||
-              t.album.toLowerCase().contains(q) ||
-              (t.genre ?? '').toLowerCase().contains(q),
-        )
-        .take(_sectionLimit)
-        .toList();
-
-    // ── Artists ──────────────────────────────────────────────
+    final songs = <AudioTrack>[];
     final artistSet = <String>{};
+    final albumSet = <String>{};
+    final genreSet = <String>{};
+
+    // Single-pass optimization: Iterate tracks once and collect all categories
     for (final t in tracks) {
-      if (t.artist.isNotEmpty && t.artist.toLowerCase().contains(q)) {
+      // Early exit if all categories are full
+      if (songs.length >= _sectionLimit &&
+          artistSet.length >= _sectionLimit &&
+          albumSet.length >= _sectionLimit &&
+          genreSet.length >= _sectionLimit) {
+        break;
+      }
+
+      // Use pre-computed searchString for O(1) matching per track
+      if (!t.searchString.contains(q)) continue;
+
+      // Fill categories up to _sectionLimit
+      if (songs.length < _sectionLimit) {
+        // Double check title specifically if needed, but searchString is sufficient for "any match"
+        songs.add(t);
+      }
+
+      if (artistSet.length < _sectionLimit &&
+          t.artist.isNotEmpty &&
+          t.artist.toLowerCase().contains(q)) {
         artistSet.add(t.artist);
       }
-    }
-    final artists = artistSet.take(_sectionLimit).toList()..sort();
 
-    // ── Albums ───────────────────────────────────────────────
-    final albumSet = <String>{};
-    for (final t in tracks) {
-      if (t.album.isNotEmpty && t.album.toLowerCase().contains(q)) {
+      if (albumSet.length < _sectionLimit &&
+          t.album.isNotEmpty &&
+          t.album.toLowerCase().contains(q)) {
         albumSet.add(t.album);
       }
-    }
-    final albums = albumSet.take(_sectionLimit).toList()..sort();
 
-    // ── Genres ───────────────────────────────────────────────
-    final genreSet = <String>{};
-    for (final t in tracks) {
       final g = t.genre;
-      if (g != null && g.isNotEmpty && g.toLowerCase().contains(q)) {
+      if (genreSet.length < _sectionLimit &&
+          g != null &&
+          g.isNotEmpty &&
+          g.toLowerCase().contains(q)) {
         genreSet.add(g);
       }
     }
-    final genres = genreSet.take(_sectionLimit).toList()..sort();
 
-    // ── Playlists ────────────────────────────────────────────
+    // Playlists are usually few, so simple filter is fine
     final matchedPlaylists = playlists
         .where((p) => p.name.toLowerCase().contains(q))
         .take(_sectionLimit)
@@ -104,9 +109,9 @@ class SearchEngine {
 
     return SearchResults(
       songs: songs,
-      artists: artists,
-      albums: albums,
-      genres: genres,
+      artists: artistSet.toList()..sort(),
+      albums: albumSet.toList()..sort(),
+      genres: genreSet.toList()..sort(),
       playlists: matchedPlaylists,
     );
   }
@@ -136,24 +141,23 @@ class SearchEngine {
 
   /// Returns up to 8 smart suggestions: top genres + top artists from [tracks].
   List<String> dynamicSuggestions(List<AudioTrack> tracks) {
-    // Top genres (by track count)
     final genreCount = <String, int>{};
+    final artistCount = <String, int>{};
+
+    // Single-pass: Collect both genre and artist counts in one loop
     for (final t in tracks) {
       final g = t.genre;
       if (g != null && g.isNotEmpty) {
         genreCount[g] = (genreCount[g] ?? 0) + 1;
       }
-    }
-    final topGenres = genreCount.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
-
-    // Top artists (by track count)
-    final artistCount = <String, int>{};
-    for (final t in tracks) {
       if (t.artist.isNotEmpty) {
         artistCount[t.artist] = (artistCount[t.artist] ?? 0) + 1;
       }
     }
+
+    final topGenres = genreCount.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
     final topArtists = artistCount.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
