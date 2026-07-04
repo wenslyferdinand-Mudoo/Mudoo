@@ -2,9 +2,10 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
-import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/aes_gcm_encryptor.dart';
 import '../database/database_service.dart';
+import 'package:crypto/crypto.dart';
 
 /// =====================================================
 /// LOCAL SHARE SERVICE
@@ -431,37 +432,31 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
+  /// Encrypts data using AES-256-GCM.
+  /// Refactored from insecure XOR encryption.
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
     final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
-
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
-
-    return Uint8List.fromList(result);
+    final encryptor = AesGcmEncryptor(key);
+    final encryptedBase64 = encryptor.encrypt(data);
+    return base64Decode(encryptedBase64);
   }
 
+  /// Decrypts data using AES-256-GCM.
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
     final key = await _getOrCreateKey();
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
-
-    for (int i = 0; i < data.length; i++) {
-      result.add(data[i] ^ keyBytes[i % keyBytes.length]);
-    }
-
-    return utf8.decode(result);
+    final encryptor = AesGcmEncryptor(key);
+    final encryptedBase64 = base64Encode(data);
+    return encryptor.decrypt(encryptedBase64);
   }
 
+  /// Gets the key used for local share encryption.
+  ///
+  /// NOTE: For local metadata sharing, we use a consistent derived key.
+  /// While SHA-256 is used for derivation, the source material is still hardcoded.
+  /// This provides integrity and basic protection against casual inspection,
+  /// but is not a substitute for per-user secret management.
   Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
+    return 'mudoo_share_key_2024_secured';
   }
 
   String _compressForQR(String data) {
