@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/aes_gcm_encryptor.dart';
 import '../database/database_service.dart';
 
 /// =====================================================
@@ -227,8 +228,8 @@ class LocalShareService {
   /// Import from .mudoo file
   Future<ImportResult> importFromFile(File file) async {
     try {
-      final encrypted = await file.readAsBytes();
-      final decrypted = await _decryptData(encrypted);
+      final dataBytes = await file.readAsBytes();
+      final decrypted = await _decryptData(dataBytes);
       final data = jsonDecode(decrypted) as Map<String, dynamic>;
 
       final version = data['version'] as String;
@@ -432,36 +433,40 @@ class LocalShareService {
   /// =====================================================
 
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    // Standardized AES-256-GCM encryption
+    final key = _getEncryptionKey();
+    final encryptor = AesGcmEncryptor(key);
+    final encryptedBase64 = encryptor.encrypt(data);
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
-
-    return Uint8List.fromList(result);
+    // Prefix with version byte (0x02 for AES-GCM)
+    final bytes = utf8.encode(encryptedBase64);
+    final result = Uint8List(bytes.length + 1);
+    result[0] = 0x02;
+    result.setAll(1, bytes);
+    return result;
   }
 
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    if (data.isEmpty) throw Exception('Empty data');
 
-    for (int i = 0; i < data.length; i++) {
-      result.add(data[i] ^ keyBytes[i % keyBytes.length]);
+    final version = data[0];
+    if (version == 0x02) {
+      final encryptedBase64 = utf8.decode(data.sublist(1));
+      final key = _getEncryptionKey();
+      final encryptor = AesGcmEncryptor(key);
+      return encryptor.decrypt(encryptedBase64);
+    } else {
+      // Version 0x01 or no version (legacy XOR) is deprecated and unsupported
+      // for security reasons. New format required.
+      throw Exception('Unsupported or legacy file format (Version: $version)');
     }
-
-    return utf8.decode(result);
   }
 
-  Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
+  String _getEncryptionKey() {
+    // Use a derived key for .mudoo exports.
+    // Ideally this would be user-provided or from secure storage,
+    // but for local sharing across devices it must be a shared secret.
+    return 'mudoo_share_key_2024_secured_v2';
   }
 
   String _compressForQR(String data) {
