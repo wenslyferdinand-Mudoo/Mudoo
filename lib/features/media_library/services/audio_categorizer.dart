@@ -88,9 +88,7 @@ class AudioCategorizer {
     }
 
     // 3. Détecter basé sur l'artiste et le titre (patterns communs)
-    final artist = track.artist.toLowerCase();
-    final title = track.title.toLowerCase();
-    final combined = '$artist $title';
+    final combined = '${track.artistLower} ${track.titleLower}';
 
     // Optimisation : au lieu d'itérer sur chaque mot de la liste et faire un combined.contains(w)
     // qui est O(N_words * L_string), on pourrait splitter combined et checker l'intersection.
@@ -184,10 +182,7 @@ class AudioCategorizer {
 
   /// Détecter le style/mood d'une piste
   static String detectStyle(AudioTrack track) {
-    final genre = track.genre?.toLowerCase() ?? '';
-    final title = track.title.toLowerCase();
-    final artist = track.artist.toLowerCase();
-    final combined = '$genre $title $artist';
+    final combined = '${track.genreLower} ${track.titleLower} ${track.artistLower}';
 
     if (combined.contains('gospel') ||
         combined.contains('religious') ||
