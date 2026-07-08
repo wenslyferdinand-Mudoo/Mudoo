@@ -54,3 +54,8 @@
 **Vulnerability:** `LyricsRepository.save` used string interpolation to insert `songId` into a raw SQL query via `SQLiteHelper.execute`. This was primarily caused by the `SQLiteHelper.execute` wrapper lacking support for parameterized queries.
 **Learning:** Database wrapper methods like `execute` must always support parameterization to discourage developers from using unsafe string interpolation for raw SQL.
 **Prevention:** Ensure all database helper methods (insert, query, update, delete, execute) accept arguments for parameterization and use them consistently.
+
+## 2026-07-08 - [Insecure XOR Encryption in LocalShareService]
+**Vulnerability:** `LocalShareService` used a weak XOR cipher with a hardcoded static key for encrypting `.mudoo` share files. XOR encryption provides virtually no security against even basic cryptanalysis when the key is reused.
+**Learning:** Legacy features often carry over insecure cryptographic primitives ("obfuscation" vs "encryption"). Upgrading these requires a versioned binary format to distinguish between secure and legacy payloads.
+**Prevention:** Always use AEAD ciphers like AES-GCM for file encryption. Implement a versioned header (e.g., a single byte prefix) at the start of encrypted blobs to facilitate safe migrations and future-proofing.

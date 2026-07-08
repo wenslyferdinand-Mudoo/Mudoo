@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/encryptor.dart';
 import '../database/database_service.dart';
 
 /// =====================================================
@@ -431,37 +432,48 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
+  /// Current encryption version
+  static const int _encryptionVersion = 0x02;
+
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    // SECURE: Use AES-GCM for export encryption
+    final encryptor = AesGcmEncryptor('mudoo_share_key_2024');
+    final encrypted = encryptor.encrypt(data);
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+    // Prefix with version byte (0x02)
+    final result = BytesBuilder();
+    result.addByte(_encryptionVersion);
+    result.add(utf8.encode(encrypted));
 
-    return Uint8List.fromList(result);
+    return result.toBytes();
   }
 
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    if (data.isEmpty) throw Exception('Empty data');
 
-    for (int i = 0; i < data.length; i++) {
-      result.add(data[i] ^ keyBytes[i % keyBytes.length]);
+    final version = data[0];
+
+    if (version == _encryptionVersion) {
+      // SECURE: Handle AES-GCM format
+      final encryptor = AesGcmEncryptor('mudoo_share_key_2024');
+      final ciphertext = utf8.decode(data.sublist(1));
+      return encryptor.decrypt(ciphertext);
+    } else {
+      // LEGACY: Support XOR encryption (or assumption thereof)
+      // This is for backward compatibility with pre-0.0.2 files
+      final keyBytes = utf8.encode('7ef05102a0a2322a'); // md5('mudoo_share_key_2024').substring(0, 16)
+      final result = <int>[];
+
+      for (int i = 0; i < data.length; i++) {
+        result.add(data[i] ^ keyBytes[i % keyBytes.length]);
+      }
+
+      try {
+        return utf8.decode(result);
+      } catch (e) {
+        throw Exception('Failed to decrypt: unknown format or corrupted data');
+      }
     }
-
-    return utf8.decode(result);
-  }
-
-  Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
   }
 
   String _compressForQR(String data) {
