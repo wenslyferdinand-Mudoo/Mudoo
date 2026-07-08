@@ -58,7 +58,7 @@ class AudioCategorizer {
     }
 
     // 2. Détecter basé sur le genre musical
-    final genre = track.genre?.toLowerCase() ?? '';
+    final genre = track.genreLower;
     if (genre.contains('compas') ||
         genre.contains('zouk') ||
         genre.contains('racine') ||
@@ -88,8 +88,9 @@ class AudioCategorizer {
     }
 
     // 3. Détecter basé sur l'artiste et le titre (patterns communs)
-    final artist = track.artist.toLowerCase();
-    final title = track.title.toLowerCase();
+    // Utilisation des champs minuscules pré-calculés (Bolt ⚡)
+    final artist = track.artistLower;
+    final title = track.titleLower;
     final combined = '$artist $title';
 
     // Optimisation : au lieu d'itérer sur chaque mot de la liste et faire un combined.contains(w)
@@ -184,9 +185,10 @@ class AudioCategorizer {
 
   /// Détecter le style/mood d'une piste
   static String detectStyle(AudioTrack track) {
-    final genre = track.genre?.toLowerCase() ?? '';
-    final title = track.title.toLowerCase();
-    final artist = track.artist.toLowerCase();
+    // Utilisation des champs minuscules pré-calculés (Bolt ⚡)
+    final genre = track.genreLower;
+    final title = track.titleLower;
+    final artist = track.artistLower;
     final combined = '$genre $title $artist';
 
     if (combined.contains('gospel') ||

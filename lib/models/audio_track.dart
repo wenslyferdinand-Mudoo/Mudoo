@@ -37,6 +37,12 @@ class AudioTrack {
   /// Chaîne de recherche normalisée (minuscule) pré-calculée
   final String searchString;
 
+  // ── Champs minuscules pré-calculés pour la performance (Bolt ⚡) ──
+  final String titleLower;
+  final String artistLower;
+  final String albumLower;
+  final String genreLower;
+
   /// Formats supportés
   static const List<String> supportedFormats = [
     '.mp3',
@@ -73,7 +79,11 @@ class AudioTrack {
     this.country,
     this.hasEmbeddedArt = false,
   })  : displayTitle = _computeDisplayTitle(title, path),
-        searchString = _computeSearchString(title, artist, album, path);
+        titleLower = title.toLowerCase(),
+        artistLower = artist.toLowerCase(),
+        albumLower = album.toLowerCase(),
+        genreLower = (genre ?? '').toLowerCase(),
+        searchString = _computeSearchString(title, artist, album, genre, path);
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -116,10 +126,11 @@ class AudioTrack {
     String title,
     String artist,
     String album,
+    String? genre,
     String path,
   ) {
     final dTitle = _computeDisplayTitle(title, path);
-    return '$dTitle $artist $album'.toLowerCase();
+    return '$dTitle $artist $album ${genre ?? ''}'.toLowerCase().trim();
   }
 
   /// Vérifie que le modèle est exploitable
