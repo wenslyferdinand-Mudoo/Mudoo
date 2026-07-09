@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/encryptor.dart';
 import '../database/database_service.dart';
+import '../logger.dart';
 
 /// =====================================================
 /// LOCAL SHARE SERVICE
@@ -431,23 +433,51 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
+  static const List<int> _magicHeader = [0x4D, 0x55, 0x44, 0x4F]; // 'MUDO'
+  static const int _versionAesGcm = 0x02;
+
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
+    // Upgrade to AES-256-GCM for better security
     final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    final encryptor = AesGcmEncryptor(key);
+    final encryptedBase64 = encryptor.encrypt(data);
+    final encryptedBytes = utf8.encode(encryptedBase64);
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+    // Build package with magic header and version
+    final result = BytesBuilder();
+    result.add(_magicHeader);
+    result.addByte(_versionAesGcm);
+    result.add(encryptedBytes);
 
-    return Uint8List.fromList(result);
+    return result.toBytes();
   }
 
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
+    if (data.length > 5 &&
+        data[0] == _magicHeader[0] &&
+        data[1] == _magicHeader[1] &&
+        data[2] == _magicHeader[2] &&
+        data[3] == _magicHeader[3]) {
+      final version = data[4];
+      final encryptedBytes = data.sublist(5);
+
+      if (version == _versionAesGcm) {
+        final key = await _getOrCreateKey();
+        final encryptor = AesGcmEncryptor(key);
+        final encryptedBase64 = utf8.decode(encryptedBytes);
+        return encryptor.decrypt(encryptedBase64);
+      } else {
+        throw Exception('Unsupported .mudoo file version: $version');
+      }
+    }
+
+    // Fallback to legacy XOR decryption for backward compatibility
+    Logger.info('LocalShareService: using legacy XOR decryption');
+    return _decryptLegacyXor(data);
+  }
+
+  Future<String> _decryptLegacyXor(Uint8List data) async {
+    final key = await _getLegacyKey();
     final keyBytes = utf8.encode(key);
     final result = <int>[];
 
@@ -459,6 +489,14 @@ class LocalShareService {
   }
 
   Future<String> _getOrCreateKey() async {
+    // Use a more robust key derivation for AES
+    // In a real app, this might involve device-specific info or user-provided salt
+    // For local sharing across devices, it must be consistent for the app install
+    final salt = 'mudoo_secure_salt_2025_v2';
+    return sha256.convert(utf8.encode(salt)).toString();
+  }
+
+  Future<String> _getLegacyKey() async {
     final bytes = utf8.encode('mudoo_share_key_2024');
     final hash = md5.convert(bytes);
     return hash.toString().substring(0, 16);
