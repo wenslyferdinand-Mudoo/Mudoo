@@ -54,3 +54,8 @@
 **Vulnerability:** `LyricsRepository.save` used string interpolation to insert `songId` into a raw SQL query via `SQLiteHelper.execute`. This was primarily caused by the `SQLiteHelper.execute` wrapper lacking support for parameterized queries.
 **Learning:** Database wrapper methods like `execute` must always support parameterization to discourage developers from using unsafe string interpolation for raw SQL.
 **Prevention:** Ensure all database helper methods (insert, query, update, delete, execute) accept arguments for parameterization and use them consistently.
+
+## 2025-05-17 - [Weak XOR Encryption and Lack of Centralized Crypto]
+**Vulnerability:** `LocalShareService` used a primitive XOR cipher for `.mudoo` files, which provides zero security against modern threats. Additionally, cryptographic logic was duplicated across services, leading to inconsistent security postures.
+**Learning:** Rolling your own crypto (even simple XOR) is a major risk. Centralizing cryptographic utilities ensures that all parts of the application benefit from the strongest available algorithms.
+**Prevention:** Always use established libraries and authenticated encryption (like AES-GCM). Implement versioned binary formats (magic headers + version bytes) to allow for seamless security upgrades while maintaining backward compatibility.

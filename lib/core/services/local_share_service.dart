@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
+import '../crypto/encryptor.dart';
 
 /// =====================================================
 /// LOCAL SHARE SERVICE
@@ -432,21 +433,41 @@ class LocalShareService {
   /// =====================================================
 
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    final keyString = await _getOrCreateKey();
+    final encryptor = AesGcmEncryptor(keyString);
+    final encryptedBase64 = encryptor.encrypt(data);
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+    // Build binary packet: MAGIC (4 bytes) + VERSION (1 byte) + PAYLOAD
+    final payload = utf8.encode(encryptedBase64);
+    final packet = BytesBuilder();
+    packet.add([0x4D, 0x55, 0x44, 0x4F]); // 'MUDO'
+    packet.addByte(0x02); // Version 2: AES-GCM
+    packet.add(payload);
 
-    return Uint8List.fromList(result);
+    return packet.toBytes();
   }
 
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
+    // Check for MUDO header (0x4D, 0x55, 0x44, 0x4F)
+    if (data.length > 5 &&
+        data[0] == 0x4D &&
+        data[1] == 0x55 &&
+        data[2] == 0x44 &&
+        data[3] == 0x4F) {
+      final version = data[4];
+      if (version == 0x02) {
+        // Version 2: AES-GCM
+        final payload = data.sublist(5);
+        final encryptedBase64 = utf8.decode(payload);
+        final keyString = await _getOrCreateKey();
+        final encryptor = AesGcmEncryptor(keyString);
+        return encryptor.decrypt(encryptedBase64);
+      }
+      // Unknown version with MUDO header, fallback or error?
+      // For now, let's fall through to legacy XOR if it's not explicitly 0x02
+    }
+
+    // Legacy XOR decryption (Version 1 or no header)
     final key = await _getOrCreateKey();
     final keyBytes = utf8.encode(key);
     final result = <int>[];
