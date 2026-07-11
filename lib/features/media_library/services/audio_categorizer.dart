@@ -50,6 +50,22 @@ class AudioCategorizer {
     'chica', 'chico', 'hombre', 'mujer', 'mi', 'tu'
   };
 
+  // RegExps pré-compilés pour la détection de style (performance)
+  static final _gospelRegex = RegExp(r'gospel|religious|chrétien|christian');
+  static final _compasRegex = RegExp(r'compas|konpa|kadans');
+  static final _zoukRegex = RegExp(r'zouk|love');
+  static final _racineRegex = RegExp(r'racine|rasin|vodou|roots');
+  static final _rapRegex = RegExp(r'rap|hip[- ]?hop');
+  static final _rnbRegex = RegExp(r'r&b|rnb|rhythm|soul');
+  static final _reggaeRegex = RegExp(r'reggae|dub');
+  static final _latinoRegex = RegExp(r'salsa|bachata|merengue');
+  static final _reggaetonRegex = RegExp(r'reggaeton|latin pop');
+  static final _afroRegex = RegExp(r'afrobeat|ndombolo|coupé[ -]décalé|coupe decale');
+  static final _electronicRegex = RegExp(r'techno|electro|house|edm');
+  static final _jazzRegex = RegExp(r'jazz|blues');
+  static final _classicalRegex = RegExp(r'classical|classique|symphony');
+  static final _acousticRegex = RegExp(r'acoustic|folk|unplugged');
+
   /// Détecter la langue d'une piste basée sur les métadonnées
   static String detectLanguage(AudioTrack track) {
     // 1. Vérifier si la langue est déjà dans les métadonnées
@@ -89,33 +105,18 @@ class AudioCategorizer {
     }
 
     // 3. Détecter basé sur l'artiste et le titre (patterns communs)
-    // Utilisation des champs en minuscules pré-calculés pour éviter O(N) allocations
+    // ⚡ Optimisation : Tokenisation une seule fois et intersection de Set
+    // Évite O(N_mots * Longueur_chaîne) et les faux positifs (ex: matching de "amour" dans "glamour")
     final combined = '${track.artistLower} ${track.titleLower}';
+    final tokens = combined.split(RegExp(r'[^a-zàâäéèêëîïôöùûüçñ]+')).toSet();
 
-    // Optimisation : au lieu d'itérer sur chaque mot de la liste et faire un combined.contains(w)
-    // qui est O(N_words * L_string), on pourrait splitter combined et checker l'intersection.
-    // Cependant, combined.contains(w) permet de matcher des mots à l'intérieur d'autres.
-
-    int creoleCount = 0;
-    for (final w in _creoleWords) {
-      if (combined.contains(w)) creoleCount++;
-    }
-    if (creoleCount > 0) return langCreoleHaitian;
-
-    int frenchCount = 0;
-    for (final w in _frenchWords) {
-      if (combined.contains(w)) frenchCount++;
+    if (tokens.intersection(_creoleWords).isNotEmpty) {
+      return langCreoleHaitian;
     }
 
-    int englishCount = 0;
-    for (final w in _englishWords) {
-      if (combined.contains(w)) englishCount++;
-    }
-
-    int spanishCount = 0;
-    for (final w in _spanishWords) {
-      if (combined.contains(w)) spanishCount++;
-    }
+    final frenchCount = tokens.intersection(_frenchWords).length;
+    final englishCount = tokens.intersection(_englishWords).length;
+    final spanishCount = tokens.intersection(_spanishWords).length;
 
     // Comparer les scores
     if (frenchCount == 0 && englishCount == 0 && spanishCount == 0) {
@@ -187,94 +188,23 @@ class AudioCategorizer {
     // Utilisation des champs en minuscules pré-calculés
     final combined = '${track.genreLower} ${track.titleLower} ${track.artistLower}';
 
-    if (combined.contains('gospel') ||
-        combined.contains('religious') ||
-        combined.contains('chrétien') ||
-        combined.contains('christian')) {
-      return 'Gospel/Spirituel';
-    }
-
-    if (combined.contains('compas') ||
-        combined.contains('konpa') ||
-        combined.contains('kadans')) {
-      return 'Compas/Kadans';
-    }
-
-    if (combined.contains('zouk') || combined.contains('love')) {
-      return 'Zouk/Romantique';
-    }
-
-    if (combined.contains('racine') ||
-        combined.contains('rasin') ||
-        combined.contains('vodou') ||
-        combined.contains('roots')) {
-      return 'Musique racine/Vodou';
-    }
-
-    if (combined.contains('rap') ||
-        combined.contains('hip hop') ||
-        combined.contains('hip-hop')) {
-      return 'Rap/Hip-Hop';
-    }
-
-    if (combined.contains('r&b') ||
-        combined.contains('rnb') ||
-        combined.contains('rhythm') ||
-        combined.contains('soul')) {
-      return 'R&B/Soul';
-    }
-
-    if (combined.contains('reggae') || combined.contains('dub')) {
-      return 'Reggae';
-    }
-
-    if (combined.contains('dancehall')) {
-      return 'Dancehall';
-    }
-
-    if (combined.contains('salsa') ||
-        combined.contains('bachata') ||
-        combined.contains('merengue')) {
-      return 'Latino/Salsa';
-    }
-
-    if (combined.contains('reggaeton') || combined.contains('latin pop')) {
-      return 'Reggaeton/Latino';
-    }
-
-    if (combined.contains('afrobeat') ||
-        combined.contains('ndombolo') ||
-        combined.contains('coupé décalé') ||
-        combined.contains('coupe decale')) {
-      return 'Afrobeat/Afro-pop';
-    }
-
-    if (combined.contains('highlife')) {
-      return 'Highlife';
-    }
-
-    if (combined.contains('techno') ||
-        combined.contains('electro') ||
-        combined.contains('house') ||
-        combined.contains('edm')) {
-      return 'Électronique/EDM';
-    }
-
-    if (combined.contains('jazz') || combined.contains('blues')) {
-      return 'Jazz/Blues';
-    }
-
-    if (combined.contains('classical') ||
-        combined.contains('classique') ||
-        combined.contains('symphony')) {
-      return 'Classique';
-    }
-
-    if (combined.contains('acoustic') ||
-        combined.contains('folk') ||
-        combined.contains('unplugged')) {
-      return 'Acoustique/Folk';
-    }
+    // ⚡ Optimisation : Utilisation de RegExps pré-compilés pour réduire les scans de chaîne
+    if (_gospelRegex.hasMatch(combined)) return 'Gospel/Spirituel';
+    if (_compasRegex.hasMatch(combined)) return 'Compas/Kadans';
+    if (_zoukRegex.hasMatch(combined)) return 'Zouk/Romantique';
+    if (_racineRegex.hasMatch(combined)) return 'Musique racine/Vodou';
+    if (_rapRegex.hasMatch(combined)) return 'Rap/Hip-Hop';
+    if (_rnbRegex.hasMatch(combined)) return 'R&B/Soul';
+    if (_reggaeRegex.hasMatch(combined)) return 'Reggae';
+    if (combined.contains('dancehall')) return 'Dancehall';
+    if (_latinoRegex.hasMatch(combined)) return 'Latino/Salsa';
+    if (_reggaetonRegex.hasMatch(combined)) return 'Reggaeton/Latino';
+    if (_afroRegex.hasMatch(combined)) return 'Afrobeat/Afro-pop';
+    if (combined.contains('highlife')) return 'Highlife';
+    if (_electronicRegex.hasMatch(combined)) return 'Électronique/EDM';
+    if (_jazzRegex.hasMatch(combined)) return 'Jazz/Blues';
+    if (_classicalRegex.hasMatch(combined)) return 'Classique';
+    if (_acousticRegex.hasMatch(combined)) return 'Acoustique/Folk';
 
     if (combined.contains('instrumental') ||
         track.titleLower.contains('instrumental')) {

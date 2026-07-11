@@ -56,5 +56,41 @@ void main() {
 
       expect(AudioCategorizer.detectStyle(track), equals('Gospel/Spirituel'));
     });
+
+    test('detectStyle should handle hip-hop and hip hop correctly', () {
+      final track1 = AudioTrack(
+        id: '5',
+        path: '/path/to/song.mp3',
+        title: 'Hip-Hop Track',
+        artist: 'Artist',
+        genre: 'Rap',
+        durationMs: 1000,
+      );
+      final track2 = AudioTrack(
+        id: '6',
+        path: '/path/to/song.mp3',
+        title: 'Hip Hop Track',
+        artist: 'Artist',
+        genre: 'Rap',
+        durationMs: 1000,
+      );
+
+      expect(AudioCategorizer.detectStyle(track1), equals('Rap/Hip-Hop'));
+      expect(AudioCategorizer.detectStyle(track2), equals('Rap/Hip-Hop'));
+    });
+
+    test('detectLanguage should handle accented characters correctly', () {
+      final track = AudioTrack(
+        id: '4',
+        path: '/path/to/song.mp3',
+        title: 'Cœur', // With ligature/accent
+        artist: 'Zanmi', // Haitian Creole word
+        genre: 'Pop',
+        durationMs: 1000,
+      );
+
+      // Should detect Haitian Creole because 'zanmi' is in _creoleWords
+      expect(AudioCategorizer.detectLanguage(track), equals(AudioCategorizer.langCreoleHaitian));
+    });
   });
 }
