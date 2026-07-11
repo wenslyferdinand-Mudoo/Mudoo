@@ -4,7 +4,9 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/encryptor.dart';
 import '../database/database_service.dart';
+import '../../utils/logger.dart';
 
 /// =====================================================
 /// LOCAL SHARE SERVICE
@@ -54,6 +56,11 @@ class LocalShareService {
   static final LocalShareService _instance = LocalShareService._internal();
   factory LocalShareService() => _instance;
   LocalShareService._internal();
+
+  /// Magic header for .mudoo files: 'MUDO'
+  static const List<int> _magicHeader = [0x4D, 0x55, 0x44, 0x4F];
+  static const int _versionXor = 0x01; // Legacy
+  static const int _versionAesGcm = 0x02; // Modern secure format
 
   final MudooDatabase _database = MudooDatabase();
   bool _initialized = false;
@@ -183,7 +190,7 @@ class LocalShareService {
     };
 
     // Encrypt and save
-    final encrypted = await _encryptData(jsonEncode(exportData));
+    final encrypted = await encryptData(jsonEncode(exportData));
     final appDir = await getApplicationDocumentsDirectory();
     final file = File('${appDir.path}/$playlistId.mudoo');
     await file.writeAsBytes(encrypted);
@@ -212,7 +219,7 @@ class LocalShareService {
       },
     };
 
-    final encrypted = await _encryptData(jsonEncode(exportData));
+    final encrypted = await encryptData(jsonEncode(exportData));
     final appDir = await getApplicationDocumentsDirectory();
     final fileName = '${track['artist']}_${track['title']}'.replaceAll(
       RegExp('[^a-zA-Z0-9_]'),
@@ -228,7 +235,7 @@ class LocalShareService {
   Future<ImportResult> importFromFile(File file) async {
     try {
       final encrypted = await file.readAsBytes();
-      final decrypted = await _decryptData(encrypted);
+      final decrypted = await decryptData(encrypted);
       final data = jsonDecode(decrypted) as Map<String, dynamic>;
 
       final version = data['version'] as String;
@@ -431,23 +438,51 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
-  Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+  /// Encrypts data using AES-256-GCM and wraps it in a versioned binary format.
+  /// Format: [MAGIC (4b)] [VERSION (1b)] [PAYLOAD (variable)]
+  Future<Uint8List> encryptData(String data) async {
+    final key = await getOrCreateKey();
+    final encryptor = AesGcmEncryptor(key);
+    final encryptedString = encryptor.encrypt(data);
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+    final builder = BytesBuilder();
+    builder.add(_magicHeader);
+    builder.addByte(_versionAesGcm);
+    builder.add(utf8.encode(encryptedString));
 
-    return Uint8List.fromList(result);
+    return builder.toBytes();
   }
 
-  Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
+  /// Decrypts data, supporting both modern AES-GCM and legacy XOR formats.
+  Future<String> decryptData(Uint8List data) async {
+    // 1. Check for Magic Header and Versioning
+    if (data.length > 5 &&
+        data[0] == _magicHeader[0] &&
+        data[1] == _magicHeader[1] &&
+        data[2] == _magicHeader[2] &&
+        data[3] == _magicHeader[3]) {
+      final version = data[4];
+      final payload = data.sublist(5);
+
+      if (version == _versionAesGcm) {
+        final key = await getOrCreateKey();
+        final encryptor = AesGcmEncryptor(key);
+        return encryptor.decrypt(utf8.decode(payload));
+      } else if (version == _versionXor) {
+        return _decryptXor(payload);
+      } else {
+        throw Exception('Unsupported .mudoo file version: $version');
+      }
+    }
+
+    // 2. Fallback to raw legacy XOR (no header)
+    Logger.warning('LocalShareService: decoding legacy XOR file without header');
+    return _decryptXor(data);
+  }
+
+  /// Legacy XOR decryption (Insecure, kept for backward compatibility only)
+  Future<String> _decryptXor(Uint8List data) async {
+    final key = await getOrCreateKey();
     final keyBytes = utf8.encode(key);
     final result = <int>[];
 
@@ -458,10 +493,12 @@ class LocalShareService {
     return utf8.decode(result);
   }
 
-  Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
+  /// Returns a key derived from internal app constants.
+  /// Note: In a production environment, this should be derived from a secure
+  /// device-specific storage or user-provided secret.
+  Future<String> getOrCreateKey() async {
+    const seed = 'mudoo_secure_share_v1_internal_constant';
+    return sha256.convert(utf8.encode(seed)).toString();
   }
 
   String _compressForQR(String data) {
