@@ -50,6 +50,9 @@ class AudioCategorizer {
     'chica', 'chico', 'hombre', 'mujer', 'mi', 'tu'
   };
 
+  // Pré-compiler le RegExp pour la tokenisation (Unicode-aware pour les accents)
+  static final _wordSplitter = RegExp('[^a-zàâäéèêëîïôöùûüçñ]+');
+
   /// Détecter la langue d'une piste basée sur les métadonnées
   static String detectLanguage(AudioTrack track) {
     // 1. Vérifier si la langue est déjà dans les métadonnées
@@ -92,30 +95,17 @@ class AudioCategorizer {
     // Utilisation des champs en minuscules pré-calculés pour éviter O(N) allocations
     final combined = '${track.artistLower} ${track.titleLower}';
 
-    // Optimisation : au lieu d'itérer sur chaque mot de la liste et faire un combined.contains(w)
-    // qui est O(N_words * L_string), on pourrait splitter combined et checker l'intersection.
-    // Cependant, combined.contains(w) permet de matcher des mots à l'intérieur d'autres.
+    // ⚡ OPTIMISATION BOLT : Tokenisation + Intersection de sets
+    // Au lieu d'itérer sur chaque mot (O(N_words * L_string)) avec contains() qui génère des faux positifs
+    // (ex: 'ou' matche 'soul'), on splitte la chaîne une seule fois et on fait une intersection.
+    final tokens = combined.split(_wordSplitter).toSet();
 
-    int creoleCount = 0;
-    for (final w in _creoleWords) {
-      if (combined.contains(w)) creoleCount++;
-    }
+    final creoleCount = tokens.intersection(_creoleWords).length;
     if (creoleCount > 0) return langCreoleHaitian;
 
-    int frenchCount = 0;
-    for (final w in _frenchWords) {
-      if (combined.contains(w)) frenchCount++;
-    }
-
-    int englishCount = 0;
-    for (final w in _englishWords) {
-      if (combined.contains(w)) englishCount++;
-    }
-
-    int spanishCount = 0;
-    for (final w in _spanishWords) {
-      if (combined.contains(w)) spanishCount++;
-    }
+    final frenchCount = tokens.intersection(_frenchWords).length;
+    final englishCount = tokens.intersection(_englishWords).length;
+    final spanishCount = tokens.intersection(_spanishWords).length;
 
     // Comparer les scores
     if (frenchCount == 0 && englishCount == 0 && spanishCount == 0) {

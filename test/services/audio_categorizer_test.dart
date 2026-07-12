@@ -56,5 +56,35 @@ void main() {
 
       expect(AudioCategorizer.detectStyle(track), equals('Gospel/Spirituel'));
     });
+
+    test('detectLanguage should not have false positives for Creole with "soul"', () {
+      final track = AudioTrack(
+        id: '4',
+        path: '/path/to/song.mp3',
+        title: 'Soul Music', // "ou" is a substring of "soul", but not a word
+        artist: 'Artist',
+        genre: 'Soul',
+        durationMs: 1000,
+      );
+
+      // Previously, this might have returned langCreoleHaitian because "ou" is in _creoleWords
+      // and combined.contains('ou') would be true for "soul music artist".
+      // Now it should return langEnglish or langUnknown if 'soul' is not in English words.
+      final result = AudioCategorizer.detectLanguage(track);
+      expect(result, isNot(equals(AudioCategorizer.langCreoleHaitian)));
+    });
+
+    test('detectLanguage should detect Creole with whole word "ou"', () {
+      final track = AudioTrack(
+        id: '5',
+        path: '/path/to/song.mp3',
+        title: 'Mwen renmen ou',
+        artist: 'Artist',
+        genre: 'Pop',
+        durationMs: 1000,
+      );
+
+      expect(AudioCategorizer.detectLanguage(track), equals(AudioCategorizer.langCreoleHaitian));
+    });
   });
 }
