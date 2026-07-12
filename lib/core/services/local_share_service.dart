@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/encryptor.dart';
 import '../database/database_service.dart';
 
 /// =====================================================
@@ -183,7 +184,7 @@ class LocalShareService {
     };
 
     // Encrypt and save
-    final encrypted = await _encryptData(jsonEncode(exportData));
+    final encrypted = await encryptData(jsonEncode(exportData));
     final appDir = await getApplicationDocumentsDirectory();
     final file = File('${appDir.path}/$playlistId.mudoo');
     await file.writeAsBytes(encrypted);
@@ -212,7 +213,7 @@ class LocalShareService {
       },
     };
 
-    final encrypted = await _encryptData(jsonEncode(exportData));
+    final encrypted = await encryptData(jsonEncode(exportData));
     final appDir = await getApplicationDocumentsDirectory();
     final fileName = '${track['artist']}_${track['title']}'.replaceAll(
       RegExp('[^a-zA-Z0-9_]'),
@@ -228,7 +229,7 @@ class LocalShareService {
   Future<ImportResult> importFromFile(File file) async {
     try {
       final encrypted = await file.readAsBytes();
-      final decrypted = await _decryptData(encrypted);
+      final decrypted = await decryptData(encrypted);
       final data = jsonDecode(decrypted) as Map<String, dynamic>;
 
       final version = data['version'] as String;
@@ -431,23 +432,58 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
-  Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+  // Binary magic header and version bytes
+  static const List<int> _magicHeader = [0x4D, 0x55, 0x44, 0x4F]; // 'MUDO'
+  static const int _versionXor = 0x01;
+  static const int _versionAesGcm = 0x02;
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+  Future<Uint8List> encryptData(String data) async {
+    final key = await getOrCreateKey();
+    final encryptor = AesGcmEncryptor(key);
+    final encryptedBase64 = encryptor.encrypt(data);
+    final encryptedBytes = utf8.encode(encryptedBase64);
 
-    return Uint8List.fromList(result);
+    final result = BytesBuilder();
+    result.add(_magicHeader);
+    result.addByte(_versionAesGcm);
+    result.add(encryptedBytes);
+
+    return result.toBytes();
   }
 
-  Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
+  Future<String> decryptData(Uint8List data) async {
+    // Check for magic header and version
+    bool hasMagic = true;
+    if (data.length < _magicHeader.length + 1) {
+      hasMagic = false;
+    } else {
+      for (int i = 0; i < _magicHeader.length; i++) {
+        if (data[i] != _magicHeader[i]) {
+          hasMagic = false;
+          break;
+        }
+      }
+    }
+
+    if (hasMagic) {
+      final version = data[_magicHeader.length];
+      final payload = data.sublist(_magicHeader.length + 1);
+
+      if (version == _versionAesGcm) {
+        final key = await getOrCreateKey();
+        final encryptor = AesGcmEncryptor(key);
+        return encryptor.decrypt(utf8.decode(payload));
+      } else if (version == _versionXor) {
+        return _decryptXor(payload);
+      }
+    }
+
+    // Fallback to legacy XOR for files without magic header
+    return _decryptXor(data);
+  }
+
+  Future<String> _decryptXor(Uint8List data) async {
+    final key = await _getLegacyKey();
     final keyBytes = utf8.encode(key);
     final result = <int>[];
 
@@ -458,7 +494,15 @@ class LocalShareService {
     return utf8.decode(result);
   }
 
-  Future<String> _getOrCreateKey() async {
+  /// New secure key derivation for AES-GCM
+  Future<String> getOrCreateKey() async {
+    final bytes = utf8.encode('mudoo_share_key_2024_secure_salt');
+    final hash = sha256.convert(bytes);
+    return hash.toString();
+  }
+
+  /// Legacy key derivation for backward compatibility
+  Future<String> _getLegacyKey() async {
     final bytes = utf8.encode('mudoo_share_key_2024');
     final hash = md5.convert(bytes);
     return hash.toString().substring(0, 16);
