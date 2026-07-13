@@ -23,7 +23,10 @@ class AudioCategorizer {
   static const String langEnglishJamaican = 'Anglais/Jamaïcain';
   static const String langUnknown = 'Non détecté';
 
-  // Mots-clés pré-définis pour la détection
+  /// Séparateur de mots pour la détection de langue (inclut les caractères accentués courants)
+  static final RegExp _wordSplitter = RegExp(r'[^a-zàâäéèêëîïôöùûüçñáéíóúüñæœÿ]+');
+
+  // Mots-clés pré-définis pour la détection (en minuscules)
   static const _frenchWords = {
     'amour', 'coeur', 'vie', 'moi', 'toi', 'nuit', 'jour', 'temps', 'petit',
     'grand', 'beau', 'belle', 'mon', 'ton', 'son', 'fleur', 'ciel', 'mer',
@@ -34,8 +37,8 @@ class AudioCategorizer {
   static const _creoleWords = {
     'lanmou', 'kè', 'mwen', 'ou', 'li', 'nou', 'yo', 'zanmi', 'fanmi', 'chante',
     'danse', 'mizik', 'konsa', 'toujou', 'jamè', 'tout', 'bon', 'bel', 'bèl',
-    'gwo', 'ti', 'nan', 'sou', 'anba', 'dèyè', 'devan', 'Ayiti', 'peyi',
-    'Ayisyen', 'kreyol', 'konpa', 'zouk', 'rasin'
+    'gwo', 'ti', 'nan', 'sou', 'anba', 'dèyè', 'devan', 'ayiti', 'peyi',
+    'ayisyen', 'kreyol', 'konpa', 'zouk', 'rasin'
   };
 
   static const _englishWords = {
@@ -91,31 +94,19 @@ class AudioCategorizer {
     // 3. Détecter basé sur l'artiste et le titre (patterns communs)
     // Utilisation des champs en minuscules pré-calculés pour éviter O(N) allocations
     final combined = '${track.artistLower} ${track.titleLower}';
+    final tokens = combined.split(_wordSplitter).where((s) => s.length > 1).toSet();
 
-    // Optimisation : au lieu d'itérer sur chaque mot de la liste et faire un combined.contains(w)
-    // qui est O(N_words * L_string), on pourrait splitter combined et checker l'intersection.
-    // Cependant, combined.contains(w) permet de matcher des mots à l'intérieur d'autres.
+    if (tokens.isEmpty) return langUnknown;
 
-    int creoleCount = 0;
-    for (final w in _creoleWords) {
-      if (combined.contains(w)) creoleCount++;
-    }
+    // Optimisation : Utilisation d'intersection de sets (O(L) au lieu de O(N*M))
+    // Cela évite aussi les faux positifs comme matching 'ou' dans 'soul'
+
+    final creoleCount = tokens.intersection(_creoleWords).length;
     if (creoleCount > 0) return langCreoleHaitian;
 
-    int frenchCount = 0;
-    for (final w in _frenchWords) {
-      if (combined.contains(w)) frenchCount++;
-    }
-
-    int englishCount = 0;
-    for (final w in _englishWords) {
-      if (combined.contains(w)) englishCount++;
-    }
-
-    int spanishCount = 0;
-    for (final w in _spanishWords) {
-      if (combined.contains(w)) spanishCount++;
-    }
+    final frenchCount = tokens.intersection(_frenchWords).length;
+    final englishCount = tokens.intersection(_englishWords).length;
+    final spanishCount = tokens.intersection(_spanishWords).length;
 
     // Comparer les scores
     if (frenchCount == 0 && englishCount == 0 && spanishCount == 0) {
