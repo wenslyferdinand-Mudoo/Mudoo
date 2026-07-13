@@ -116,8 +116,11 @@ class CloudLanguageApi {
     };
 
     final response = await http.post(
-      Uri.parse('$url?key=$_apiKey'),
-      headers: <String, String>{'Content-Type': 'application/json'},
+      Uri.parse(url),
+      headers: <String, String>{
+        'Content-Type': 'application/json',
+        'x-goog-api-key': _apiKey ?? '',
+      },
       body: jsonEncode(request),
     );
 
@@ -237,18 +240,24 @@ class CloudLanguageApi {
     String audioPath, {
     required int durationSeconds,
   }) async {
+    RandomAccessFile? raf;
     try {
       final file = File(audioPath);
       if (!await file.exists()) return null;
 
       // For now, just return the first N bytes (simplified)
       // In production, use ffmpeg to extract a proper sample
-      final bytes = await file.readAsBytes();
-      final sampleSize = math.min(bytes.length, 16000 * 2 * durationSeconds);
-      return bytes.sublist(0, sampleSize);
+      // Security: use RandomAccessFile to avoid loading large files into memory (OOM)
+      raf = await file.open();
+      final fileLen = await raf.length();
+      final sampleSize = math.min(fileLen, 16000 * 2 * durationSeconds);
+
+      return await raf.read(sampleSize);
     } catch (e) {
       Logger.error('Failed to extract audio sample', 'CloudLanguageApi', e);
       return null;
+    } finally {
+      await raf?.close();
     }
   }
 

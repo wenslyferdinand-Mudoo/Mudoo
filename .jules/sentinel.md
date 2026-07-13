@@ -54,3 +54,8 @@
 **Vulnerability:** `LyricsRepository.save` used string interpolation to insert `songId` into a raw SQL query via `SQLiteHelper.execute`. This was primarily caused by the `SQLiteHelper.execute` wrapper lacking support for parameterized queries.
 **Learning:** Database wrapper methods like `execute` must always support parameterization to discourage developers from using unsafe string interpolation for raw SQL.
 **Prevention:** Ensure all database helper methods (insert, query, update, delete, execute) accept arguments for parameterization and use them consistently.
+
+## 2025-05-18 - [Resource Exhaustion (OOM) via Full File Reading]
+**Vulnerability:** `CloudLanguageApi._extractAudioSample` used `File.readAsBytes()` to extract a small sample from audio files. This loads the entire file into memory, which could cause Out-Of-Memory (OOM) crashes if a user provides a multi-gigabyte audio file, leading to a Denial of Service (DoS) condition.
+**Learning:** Even when only a small portion of a file is needed, using methods that load the entire file into memory is dangerous. Resource management must be granular.
+**Prevention:** Always use `RandomAccessFile` or streams to read specific segments of large files instead of loading the entire content into memory.
