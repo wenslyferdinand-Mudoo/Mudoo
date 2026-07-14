@@ -56,5 +56,34 @@ void main() {
 
       expect(AudioCategorizer.detectStyle(track), equals('Gospel/Spirituel'));
     });
+
+    test('detectLanguage should not have false positives for substrings', () {
+      final track = AudioTrack(
+        id: 'false-pos',
+        path: '/path/to/song.mp3',
+        title: 'Soul', // Contains 'ou' but 'ou' is a word in _creoleWords
+        artist: 'None',
+        genre: 'R&B',
+        durationMs: 1000,
+      );
+
+      // 'ou' is in _creoleWords.
+      // Old implementation would have detected Creole Haitian because 'Soul'.contains('ou').
+      // New implementation uses whole-word matching via Set intersection.
+      expect(AudioCategorizer.detectLanguage(track), equals(AudioCategorizer.langUnknown));
+    });
+
+    test('detectLanguage should handle accented characters correctly', () {
+      final track = AudioTrack(
+        id: 'accents',
+        path: '/path/to/song.mp3',
+        title: 'Bèl mizik', // In _creoleWords
+        artist: 'None',
+        genre: 'Pop',
+        durationMs: 1000,
+      );
+
+      expect(AudioCategorizer.detectLanguage(track), equals(AudioCategorizer.langCreoleHaitian));
+    });
   });
 }
