@@ -296,3 +296,69 @@ final libraryCategorizedProvider = Provider<LibraryCategorizedData>((ref) {
 final libraryGenresProvider = Provider<List<String>>((ref) {
   return ref.watch(libraryCategorizedProvider).allGenres;
 });
+
+// ============================================================
+// GENRE HELPERS — Normalization & Indexing
+// ============================================================
+
+const _genreAliases = <String, String>{
+  'hiphop': 'Hip Hop',
+  'hip-hop': 'Hip Hop',
+  'rnb': 'R&B',
+  'r&b': 'R&B',
+  'r and b': 'R&B',
+  'edm': 'EDM',
+  'afro beat': 'Afrobeat',
+  'afrobeats': 'Afrobeat',
+};
+
+/// Normalizes a single genre token: trims, lowercases for alias lookup,
+/// then capitalizes first letter. Returns empty string for blank input.
+String normalizeGenreToken(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  final lower = trimmed.toLowerCase();
+  if (_genreAliases.containsKey(lower)) return _genreAliases[lower]!;
+  return trimmed[0].toUpperCase() + trimmed.substring(1);
+}
+
+/// Splits a genre string by common delimiters (/, ;, ,) and normalizes
+/// each token. Deduplicates while preserving order.
+List<String> splitAndNormalizeGenres(String raw) {
+  if (raw.trim().isEmpty) return [];
+  final seen = <String>{};
+  final result = <String>[];
+  for (final part in raw.split(RegExp('[/;,]'))) {
+    final normalized = normalizeGenreToken(part);
+    if (normalized.isNotEmpty && seen.add(normalized)) {
+      result.add(normalized);
+    }
+  }
+  return result;
+}
+
+/// Builds a genre → tracks index. Multi-genre tracks (e.g., "Pop/Rock")
+/// are indexed under every normalized genre token.
+///
+/// [includeUnknown] — when true, tracks with null/empty genre are placed
+/// under the 'Unknown' bucket.
+Map<String, List<AudioTrack>> buildGenreIndex(
+  List<AudioTrack> tracks, {
+  bool includeUnknown = false,
+}) {
+  final index = <String, List<AudioTrack>>{};
+  for (final track in tracks) {
+    final raw = track.genre ?? '';
+    final genres = splitAndNormalizeGenres(raw);
+    if (genres.isEmpty) {
+      if (includeUnknown) {
+        index.putIfAbsent('Unknown', () => []).add(track);
+      }
+    } else {
+      for (final genre in genres) {
+        index.putIfAbsent(genre, () => []).add(track);
+      }
+    }
+  }
+  return index;
+}

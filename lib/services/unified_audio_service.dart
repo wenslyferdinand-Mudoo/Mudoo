@@ -834,6 +834,13 @@ class UnifiedAudioService extends BaseAudioHandler
   List<TrackEntity> get trackQueue => List.unmodifiable(_queue);
   int get currentQueueIndex => _currentIndex;
   int get queueLength => _queue.length;
+
+  /// Returns tracks that come after the current index in the queue.
+  Iterable<TrackEntity> get upcomingQueue {
+    final next = _currentIndex + 1;
+    if (next >= _queue.length) return const [];
+    return _queue.sublist(next);
+  }
   bool get hasNext =>
       _currentIndex < _queue.length - 1 ||
       playbackMode.value != PlaybackMode.normal;
