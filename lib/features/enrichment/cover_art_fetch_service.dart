@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/logger.dart';
@@ -267,15 +268,26 @@ class CoverArtFetchService {
   Future<String?> _saveCoverArt(String trackId, List<int> bytes) async {
     try {
       final appDir = await getApplicationDocumentsDirectory();
-      final coverDir = Directory('${appDir.path}/covers');
+      final coverDir = Directory(p.join(appDir.path, 'covers'));
       if (!await coverDir.exists()) {
         await coverDir.create(recursive: true);
       }
 
-      final fileName = '${trackId}_cover.jpg';
-      final filePath = '${coverDir.path}/$fileName';
-      final file = File(filePath);
+      // Security: Sanitize trackId to prevent path traversal
+      final safeTrackId = trackId.replaceAll(RegExp(r'[\\/]'), '_');
+      final fileName = '${safeTrackId}_cover.jpg';
+      final filePath = p.join(coverDir.path, fileName);
 
+      // Security: Validate that the final path remains within the covers directory
+      if (!p.isWithin(coverDir.path, filePath)) {
+        Logger.warning(
+          '[CoverArtFetchService] Blocked potentially dangerous path: $filePath',
+          'COVER_ART',
+        );
+        return null;
+      }
+
+      final file = File(filePath);
       await file.writeAsBytes(bytes);
       return filePath;
     } catch (e) {
