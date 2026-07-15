@@ -50,6 +50,10 @@ class AudioCategorizer {
     'chica', 'chico', 'hombre', 'mujer', 'mi', 'tu'
   };
 
+  /// Séparateur de mots pour la tokenisation (pré-compilé pour la performance)
+  /// Inclut les caractères accentués français et créoles courants
+  static final RegExp _wordSplitter = RegExp(r'[^a-z0-9àáâäçèéêëìíîïñòóôõöùúûüÿœæ]+');
+
   /// Détecter la langue d'une piste basée sur les métadonnées
   static String detectLanguage(AudioTrack track) {
     // 1. Vérifier si la langue est déjà dans les métadonnées
@@ -89,32 +93,29 @@ class AudioCategorizer {
     }
 
     // 3. Détecter basé sur l'artiste et le titre (patterns communs)
-    // Utilisation des champs en minuscules pré-calculés pour éviter O(N) allocations
+    // ⚡ Optimisation : Tokenisation et recherche en un seul passage O(Tokens)
+    // Évite les multiples passages O(N_mots * Longueur_chaîne) et les faux positifs
     final combined = '${track.artistLower} ${track.titleLower}';
-
-    // Optimisation : au lieu d'itérer sur chaque mot de la liste et faire un combined.contains(w)
-    // qui est O(N_words * L_string), on pourrait splitter combined et checker l'intersection.
-    // Cependant, combined.contains(w) permet de matcher des mots à l'intérieur d'autres.
+    final tokens = combined.split(_wordSplitter);
 
     int creoleCount = 0;
-    for (final w in _creoleWords) {
-      if (combined.contains(w)) creoleCount++;
-    }
-    if (creoleCount > 0) return langCreoleHaitian;
-
     int frenchCount = 0;
-    for (final w in _frenchWords) {
-      if (combined.contains(w)) frenchCount++;
-    }
-
     int englishCount = 0;
-    for (final w in _englishWords) {
-      if (combined.contains(w)) englishCount++;
-    }
-
     int spanishCount = 0;
-    for (final w in _spanishWords) {
-      if (combined.contains(w)) spanishCount++;
+
+    for (final token in tokens) {
+      if (token.isEmpty) continue;
+
+      // Priorité au Créole (souvent des mots courts qui pourraient être dans d'autres langues)
+      if (_creoleWords.contains(token)) {
+        creoleCount++;
+        // Early exit : Si on détecte du créole, c'est très probablement une piste locale
+        return langCreoleHaitian;
+      }
+
+      if (_frenchWords.contains(token)) frenchCount++;
+      if (_englishWords.contains(token)) englishCount++;
+      if (_spanishWords.contains(token)) spanishCount++;
     }
 
     // Comparer les scores

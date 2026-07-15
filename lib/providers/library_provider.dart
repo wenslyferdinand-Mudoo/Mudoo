@@ -215,6 +215,43 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 }
 
 // ============================================================
+// HELPERS
+// ============================================================
+
+/// Normalise un jeton de genre (trim, capitalisation, alias).
+String normalizeGenreToken(String token) {
+  final t = token.trim().toLowerCase();
+  if (t.isEmpty) return '';
+
+  // Appliquer les alias communs
+  if (t == 'hiphop' || t == 'hip-hop' || t == 'hip hop') return 'Hip Hop';
+  if (t == 'rnb' || t == 'r&b') return 'R&B';
+  if (t == 'edm') return 'EDM';
+  if (t == 'afro beat') return 'Afrobeat';
+
+  // Capitaliser la première lettre
+  return t[0].toUpperCase() + t.substring(1);
+}
+
+/// Divise une chaîne de genres et normalise chaque jeton.
+List<String> splitAndNormalizeGenres(String? genreString) {
+  if (genreString == null || genreString.trim().isEmpty) return [];
+
+  // Séparateurs : / , ;
+  final parts = genreString.split(RegExp(r'[/,;]'));
+  final normalized = <String>{};
+
+  for (final p in parts) {
+    final n = normalizeGenreToken(p);
+    if (n.isNotEmpty) {
+      normalized.add(n);
+    }
+  }
+
+  return normalized.toList()..sort();
+}
+
+// ============================================================
 // PROVIDERS
 // ============================================================
 
@@ -253,10 +290,14 @@ final libraryCategorizedProvider = Provider<LibraryCategorizedData>((ref) {
       byStyle.putIfAbsent(style, () => []).add(track);
     }
 
-    // 3. Genre
-    final genre = track.genre;
-    if (genre != null && genre.isNotEmpty) {
-      byGenre.putIfAbsent(genre, () => []).add(track);
+    // 3. Genre (Utilise les nouveaux helpers pour supporter le multi-genre)
+    final genres = splitAndNormalizeGenres(track.genre);
+    if (genres.isEmpty) {
+      byGenre.putIfAbsent('Unknown', () => []).add(track);
+    } else {
+      for (final g in genres) {
+        byGenre.putIfAbsent(g, () => []).add(track);
+      }
     }
 
     // 4. Artist
