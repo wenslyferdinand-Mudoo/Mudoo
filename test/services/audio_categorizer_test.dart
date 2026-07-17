@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/features/media_library/services/audio_categorizer.dart';
@@ -42,6 +41,20 @@ void main() {
       );
 
       expect(AudioCategorizer.detectLanguage(track), equals(AudioCategorizer.langCreoleHaitian));
+    });
+
+    test('detectLanguage should avoid Creole false-positives with substrings like ou in soul', () {
+      final track = AudioTrack(
+        id: '2-fp',
+        path: '/path/to/song.mp3',
+        title: 'Soul', // Contains 'ou' as substring but should not match Creole 'ou' word
+        artist: 'None',
+        genre: 'Pop',
+        durationMs: 1000,
+      );
+
+      // 'Soul' contains 'ou' but isn't the Creole word 'ou'. It should NOT be detected as Creole.
+      expect(AudioCategorizer.detectLanguage(track), isNot(equals(AudioCategorizer.langCreoleHaitian)));
     });
 
     test('detectStyle should detect style correctly', () {
