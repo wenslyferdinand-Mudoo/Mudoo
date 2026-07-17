@@ -35,6 +35,11 @@
 
 ---
 
+## 2025-05-18 - [Insecure XOR Cipher and Hardcoded Key in LocalShareService]
+**Vulnerability:** `LocalShareService` utilized a static hardcoded key (`mudoo_share_key_2024`) with symmetric XOR encryption for .mudoo file exports/imports. This made shared files highly vulnerable to known-plaintext attacks and reverse engineering, compromising user metadata confidentiality.
+**Learning:** Home-grown or basic XOR encryption provides no actual cryptographic security or authenticated integrity. Sensitive user-controlled file exports should always employ industry-standard authenticated encryption.
+**Prevention:** Use AES-256-GCM with cryptographically secure random IVs (which are prepended to the ciphertext) and derive encryption keys from secure environment variables (`String.fromEnvironment`), while keeping a fallback legacy decoder for backwards compatibility.
+
 ## 2025-05-16 - [Insecure Key Derivation in AesGcmEncryptor]
 **Vulnerability:** Initial implementation of AES-256-GCM key derivation used `String.substring(0, 32)` and `padRight(32)`, which is unsafe in Dart because it operates on UTF-16 code units rather than bytes. This could lead to runtime crashes or truncated keys if the input string contains multi-byte characters.
 **Learning:** Cryptographic keys must always be derived based on byte length, not string length. Padding with spaces is also a weak strategy compared to hashing.

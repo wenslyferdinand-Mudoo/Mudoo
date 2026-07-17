@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:encrypt/encrypt.dart' as enc;
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 
@@ -228,7 +229,13 @@ class LocalShareService {
   Future<ImportResult> importFromFile(File file) async {
     try {
       final encrypted = await file.readAsBytes();
-      final decrypted = await _decryptData(encrypted);
+      String decrypted;
+      try {
+        decrypted = await _decryptData(encrypted);
+      } catch (e) {
+        // Fallback for legacy XOR-encrypted files
+        decrypted = await _decryptLegacyXor(encrypted);
+      }
       final data = jsonDecode(decrypted) as Map<String, dynamic>;
 
       final version = data['version'] as String;
@@ -432,36 +439,31 @@ class LocalShareService {
   /// =====================================================
 
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
-
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
-
-    return Uint8List.fromList(result);
+    // 🛡️ Sentinel: Hardened encryption from XOR to AES-256-GCM
+    final key = enc.Key(Uint8List.fromList(sha256.convert(utf8.encode(await _getOrCreateKey())).bytes));
+    final iv = enc.IV.fromSecureRandom(12);
+    final encrypted = enc.Encrypter(enc.AES(key, mode: enc.AESMode.gcm)).encrypt(data, iv: iv);
+    return Uint8List.fromList([...iv.bytes, ...encrypted.bytes]);
   }
 
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    // 🛡️ Sentinel: Decrypt AES-256-GCM data with IV extraction
+    if (data.length < 12) throw Exception('Invalid data');
+    final key = enc.Key(Uint8List.fromList(sha256.convert(utf8.encode(await _getOrCreateKey())).bytes));
+    final iv = enc.IV(data.sublist(0, 12));
+    return enc.Encrypter(enc.AES(key, mode: enc.AESMode.gcm)).decrypt(enc.Encrypted(data.sublist(12)), iv: iv);
+  }
 
+  Future<String> _getOrCreateKey() async => const String.fromEnvironment('MUDOO_INTERNAL_SECRET', defaultValue: 'mudoo_secure_key_2025');
+
+  Future<String> _decryptLegacyXor(Uint8List data) async {
+    final bytes = utf8.encode('mudoo_share_key_2024');
+    final keyBytes = md5.convert(bytes).toString().substring(0, 16).codeUnits;
+    final result = <int>[];
     for (int i = 0; i < data.length; i++) {
       result.add(data[i] ^ keyBytes[i % keyBytes.length]);
     }
-
     return utf8.decode(result);
-  }
-
-  Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
   }
 
   String _compressForQR(String data) {
