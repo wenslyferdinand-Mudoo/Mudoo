@@ -35,6 +35,11 @@
 
 ---
 
+## 2026-07-18 - [Weak Cipher and Hardcoded Key in LocalShareService]
+**Vulnerability:** LocalShareService used a weak XOR cipher with a hardcoded key ('mudoo_share_key_2024') to encrypt exported playlists and track metadata files (.mudoo), making it easy to decrypt or forge packages.
+**Learning:** Legacy obfuscation techniques (like XOR encryption) are insecure and fail to provide authenticated integrity guarantees, which is critical when importing shared user files.
+**Prevention:** Always use modern authenticated encryption (like AES-256-GCM) with random IVs and compile-time derived secrets (via `--dart-define`) for offline sharing features, and strictly validate structure (e.g., verifying decrypted data is a valid JSON map/list) when performing backward compatibility fallbacks.
+
 ## 2025-05-16 - [Insecure Key Derivation in AesGcmEncryptor]
 **Vulnerability:** Initial implementation of AES-256-GCM key derivation used `String.substring(0, 32)` and `padRight(32)`, which is unsafe in Dart because it operates on UTF-16 code units rather than bytes. This could lead to runtime crashes or truncated keys if the input string contains multi-byte characters.
 **Learning:** Cryptographic keys must always be derived based on byte length, not string length. Padding with spaces is also a weak strategy compared to hashing.

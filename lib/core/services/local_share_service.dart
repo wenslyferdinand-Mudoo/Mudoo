@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:encrypt/encrypt.dart' as encrypt_pkg;
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 
@@ -183,7 +185,7 @@ class LocalShareService {
     };
 
     // Encrypt and save
-    final encrypted = await _encryptData(jsonEncode(exportData));
+    final encrypted = await encryptData(jsonEncode(exportData));
     final appDir = await getApplicationDocumentsDirectory();
     final file = File('${appDir.path}/$playlistId.mudoo');
     await file.writeAsBytes(encrypted);
@@ -212,7 +214,7 @@ class LocalShareService {
       },
     };
 
-    final encrypted = await _encryptData(jsonEncode(exportData));
+    final encrypted = await encryptData(jsonEncode(exportData));
     final appDir = await getApplicationDocumentsDirectory();
     final fileName = '${track['artist']}_${track['title']}'.replaceAll(
       RegExp('[^a-zA-Z0-9_]'),
@@ -228,7 +230,7 @@ class LocalShareService {
   Future<ImportResult> importFromFile(File file) async {
     try {
       final encrypted = await file.readAsBytes();
-      final decrypted = await _decryptData(encrypted);
+      final decrypted = await decryptData(encrypted);
       final data = jsonDecode(decrypted) as Map<String, dynamic>;
 
       final version = data['version'] as String;
@@ -431,23 +433,59 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
-  Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+  /// Securely encrypts data string using AES-256-GCM.
+  /// The standard 12-byte random IV is prepended to the ciphertext.
+  @visibleForTesting
+  Future<Uint8List> encryptData(String data) async {
+    const envSecret = String.fromEnvironment('MUDOO_INTERNAL_SECRET', defaultValue: 'mudoo_fallback_secure_key_2024');
+    final keyBytes = Uint8List.fromList(sha256.convert(utf8.encode(envSecret)).bytes);
+    final key = encrypt_pkg.Key(keyBytes);
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+    // 12 bytes standard IV for GCM mode
+    final iv = encrypt_pkg.IV.fromSecureRandom(12);
+    final encrypter = encrypt_pkg.Encrypter(
+      encrypt_pkg.AES(key, mode: encrypt_pkg.AESMode.gcm),
+    );
+    final encrypted = encrypter.encrypt(data, iv: iv);
 
-    return Uint8List.fromList(result);
+    final builder = BytesBuilder();
+    builder.add(iv.bytes);
+    builder.add(encrypted.bytes);
+    return builder.takeBytes();
   }
 
-  Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
+  /// Securely decrypts AES-256-GCM data, falling back to legacy XOR if decryption fails.
+  @visibleForTesting
+  Future<String> decryptData(Uint8List data) async {
+    try {
+      if (data.length < 12) {
+        throw const FormatException('Data too short for AES-256-GCM');
+      }
+
+      const envSecret = String.fromEnvironment('MUDOO_INTERNAL_SECRET', defaultValue: 'mudoo_fallback_secure_key_2024');
+      final keyBytes = Uint8List.fromList(sha256.convert(utf8.encode(envSecret)).bytes);
+      final key = encrypt_pkg.Key(keyBytes);
+
+      final ivBytes = data.sublist(0, 12);
+      final ciphertextBytes = data.sublist(12);
+
+      final iv = encrypt_pkg.IV(ivBytes);
+      final encrypter = encrypt_pkg.Encrypter(
+        encrypt_pkg.AES(key, mode: encrypt_pkg.AESMode.gcm),
+      );
+
+      final encrypted = encrypt_pkg.Encrypted(ciphertextBytes);
+      return encrypter.decrypt(encrypted, iv: iv);
+    } catch (e) {
+      // Fallback to legacy XOR decryption
+      return _decryptLegacyXor(data);
+    }
+  }
+
+  String _decryptLegacyXor(Uint8List data) {
+    final bytes = utf8.encode('mudoo_share_key_2024');
+    final hash = md5.convert(bytes);
+    final key = hash.toString().substring(0, 16);
     final keyBytes = utf8.encode(key);
     final result = <int>[];
 
@@ -455,13 +493,13 @@ class LocalShareService {
       result.add(data[i] ^ keyBytes[i % keyBytes.length]);
     }
 
-    return utf8.decode(result);
-  }
-
-  Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
+    final decrypted = utf8.decode(result);
+    // Validate that the decrypted legacy data is valid JSON Map/List to prevent returning garbage string
+    final decoded = jsonDecode(decrypted);
+    if (decoded is! Map && decoded is! List) {
+      throw const FormatException('Invalid JSON structure: not a map or list');
+    }
+    return decrypted;
   }
 
   String _compressForQR(String data) {
