@@ -215,6 +215,92 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 }
 
 // ============================================================
+// HELPERS
+// ============================================================
+
+/// Normalizes a genre token (trims whitespace, capitalizes, maps aliases).
+///
+/// Uses an O(1) static lookup map for common alias translations to maximize
+/// execution speed during large batch processing.
+String normalizeGenreToken(String token) {
+  final trimmed = token.trim();
+  if (trimmed.isEmpty) return '';
+
+  final lower = trimmed.toLowerCase();
+
+  // Static alias lookup map to avoid redundant allocations on each invocation.
+  const aliases = {
+    'hiphop': 'Hip Hop',
+    'hip-hop': 'Hip Hop',
+    'hip hop': 'Hip Hop',
+    'rnb': 'R&B',
+    'r&b': 'R&B',
+    'edm': 'EDM',
+    'afro beat': 'Afrobeat',
+  };
+
+  final aliasValue = aliases[lower];
+  if (aliasValue != null) {
+    return aliasValue;
+  }
+
+  // Capitalize the first letter
+  return lower[0].toUpperCase() + lower.substring(1);
+}
+
+// Pre-compiled globally cached regular expression to avoid recompilation overhead.
+final RegExp _genreDelimiter = RegExp('[/,;]');
+
+/// Splits a genre string by common separators and normalizes each token.
+///
+/// Deduplicates and sorts the resulting genre tokens.
+List<String> splitAndNormalizeGenres(String? genreString) {
+  if (genreString == null) return [];
+  final trimmed = genreString.trim();
+  if (trimmed.isEmpty) return [];
+
+  final parts = trimmed.split(_genreDelimiter);
+  final normalized = <String>{};
+
+  for (final p in parts) {
+    final n = normalizeGenreToken(p);
+    if (n.isNotEmpty) {
+      normalized.add(n);
+    }
+  }
+
+  return normalized.toList()..sort();
+}
+
+/// Builds an O(1) inverted index of genres from the provided track list.
+///
+/// Tracks associated with each genre are sorted by their pre-computed
+/// `displayTitle` property to avoid dynamic string allocation during sorting.
+Map<String, List<AudioTrack>> buildGenreIndex(List<AudioTrack> tracks, {bool includeUnknown = false}) {
+  final Map<String, List<AudioTrack>> genreIndex = {};
+
+  for (final track in tracks) {
+    final genres = splitAndNormalizeGenres(track.genre);
+    if (genres.isEmpty) {
+      if (includeUnknown) {
+        genreIndex.putIfAbsent('Unknown', () => []).add(track);
+      }
+    } else {
+      for (final g in genres) {
+        genreIndex.putIfAbsent(g, () => []).add(track);
+      }
+    }
+  }
+
+  // Sort tracks per genre using their pre-computed displayTitle
+  for (final list in genreIndex.values) {
+    list.sort((a, b) => a.displayTitle.compareTo(b.displayTitle));
+  }
+
+  return genreIndex;
+}
+
+// ============================================================
 // PROVIDERS
 // ============================================================
 
