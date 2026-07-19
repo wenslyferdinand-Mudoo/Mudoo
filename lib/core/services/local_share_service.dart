@@ -1,8 +1,9 @@
 // cspell:disable
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:encrypt/encrypt.dart' as encrypt_pkg;
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 
@@ -431,23 +432,61 @@ class LocalShareService {
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
 
+  /// Encrypts data using AES-256-GCM. A random 12-byte IV is generated and
+  /// prepended to the ciphertext before saving/sending.
   Future<Uint8List> _encryptData(String data) async {
-    // Simple XOR encryption with key
-    final key = await _getOrCreateKey();
-    final bytes = utf8.encode(data);
-    final keyBytes = utf8.encode(key);
-    final result = <int>[];
+    const secret = String.fromEnvironment('MUDOO_INTERNAL_SECRET', defaultValue: 'mudoo_share_key_2024');
+    final keyBytes = sha256.convert(utf8.encode(secret)).bytes;
+    final key = encrypt_pkg.Key(Uint8List.fromList(keyBytes));
 
-    for (int i = 0; i < bytes.length; i++) {
-      result.add(bytes[i] ^ keyBytes[i % keyBytes.length]);
-    }
+    // 12 bytes is the standard IV size for GCM
+    final iv = encrypt_pkg.IV.fromSecureRandom(12);
+    final encrypter = encrypt_pkg.Encrypter(
+      encrypt_pkg.AES(key, mode: encrypt_pkg.AESMode.gcm),
+    );
+    final encrypted = encrypter.encrypt(data, iv: iv);
 
-    return Uint8List.fromList(result);
+    // Prepend 12-byte IV to ciphertext bytes
+    final result = Uint8List(12 + encrypted.bytes.length);
+    result.setRange(0, 12, iv.bytes);
+    result.setRange(12, result.length, encrypted.bytes);
+    return result;
   }
 
+  /// Decrypts data using AES-256-GCM. If decryption fails, falls back to
+  /// [_decryptLegacyXor] for backward compatibility with older files.
   Future<String> _decryptData(Uint8List data) async {
-    // XOR is symmetric, same operation for decrypt
-    final key = await _getOrCreateKey();
+    if (data.length < 12) {
+      return _decryptLegacyXor(data);
+    }
+
+    try {
+      const secret = String.fromEnvironment('MUDOO_INTERNAL_SECRET', defaultValue: 'mudoo_share_key_2024');
+      final keyBytes = sha256.convert(utf8.encode(secret)).bytes;
+      final key = encrypt_pkg.Key(Uint8List.fromList(keyBytes));
+
+      final ivBytes = data.sublist(0, 12);
+      final encryptedBytes = data.sublist(12);
+
+      final iv = encrypt_pkg.IV(ivBytes);
+      final encrypter = encrypt_pkg.Encrypter(
+        encrypt_pkg.AES(key, mode: encrypt_pkg.AESMode.gcm),
+      );
+
+      final encrypted = encrypt_pkg.Encrypted(encryptedBytes);
+      return encrypter.decrypt(encrypted, iv: iv);
+    } catch (e) {
+      // Fallback to legacy XOR decryption
+      return _decryptLegacyXor(data);
+    }
+  }
+
+  /// Decrypts data using the legacy, deprecated XOR algorithm.
+  /// Kept for backward compatibility with .mudoo files exported on older versions.
+  String _decryptLegacyXor(Uint8List data) {
+    final bytes = utf8.encode('mudoo_share_key_2024');
+    final hash = md5.convert(bytes);
+    final key = hash.toString().substring(0, 16);
     final keyBytes = utf8.encode(key);
     final result = <int>[];
 
@@ -458,11 +497,11 @@ class LocalShareService {
     return utf8.decode(result);
   }
 
-  Future<String> _getOrCreateKey() async {
-    final bytes = utf8.encode('mudoo_share_key_2024');
-    final hash = md5.convert(bytes);
-    return hash.toString().substring(0, 16);
-  }
+  @visibleForTesting
+  Future<Uint8List> encryptDataForTesting(String data) => _encryptData(data);
+
+  @visibleForTesting
+  Future<String> decryptDataForTesting(Uint8List data) => _decryptData(data);
 
   String _compressForQR(String data) {
     // Simple compression: base64 + truncation for QR size limits
