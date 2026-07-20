@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/services/haptic_service.dart';
 import '../../localization/app_localizations.dart';
+import '../../services/analytics_service.dart' as fb;
 import '../../providers/library_provider.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/theme_provider.dart';
@@ -45,6 +46,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   String _sortBy = 'title';
   bool _showHiddenFiles = false;
   bool _trackHistory = true;
+  bool _analyticsEnabled = false;
 
   static const _languages = [
     (
@@ -155,6 +157,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           _sortBy = prefs.getString('s_sort') ?? 'title';
           _showHiddenFiles = prefs.getBool('s_hidden') ?? false;
           _trackHistory = prefs.getBool('s_history') ?? true;
+          _analyticsEnabled = prefs.getBool('s_analytics') ?? false;
         });
       }
     } catch (_) {}
@@ -1013,6 +1016,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           onChanged: (v) {
             setState(() => _trackHistory = v);
             _savePref('s_history', v);
+          },
+        ),
+        _divider(),
+        _neumorphicSwitchTile(
+          icon: Icons.analytics_rounded,
+          iconColor: MudooTheme.success,
+          title: 'Rapports d\'erreurs et d\'utilisation anonymes',
+          subtitle: 'Partager des données de diagnostic anonymes pour améliorer Mudoo (Firebase)',
+          value: _analyticsEnabled,
+          onChanged: (v) {
+            setState(() => _analyticsEnabled = v);
+            _savePref('s_analytics', v);
+            fb.AnalyticsService().setAnalyticsCollectionEnabled(v);
           },
         ),
         _divider(),

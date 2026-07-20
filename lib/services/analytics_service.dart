@@ -1,5 +1,6 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/logger.dart';
 import '../models/audio_model.dart';
 
@@ -19,7 +20,7 @@ class AnalyticsService {
 
   FirebaseAnalytics? _analytics;
   bool _initialized = false;
-  bool _enabled = true;
+  bool _enabled = false;
 
   /// ============================================
   /// INITIALIZATION
@@ -29,16 +30,21 @@ class AnalyticsService {
     if (_initialized) return;
 
     try {
+      final prefs = await SharedPreferences.getInstance();
+      _enabled = prefs.getBool('s_analytics') ?? false;
+
       _analytics = FirebaseAnalytics.instance;
 
-      // Activer la collecte d'analytics
-      await _analytics!.setAnalyticsCollectionEnabled(true);
+      // Configurer la collecte selon le consentement utilisateur (OFF par défaut)
+      await _analytics!.setAnalyticsCollectionEnabled(_enabled);
 
-      // Configurer les propriétés utilisateur par défaut
-      await _setDefaultUserProperties();
+      if (_enabled) {
+        // Configurer les propriétés utilisateur par défaut uniquement si consenti
+        await _setDefaultUserProperties();
+      }
 
       _initialized = true;
-      Logger.info('AnalyticsService initialized successfully');
+      Logger.info('AnalyticsService initialized. Telemetry enabled: $_enabled');
     } catch (e) {
       Logger.error('Failed to initialize Analytics: $e');
     }
@@ -493,6 +499,15 @@ class AnalyticsService {
     _enabled = enabled;
     if (_analytics != null) {
       await _analytics!.setAnalyticsCollectionEnabled(enabled);
+      if (enabled) {
+        await _setDefaultUserProperties();
+      }
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('s_analytics', enabled);
+    } catch (e) {
+      Logger.warning('Failed to persist telemetry settings: $e');
     }
   }
 
