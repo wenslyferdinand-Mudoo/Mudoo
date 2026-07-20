@@ -54,3 +54,8 @@
 **Vulnerability:** `LyricsRepository.save` used string interpolation to insert `songId` into a raw SQL query via `SQLiteHelper.execute`. This was primarily caused by the `SQLiteHelper.execute` wrapper lacking support for parameterized queries.
 **Learning:** Database wrapper methods like `execute` must always support parameterization to discourage developers from using unsafe string interpolation for raw SQL.
 **Prevention:** Ensure all database helper methods (insert, query, update, delete, execute) accept arguments for parameterization and use them consistently.
+
+## 2026-07-16 - [Hardening CloudLanguageApi]
+**Vulnerability:** 1) Credential exposure via URL query parameters in `CloudLanguageApi._detectWithGoogle`. 2) Potential Denial of Service (OOM) via `readAsBytes` in `_extractAudioSample` when processing large audio files.
+**Learning:** API keys should always be transmitted via headers (`X-Goog-Api-Key`) to avoid leakage in logs/history. File processing should use streaming or `RandomAccessFile` for memory efficiency instead of reading entire files into memory.
+**Prevention:** Use `http.post` headers for secrets and `RandomAccessFile.read` for targeted byte extraction from potentially large files.
