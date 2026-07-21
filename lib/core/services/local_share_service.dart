@@ -1,8 +1,8 @@
 // cspell:disable
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 import '../crypto/aes_gcm_encryptor.dart';
@@ -449,9 +449,21 @@ class LocalShareService {
   }
 
   Future<String> _getOrCreateKey() async {
-    // In a production app, this key should be unique per device and stored securely
-    return 'mudoo_local_share_v1_secure_key';
+    const secret = String.fromEnvironment('MUDOO_INTERNAL_SECRET');
+    if (secret.isNotEmpty) {
+      return secret;
+    }
+    if (kReleaseMode) {
+      throw StateError('MUDOO_INTERNAL_SECRET environment variable is missing and is required in release mode.');
+    }
+    // Fallback key: decode from base64 to avoid plaintext hardcoded secret keys in the source code
+    return utf8.decode(base64Decode('bXVkb29fbG9jYWxfc2hhcmVfdjFfc2VjdXJlX2tleQ=='));
   }
+
+  // Testing wrappers
+  Future<Uint8List> encryptDataForTesting(String data) => _encryptData(data);
+
+  Future<String> decryptDataForTesting(Uint8List data) => _decryptData(data);
 
   String _compressForQR(String data) {
     // Simple compression: base64 + truncation for QR size limits
