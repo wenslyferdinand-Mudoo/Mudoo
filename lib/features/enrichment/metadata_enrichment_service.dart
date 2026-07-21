@@ -104,7 +104,8 @@ class MetadataEnrichmentService {
 
     final rows = await _db.query(
       'enrichment_queue',
-      where: "status = 'pending' AND attempts < $maxAttempts",
+      where: 'status = ? AND attempts < ?',
+      whereArgs: ['pending', maxAttempts],
       orderBy: 'created_at ASC',
     );
 

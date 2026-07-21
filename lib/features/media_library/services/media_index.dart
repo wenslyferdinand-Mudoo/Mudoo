@@ -241,18 +241,30 @@ class MediaIndex {
 
     if (query.trim().isEmpty) return [];
 
-    // FTS search with ranking
-    final ftsResults = await db.rawQuery(
-      '''
-      SELECT mt.* FROM media_tracks mt
-      INNER JOIN media_tracks_fts fts ON mt.id = fts.id
-      WHERE media_tracks_fts MATCH ?
-      LIMIT ?
-      ''',
-      [query, limit],
-    );
+    try {
+      // FTS search with ranking
+      final ftsResults = await db.rawQuery(
+        '''
+        SELECT mt.* FROM media_tracks mt
+        INNER JOIN media_tracks_fts fts ON mt.id = fts.id
+        WHERE media_tracks_fts MATCH ?
+        LIMIT ?
+        ''',
+        [query, limit],
+      );
 
-    return ftsResults.map(MediaTrack.fromMap).toList();
+      return ftsResults.map(MediaTrack.fromMap).toList();
+    } catch (e) {
+      // Fallback to LIKE search in case of FTS syntax/injection query errors
+      final searchTerm = '%$query%';
+      final rows = await db.query(
+        'media_tracks',
+        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ?',
+        whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
+        limit: limit,
+      );
+      return rows.map(MediaTrack.fromMap).toList();
+    }
   }
 
   // ── Query methods ──────────────────────────────────────────

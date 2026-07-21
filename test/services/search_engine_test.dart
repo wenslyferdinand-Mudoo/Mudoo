@@ -34,5 +34,11 @@ void main() {
       expect(suggestions, contains('Rock'));
       expect(suggestions, contains('Artist A'));
     });
+
+    test('search should not crash on special characters', () {
+      final results = searchEngine.search(r'*"\`[]{}()\\^$|?+.', tracks: tracks, playlists: []);
+      expect(results, isNotNull);
+      expect(results.songs, isEmpty);
+    });
   });
 }
