@@ -83,3 +83,10 @@
   1. Successful GCM encryption/decryption.
   2. IV uniqueness (identical plaintexts yield different ciphertexts).
   3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
+
+---
+
+## 2026-07-21 - [Denial of Service & Deletion Risk in Duplicate Detection]
+**Vulnerability:** Unoptimized file hashing could load entire large audio files into memory at once, risking Denial of Service via Out-Of-Memory (OOM) crashes. Additionally, non-deterministic duplicate grouping risked choice of low-quality files for retention, leading to accidental deletion of high-quality tracks.
+**Learning:** File hashing on arbitrary user storage must utilize stream-based chucking to guarantee bounded memory usage. Duplicate selection must utilize deterministic quality-aware ordering (e.g., descending bitrate and size) to ensure the safest and highest-quality candidate is retained.
+**Prevention:** Always stream file chunks during hash calculation to avoid OOM, and strictly sort candidate track arrays based on quality attributes before exposing the `keepTrack` reference.
