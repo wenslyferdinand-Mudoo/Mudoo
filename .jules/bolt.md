@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [OOM-Safe O(N) Pre-Filtered File Hash Detection]
+**Learning:** Computing file hashes (e.g. SHA-256) on full audio libraries directly from disk can lead to devastating performance degradation and Out-of-Memory (OOM) crashes if entire files are loaded into RAM via `readAsBytes`. By applying a fast O(N) pre-filtering stage grouping by exact file sizes, we only hash files that have matching sizes (size collisions). Implementing stream-based chunked hashing with `sha256.bind(file.openRead())` further eliminates any RAM footprint, achieving 100% OOM safety.
+**Action:** Avoid full file reads into memory for hashing. Apply fast O(N) metadata pre-filtering (e.g. by size or duration) and utilize stream-based chunk processing for disk IO operations.
