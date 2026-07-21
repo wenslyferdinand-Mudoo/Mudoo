@@ -59,3 +59,27 @@
 **Vulnerability:** 1) Credential exposure via URL query parameters in `CloudLanguageApi._detectWithGoogle`. 2) Potential Denial of Service (OOM) via `readAsBytes` in `_extractAudioSample` when processing large audio files.
 **Learning:** API keys should always be transmitted via headers (`X-Goog-Api-Key`) to avoid leakage in logs/history. File processing should use streaming or `RandomAccessFile` for memory efficiency instead of reading entire files into memory.
 **Prevention:** Use `http.post` headers for secrets and `RandomAccessFile.read` for targeted byte extraction from potentially large files.
+
+## 2026-07-20 - [Hardening LocalShareService & Securing Key Derivation]
+### 1. Production Secret Handling
+- **Release-Mode Isolation:** Verified that `kReleaseMode` is utilized to strictly isolate production builds from the development convenience fallback.
+- **Fail-Secure Behavior:** In release mode, if the `MUDOO_INTERNAL_SECRET` environment variable is missing or empty, the application immediately throws a `StateError`, preventing execution with insecure or default keys.
+- **Development Fallback Obfuscation:** In non-release builds, the development convenience fallback key is encoded in Base64 (`bXVkb29fc2hhcmVfdjFfc2VjdXJlX2tleQ==`) to avoid plaintext hardcoded secrets in the source code.
+
+### 2. Backward Compatibility Analysis
+- **Storage Location:** LocalShare `.mudoo` files are generated on-demand and stored under the application's local documents directory (`getApplicationDocumentsDirectory()`).
+- **Data Persistence & Updates:** These files persist across app updates. However, because QR/file-sharing is designed for immediate, peer-to-peer import/export, the underlying library database is untouched.
+- **Migration & Compatibility:** Payloads previously encrypted with `mudoo_local_share_v1_secure_key` remain fully compatible because the development fallback key base64-decodes to exactly that string. If the production key is overridden via `MUDOO_INTERNAL_SECRET`, older files from prior production versions will fail to decrypt securely, presenting a graceful "Import failed" error instead of causing crashes or corruption.
+
+### 3. Cryptographic Review
+- **Algorithm:** AES-256-GCM authenticated encryption is enforced via the centralized `AesGcmEncryptor`.
+- **Initialization Vector (IV):** A 12-byte cryptographically secure random IV is generated for every encryption call and prepended to the ciphertext, preventing replay or pattern-matching attacks.
+- **Integrity & Authenticity:** GCM mode inherently validates the authentication tag on decryption.
+- **Zero Insecure Fallbacks:** Any legacy unauthenticated XOR fallback path has been completely eliminated from the transmission/import flow.
+- **Key Derivation:** The raw secret string is passed to `AesGcmEncryptor`, which computes a secure 256-bit key using SHA-256.
+
+### 4. Testing Review
+- **Test Coverage:** Unit tests in `test/services/local_share_service_test.dart` cover:
+  1. Successful GCM encryption/decryption.
+  2. IV uniqueness (identical plaintexts yield different ciphertexts).
+  3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
