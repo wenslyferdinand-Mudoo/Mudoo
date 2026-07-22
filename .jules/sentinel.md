@@ -35,6 +35,18 @@
 
 ---
 
+## 2026-07-21 - Hardening DuplicateDetector against memory-exhaustion (OOM) and accidental deletion
+
+**Vulnerability:**
+1) The initial duplicate detection implementation did not use streaming SHA-256 hachers for audio files, loading entire files into memory and risking Out-Of-Memory (OOM) crashes on large media files.
+2) Incomplete sorting logic could lead to unstable track prioritization, resulting in the accidental deletion of higher-quality music tracks.
+
+**Learning:**
+Mobile and embedded devices have limited memory, and reading large audio files entirely into RAM causes rapid heap exhaustion. Furthermore, duplicate detectors must deterministically prioritize retainable files based on quality metrics (bitrate, size) rather than arbitrary indices to prevent permanent data loss.
+
+**Prevention:**
+Always use stream-based hashing (e.g. `sha256.bind(file.openRead()).first`) for file verification, group candidates by size beforehand (O(N)) to avoid unnecessary disk I/O, and sort candidate lists stably and deterministicially by quality metrics (bitrate, file size, shorter paths) before nominating removal candidates.
+
 ## 2025-05-16 - [Insecure Key Derivation in AesGcmEncryptor]
 **Vulnerability:** Initial implementation of AES-256-GCM key derivation used `String.substring(0, 32)` and `padRight(32)`, which is unsafe in Dart because it operates on UTF-16 code units rather than bytes. This could lead to runtime crashes or truncated keys if the input string contains multi-byte characters.
 **Learning:** Cryptographic keys must always be derived based on byte length, not string length. Padding with spaces is also a weak strategy compared to hashing.
