@@ -98,6 +98,64 @@ class MudooDatabase {
         'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
       );
     }
+
+    if (oldVersion < 3) {
+      // Migration for Version 3: lyrics user-edit tracking, format, and
+      // per-line synced lyrics storage (parity with legacy LyricsRepository).
+      final lyricsColumns = await db.rawQuery('PRAGMA table_info(lyrics)');
+      final lyricsColumnNames = lyricsColumns
+          .map((c) => c['name'] as String)
+          .toSet();
+
+      final newLyricsColumns = {
+        'format': "TEXT DEFAULT 'plain'",
+        'is_user_edited': 'INTEGER DEFAULT 0',
+      };
+
+      for (final entry in newLyricsColumns.entries) {
+        if (!lyricsColumnNames.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE lyrics ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+
+      await db.execute(CREATE_TABLE_LYRIC_LINES);
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_lyric_lines_lyrics_id ON lyric_lines(lyrics_id)',
+      );
+
+      // lyrics_fts previously used the non-integer track_id as content_rowid,
+      // which is invalid for FTS5 (rowid must be an INTEGER). Rebuild using
+      // the real integer primary key (id) and re-sync existing triggers.
+      await db.execute('DROP TRIGGER IF EXISTS lyrics_ai');
+      await db.execute('DROP TRIGGER IF EXISTS lyrics_ad');
+      await db.execute('DROP TRIGGER IF EXISTS lyrics_au');
+      await db.execute('DROP TABLE IF EXISTS lyrics_fts');
+      await db.execute(CREATE_FTS_INDEX_LYRICS);
+      for (final trigger in CREATE_TRIGGERS_FTS) {
+        if (trigger.contains('lyrics_a')) {
+          await db.execute(trigger);
+        }
+      }
+      await db.execute(
+        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT id, plain_text FROM lyrics',
+      );
+    }
+
+    if (oldVersion < 4) {
+      // Migration for Version 4: smart playlist rule definitions
+      // (parity with legacy SmartPlaylistEngine, now backed by MudooDatabase).
+      await db.execute(CREATE_TABLE_SMART_PLAYLISTS);
+    }
+
+    if (oldVersion < 5) {
+      // Migration for Version 5: user-chosen custom artwork covers
+      // (parity with legacy data/repositories/artwork_repository.dart,
+      // now backed by MudooDatabase instead of the non-existent
+      // SQLiteHelper.artwork_covers table).
+      await db.execute(CREATE_TABLE_ARTWORK_COVERS);
+    }
   }
 
   /// Close database connection
@@ -220,7 +278,7 @@ class MudooDatabase {
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        JOIN lyrics_fts fts ON l.id = fts.rowid
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',

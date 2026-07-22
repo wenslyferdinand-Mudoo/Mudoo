@@ -1,5 +1,5 @@
 import 'dart:convert';
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../models/audio_track.dart';
 import '../../models/playlist_model.dart';
 import '../../utils/logger.dart';
@@ -67,14 +67,14 @@ class SmartPlaylistDefinition {
 ///
 /// All rules operate on:
 ///   - [listening_history] (play counts, timestamps, duration)
-///   - [favorites] (favorite tracks)
+///   - [tracks.is_favorite] (favorite tracks)
 ///   - Provided full track library
 ///
 /// Zero network calls. Fully offline. Zero performance impact when not active.
 class SmartPlaylistEngine {
-  final SQLiteHelper _db;
+  final MudooDatabase _db;
 
-  SmartPlaylistEngine({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
+  SmartPlaylistEngine({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   // ── System playlists (always available) ───────────────────
 
@@ -194,13 +194,14 @@ class SmartPlaylistEngine {
   }
 
   Future<List<AudioTrack>> _mostPlayed(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query(
+    final db = await _db.database;
+    final rows = await db.query(
       'listening_history',
-      orderBy: 'song_id, timestamp DESC',
+      orderBy: 'track_id, played_at DESC',
     );
     final counts = <String, int>{};
     for (final r in rows) {
-      final id = r['song_id'] as String? ?? '';
+      final id = r['track_id'] as String? ?? '';
       counts[id] = (counts[id] ?? 0) + 1;
     }
     final sorted = lib.toList()
@@ -216,15 +217,16 @@ class SmartPlaylistEngine {
   }
 
   Future<List<AudioTrack>> _recentlyPlayed(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query(
+    final db = await _db.database;
+    final rows = await db.query(
       'listening_history',
-      orderBy: 'timestamp DESC',
+      orderBy: 'played_at DESC',
       limit: limit * 2,
     );
     final seen = <String>{};
     final ids = <String>[];
     for (final r in rows) {
-      final id = r['song_id'] as String? ?? '';
+      final id = r['track_id'] as String? ?? '';
       if (!seen.contains(id)) { seen.add(id); ids.add(id); }
     }
     final trackMap = {for (final t in lib) t.id: t};
@@ -232,22 +234,30 @@ class SmartPlaylistEngine {
   }
 
   Future<List<AudioTrack>> _favorites(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query('favorites', orderBy: 'added_at DESC', limit: limit);
-    final ids = rows.map((r) => r['song_id'] as String).toSet();
+    final db = await _db.database;
+    final rows = await db.query(
+      'tracks',
+      where: 'is_favorite = 1',
+      orderBy: 'last_played DESC',
+      limit: limit,
+    );
+    final ids = rows.map((r) => r['id'] as String).toSet();
     return lib.where((t) => ids.contains(t.id)).take(limit).toList();
   }
 
   Future<List<AudioTrack>> _neverPlayed(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query('listening_history');
-    final played = rows.map((r) => r['song_id'] as String? ?? '').toSet();
+    final db = await _db.database;
+    final rows = await db.query('listening_history');
+    final played = rows.map((r) => r['track_id'] as String? ?? '').toSet();
     return lib.where((t) => !played.contains(t.id)).take(limit).toList();
   }
 
   Future<List<AudioTrack>> _leastPlayed(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query('listening_history');
+    final db = await _db.database;
+    final rows = await db.query('listening_history');
     final counts = <String, int>{};
     for (final r in rows) {
-      final id = r['song_id'] as String? ?? '';
+      final id = r['track_id'] as String? ?? '';
       counts[id] = (counts[id] ?? 0) + 1;
     }
     final sorted = lib.toList()
@@ -258,12 +268,13 @@ class SmartPlaylistEngine {
   /// Discover Weekly: scores tracks by co-play patterns and genre diversity.
   /// Pure local heuristic — no ML model needed.
   Future<List<AudioTrack>> _discoverWeekly(List<AudioTrack> lib, {required int limit}) async {
-    final rows = await _db.query('listening_history', orderBy: 'timestamp DESC', limit: 200);
-    final played = rows.map((r) => r['song_id'] as String? ?? '').toSet();
+    final db = await _db.database;
+    final rows = await db.query('listening_history', orderBy: 'played_at DESC', limit: 200);
+    final played = rows.map((r) => r['track_id'] as String? ?? '').toSet();
     final recentGenres = <String, int>{};
 
     for (final r in rows) {
-      final id = r['song_id'] as String? ?? '';
+      final id = r['track_id'] as String? ?? '';
       final track = lib.firstWhere((t) => t.id == id, orElse: () => _dummyTrack);
       final genre = track.genre ?? 'Unknown';
       recentGenres[genre] = (recentGenres[genre] ?? 0) + 1;
@@ -338,11 +349,14 @@ class SmartPlaylistEngine {
 
   // ── Persistence ────────────────────────────────────────────
 
-  Future<int> saveDefinition(SmartPlaylistDefinition def) =>
-      _db.insert('smart_playlists', def.toMap());
+  Future<int> saveDefinition(SmartPlaylistDefinition def) async {
+    final db = await _db.database;
+    return db.insert('smart_playlists', def.toMap());
+  }
 
   Future<List<SmartPlaylistDefinition>> loadAllDefinitions() async {
-    final rows = await _db.query('smart_playlists', orderBy: 'updated_at DESC');
+    final db = await _db.database;
+    final rows = await db.query('smart_playlists', orderBy: 'updated_at DESC');
     return rows.map(SmartPlaylistDefinition.fromMap).toList();
   }
 }
