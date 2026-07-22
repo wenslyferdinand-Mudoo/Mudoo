@@ -706,6 +706,19 @@ class MudooDatabase {
     await db.execute('VACUUM');
   }
 
+  /// Clears the complete listening history and resets play statistics on tracks.
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.update(
+        'tracks',
+        {'play_count': 0, 'skip_count': 0, 'last_played': null},
+      );
+    });
+  }
+
   Future<void> clearAllData() async {
     final db = await database;
     await db.transaction((txn) async {

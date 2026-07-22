@@ -146,4 +146,26 @@ class MediaCacheManager {
     } catch (_) {}
     return totalSize;
   }
+
+  /// Clears all cached files (artwork and temporary directories) on demand.
+  Future<void> clearAllCache() async {
+    try {
+      final appDir = await getApplicationDocumentsDirectory();
+      final artDir = Directory('${appDir.path}/mudoo_art');
+      if (await artDir.exists()) {
+        await artDir.delete(recursive: true);
+      }
+      final tempDir = await getTemporaryDirectory();
+      if (await tempDir.exists()) {
+        await for (final entity in tempDir.list(recursive: true)) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+      Logger.info('MediaCacheManager: clearAllCache complete');
+    } catch (e, st) {
+      Logger.error('MediaCacheManager: clearAllCache failed', 'media_cache_manager', e, st);
+    }
+  }
 }
