@@ -59,6 +59,11 @@ class RecommendationService {
 
   /// Obtenir des recommandations basées sur l'audio actuel
   /// Algorithme principal : genre (40%) + artiste (30%) + similar artists (20%) + popularity (10%)
+  ///
+  /// ⚡ Performance Optimization:
+  /// Pre-computes loop-invariant properties outside the candidate selection loop to
+  /// reduce execution complexity from O(N²) to O(N). Includes pre-computed max play count,
+  /// pre-resolved similar artists list, and a O(1) direct-lookup artist-to-genre map.
   List<Song> getRecommendations(Song currentAudio, {int maxResults = 10}) {
     if (_songDatabase.isEmpty) {
       Logger.info(
@@ -73,6 +78,27 @@ class RecommendationService {
 
     // Mettre à jour les préférences utilisateur
     _updatePreferences(currentAudio);
+
+    // ⚡ O(N) pre-computations to eliminate nested-loop quadratic execution bottlenecks
+
+    // 1. Pre-compute max play count
+    int maxPlayCount = 0;
+    for (final s in _songDatabase) {
+      if (s.playCount > maxPlayCount) {
+        maxPlayCount = s.playCount;
+      }
+    }
+
+    // 2. Pre-compute O(1) lookup map of artist to genre to bypass redundant database queries
+    final artistToGenre = <String, String>{};
+    for (final s in _songDatabase) {
+      if (s.artist.isNotEmpty && !artistToGenre.containsKey(s.artist)) {
+        artistToGenre[s.artist] = s.genre;
+      }
+    }
+
+    // 3. Pre-resolve similar artists list for the current track's artist (invariant per loop)
+    final similarArtists = _getSimilarArtists(currentAudio.artist);
 
     // Calculer les scores de recommandation
     final recommendations = <Song, double>{};
@@ -95,11 +121,13 @@ class RecommendationService {
       final similarArtistScore = _calculateSimilarArtistScore(
         currentAudio,
         song,
+        similarArtists,
+        artistToGenre,
       );
       score += similarArtistScore * 0.2;
 
       // Score basé sur la popularité (10%)
-      final popularityScore = _calculatePopularityScore(song);
+      final popularityScore = _calculatePopularityScore(song, maxPlayCount);
       score += popularityScore * 0.1;
 
       // Bonus pour les chansons récemment écoutées par l'utilisateur
@@ -150,28 +178,27 @@ class RecommendationService {
   }
 
   /// Calculer le score basé sur des artistes similaires
-  double _calculateSimilarArtistScore(Song currentAudio, Song candidate) {
-    final similarArtists = _getSimilarArtists(currentAudio.artist);
-
+  double _calculateSimilarArtistScore(
+    Song currentAudio,
+    Song candidate,
+    List<String> similarArtists,
+    Map<String, String> artistToGenre,
+  ) {
     if (similarArtists.contains(candidate.artist.toLowerCase())) {
       return 0.8; // Artiste similaire = score élevé
     }
 
-    // Vérifier si l'artiste du candidat apparaît souvent avec l'artiste actuel
+    // Vérifier si l'artiste du candidat apparaît souvent avec l'artiste actuel (O(1) lookup)
     final coOccurrenceScore = _calculateCoOccurrenceScore(
       currentAudio.artist,
       candidate.artist,
+      artistToGenre,
     );
     return coOccurrenceScore;
   }
 
-  /// Calculer le score de popularité
-  double _calculatePopularityScore(Song song) {
-    // Normaliser le playCount (0-1)
-    final maxPlayCount = _songDatabase
-        .map((s) => s.playCount)
-        .reduce((max, count) => max > count ? max : count);
-
+  /// Calculer le score de popularité (normalisé via pre-computed maxPlayCount)
+  double _calculatePopularityScore(Song song, int maxPlayCount) {
     if (maxPlayCount == 0) return 0.5; // Score moyen si pas de données
 
     return song.playCount / maxPlayCount;
@@ -223,16 +250,16 @@ class RecommendationService {
         .toList();
   }
 
-  /// Calculer le score de co-occurrence entre artistes
-  double _calculateCoOccurrenceScore(String artist1, String artist2) {
-    // Simulation : les artistes du même genre ont une co-occurrence plus élevée
-    final artist1Songs = _songDatabase.where((s) => s.artist == artist1);
-    final artist2Songs = _songDatabase.where((s) => s.artist == artist2);
+  /// Calculer le score de co-occurrence entre artistes using a pre-computed artist-to-genre map.
+  double _calculateCoOccurrenceScore(
+    String artist1,
+    String artist2,
+    Map<String, String> artistToGenre,
+  ) {
+    final artist1Genre = artistToGenre[artist1];
+    final artist2Genre = artistToGenre[artist2];
 
-    if (artist1Songs.isEmpty || artist2Songs.isEmpty) return 0.0;
-
-    final artist1Genre = artist1Songs.first.genre;
-    final artist2Genre = artist2Songs.first.genre;
+    if (artist1Genre == null || artist2Genre == null) return 0.0;
 
     if (artist1Genre == artist2Genre) {
       return 0.3; // Même genre = co-occurrence modérée
