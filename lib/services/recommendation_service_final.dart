@@ -74,6 +74,29 @@ class RecommendationService {
     // Mettre à jour les préférences utilisateur
     _updatePreferences(currentAudio);
 
+    // ⚡ Performance Optimization: Pre-compute all loop invariants outside the O(N) main loop
+    // 1. O(N) linear reduction of maxPlayCount done once instead of on every iteration
+    int maxPlayCount = 0;
+    for (final song in _songDatabase) {
+      if (song.playCount > maxPlayCount) {
+        maxPlayCount = song.playCount;
+      }
+    }
+
+    // 2. Pre-calculate similar artists of the seed track to avoid O(N) search per iteration
+    final similarArtists = _getSimilarArtists(currentAudio.artist)
+        .map((a) => a.toLowerCase())
+        .toSet();
+
+    // 3. Pre-calculate artist-to-genre map for O(1) co-occurrence scoring
+    final artistToGenreMap = <String, String>{};
+    for (final song in _songDatabase) {
+      artistToGenreMap.putIfAbsent(song.artist, () => song.genre);
+    }
+
+    // 4. Pre-calculate current timestamp to avoid repeatedly constructing DateTime
+    final now = DateTime.now();
+
     // Calculer les scores de recommandation
     final recommendations = <Song, double>{};
 
@@ -95,15 +118,20 @@ class RecommendationService {
       final similarArtistScore = _calculateSimilarArtistScore(
         currentAudio,
         song,
+        precomputedSimilarArtists: similarArtists,
+        artistToGenreMap: artistToGenreMap,
       );
       score += similarArtistScore * 0.2;
 
       // Score basé sur la popularité (10%)
-      final popularityScore = _calculatePopularityScore(song);
+      final popularityScore = _calculatePopularityScore(
+        song,
+        precomputedMaxPlayCount: maxPlayCount,
+      );
       score += popularityScore * 0.1;
 
       // Bonus pour les chansons récemment écoutées par l'utilisateur
-      final recencyBonus = _calculateRecencyBonus(song);
+      final recencyBonus = _calculateRecencyBonus(song, precomputedNow: now);
       score += recencyBonus * 0.1;
 
       recommendations[song] = score;
@@ -150,10 +178,18 @@ class RecommendationService {
   }
 
   /// Calculer le score basé sur des artistes similaires
-  double _calculateSimilarArtistScore(Song currentAudio, Song candidate) {
-    final similarArtists = _getSimilarArtists(currentAudio.artist);
+  double _calculateSimilarArtistScore(
+    Song currentAudio,
+    Song candidate, {
+    Set<String>? precomputedSimilarArtists,
+    Map<String, String>? artistToGenreMap,
+  }) {
+    final hasSimilar = precomputedSimilarArtists != null
+        ? precomputedSimilarArtists.contains(candidate.artist.toLowerCase())
+        : _getSimilarArtists(currentAudio.artist)
+            .contains(candidate.artist.toLowerCase());
 
-    if (similarArtists.contains(candidate.artist.toLowerCase())) {
+    if (hasSimilar) {
       return 0.8; // Artiste similaire = score élevé
     }
 
@@ -161,16 +197,20 @@ class RecommendationService {
     final coOccurrenceScore = _calculateCoOccurrenceScore(
       currentAudio.artist,
       candidate.artist,
+      artistToGenreMap: artistToGenreMap,
     );
     return coOccurrenceScore;
   }
 
   /// Calculer le score de popularité
-  double _calculatePopularityScore(Song song) {
+  double _calculatePopularityScore(Song song, {int? precomputedMaxPlayCount}) {
     // Normaliser le playCount (0-1)
-    final maxPlayCount = _songDatabase
-        .map((s) => s.playCount)
-        .reduce((max, count) => max > count ? max : count);
+    final maxPlayCount = precomputedMaxPlayCount ??
+        (_songDatabase.isEmpty
+            ? 0
+            : _songDatabase
+                .map((s) => s.playCount)
+                .reduce((max, count) => max > count ? max : count));
 
     if (maxPlayCount == 0) return 0.5; // Score moyen si pas de données
 
@@ -178,8 +218,8 @@ class RecommendationService {
   }
 
   /// Calculer un bonus basé sur la récence d'écoute
-  double _calculateRecencyBonus(Song song) {
-    final now = DateTime.now();
+  double _calculateRecencyBonus(Song song, {DateTime? precomputedNow}) {
+    final now = precomputedNow ?? DateTime.now();
     final daysSinceLastPlayed = now.difference(song.lastPlayed).inDays;
 
     // Plus récent = bonus plus élevé
@@ -224,7 +264,20 @@ class RecommendationService {
   }
 
   /// Calculer le score de co-occurrence entre artistes
-  double _calculateCoOccurrenceScore(String artist1, String artist2) {
+  double _calculateCoOccurrenceScore(
+    String artist1,
+    String artist2, {
+    Map<String, String>? artistToGenreMap,
+  }) {
+    if (artistToGenreMap != null) {
+      final genre1 = artistToGenreMap[artist1];
+      final genre2 = artistToGenreMap[artist2];
+      if (genre1 != null && genre2 != null && genre1 == genre2) {
+        return 0.3; // Même genre = co-occurrence modérée
+      }
+      return 0.0;
+    }
+
     // Simulation : les artistes du même genre ont une co-occurrence plus élevée
     final artist1Songs = _songDatabase.where((s) => s.artist == artist1);
     final artist2Songs = _songDatabase.where((s) => s.artist == artist2);
