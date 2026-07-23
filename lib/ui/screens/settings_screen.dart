@@ -7,6 +7,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/services/haptic_service.dart';
+import '../../core/services/media_cache_manager.dart';
+import '../../core/database/database_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../services/analytics_service.dart' as fb;
 import '../../providers/library_provider.dart';
@@ -1054,13 +1056,16 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 'Votre historique d\'écoute complet sera supprimé. Cette action est irréversible.',
             actionLabel: 'Supprimer',
             actionColor: MudooTheme.error,
-            onConfirm: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Historique supprimé'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+            onConfirm: () async {
+              await MudooDatabase().clearListeningHistory();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Historique supprimé'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
             },
           ),
         ),
@@ -1841,18 +1846,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  void _clearCache() {
+  Future<void> _clearCache() async {
     HapticService().feedback(HapticType.medium);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Cache vidé avec succès'),
-        backgroundColor: MudooTheme.success.withValues(alpha: 0.9),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+    await MediaCacheManager().clearAllCache();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Cache vidé avec succès'),
+          backgroundColor: MudooTheme.success.withValues(alpha: 0.95),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+          ),
         ),
-      ),
-    );
+      );
+    }
   }
 }
 
