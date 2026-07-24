@@ -25,8 +25,11 @@ class RecommendationEngine {
   factory RecommendationEngine() => _instance;
   RecommendationEngine._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  MudooDatabase _database = MudooDatabase();
   final Random _random = Random();
+
+  /// Inject a mock database for unit testing
+  set databaseForTesting(MudooDatabase db) => _database = db;
 
   /// Weights for different factors (tuneable)
   static const double _weightPlayCount = 0.25;
@@ -80,8 +83,8 @@ class RecommendationEngine {
         score += 0.3;
       }
 
-      // Add listening-based score
-      final listeningScore = await _calculateListeningScore(id);
+      // Add listening-based score - optimized to score track map directly (O(1) in-memory)
+      final listeningScore = _calculateListeningScoreDirect(track);
       factors['listening'] = listeningScore * 0.5;
       score += listeningScore * 0.5;
 
@@ -339,10 +342,8 @@ class RecommendationEngine {
   /// SCORING METHODS
   /// =====================================================
 
-  Future<double> _calculateListeningScore(String trackId) async {
-    final track = await _database.getTrack(trackId);
-    if (track == null) return 0;
-
+  /// Direct in-memory track scoring avoiding redundant N+1 SQLite queries
+  double _calculateListeningScoreDirect(Map<String, dynamic> track) {
     double score = 0;
 
     // Play count factor (logarithmic to prevent runaway)
@@ -374,6 +375,7 @@ class RecommendationEngine {
 
     return score.clamp(0.0, 1.0);
   }
+
 
   /// Apply artist diversity to recommendations
   List<TrackScore> _applyArtistDiversity(

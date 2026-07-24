@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [Eliminating N+1 SQLite Queries in Recommendation Scoring]
+**Learning:** Performing a sequential SQLite fetch (`getTrack`) for every track map during candidate scoring in `RecommendationEngine` created a significant database I/O bottleneck. Since candidate tracks were already fetched in bulk, this N+1 querying pattern turned a fast in-memory rating calculation into hundreds of synchronous SQLite query roundtrips.
+**Action:** Extract the scoring calculation into a synchronous in-memory helper (`_calculateListeningScoreDirect`) accepting a pre-fetched map, completely bypassing additional I/O operations inside loops.
