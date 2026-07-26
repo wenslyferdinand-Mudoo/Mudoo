@@ -20,6 +20,10 @@ class MudooDatabase {
     return _database!;
   }
 
+  void setDatabaseForTesting(Database db) {
+    _database = db;
+  }
+
   Future<Database> _initDatabase() async {
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, 'mudoo_library.db');
@@ -704,6 +708,21 @@ class MudooDatabase {
   Future<void> vacuum() async {
     final db = await database;
     await db.execute('VACUUM');
+  }
+
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.update(
+        'tracks',
+        {
+          'play_count': 0,
+          'last_played': null,
+        },
+      );
+    });
   }
 
   Future<void> clearAllData() async {

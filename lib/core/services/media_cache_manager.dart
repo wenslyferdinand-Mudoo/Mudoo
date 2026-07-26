@@ -15,6 +15,41 @@ class MediaCacheManager {
   /// Maximum cache size in bytes (e.g., 500 MB).
   static const int maxCacheSizeBytes = 500 * 1024 * 1024;
 
+  /// Clears all cached files (artwork and temp files).
+  Future<void> clearAllCache() async {
+    try {
+      Logger.info('MediaCacheManager: clearing all cache...');
+
+      // 1. Clear artwork files
+      final appDir = await getApplicationDocumentsDirectory();
+      final artDir = Directory('${appDir.path}/mudoo_art');
+      if (await artDir.exists()) {
+        final entities = await artDir.list().toList();
+        for (final entity in entities) {
+          if (entity is File) {
+            await entity.delete();
+          }
+        }
+      }
+
+      // 2. Clear temp files
+      final tempDir = await getTemporaryDirectory();
+      if (await tempDir.exists()) {
+        final entities = await tempDir.list().toList();
+        for (final entity in entities) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+
+      Logger.info('MediaCacheManager: clear all cache complete');
+    } catch (e, st) {
+      Logger.error('MediaCacheManager: failed to clear all cache', 'media_cache_manager', e, st);
+      rethrow;
+    }
+  }
+
   /// Expiration period for temporary files (e.g., 30 days).
   static const Duration cacheExpiration = Duration(days: 30);
 

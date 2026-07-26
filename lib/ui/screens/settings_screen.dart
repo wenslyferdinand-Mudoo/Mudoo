@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/database/database_service.dart';
 import '../../core/services/haptic_service.dart';
+import '../../core/services/media_cache_manager.dart';
 import '../../localization/app_localizations.dart';
 import '../../services/analytics_service.dart' as fb;
 import '../../providers/library_provider.dart';
@@ -1054,13 +1056,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 'Votre historique d\'écoute complet sera supprimé. Cette action est irréversible.',
             actionLabel: 'Supprimer',
             actionColor: MudooTheme.error,
-            onConfirm: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Historique supprimé'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+            onConfirm: () async {
+              try {
+                await MudooDatabase().clearListeningHistory();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Historique supprimé'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Échec de la suppression de l\'historique'),
+                      backgroundColor: MudooTheme.error,
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                }
+              }
             },
           ),
         ),
@@ -1841,18 +1858,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  void _clearCache() {
-    HapticService().feedback(HapticType.medium);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Cache vidé avec succès'),
-        backgroundColor: MudooTheme.success.withValues(alpha: 0.9),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        ),
-      ),
-    );
+  Future<void> _clearCache() async {
+    try {
+      await MediaCacheManager().clearAllCache();
+      HapticService().feedback(HapticType.medium);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Cache vidé avec succès'),
+            backgroundColor: MudooTheme.success.withValues(alpha: 0.9),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Échec de la vidange du cache'),
+            backgroundColor: MudooTheme.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 }
 
