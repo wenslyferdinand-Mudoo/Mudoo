@@ -115,11 +115,21 @@ class LyricsRepository {
   /// Full-text search across all stored lyrics.
   Future<List<String>> searchLyrics(String query) async {
     final db = await _db.database;
-    final rows = await db.rawQuery(
-      'SELECT song_id FROM lyrics_fts WHERE content MATCH ?',
-      [query],
-    );
-    return rows.map((r) => r['song_id'] as String).toList();
+    try {
+      final rows = await db.rawQuery(
+        'SELECT song_id FROM lyrics_fts WHERE content MATCH ?',
+        [query],
+      );
+      return rows.map((r) => r['song_id'] as String).toList();
+    } catch (e) {
+      // Fallback to LIKE search if FTS MATCH syntax query fails due to special characters
+      final searchTerm = '%$query%';
+      final rows = await db.rawQuery(
+        'SELECT song_id FROM lyrics_fts WHERE content LIKE ?',
+        [searchTerm],
+      );
+      return rows.map((r) => r['song_id'] as String).toSet().toList();
+    }
   }
 
   // ── Delete ────────────────────────────────────────────────

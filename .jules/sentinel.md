@@ -35,6 +35,17 @@
 
 ---
 
+## 2026-07-22 - Hardening SQLite FTS5 search queries against syntax-injection crashes
+
+**Vulnerability:**
+SQLite FTS4/FTS5 `MATCH` queries are extremely sensitive to query syntax. If user-provided input strings containing unmatched quotes, unbalanced parentheses, or special query operators are passed directly to `MATCH` without parsing/sanitization, the database driver throws a syntax error, causing runtime crashes during searches.
+
+**Learning:**
+Never trust user inputs used in SQLite virtual tables with `MATCH` operators. Database drivers throw unhandled SQLite syntax exceptions on invalid syntax characters, leading to denial of service (DoS) and application instability during search tasks.
+
+**Prevention:**
+Always wrap SQLite FTS `MATCH` queries in localized `try-catch` blocks. Implement a robust parameter-bound SQL `LIKE` fallback pattern to catch any query syntax exceptions gracefully and satisfy the search request safely without crashing the client.
+
 ## 2026-07-21 - Hardening DuplicateDetector against memory-exhaustion (OOM) and accidental deletion
 
 **Vulnerability:**
