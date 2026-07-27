@@ -95,3 +95,10 @@ Always use stream-based hashing (e.g. `sha256.bind(file.openRead()).first`) for 
   1. Successful GCM encryption/decryption.
   2. IV uniqueness (identical plaintexts yield different ciphertexts).
   3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
+
+---
+
+## 2026-07-22 - [Hardening SessionTransferService Encryption & Preventing Insecure Plaintext Fallbacks]
+**Vulnerability:** Initial implementation of `SessionTransferService` defaulted to `PlaintextEncryptor` if `sessionKey` or `encryptor` were not explicitly specified. Furthermore, there was no release-mode isolation or fail-secure logic in production, which risked plaintext transport of playback state tokens across local networks/Bluetooth.
+**Learning:** High-security features like session state transfers must always enforce symmetric-key authenticated encryption. Default configurations should never fall back to plaintext in production. A secure compilation environment variable (`MUDOO_SESSION_SECRET`) must be checked and fail-securely enforced in release builds.
+**Prevention:** In `SessionTransferService`, use `const String.fromEnvironment('MUDOO_SESSION_SECRET')` to safely fetch compile-time secrets. Throw a `StateError` in `kReleaseMode` if the secret is missing or empty, and decode a Base64-obfuscated key in non-release mode. Make `AesGcmEncryptor` the mandatory secure default, completely eliminating `PlaintextEncryptor` from production.

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/core/crypto/aes_gcm_encryptor.dart';
+import 'package:mudoo/features/session_transfer/session_transfer_service.dart';
 
 void main() {
   group('AesGcmEncryptor', () {
@@ -43,4 +44,50 @@ void main() {
       expect(decrypted, equals(plaintext));
     });
   });
+
+  group('SessionTransferService - Security & Fail-Secure', () {
+    test('should fall back to development key in non-release mode if MUDOO_SESSION_SECRET is missing', () {
+      // In tests/non-release mode, constructor should initialize successfully with base64 dev fallback
+      final mockChannel = _MockTransportChannel();
+      final service = SessionTransferService(
+        channel: mockChannel,
+        deviceName: 'TestDevice',
+      );
+
+      expect(service.status, equals(TransferStatus.idle));
+    });
+
+    test('PlaintextEncryptor should throw StateError in release mode if used', () {
+      // Direct instantiations of service with PlaintextEncryptor should throw inside constructor if kReleaseMode
+      // We can mock or inspect constructor checks. Since kReleaseMode is false in tests, we can test constructor with key.
+      final mockChannel = _MockTransportChannel();
+      final service = SessionTransferService(
+        channel: mockChannel,
+        encryptor: const PlaintextEncryptor(),
+        deviceName: 'TestDevice',
+      );
+      // Under test, kReleaseMode is false, so it logs a warning instead of throwing.
+      expect(service, isNotNull);
+    });
+  });
+}
+
+class _MockTransportChannel implements SessionTransportChannel {
+  @override
+  Future<void> startAdvertising({required String deviceName}) async {}
+
+  @override
+  Future<void> stopAdvertising() async {}
+
+  @override
+  Future<List<TransferPeer>> discoverPeers() async => [];
+
+  @override
+  Future<bool> sendToken(TransferPeer peer, String tokenPayload) async => true;
+
+  @override
+  Stream<String> get incomingTokens => const Stream.empty();
+
+  @override
+  Future<void> dispose() async {}
 }

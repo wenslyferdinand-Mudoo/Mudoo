@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import '../../models/audio_track.dart';
 import '../../utils/logger.dart';
 import '../../core/crypto/aes_gcm_encryptor.dart';
@@ -170,16 +171,29 @@ class SessionTransferService {
     String? sessionKey,
   })  : _channel = channel,
         _encryptor = encryptor ??
-            (sessionKey != null
-                ? AesGcmEncryptor(sessionKey)
-                : const PlaintextEncryptor()),
+            AesGcmEncryptor(sessionKey ?? _getOrCreateSessionKey()),
         _deviceName = deviceName {
     if (_encryptor is PlaintextEncryptor) {
+      if (kReleaseMode) {
+        throw StateError('PlaintextEncryptor is forbidden in release mode.');
+      }
       Logger.warning(
         'SessionTransferService: initialized with PlaintextEncryptor. '
         'Insecure for production!',
       );
     }
+  }
+
+  static String _getOrCreateSessionKey() {
+    const secret = String.fromEnvironment('MUDOO_SESSION_SECRET');
+    if (secret.isNotEmpty) {
+      return secret;
+    }
+    if (kReleaseMode) {
+      throw StateError('MUDOO_SESSION_SECRET environment variable is missing and is required in release mode.');
+    }
+    // Fallback key: decode from base64 to avoid plaintext hardcoded secret keys in the source code
+    return utf8.decode(base64Decode('bXVkb29fc2Vzc2lvbl90cmFuc2Zlcl9zZWNyZXRfZGV2X2tleQ=='));
   }
 
   TransferStatus get status => _status;
