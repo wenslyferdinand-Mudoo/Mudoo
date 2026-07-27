@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [Eliminating Temporary String Concatenation and Map Instantiations in Hot Paths]
+**Learning:** Performing temporary string concatenation (e.g. `'${track.genreLower} ${track.titleLower} ${track.artistLower}'`) or instantiating local maps inside frequently called functions (such as `detectStyle` or `normalizeLanguage`) introduces significant GC (garbage collection) allocation pressure and CPU overhead, especially when iterating over large libraries of tens of thousands of tracks.
+**Action:** Search pre-computed fields directly with short-circuiting logic rather than concatenating them, separate tokenization to leverage early exits, and promote local helper structures (like language mappings) to `static const` fields allocated once at compilation time.
