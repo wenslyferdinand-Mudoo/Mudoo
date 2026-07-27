@@ -146,4 +146,30 @@ class MediaCacheManager {
     } catch (_) {}
     return totalSize;
   }
+
+  /// Deletes all cached artwork and temporary directory contents.
+  Future<void> clearAllCache() async {
+    try {
+      // 1. Delete artwork from the directory
+      final appDir = await getApplicationDocumentsDirectory();
+      final artDir = Directory('${appDir.path}/mudoo_art');
+      if (await artDir.exists()) {
+        await artDir.delete(recursive: true);
+        await artDir.create(recursive: true);
+      }
+
+      // 2. Clear temporary directory
+      final tempDir = await getTemporaryDirectory();
+      if (await tempDir.exists()) {
+        final entities = await tempDir.list().toList();
+        for (final entity in entities) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+    } catch (e, st) {
+      Logger.error('MediaCacheManager: failed to clear all cache', 'media_cache_manager', e, st);
+    }
+  }
 }
