@@ -12,6 +12,11 @@ class SQLiteHelper {
 
   SQLiteHelper._internal();
 
+  /// For testing purposes only: allows injecting a mock or in-memory Database instance.
+  static void setDatabaseForTesting(Database? db) {
+    _database = db;
+  }
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDatabase();

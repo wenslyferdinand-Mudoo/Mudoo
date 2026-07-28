@@ -95,3 +95,16 @@ Always use stream-based hashing (e.g. `sha256.bind(file.openRead()).first`) for 
   1. Successful GCM encryption/decryption.
   2. IV uniqueness (identical plaintexts yield different ciphertexts).
   3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
+
+---
+
+## 2026-07-22 - [SQLite FTS5 MATCH Query Hardening & Resilience Fallback]
+
+**Vulnerability:**
+SQLite FTS matching parser syntax is highly sensitive to special/invalid characters (such as unbalanced double quotes `"`, unclosed parenthesis `(`, brackets, and wildcards `*`). Directly executing user search input via raw FTS `MATCH` queries without sanitization or try-catch bounds can trigger database-level exceptions, leading to runtime crashes or Denial of Service on key search views.
+
+**Learning:**
+Never assume user search input is perfectly formed or safe for FTS parser evaluations. Standard FTS virtual tables lack built-in syntax sanitization. Enclosing MATCH queries in try-catch structures and falling back to parameter-bound, safe `LIKE` operators on the underlying main tables guarantees zero search-flow crashes while preserving query integrity.
+
+**Prevention:**
+Always wrap SQLite FTS `MATCH` queries in localized `try-catch` structures. On parse exception, gracefully fall back to a parameterized standard query with `LIKE %query%` clauses over main table text attributes.
