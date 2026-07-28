@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [Linear O(N) Recommendation Engine Heuristics]
+**Learning:** Performing multiple nested O(N) database-wide filtering operations (e.g. mapping/reducing the entire song database to resolve max play counts or checking artist genre similarity) within a candidate song selection loop creates a severe O(N²) CPU bottleneck that scales poorly on larger local music collections. Pre-computing invariant values (like max play count and artist genre lookup tables) outside the loop solves this.
+**Action:** Always extract invariant mapping and reduction computations outside loops over large collections, and store collection items in Map/Set lookups for fast O(1) matching within the loop.

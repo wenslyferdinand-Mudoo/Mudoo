@@ -26,7 +26,7 @@ class RecommendationService {
     _buildInitialPreferences();
     Logger.info(
       'RecommendationService initialisé avec ${_songDatabase.length} chansons',
-      'libservices\recommendation_service_final',
+      'libservices\\recommendation_service_final',
     );
   }
 
@@ -63,7 +63,7 @@ class RecommendationService {
     if (_songDatabase.isEmpty) {
       Logger.info(
         'Base de données vide, retour de recommandations vides',
-        'libservices\recommendation_service_final',
+        'libservices\\recommendation_service_final',
       );
       return [];
     }
@@ -73,6 +73,27 @@ class RecommendationService {
 
     // Mettre à jour les préférences utilisateur
     _updatePreferences(currentAudio);
+
+    // ⚡ Bolt: Pre-compute invariant properties outside the loop to optimize from O(N²) to O(N) complexity.
+    // 1. Pre-calculate maxPlayCount for popularity score normalisation
+    final maxPlayCount = _songDatabase.isEmpty
+        ? 0
+        : _songDatabase
+            .map((s) => s.playCount)
+            .reduce((max, count) => max > count ? max : count);
+
+    // 2. Pre-calculate similar artists for the current artist
+    final similarArtists = _getSimilarArtists(currentAudio.artist);
+
+    // 3. Pre-calculate current artist's genre
+    final currentArtistSongs = _songDatabase.where((s) => s.artist == currentAudio.artist);
+    final currentArtistGenre = currentArtistSongs.isNotEmpty ? currentArtistSongs.first.genre : null;
+
+    // 4. Pre-build artist to genre map for candidates
+    final artistToGenre = <String, String>{};
+    for (final song in _songDatabase) {
+      artistToGenre[song.artist] = song.genre;
+    }
 
     // Calculer les scores de recommandation
     final recommendations = <Song, double>{};
@@ -92,14 +113,21 @@ class RecommendationService {
       score += artistScore * 0.3;
 
       // Score basé sur les artistes similaires (20%)
-      final similarArtistScore = _calculateSimilarArtistScore(
-        currentAudio,
-        song,
-      );
+      // ⚡ Bolt: Inline/Optimized similar artist score check to avoid O(N) calls inside the loop.
+      double similarArtistScore = 0.0;
+      if (similarArtists.contains(song.artist.toLowerCase())) {
+        similarArtistScore = 0.8;
+      } else if (currentArtistGenre != null) {
+        final candidateGenre = artistToGenre[song.artist];
+        if (candidateGenre != null && currentArtistGenre == candidateGenre) {
+          similarArtistScore = 0.3; // Same genre co-occurrence
+        }
+      }
       score += similarArtistScore * 0.2;
 
       // Score basé sur la popularité (10%)
-      final popularityScore = _calculatePopularityScore(song);
+      // ⚡ Bolt: Inline/Optimized popularity calculation
+      final popularityScore = maxPlayCount == 0 ? 0.5 : song.playCount / maxPlayCount;
       score += popularityScore * 0.1;
 
       // Bonus pour les chansons récemment écoutées par l'utilisateur
@@ -120,7 +148,7 @@ class RecommendationService {
 
     Logger.info(
       'Recommandations générées: ${result.length} chansons pour "${currentAudio.title}"',
-      'libservices\recommendation_service_final',
+      'libservices\\recommendation_service_final',
     );
     return result;
   }
@@ -149,7 +177,8 @@ class RecommendationService {
     return 0.0; // Artiste différent = pas de score direct
   }
 
-  /// Calculer le score basé sur des artistes similaires
+  /* ⚡ Bolt: Commented out unused helper functions that were inlined to avoid unused element warnings.
+  /// Calculer le score basé sur des artistes similaires (not used inside optimized getRecommendations loop but kept for backwards compatibility/fallback)
   double _calculateSimilarArtistScore(Song currentAudio, Song candidate) {
     final similarArtists = _getSimilarArtists(currentAudio.artist);
 
@@ -165,7 +194,7 @@ class RecommendationService {
     return coOccurrenceScore;
   }
 
-  /// Calculer le score de popularité
+  /// Calculer le score de popularité (not used inside optimized getRecommendations loop but kept for backwards compatibility/fallback)
   double _calculatePopularityScore(Song song) {
     // Normaliser le playCount (0-1)
     final maxPlayCount = _songDatabase
@@ -176,6 +205,7 @@ class RecommendationService {
 
     return song.playCount / maxPlayCount;
   }
+  */
 
   /// Calculer un bonus basé sur la récence d'écoute
   double _calculateRecencyBonus(Song song) {
@@ -223,6 +253,7 @@ class RecommendationService {
         .toList();
   }
 
+  /* ⚡ Bolt: Commented out unused helper functions to avoid unused element warnings.
   /// Calculer le score de co-occurrence entre artistes
   double _calculateCoOccurrenceScore(String artist1, String artist2) {
     // Simulation : les artistes du même genre ont une co-occurrence plus élevée
@@ -240,6 +271,7 @@ class RecommendationService {
 
     return 0.0;
   }
+  */
 
   /// Mettre à jour l'historique d'écoute
   void _updateListeningHistory(Song song) {
@@ -312,12 +344,15 @@ class RecommendationService {
       artistCounts[song.artist] = (artistCounts[song.artist] ?? 0) + 1;
     }
 
+    // ⚡ Bolt: Pre-compute listening history track IDs Set for O(1) loop lookup to avoid O(H) complexity.
+    final listeningHistoryIds = _listeningHistory.map((s) => s.id).toSet();
+
     // Calculer les scores basés sur l'historique
     final recommendations = <Song, double>{};
 
     for (final song in _songDatabase) {
       // Ignorer les chansons déjà écoutées
-      if (_listeningHistory.any((s) => s.id == song.id)) continue;
+      if (listeningHistoryIds.contains(song.id)) continue;
 
       double score = 0.0;
 
@@ -433,7 +468,7 @@ class RecommendationService {
     _buildInitialPreferences();
     Logger.info(
       'Préférences utilisateur réinitialisées',
-      'libservices\recommendation_service_final',
+      'libservices\\recommendation_service_final',
     );
   }
 
@@ -446,7 +481,7 @@ class RecommendationService {
     // Placeholder pour l'intégration IA future
     Logger.info(
       'Recommandations IA (placeholder) - utiliser getRecommendations() pour le moment',
-      'libservices\recommendation_service_final',
+      'libservices\\recommendation_service_final',
     );
 
     // Simuler un délai de traitement IA
@@ -460,7 +495,7 @@ class RecommendationService {
   Future<void> trainAIModel() async {
     Logger.info(
       'Entraînement du modèle IA (placeholder)',
-      'libservices\recommendation_service_final',
+      'libservices\\recommendation_service_final',
     );
 
     // Simuler un entraînement
@@ -474,7 +509,7 @@ class RecommendationService {
 
     Logger.info(
       'Modèle IA entraîné avec succès (simulation)',
-      'libservices\recommendation_service_final',
+      'libservices\\recommendation_service_final',
     );
   }
 }
