@@ -25,8 +25,13 @@ class RecommendationEngine {
   factory RecommendationEngine() => _instance;
   RecommendationEngine._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  MudooDatabase _database = MudooDatabase();
   final Random _random = Random();
+
+  /// Expose database setting for unit testing
+  void setDatabaseForTesting(MudooDatabase db) {
+    _database = db;
+  }
 
   /// Weights for different factors (tuneable)
   static const double _weightPlayCount = 0.25;
@@ -81,7 +86,7 @@ class RecommendationEngine {
       }
 
       // Add listening-based score
-      final listeningScore = await _calculateListeningScore(id);
+      final listeningScore = _calculateListeningScoreDirect(track);
       factors['listening'] = listeningScore * 0.5;
       score += listeningScore * 0.5;
 
@@ -91,6 +96,40 @@ class RecommendationEngine {
     // Sort by score and return top N
     candidates.sort((a, b) => b.score.compareTo(a.score));
     return candidates.take(limit).map((c) => c.trackId).toList();
+  }
+
+  /// Synchronous in-memory score calculation to avoid N+1 database queries
+  double _calculateListeningScoreDirect(Map<String, dynamic> track) {
+    double score = 0;
+
+    // Play count factor (logarithmic to prevent runaway)
+    final playCount = track['play_count'] as int? ?? 0;
+    score += (log(playCount + 1) / log(10)) * _weightPlayCount;
+
+    // Favorite boost
+    final isFavorite = (track['is_favorite'] as int? ?? 0) == 1;
+    if (isFavorite) score += _weightFavorite;
+
+    // Skip rate (penalty)
+    final skipCount = track['skip_count'] as int? ?? 0;
+    final totalInteractions = playCount + skipCount;
+    if (totalInteractions > 0) {
+      final skipRate = skipCount / totalInteractions;
+      score += skipRate * _weightSkipRate;
+    }
+
+    // Recency factor
+    final lastPlayed = track['last_played'] as int?;
+    if (lastPlayed != null) {
+      final daysSincePlayed =
+          (DateTime.now().millisecondsSinceEpoch - lastPlayed) /
+          (1000 * 60 * 60 * 24);
+      // Exponential decay: score decreases as time passes
+      final recencyScore = exp(-daysSincePlayed / 30) * _weightRecency;
+      score += recencyScore;
+    }
+
+    return score.clamp(0.0, 1.0);
   }
 
   /// Get "You Might Like" recommendations
