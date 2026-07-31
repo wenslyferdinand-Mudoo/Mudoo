@@ -95,3 +95,14 @@ Always use stream-based hashing (e.g. `sha256.bind(file.openRead()).first`) for 
   1. Successful GCM encryption/decryption.
   2. IV uniqueness (identical plaintexts yield different ciphertexts).
   3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
+
+## 2026-07-22 - Hardening SessionTransferService against insecure plaintext fallbacks
+
+**Vulnerability:**
+The playback state transfers between local devices in `SessionTransferService` allowed insecure fallback to `PlaintextEncryptor` if no encryption key was explicitly provided, which could expose user track/playback data over local network or Bluetooth channels.
+
+**Learning:**
+Relying on developers to remember to pass encryption keys manually is prone to human error, which can result in insecure plain-text fallbacks in production environments.
+
+**Prevention:**
+Enforce secure AES-256-GCM (`AesGcmEncryptor`) by default in the service's constructor, automatically derive secure keys from compile-time flags (`String.fromEnvironment`), and throw a `StateError` to fail-secure in release mode if the secret is missing.
