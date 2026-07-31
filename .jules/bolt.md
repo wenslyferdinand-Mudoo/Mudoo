@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [Eliminated N+1 Database Query in Offline Recommendation Engine]
+**Learning:** Performing database queries inside loops (such as calling `getTrack` on every single candidate inside `getSimilarTracks`) creates a severe O(N) database query bottleneck. Because candidate maps returned from `getAllTracks` already contain all the columns, we can bypass database lookups entirely by computing scores using the pre-fetched maps synchronously.
+**Action:** Always inspect loops containing database calls to check if the surrounding context has already retrieved the necessary attributes, and extract synchronous direct-calculation helpers where possible.

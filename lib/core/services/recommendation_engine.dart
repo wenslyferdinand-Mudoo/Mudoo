@@ -25,7 +25,7 @@ class RecommendationEngine {
   factory RecommendationEngine() => _instance;
   RecommendationEngine._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  MudooDatabase _database = MudooDatabase();
   final Random _random = Random();
 
   /// Weights for different factors (tuneable)
@@ -38,6 +38,11 @@ class RecommendationEngine {
   /// =====================================================
   /// RECOMMENDATION METHODS
   /// =====================================================
+
+  /// Set custom MudooDatabase for testing purposes
+  void setDatabaseForTesting(MudooDatabase db) {
+    _database = db;
+  }
 
   /// Get recommendations based on a seed track
   Future<List<String>> getSimilarTracks(
@@ -80,8 +85,8 @@ class RecommendationEngine {
         score += 0.3;
       }
 
-      // Add listening-based score
-      final listeningScore = await _calculateListeningScore(id);
+      // Add listening-based score (optimized synchronously to avoid N+1 queries)
+      final listeningScore = _calculateListeningScoreDirect(track);
       factors['listening'] = listeningScore * 0.5;
       score += listeningScore * 0.5;
 
@@ -339,10 +344,8 @@ class RecommendationEngine {
   /// SCORING METHODS
   /// =====================================================
 
-  Future<double> _calculateListeningScore(String trackId) async {
-    final track = await _database.getTrack(trackId);
-    if (track == null) return 0;
-
+  /// Direct score calculation helper from track Map
+  double _calculateListeningScoreDirect(Map<String, dynamic> track) {
     double score = 0;
 
     // Play count factor (logarithmic to prevent runaway)
