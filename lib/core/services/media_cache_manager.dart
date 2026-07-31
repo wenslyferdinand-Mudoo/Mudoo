@@ -146,4 +146,34 @@ class MediaCacheManager {
     } catch (_) {}
     return totalSize;
   }
+
+  /// Completely clears the media cache by deleting the 'mudoo_art' directory
+  /// and purging all contents of the temporary directory.
+  Future<void> clearAllCache() async {
+    try {
+      Logger.info('MediaCacheManager: clearing all cache...');
+      final appDir = await getApplicationDocumentsDirectory();
+      final artDir = Directory('${appDir.path}/mudoo_art');
+      if (await artDir.exists()) {
+        await artDir.delete(recursive: true);
+        Logger.info('MediaCacheManager: deleted mudoo_art directory');
+      }
+
+      final tempDir = await getTemporaryDirectory();
+      if (await tempDir.exists()) {
+        await for (final entity in tempDir.list()) {
+          try {
+            await entity.delete(recursive: true);
+          } catch (e) {
+            Logger.warning('MediaCacheManager: failed to delete temp entity ${entity.path} — $e');
+          }
+        }
+        Logger.info('MediaCacheManager: cleared temp directory contents');
+      }
+      Logger.info('MediaCacheManager: all cache cleared successfully');
+    } catch (e, st) {
+      Logger.error('MediaCacheManager: failed to clear cache', 'media_cache_manager', e, st);
+      rethrow;
+    }
+  }
 }
