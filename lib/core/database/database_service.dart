@@ -12,6 +12,7 @@ class MudooDatabase {
   static final MudooDatabase _instance = MudooDatabase._internal();
   factory MudooDatabase() => _instance;
   MudooDatabase._internal();
+  MudooDatabase.internal();
 
   Database? _database;
 
