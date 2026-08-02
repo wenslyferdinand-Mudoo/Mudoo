@@ -95,3 +95,16 @@ Always use stream-based hashing (e.g. `sha256.bind(file.openRead()).first`) for 
   1. Successful GCM encryption/decryption.
   2. IV uniqueness (identical plaintexts yield different ciphertexts).
   3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
+
+---
+
+## 2026-07-22 - Securing AcoustID API key transit via HTTP POST
+
+**Vulnerability:**
+The original AcoustID lookup API integration used an HTTP `GET` request, transmitting both the sensitive API key (`client` parameter) and the long audio fingerprint as query parameters. This pattern leaked the API key in client-side, proxy, CDN, and server-side request logs (CWE-598: Use of GET Request Method with Sensitive Query Strings), and risked truncating/failing on very long fingerprints exceeding URI length limits.
+
+**Learning:**
+Any sensitive API key or secret sent to external web services should never be passed via GET query parameters if the API supports a request body. Moving to HTTP POST with form URL-encoded body keeps credentials secure, complies with AcoustID web service standards, and supports arbitrarily long fingerprint sizes without network truncation. Additionally, compile-time key injection via `String.fromEnvironment` should always be integrated as a default fallback to avoid hardcoded secret strings.
+
+**Prevention:**
+Enforce POST body parameter transmission for external web API calls when keys or large payloads are involved, and use `const String.fromEnvironment` for compile-time key configuration fallbacks.
