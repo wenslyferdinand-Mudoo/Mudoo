@@ -15,6 +15,11 @@ class MudooDatabase {
 
   Database? _database;
 
+  /// Injects a custom/mock database for testing scenarios
+  void setDatabaseForTesting(Database? db) {
+    _database = db;
+  }
+
   Future<Database> get database async {
     _database ??= await _initDatabase();
     return _database!;
@@ -704,6 +709,18 @@ class MudooDatabase {
   Future<void> vacuum() async {
     final db = await database;
     await db.execute('VACUUM');
+  }
+
+  /// Clears all listening history and analytics, and resets play statistics on tracks
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.rawUpdate(
+        'UPDATE tracks SET play_count = 0, last_played = NULL, skip_count = 0',
+      );
+    });
   }
 
   Future<void> clearAllData() async {

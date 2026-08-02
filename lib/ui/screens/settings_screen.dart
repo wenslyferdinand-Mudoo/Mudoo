@@ -6,6 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/database/database_service.dart';
+import '../../core/services/media_cache_manager.dart';
+import '../../core/services/play_history_service.dart';
 import '../../core/services/haptic_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../services/analytics_service.dart' as fb;
@@ -1054,14 +1057,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 'Votre historique d\'écoute complet sera supprimé. Cette action est irréversible.',
             actionLabel: 'Supprimer',
             actionColor: MudooTheme.error,
-            onConfirm: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Historique supprimé'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
+            onConfirm: _clearHistory,
           ),
         ),
       ],
@@ -1841,18 +1837,35 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     );
   }
 
-  void _clearCache() {
-    HapticService().feedback(HapticType.medium);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Cache vidé avec succès'),
-        backgroundColor: MudooTheme.success.withValues(alpha: 0.9),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+  Future<void> _clearCache() async {
+    await MediaCacheManager().clearAllCache();
+    if (mounted) {
+      HapticService().feedback(HapticType.medium);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Cache vidé avec succès'),
+          backgroundColor: MudooTheme.success.withValues(alpha: 0.9),
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+          ),
         ),
-      ),
-    );
+      );
+    }
+  }
+
+  Future<void> _clearHistory() async {
+    await PlayHistoryService().clearHistory();
+    await MudooDatabase().clearListeningHistory();
+    if (mounted) {
+      HapticService().feedback(HapticType.medium);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Historique supprimé'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 }
 
