@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'database_schema.dart';
+import '../services/play_history_service.dart';
 
 /// =====================================================
 /// MUDOO DATABASE SERVICE
@@ -14,6 +15,11 @@ class MudooDatabase {
   MudooDatabase._internal();
 
   Database? _database;
+
+  /// Sets a custom Database instance for testing purposes.
+  void setDatabaseForTesting(Database? db) {
+    _database = db;
+  }
 
   Future<Database> get database async {
     _database ??= await _initDatabase();
@@ -719,5 +725,25 @@ class MudooDatabase {
       await txn.delete('metadata_cache');
       await txn.delete('audio_fingerprints');
     });
+  }
+
+  /// Clears listening history and listening analytics from the database,
+  /// resets tracks statistics, and clears SharedPreferences caches.
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.update(
+        'tracks',
+        {
+          'play_count': 0,
+          'skip_count': 0,
+          'last_played': null,
+        },
+      );
+    });
+    // Clear SharedPreferences/in-memory statistics cache
+    await PlayHistoryService().clearHistory();
   }
 }
