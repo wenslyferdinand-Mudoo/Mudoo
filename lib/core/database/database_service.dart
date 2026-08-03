@@ -13,6 +13,9 @@ class MudooDatabase {
   factory MudooDatabase() => _instance;
   MudooDatabase._internal();
 
+  /// Generative constructor for mock subclasses in unit tests to avoid SQLite initialization
+  MudooDatabase.internal();
+
   Database? _database;
 
   Future<Database> get database async {
