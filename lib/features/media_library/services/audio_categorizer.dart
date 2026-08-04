@@ -50,6 +50,50 @@ class AudioCategorizer {
     'chica', 'chico', 'hombre', 'mujer', 'mi', 'tu'
   };
 
+  static const Map<String, String> _languageMap = {
+    'fra': langFrench,
+    'fre': langFrench,
+    'fr': langFrench,
+    'french': langFrench,
+    'eng': langEnglish,
+    'en': langEnglish,
+    'english': langEnglish,
+    'spa': langSpanish,
+    'es': langSpanish,
+    'spanish': langSpanish,
+    'hat': langCreoleHaitian,
+    'ht': langCreoleHaitian,
+    'haitian': langCreoleHaitian,
+    'creole': langCreoleHaitian,
+    'kreyol': langCreoleHaitian,
+    'por': langPortuguese,
+    'pt': langPortuguese,
+    'portuguese': langPortuguese,
+    'ger': langGerman,
+    'deu': langGerman,
+    'de': langGerman,
+    'german': langGerman,
+    'ita': langItalian,
+    'it': langItalian,
+    'italian': langItalian,
+    'rus': langRussian,
+    'ru': langRussian,
+    'russian': langRussian,
+    'ara': langArabic,
+    'ar': langArabic,
+    'arabic': langArabic,
+    'zho': langChinese,
+    'zh': langChinese,
+    'chi': langChinese,
+    'chinese': langChinese,
+    'jpn': langJapanese,
+    'ja': langJapanese,
+    'japanese': langJapanese,
+    'kor': langKorean,
+    'ko': langKorean,
+    'korean': langKorean,
+  };
+
   // Pre-compiled regular expression for fast tokenization.
   // Preserves alphanumeric and accented/special characters of French/Spanish/Creole.
   static final RegExp _wordSplitter = RegExp('[^a-z0-9àáâäçèéêëìíîïñòóôõöùúûüÿœæ]+');
@@ -142,150 +186,117 @@ class AudioCategorizer {
   /// Normaliser le nom de la langue
   static String normalizeLanguage(String lang) {
     final lower = lang.toLowerCase().trim();
-
-    final Map<String, String> languageMap = {
-      'fra': langFrench,
-      'fre': langFrench,
-      'fr': langFrench,
-      'french': langFrench,
-      'eng': langEnglish,
-      'en': langEnglish,
-      'english': langEnglish,
-      'spa': langSpanish,
-      'es': langSpanish,
-      'spanish': langSpanish,
-      'hat': langCreoleHaitian,
-      'ht': langCreoleHaitian,
-      'haitian': langCreoleHaitian,
-      'creole': langCreoleHaitian,
-      'kreyol': langCreoleHaitian,
-      'por': langPortuguese,
-      'pt': langPortuguese,
-      'portuguese': langPortuguese,
-      'ger': langGerman,
-      'deu': langGerman,
-      'de': langGerman,
-      'german': langGerman,
-      'ita': langItalian,
-      'it': langItalian,
-      'italian': langItalian,
-      'rus': langRussian,
-      'ru': langRussian,
-      'russian': langRussian,
-      'ara': langArabic,
-      'ar': langArabic,
-      'arabic': langArabic,
-      'zho': langChinese,
-      'zh': langChinese,
-      'chi': langChinese,
-      'chinese': langChinese,
-      'jpn': langJapanese,
-      'ja': langJapanese,
-      'japanese': langJapanese,
-      'kor': langKorean,
-      'ko': langKorean,
-      'korean': langKorean,
-    };
-
-    return languageMap[lower] ?? lang;
+    return _languageMap[lower] ?? lang;
   }
 
   /// Détecter le style/mood d'une piste
   static String detectStyle(AudioTrack track) {
-    // Utilisation des champs en minuscules pré-calculés
-    final combined = '${track.genreLower} ${track.titleLower} ${track.artistLower}';
+    // ⚡ Performance Optimization:
+    // Instead of allocating a combined string for matching (`genreLower titleLower artistLower`),
+    // check individual lowercase fields directly to bypass temporary string interpolation/concatenation.
+    final genre = track.genreLower;
+    final title = track.titleLower;
+    final artist = track.artistLower;
 
-    if (combined.contains('gospel') ||
-        combined.contains('religious') ||
-        combined.contains('chrétien') ||
-        combined.contains('christian')) {
+    if (genre.contains('gospel') || genre.contains('religious') || genre.contains('chrétien') || genre.contains('christian') ||
+        title.contains('gospel') || title.contains('religious') || title.contains('chrétien') || title.contains('christian') ||
+        artist.contains('gospel') || artist.contains('religious') || artist.contains('chrétien') || artist.contains('christian')) {
       return 'Gospel/Spirituel';
     }
 
-    if (combined.contains('compas') ||
-        combined.contains('konpa') ||
-        combined.contains('kadans')) {
+    if (genre.contains('compas') || genre.contains('konpa') || genre.contains('kadans') ||
+        title.contains('compas') || title.contains('konpa') || title.contains('kadans') ||
+        artist.contains('compas') || artist.contains('konpa') || artist.contains('kadans')) {
       return 'Compas/Kadans';
     }
 
-    if (combined.contains('zouk') || combined.contains('love')) {
+    if (genre.contains('zouk') || genre.contains('love') ||
+        title.contains('zouk') || title.contains('love') ||
+        artist.contains('zouk') || artist.contains('love')) {
       return 'Zouk/Romantique';
     }
 
-    if (combined.contains('racine') ||
-        combined.contains('rasin') ||
-        combined.contains('vodou') ||
-        combined.contains('roots')) {
+    if (genre.contains('racine') || genre.contains('rasin') || genre.contains('vodou') || genre.contains('roots') ||
+        title.contains('racine') || title.contains('rasin') || title.contains('vodou') || title.contains('roots') ||
+        artist.contains('racine') || artist.contains('rasin') || artist.contains('vodou') || artist.contains('roots')) {
       return 'Musique racine/Vodou';
     }
 
-    if (combined.contains('rap') ||
-        combined.contains('hip hop') ||
-        combined.contains('hip-hop')) {
+    if (genre.contains('rap') || genre.contains('hip hop') || genre.contains('hip-hop') ||
+        title.contains('rap') || title.contains('hip hop') || title.contains('hip-hop') ||
+        artist.contains('rap') || artist.contains('hip hop') || artist.contains('hip-hop')) {
       return 'Rap/Hip-Hop';
     }
 
-    if (combined.contains('r&b') ||
-        combined.contains('rnb') ||
-        combined.contains('rhythm') ||
-        combined.contains('soul')) {
+    if (genre.contains('r&b') || genre.contains('rnb') || genre.contains('rhythm') || genre.contains('soul') ||
+        title.contains('r&b') || title.contains('rnb') || title.contains('rhythm') || title.contains('soul') ||
+        artist.contains('r&b') || artist.contains('rnb') || artist.contains('rhythm') || artist.contains('soul')) {
       return 'R&B/Soul';
     }
 
-    if (combined.contains('reggae') || combined.contains('dub')) {
+    if (genre.contains('reggae') || genre.contains('dub') ||
+        title.contains('reggae') || title.contains('dub') ||
+        artist.contains('reggae') || artist.contains('dub')) {
       return 'Reggae';
     }
 
-    if (combined.contains('dancehall')) {
+    if (genre.contains('dancehall') ||
+        title.contains('dancehall') ||
+        artist.contains('dancehall')) {
       return 'Dancehall';
     }
 
-    if (combined.contains('salsa') ||
-        combined.contains('bachata') ||
-        combined.contains('merengue')) {
+    if (genre.contains('salsa') || genre.contains('bachata') || genre.contains('merengue') ||
+        title.contains('salsa') || title.contains('bachata') || title.contains('merengue') ||
+        artist.contains('salsa') || artist.contains('bachata') || artist.contains('merengue')) {
       return 'Latino/Salsa';
     }
 
-    if (combined.contains('reggaeton') || combined.contains('latin pop')) {
+    if (genre.contains('reggaeton') || genre.contains('latin pop') ||
+        title.contains('reggaeton') || title.contains('latin pop') ||
+        artist.contains('reggaeton') || artist.contains('latin pop')) {
       return 'Reggaeton/Latino';
     }
 
-    if (combined.contains('afrobeat') ||
-        combined.contains('ndombolo') ||
-        combined.contains('coupé décalé') ||
-        combined.contains('coupe decale')) {
+    if (genre.contains('afrobeat') || genre.contains('ndombolo') || genre.contains('coupé décalé') || genre.contains('coupe decale') ||
+        title.contains('afrobeat') || title.contains('ndombolo') || title.contains('coupé décalé') || title.contains('coupe decale') ||
+        artist.contains('afrobeat') || artist.contains('ndombolo') || artist.contains('coupé décalé') || artist.contains('coupe decale')) {
       return 'Afrobeat/Afro-pop';
     }
 
-    if (combined.contains('highlife')) {
+    if (genre.contains('highlife') ||
+        title.contains('highlife') ||
+        artist.contains('highlife')) {
       return 'Highlife';
     }
 
-    if (combined.contains('techno') ||
-        combined.contains('electro') ||
-        combined.contains('house') ||
-        combined.contains('edm')) {
+    if (genre.contains('techno') || genre.contains('electro') || genre.contains('house') || genre.contains('edm') ||
+        title.contains('techno') || title.contains('electro') || title.contains('house') || title.contains('edm') ||
+        artist.contains('techno') || artist.contains('electro') || artist.contains('house') || artist.contains('edm')) {
       return 'Électronique/EDM';
     }
 
-    if (combined.contains('jazz') || combined.contains('blues')) {
+    if (genre.contains('jazz') || genre.contains('blues') ||
+        title.contains('jazz') || title.contains('blues') ||
+        artist.contains('jazz') || artist.contains('blues')) {
       return 'Jazz/Blues';
     }
 
-    if (combined.contains('classical') ||
-        combined.contains('classique') ||
-        combined.contains('symphony')) {
+    if (genre.contains('classical') || genre.contains('classique') || genre.contains('symphony') ||
+        title.contains('classical') || title.contains('classique') || title.contains('symphony') ||
+        artist.contains('classical') || artist.contains('classique') || artist.contains('symphony')) {
       return 'Classique';
     }
 
-    if (combined.contains('acoustic') ||
-        combined.contains('folk') ||
-        combined.contains('unplugged')) {
+    if (genre.contains('acoustic') || genre.contains('folk') || genre.contains('unplugged') ||
+        title.contains('acoustic') || title.contains('folk') || title.contains('unplugged') ||
+        artist.contains('acoustic') || artist.contains('folk') || artist.contains('unplugged')) {
       return 'Acoustique/Folk';
     }
 
-    if (combined.contains('instrumental') ||
-        track.titleLower.contains('instrumental')) {
+    if (genre.contains('instrumental') ||
+        title.contains('instrumental') ||
+        artist.contains('instrumental')) {
       return 'Instrumental';
     }
 
