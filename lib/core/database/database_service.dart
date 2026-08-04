@@ -706,6 +706,23 @@ class MudooDatabase {
     await db.execute('VACUUM');
   }
 
+  /// Sets the database handle for testing purposes.
+  void setDatabaseForTesting(Database? db) {
+    _database = db;
+  }
+
+  /// Transactionally clears all listening history and resets play statistics on tracks.
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.rawUpdate(
+        'UPDATE tracks SET play_count = 0, last_played = NULL, skip_count = 0',
+      );
+    });
+  }
+
   Future<void> clearAllData() async {
     final db = await database;
     await db.transaction((txn) async {
