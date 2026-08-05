@@ -6,7 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/database/database_service.dart';
 import '../../core/services/haptic_service.dart';
+import '../../core/services/play_history_service.dart';
+import '../../core/services/media_cache_manager.dart';
 import '../../localization/app_localizations.dart';
 import '../../services/analytics_service.dart' as fb;
 import '../../providers/library_provider.dart';
@@ -937,7 +940,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 'Cela supprimera les données temporaires. Votre bibliothèque ne sera pas affectée.',
             actionLabel: 'Vider',
             actionColor: MudooTheme.error,
-            onConfirm: _clearCache,
+            onConfirm: () async {
+              await MediaCacheManager().clearAllCache();
+              _clearCache();
+            },
           ),
         ),
         _divider(),
@@ -1054,13 +1060,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 'Votre historique d\'écoute complet sera supprimé. Cette action est irréversible.',
             actionLabel: 'Supprimer',
             actionColor: MudooTheme.error,
-            onConfirm: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Historique supprimé'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
+            onConfirm: () async {
+              await MudooDatabase().clearListeningHistory();
+              await PlayHistoryService().clearHistory();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Historique supprimé'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
             },
           ),
         ),

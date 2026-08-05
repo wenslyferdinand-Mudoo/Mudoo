@@ -2,6 +2,8 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../logger.dart';
 import 'database_schema.dart';
 
 /// =====================================================
@@ -456,6 +458,17 @@ class MudooDatabase {
     bool shuffleEnabled = false,
     String? repeatMode,
   }) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final trackHistory = prefs.getBool('s_history') ?? true;
+      if (!trackHistory) {
+        Logger.info('MudooDatabase: history tracking is disabled, skipping play record.');
+        return;
+      }
+    } catch (e) {
+      Logger.error('MudooDatabase: failed to check history preference: $e');
+    }
+
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
@@ -704,6 +717,21 @@ class MudooDatabase {
   Future<void> vacuum() async {
     final db = await database;
     await db.execute('VACUUM');
+  }
+
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.rawUpdate('''
+        UPDATE tracks
+        SET play_count = 0,
+            skip_count = 0,
+            last_played = NULL
+      ''');
+    });
+    Logger.info('MudooDatabase: listening history cleared');
   }
 
   Future<void> clearAllData() async {

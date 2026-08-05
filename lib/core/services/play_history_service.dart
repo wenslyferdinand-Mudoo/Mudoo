@@ -112,6 +112,12 @@ class PlayHistoryService {
   /// Record a play event for a track
   Future<void> recordPlay(AudioTrack track) async {
     try {
+      final trackHistory = _prefs?.getBool('s_history') ?? true;
+      if (!trackHistory) {
+        Logger.info('PlayHistoryService: history tracking is disabled, skipping play record.');
+        return;
+      }
+
       final existing = _statsCache[track.id];
       _statsCache[track.id] =
           (existing ?? TrackStats(trackId: track.id, playCount: 0)).copyWith(
@@ -218,11 +224,31 @@ class PlayHistoryService {
   /// Clear all history
   Future<void> clearHistory() async {
     try {
-      _statsCache.clear();
+      // Preserve favorite tracks but reset their play stats
+      final Map<String, TrackStats> updated = {};
+      for (final entry in _statsCache.entries) {
+        if (entry.value.isFavorite) {
+          updated[entry.key] = TrackStats(
+            trackId: entry.value.trackId,
+            playCount: 0,
+            lastPlayed: null,
+            isFavorite: true,
+          );
+        }
+      }
+      _statsCache = updated;
       _recentTrackIds.clear();
       await _persist();
     } catch (e) {
       Logger.error('clearHistory error: $e');
     }
+  }
+
+  /// Reset state for testing
+  void resetForTesting() {
+    _isInitialized = false;
+    _prefs = null;
+    _statsCache = {};
+    _recentTrackIds = [];
   }
 }
