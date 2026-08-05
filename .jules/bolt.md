@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [Linear O(N) Recommendation Engine Pre-computations]
+**Learning:** Computing invariant values—such as `maxPlayCount`, similar artists, and artist-genre associations—within a recommendation candidate loop transforms the complexity from a simple $O(N)$ linear pass into a highly inefficient nested $O(N^2)$ pass. In addition, calling `.reduce()` on empty iterables (if the database is empty) throws a fatal `StateError: No element` exception.
+**Action:** Pre-compute and map all invariant properties outside the candidate selection loop, leverage $O(1)$ dictionary lookups, and ensure safety fallback guards (like checking `.isEmpty` before executing `.reduce()`).

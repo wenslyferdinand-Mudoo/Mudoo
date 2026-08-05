@@ -74,6 +74,22 @@ class RecommendationService {
     // Mettre à jour les préférences utilisateur
     _updatePreferences(currentAudio);
 
+    // ⚡ Optimisation O(N) : Pré-calculer les propriétés invariantes hors de la boucle
+    final maxPlayCount = _songDatabase.isEmpty
+        ? 0
+        : _songDatabase
+              .map((s) => s.playCount)
+              .reduce((max, count) => max > count ? max : count);
+
+    final similarArtists = _getSimilarArtists(currentAudio.artist);
+
+    // Dictionnaire O(1) pour l'association artiste -> genre
+    final Map<String, String> artistGenres = {};
+    for (final s in _songDatabase) {
+      artistGenres[s.artist] = s.genre;
+    }
+    final currentArtistGenre = artistGenres[currentAudio.artist];
+
     // Calculer les scores de recommandation
     final recommendations = <Song, double>{};
 
@@ -95,11 +111,17 @@ class RecommendationService {
       final similarArtistScore = _calculateSimilarArtistScore(
         currentAudio,
         song,
+        precomputedSimilarArtists: similarArtists,
+        artistGenres: artistGenres,
+        currentArtistGenre: currentArtistGenre,
       );
       score += similarArtistScore * 0.2;
 
       // Score basé sur la popularité (10%)
-      final popularityScore = _calculatePopularityScore(song);
+      final popularityScore = _calculatePopularityScore(
+        song,
+        precomputedMaxPlayCount: maxPlayCount,
+      );
       score += popularityScore * 0.1;
 
       // Bonus pour les chansons récemment écoutées par l'utilisateur
@@ -150,8 +172,15 @@ class RecommendationService {
   }
 
   /// Calculer le score basé sur des artistes similaires
-  double _calculateSimilarArtistScore(Song currentAudio, Song candidate) {
-    final similarArtists = _getSimilarArtists(currentAudio.artist);
+  double _calculateSimilarArtistScore(
+    Song currentAudio,
+    Song candidate, {
+    List<String>? precomputedSimilarArtists,
+    Map<String, String>? artistGenres,
+    String? currentArtistGenre,
+  }) {
+    final similarArtists =
+        precomputedSimilarArtists ?? _getSimilarArtists(currentAudio.artist);
 
     if (similarArtists.contains(candidate.artist.toLowerCase())) {
       return 0.8; // Artiste similaire = score élevé
@@ -161,16 +190,22 @@ class RecommendationService {
     final coOccurrenceScore = _calculateCoOccurrenceScore(
       currentAudio.artist,
       candidate.artist,
+      artistGenres: artistGenres,
+      precomputedArtist1Genre: currentArtistGenre,
     );
     return coOccurrenceScore;
   }
 
   /// Calculer le score de popularité
-  double _calculatePopularityScore(Song song) {
+  double _calculatePopularityScore(Song song, {int? precomputedMaxPlayCount}) {
     // Normaliser le playCount (0-1)
-    final maxPlayCount = _songDatabase
-        .map((s) => s.playCount)
-        .reduce((max, count) => max > count ? max : count);
+    final maxPlayCount =
+        precomputedMaxPlayCount ??
+        (_songDatabase.isEmpty
+            ? 0
+            : _songDatabase
+                  .map((s) => s.playCount)
+                  .reduce((max, count) => max > count ? max : count));
 
     if (maxPlayCount == 0) return 0.5; // Score moyen si pas de données
 
@@ -224,7 +259,22 @@ class RecommendationService {
   }
 
   /// Calculer le score de co-occurrence entre artistes
-  double _calculateCoOccurrenceScore(String artist1, String artist2) {
+  double _calculateCoOccurrenceScore(
+    String artist1,
+    String artist2, {
+    Map<String, String>? artistGenres,
+    String? precomputedArtist1Genre,
+  }) {
+    if (artistGenres != null) {
+      final a1Genre = precomputedArtist1Genre ?? artistGenres[artist1];
+      final a2Genre = artistGenres[artist2];
+      if (a1Genre == null || a2Genre == null) return 0.0;
+      if (a1Genre == a2Genre) {
+        return 0.3; // Même genre = co-occurrence modérée
+      }
+      return 0.0;
+    }
+
     // Simulation : les artistes du même genre ont une co-occurrence plus élevée
     final artist1Songs = _songDatabase.where((s) => s.artist == artist1);
     final artist2Songs = _songDatabase.where((s) => s.artist == artist2);
