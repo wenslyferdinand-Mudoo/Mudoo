@@ -9,3 +9,7 @@
 ## 2026-07-10 - [RegExp-based Tokenized Language Categorization]
 **Learning:** Checking language dictionaries with `string.contains` over combined track metadata leads to both incorrect classifications (e.g. "Soul" being flagged as Creole because it contains the substring "ou") and poor CPU efficiency scaling with both metadata length and dictionary size.
 **Action:** Tokenize metadata using a pre-compiled regular expression (`_wordSplitter`) and perform direct Set lookups (`contains`) inside a single-pass loop over the tokens with early exits.
+
+## 2026-07-11 - [O(N) to O(1) Database Query Complexity in Recommendation Candidate Scoring]
+**Learning:** Querying the database sequentially inside a candidate track loop (the N+1 query problem) creates an immense CPU and asynchronous/awaited microtask scheduling bottleneck. When all candidate track records are already fetched and present in the loop context as map objects, we can compute metrics synchronously in-memory, completely bypassing database accesses.
+**Action:** Always prefer synchronous, in-memory computation of scores/attributes using pre-fetched track/media maps rather than executing nested asynchronous database queries inside candidate loops.
