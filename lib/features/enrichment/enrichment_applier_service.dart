@@ -34,11 +34,27 @@ class EnrichmentApplierService {
   /// Returns the local file path, or null if download fails.
   Future<String?> downloadCover(String trackId, String coverUrl) async {
     try {
+      final uri = Uri.tryParse(coverUrl);
+      if (uri == null || uri.scheme != 'https') {
+        Logger.warning(
+          'EnrichmentApplierService: blocked non-HTTPS or invalid URL: $coverUrl',
+        );
+        return null;
+      }
+
       final resp = await http
-          .get(Uri.parse(coverUrl), headers: {'User-Agent': 'Mudoo/1.0'})
+          .get(uri, headers: {'User-Agent': 'Mudoo/1.0'})
           .timeout(_coverTimeout);
 
       if (resp.statusCode != 200 || resp.bodyBytes.isEmpty) return null;
+
+      const maxImageSizeBytes = 10 * 1024 * 1024; // 10MB safety threshold
+      if (resp.bodyBytes.length > maxImageSizeBytes) {
+        Logger.warning(
+          'EnrichmentApplierService: cover image size (${resp.bodyBytes.length} bytes) exceeds limit',
+        );
+        return null;
+      }
 
       final ct = resp.headers['content-type'] ?? '';
       if (!ct.contains('image/')) return null;
