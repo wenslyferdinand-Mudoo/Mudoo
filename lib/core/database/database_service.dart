@@ -16,6 +16,11 @@ class MudooDatabase {
 
   Database? _database;
 
+  /// Inject custom database for unit testing
+  void setDatabaseForTesting(Database? db) {
+    _database = db;
+  }
+
   Future<Database> get database async {
     _database ??= await _initDatabase();
     return _database!;
@@ -719,6 +724,19 @@ class MudooDatabase {
       await txn.delete('genres');
       await txn.delete('metadata_cache');
       await txn.delete('audio_fingerprints');
+    });
+  }
+
+  /// Purges listening history, listening analytics, and resets play statistics on all tracks.
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.update(
+        'tracks',
+        {'play_count': 0, 'skip_count': 0, 'last_played': null},
+      );
     });
   }
 }
