@@ -83,8 +83,12 @@ class AudioTrack {
         artistLower = artist.toLowerCase(),
         albumLower = album.toLowerCase(),
         genreLower = (genre ?? '').toLowerCase(),
-        searchString =
-            _computeSearchString(title, artist, album, genre, path);
+        searchString = _computeSearchString(
+          _computeDisplayTitle(title, path),
+          artist,
+          album,
+          genre,
+        );
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -112,26 +116,31 @@ class AudioTrack {
   }
 
   /// Calcule le titre affichable (interne)
+  /// Optimisé pour éviter les listes/allocations intermédiaires via split('/').
   static String _computeDisplayTitle(String title, String path) {
     if (title.isNotEmpty && title != 'Unknown Title') {
       return title;
     }
-    // Extraire le nom de fichier sans extension
-    final fileName = path.split('/').last.split('\\').last;
+    if (path.isEmpty) return 'Unknown Title';
+    // Fast index-based extraction of filename handling both / and \ separators
+    final lastSlash = path.lastIndexOf('/');
+    final lastBackslash = path.lastIndexOf('\\');
+    final lastSep = lastSlash > lastBackslash ? lastSlash : lastBackslash;
+    final fileName = lastSep == -1 ? path : path.substring(lastSep + 1);
+
     final dotIndex = fileName.lastIndexOf('.');
-    return dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+    return dotIndex <= 0 ? fileName : fileName.substring(0, dotIndex);
   }
 
   /// Calcule la chaîne de recherche normalisée (interne)
+  /// Directement alimentée par le displayTitle déjà calculé pour éviter un second parsing du path.
   static String _computeSearchString(
-    String title,
+    String displayTitle,
     String artist,
     String album,
     String? genre,
-    String path,
   ) {
-    final dTitle = _computeDisplayTitle(title, path);
-    return '$dTitle $artist $album ${genre ?? ''}'.toLowerCase();
+    return '$displayTitle $artist $album ${genre ?? ''}'.toLowerCase();
   }
 
   /// Vérifie que le modèle est exploitable

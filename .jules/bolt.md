@@ -13,3 +13,7 @@
 ## 2026-07-11 - [O(N) to O(1) Database Query Complexity in Recommendation Candidate Scoring]
 **Learning:** Querying the database sequentially inside a candidate track loop (the N+1 query problem) creates an immense CPU and asynchronous/awaited microtask scheduling bottleneck. When all candidate track records are already fetched and present in the loop context as map objects, we can compute metrics synchronously in-memory, completely bypassing database accesses.
 **Action:** Always prefer synchronous, in-memory computation of scores/attributes using pre-fetched track/media maps rather than executing nested asynchronous database queries inside candidate loops.
+
+## 2026-07-12 - [Avoiding Intermediate List Allocations in Hot Model Constructors]
+**Learning:** Using string `split('/')` or `split('\\')` to parse filenames in model initializers (e.g., `AudioTrack`) allocates temporary `List<String>` objects for every instantiated track in large media libraries. Switching to fast index-based parsing (`lastIndexOf('/')` and `lastIndexOf('\\')`) and passing pre-computed strings directly eliminates thousands of transient list allocations during library indexing and scanning.
+**Action:** Avoid `.split()` in model constructors or hot loops when extracting filenames or path segments; use `lastIndexOf()` and `substring()` or reuse already-computed fields instead.
