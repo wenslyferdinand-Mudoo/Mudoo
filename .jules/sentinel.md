@@ -95,3 +95,14 @@ Always use stream-based hashing (e.g. `sha256.bind(file.openRead()).first`) for 
   1. Successful GCM encryption/decryption.
   2. IV uniqueness (identical plaintexts yield different ciphertexts).
   3. Rejection of invalid or corrupted payloads (fails with a caught `Exception`).
+
+## 2026-07-22 - [Hardening SessionTransferService against Insecure Plaintext Fallback]
+
+**Vulnerability:**
+The `SessionTransferService` constructor previously fell back to an insecure `PlaintextEncryptor` if no `sessionKey` or `encryptor` was provided, emitting only a warning log. In production (release mode) or development environments, session transfers (which contain sensitive user metadata, track info, playback state, and storage paths) could be broadcast across local networks, Wi-Fi Direct, or Bluetooth in unencrypted plaintext.
+
+**Learning:**
+Relying on optional parameters for security components can lead to insecure-by-default configurations. Plaintext fallbacks should be completely eliminated, and standard production encryption (AES-256-GCM) must be forced by default.
+
+**Prevention:**
+Enforce secure-by-default behavior by instantiating `AesGcmEncryptor` inside the constructor with a key resolved from the `MUDOO_SESSION_SECRET` environment variable (using `String.fromEnvironment`). Implement fail-secure checking in release mode (throwing a `StateError` if the secret is missing) and use an obfuscated Base64-encoded fallback key for local non-release development/testing convenience.
