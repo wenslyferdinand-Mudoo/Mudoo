@@ -95,7 +95,11 @@ class AcoustIdApi implements MusicRecognitionApi {
   final Connectivity _connectivity;
 
   AcoustIdApi({String? apiKey, http.Client? client, Connectivity? connectivity})
-    : _apiKey = apiKey,
+    : _apiKey = (apiKey != null && apiKey.isNotEmpty)
+          ? apiKey
+          : (const String.fromEnvironment('MUDOO_ACOUSTID_KEY').isNotEmpty
+                ? const String.fromEnvironment('MUDOO_ACOUSTID_KEY')
+                : null),
       _client = client ?? http.Client(),
       _connectivity = connectivity ?? Connectivity();
 
@@ -121,15 +125,23 @@ class AcoustIdApi implements MusicRecognitionApi {
       final encodedFp = _encodeFingerprint(fingerprint.fingerprintData);
       if (encodedFp.isEmpty) return null;
 
-      final uri = Uri.https(_host, _lookupPath, <String, String>{
-        'client': _apiKey!,
-        'format': 'json',
-        'duration': fingerprint.sampleDuration.round().toString(),
-        'fingerprint': encodedFp,
-        'meta': 'recordings+releasegroups+compress',
-      });
+      final uri = Uri.https(_host, _lookupPath);
 
-      final response = await _client.get(uri).timeout(_timeout);
+      final response = await _client
+          .post(
+            uri,
+            headers: <String, String>{
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: <String, String>{
+              'client': _apiKey!,
+              'format': 'json',
+              'duration': fingerprint.sampleDuration.round().toString(),
+              'fingerprint': encodedFp,
+              'meta': 'recordings+releasegroups+compress',
+            },
+          )
+          .timeout(_timeout);
       if (response.statusCode != 200) {
         Logger.warning(
           'AcoustID: HTTP ${response.statusCode} — ${response.reasonPhrase}',
