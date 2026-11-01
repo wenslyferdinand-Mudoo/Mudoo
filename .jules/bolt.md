@@ -13,3 +13,7 @@
 ## 2026-07-11 - [O(N) to O(1) Database Query Complexity in Recommendation Candidate Scoring]
 **Learning:** Querying the database sequentially inside a candidate track loop (the N+1 query problem) creates an immense CPU and asynchronous/awaited microtask scheduling bottleneck. When all candidate track records are already fetched and present in the loop context as map objects, we can compute metrics synchronously in-memory, completely bypassing database accesses.
 **Action:** Always prefer synchronous, in-memory computation of scores/attributes using pre-fetched track/media maps rather than executing nested asynchronous database queries inside candidate loops.
+
+## 2026-07-13 - [O(log N) Binary Search for High-Frequency Playback Ticks]
+**Learning:** Linear scanning over sorted collections (such as synced lyric lines) during high-frequency playback position ticks (50–100ms) introduces unnecessary O(N) CPU overhead in the UI thread/karaoke highlighter as songs progress towards later lines.
+**Action:** Exploit the strictly monotonic ordering of timestamps in synced lyrics or time-series events by applying an O(log N) binary search with early boundary checks.

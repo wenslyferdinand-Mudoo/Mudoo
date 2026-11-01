@@ -61,30 +61,32 @@ class Lyrics {
 
   /// Returns the active lyric line for [positionMs] during playback.
   LyricLine? activeLineAt(int positionMs) {
-    if (lines.isEmpty) return null;
-    LyricLine? active;
-    for (final line in lines) {
-      if (line.timestampMs <= positionMs) {
-        active = line;
-      } else {
-        break;
-      }
-    }
-    return active;
+    final idx = activeIndexAt(positionMs);
+    return idx >= 0 ? lines[idx] : null;
   }
 
   /// Index of the active line in [lines] at [positionMs].
+  ///
+  /// Optimized with O(log N) binary search since [lines] are sorted by timestamp.
+  /// This eliminates repetitive linear scanning on high-frequency playback position ticks.
   int activeIndexAt(int positionMs) {
-    if (lines.isEmpty) return -1;
-    int idx = -1;
-    for (int i = 0; i < lines.length; i++) {
-      if (lines[i].timestampMs <= positionMs) {
-        idx = i;
+    if (lines.isEmpty || positionMs < lines[0].timestampMs) return -1;
+    if (positionMs >= lines.last.timestampMs) return lines.length - 1;
+
+    int low = 0;
+    int high = lines.length - 1;
+    int result = -1;
+
+    while (low <= high) {
+      final mid = low + ((high - low) >> 1);
+      if (lines[mid].timestampMs <= positionMs) {
+        result = mid;
+        low = mid + 1; // Continue search in right half for latest match
       } else {
-        break;
+        high = mid - 1;
       }
     }
-    return idx;
+    return result;
   }
 
   Map<String, dynamic> toMap() => {
