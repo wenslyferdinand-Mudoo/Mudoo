@@ -13,3 +13,7 @@
 ## 2026-07-11 - [O(N) to O(1) Database Query Complexity in Recommendation Candidate Scoring]
 **Learning:** Querying the database sequentially inside a candidate track loop (the N+1 query problem) creates an immense CPU and asynchronous/awaited microtask scheduling bottleneck. When all candidate track records are already fetched and present in the loop context as map objects, we can compute metrics synchronously in-memory, completely bypassing database accesses.
 **Action:** Always prefer synchronous, in-memory computation of scores/attributes using pre-fetched track/media maps rather than executing nested asynchronous database queries inside candidate loops.
+
+## 2026-07-12 - [O(log N) Binary Search for High-Frequency Lyric Sync Lookups]
+**Learning:** `Lyrics.activeIndexAt` and `Lyrics.activeLineAt` were executing linear scans (O(N)) across all timestamped lyric lines. Because `activeLyricIndexProvider` executes this method on every audio player playback tick (~50-100ms interval) during track playback, O(N) linear scanning introduces cumulative CPU cycles and battery drain, especially on tracks with hundreds of timed lyric lines.
+**Action:** Replace linear scans with an O(log N) binary search and O(1) boundary fast paths (`positionMs < first` and `positionMs >= last`). Have `activeLineAt` delegate directly to `activeIndexAt` to keep lookup logic consolidated and fast.

@@ -60,31 +60,40 @@ class Lyrics {
   bool get hasTimestamps => isSynced && lines.isNotEmpty;
 
   /// Returns the active lyric line for [positionMs] during playback.
+  /// Reuses [activeIndexAt] to leverage O(log N) binary search lookup.
   LyricLine? activeLineAt(int positionMs) {
-    if (lines.isEmpty) return null;
-    LyricLine? active;
-    for (final line in lines) {
-      if (line.timestampMs <= positionMs) {
-        active = line;
-      } else {
-        break;
-      }
-    }
-    return active;
+    final idx = activeIndexAt(positionMs);
+    return idx >= 0 ? lines[idx] : null;
   }
 
   /// Index of the active line in [lines] at [positionMs].
+  ///
+  /// ⚡ Performance Optimization:
+  /// Uses O(log N) binary search with O(1) boundary fast paths instead of
+  /// O(N) linear scanning. Since this method is invoked on every playback
+  /// position tick (~50-100ms via [activeLyricIndexProvider]), binary search
+  /// eliminates CPU overhead and battery drain during active synced playback.
   int activeIndexAt(int positionMs) {
     if (lines.isEmpty) return -1;
-    int idx = -1;
-    for (int i = 0; i < lines.length; i++) {
-      if (lines[i].timestampMs <= positionMs) {
-        idx = i;
+
+    // Fast-path boundaries: before first lyric or at/beyond last lyric
+    if (positionMs < lines.first.timestampMs) return -1;
+    if (positionMs >= lines.last.timestampMs) return lines.length - 1;
+
+    int low = 0;
+    int high = lines.length - 1;
+    int result = -1;
+
+    while (low <= high) {
+      final mid = low + ((high - low) >> 1);
+      if (lines[mid].timestampMs <= positionMs) {
+        result = mid; // Candidate match; search right for latest active line
+        low = mid + 1;
       } else {
-        break;
+        high = mid - 1;
       }
     }
-    return idx;
+    return result;
   }
 
   Map<String, dynamic> toMap() => {
