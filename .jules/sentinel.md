@@ -117,3 +117,14 @@ Relying on optional parameters for security components can lead to insecure-by-d
 
 **Prevention:**
 Enforce secure-by-default behavior by instantiating `AesGcmEncryptor` inside the constructor with a key resolved from the `MUDOO_SESSION_SECRET` environment variable (using `String.fromEnvironment`). Implement fail-secure checking in release mode (throwing a `StateError` if the secret is missing) and use an obfuscated Base64-encoded fallback key for local non-release development/testing convenience.
+
+## 2026-08-02 - Hardening AcoustID API transit against credential and fingerprint leaks
+
+**Vulnerability:**
+The `AcoustIdApi.recognize` method submitted client API keys and audio fingerprints via HTTP GET query parameters. This exposed sensitive API credentials and long audio fingerprint payloads in plaintext web server access logs, intermediate proxies, firewall monitors, and network inspection tools. Additionally, long query strings risked HTTP 414 ("URI Too Long") errors and request truncation.
+
+**Learning:**
+Audio fingerprints and API credentials should never be passed through URL query parameters. Even over HTTPS, query strings are logged by servers, proxies, and error-monitoring tools, exposing secrets and metadata. AcoustID natively supports HTTP POST requests using form-urlencoded bodies, which keeps payloads out of URL paths.
+
+**Prevention:**
+Always transmit API credentials and large payloads using HTTP POST with `application/x-www-form-urlencoded` or JSON bodies. Support compile-time environment variable fallback via `const String.fromEnvironment` to avoid hardcoding API keys in source files.
