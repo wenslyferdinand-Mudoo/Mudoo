@@ -262,11 +262,17 @@ class SmartPlaylistEngine {
     final played = rows.map((r) => r['song_id'] as String? ?? '').toSet();
     final recentGenres = <String, int>{};
 
+    // ⚡ Performance Optimization:
+    // Build an O(1) track lookup map once to avoid O(R * N) linear scans via lib.firstWhere
+    final trackMap = {for (final t in lib) t.id: t};
+
     for (final r in rows) {
       final id = r['song_id'] as String? ?? '';
-      final track = lib.firstWhere((t) => t.id == id, orElse: () => _dummyTrack);
-      final genre = track.genre ?? 'Unknown';
-      recentGenres[genre] = (recentGenres[genre] ?? 0) + 1;
+      final track = trackMap[id];
+      if (track != null) {
+        final genre = track.genre ?? 'Unknown';
+        recentGenres[genre] = (recentGenres[genre] ?? 0) + 1;
+      }
     }
 
     // Score unplayed tracks higher if genre matches listening history
@@ -285,8 +291,11 @@ class SmartPlaylistEngine {
     if (mostPlayed.isEmpty) return lib.take(limit).toList();
 
     final seedGenre = mostPlayed.first.genre ?? '';
+    // ⚡ Performance Optimization:
+    // Pre-compute a Set of IDs for O(1) containment checks instead of O(M) scans via .any()
+    final mostPlayedIds = mostPlayed.map((p) => p.id).toSet();
     final candidates = lib.where((t) =>
-      t.genre == seedGenre && !mostPlayed.any((p) => p.id == t.id)).toList();
+      t.genre == seedGenre && !mostPlayedIds.contains(t.id)).toList();
 
     // Blend: 50% same genre + 50% from other genres
     final halfLimit = limit ~/ 2;
@@ -314,13 +323,6 @@ class SmartPlaylistEngine {
         .take(limit)
         .toList();
   }
-
-  static final _dummyTrack = AudioTrack(
-    id: '',
-    path: '',
-    title: '',
-    durationMs: 0,
-  );
 
   String _description(SmartPlaylistRule rule) {
     switch (rule) {
