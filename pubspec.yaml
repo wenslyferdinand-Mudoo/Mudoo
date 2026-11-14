@@ -2,7 +2,7 @@
 name: mudoo
 description: "Mudoo - Lecteur Musical Intelligent et Privé avec IA | Application audio locale moderne pour Flutter 3.41.4"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.0.4+4
 
 environment:
   sdk: ^3.11.0
