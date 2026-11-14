@@ -126,10 +126,11 @@ jobs:
             "released_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           }
           EOF
+          cp landing_page/version.json landing_page/frontend/public/mudoo-version.json
           cd landing_page
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add version.json
+          git add version.json frontend/public/mudoo-version.json
           git diff --staged --quiet || git commit -m "chore: bump to ${{ steps.meta.outputs.tag }}"
           git push
 
