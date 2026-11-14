@@ -52,6 +52,13 @@ jobs:
           cache: true
 
       # ── 5. Dependencies ─────────────────────────────────────
+      - name: Set Flutter package version from release tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          sed -i -E "s/^version: .*/version: ${VERSION}+${BUILD_NUMBER}/" pubspec.yaml
+          grep '^version:' pubspec.yaml
+
       - name: Install Flutter dependencies
         run: flutter pub get
 
