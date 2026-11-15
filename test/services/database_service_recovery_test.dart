@@ -25,7 +25,8 @@ void main() {
     test('preserves the existing file and reports the open error', () async {
       final service = DatabaseService.forTesting(
         documentsDirectoryProvider: () async => temporaryDirectory,
-        databaseOpener: (_) async => throw StateError('simulated open error'),
+        databaseOpener: (_, {version, onCreate, onUpgrade}) async =>
+            throw StateError('simulated open error'),
       );
 
       await expectLater(service.initialize(), throwsA(isA<StateError>()));
