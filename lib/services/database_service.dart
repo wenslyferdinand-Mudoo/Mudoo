@@ -30,12 +30,26 @@ class DatabaseService {
   @visibleForTesting
   DatabaseService.forTesting({
     required Future<Directory> Function() documentsDirectoryProvider,
-    required Future<Database> Function(String path) databaseOpener,
+    required Future<Database> Function(
+      String path, {
+      int? version,
+      FutureOr<void> Function(Database db, int version)? onCreate,
+      FutureOr<void> Function(Database db, int oldVersion, int newVersion)?
+      onUpgrade,
+    })
+    databaseOpener,
   }) : _documentsDirectoryProvider = documentsDirectoryProvider,
        _databaseOpener = databaseOpener;
 
   final Future<Directory> Function() _documentsDirectoryProvider;
-  final Future<Database> Function(String path) _databaseOpener;
+  final Future<Database> Function(
+    String path, {
+    int? version,
+    FutureOr<void> Function(Database db, int version)? onCreate,
+    FutureOr<void> Function(Database db, int oldVersion, int newVersion)?
+    onUpgrade,
+  })
+  _databaseOpener;
 
   Database? _database;
   bool _isInitialized = false;
