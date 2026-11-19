@@ -2,9 +2,9 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
-import 'package:encrypt/encrypt.dart' as enc;
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import '../crypto/aes_gcm_encryptor.dart';
 import '../database/database_service.dart';
 import '../logger.dart';
 import '../security/secure_key_provider.dart';
@@ -446,22 +446,18 @@ class LocalShareService {
       Uint8List.fromList(utf8.encode('MUD2'));
   static const int _gcmNonceLength = 12;
 
-  enc.Encrypter _buildEncrypter() {
+  AesGcmEncryptor _buildEncryptor() {
     final keyBytes = SecureKeyProvider.deriveAes256Key();
-    final key = enc.Key(Uint8List.fromList(keyBytes));
-    return enc.Encrypter(enc.AES(key, mode: enc.AESMode.gcm));
+    return AesGcmEncryptor.fromKeyBytes(keyBytes);
   }
 
   Future<Uint8List> _encryptData(String data) async {
-    final encrypter = _buildEncrypter();
-    final iv = enc.IV.fromSecureRandom(_gcmNonceLength);
-    final encrypted = encrypter.encryptBytes(utf8.encode(data), iv: iv);
+    final encryptor = _buildEncryptor();
+    final ivAndCipher = encryptor.encryptBytes(
+      Uint8List.fromList(utf8.encode(data)),
+    );
 
-    return Uint8List.fromList([
-      ..._formatMagicV2,
-      ...iv.bytes,
-      ...encrypted.bytes,
-    ]);
+    return Uint8List.fromList([..._formatMagicV2, ...ivAndCipher]);
   }
 
   Future<String> _decryptData(Uint8List data) async {
@@ -479,20 +475,11 @@ class LocalShareService {
       );
     }
 
-    final ivBytes = data.sublist(
-      _formatMagicV2.length,
-      headerLength,
-    );
-    final cipherBytes = data.sublist(headerLength);
-
-    final encrypter = _buildEncrypter();
-    final iv = enc.IV(Uint8List.fromList(ivBytes));
+    final ivAndCipher = data.sublist(_formatMagicV2.length);
+    final encryptor = _buildEncryptor();
 
     try {
-      final decryptedBytes = encrypter.decryptBytes(
-        enc.Encrypted(Uint8List.fromList(cipherBytes)),
-        iv: iv,
-      );
+      final decryptedBytes = encryptor.decryptBytes(ivAndCipher);
       return utf8.decode(decryptedBytes);
     } catch (e) {
       // GCM tag mismatch (tampered/corrupted data) or wrong key.

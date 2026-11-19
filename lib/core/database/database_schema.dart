@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 5;
+const int MEDIA_LIBRARY_DB_VERSION = 6;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -321,6 +321,20 @@ CREATE TABLE IF NOT EXISTS settings (
 ''';
 
 /// =====================================================
+/// TABLE: migration_checkpoints - Migration state tracking
+/// =====================================================
+const String CREATE_TABLE_MIGRATION_CHECKPOINTS = '''
+CREATE TABLE IF NOT EXISTS migration_checkpoints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phase_index INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  sources_json TEXT NOT NULL,
+  migration_state_json TEXT
+);
+''';
+
+/// =====================================================
 /// FULL-TEXT SEARCH INDEX for tracks
 /// =====================================================
 const String CREATE_FTS_INDEX_TRACKS = '''
@@ -413,6 +427,7 @@ const List<String> ALL_CREATE_TABLES = [
   CREATE_TABLE_AUDIO_FINGERPRINTS,
   CREATE_TABLE_SCAN_JOBS,
   CREATE_TABLE_SETTINGS,
+  CREATE_TABLE_MIGRATION_CHECKPOINTS,
   CREATE_FTS_INDEX_TRACKS,
   CREATE_FTS_INDEX_LYRICS,
   CREATE_FTS_INDEX_PLAYLISTS,

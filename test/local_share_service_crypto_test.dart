@@ -2,8 +2,8 @@ import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mudoo/core/crypto/aes_gcm_encryptor.dart';
 import 'package:mudoo/core/security/secure_key_provider.dart';
-import 'package:encrypt/encrypt.dart' as enc;
 
 /// =====================================================
 /// LOCAL SHARE — CRYPTOGRAPHIC KEY MANAGEMENT TESTS
@@ -11,9 +11,10 @@ import 'package:encrypt/encrypt.dart' as enc;
 ///
 /// `LocalShareService._encryptData`/`_decryptData` are private, so these
 /// tests exercise the exact same primitives they are built on
-/// ([SecureKeyProvider] + AES-256-GCM via the `encrypt` package) to
-/// validate the security properties end-to-end without needing to
-/// widen the service's public API purely for testability.
+/// ([SecureKeyProvider] + [AesGcmEncryptor], the shared AES-256-GCM
+/// implementation also used by `SessionTransferService`) to validate the
+/// security properties end-to-end without needing to widen the service's
+/// public API purely for testability.
 void main() {
   setUp(() {
     SecureKeyProvider.resetForTesting();
@@ -53,68 +54,74 @@ void main() {
   });
 
   group('AES-256-GCM authenticated encryption (Local Share wire format)', () {
-    late enc.Encrypter encrypter;
+    late AesGcmEncryptor encryptor;
 
     setUp(() {
       final keyBytes = SecureKeyProvider.deriveAes256Key();
-      final key = enc.Key(Uint8List.fromList(keyBytes));
-      encrypter = enc.Encrypter(enc.AES(key, mode: enc.AESMode.gcm));
+      encryptor = AesGcmEncryptor.fromKeyBytes(keyBytes);
     });
 
     test('round-trips plaintext correctly', () {
       const plaintext = '{"type":"track","title":"Test Song"}';
-      final iv = enc.IV.fromSecureRandom(12);
 
-      final encrypted = encrypter.encryptBytes(utf8.encode(plaintext), iv: iv);
-      final decryptedBytes = encrypter.decryptBytes(encrypted, iv: iv);
+      final encrypted = encryptor.encryptBytes(
+        Uint8List.fromList(utf8.encode(plaintext)),
+      );
+      final decryptedBytes = encryptor.decryptBytes(encrypted);
 
       expect(utf8.decode(decryptedBytes), equals(plaintext));
     });
 
     test('ciphertext never equals plaintext bytes', () {
       const plaintext = 'sensitive playlist data';
-      final iv = enc.IV.fromSecureRandom(12);
 
-      final encrypted = encrypter.encryptBytes(utf8.encode(plaintext), iv: iv);
+      final encrypted = encryptor.encryptBytes(
+        Uint8List.fromList(utf8.encode(plaintext)),
+      );
 
-      expect(encrypted.bytes, isNot(equals(utf8.encode(plaintext))));
+      expect(encrypted, isNot(equals(utf8.encode(plaintext))));
     });
 
     test('two encryptions of the same plaintext produce different ciphertext (random nonce)', () {
       const plaintext = 'same content';
-      final iv1 = enc.IV.fromSecureRandom(12);
-      final iv2 = enc.IV.fromSecureRandom(12);
 
-      final encrypted1 = encrypter.encryptBytes(utf8.encode(plaintext), iv: iv1);
-      final encrypted2 = encrypter.encryptBytes(utf8.encode(plaintext), iv: iv2);
+      final encrypted1 = encryptor.encryptBytes(
+        Uint8List.fromList(utf8.encode(plaintext)),
+      );
+      final encrypted2 = encryptor.encryptBytes(
+        Uint8List.fromList(utf8.encode(plaintext)),
+      );
 
-      expect(encrypted1.bytes, isNot(equals(encrypted2.bytes)));
+      expect(encrypted1, isNot(equals(encrypted2)));
     });
 
     test('rejects tampered ciphertext (GCM authentication tag)', () {
       const plaintext = 'do not tamper with me';
-      final iv = enc.IV.fromSecureRandom(12);
-      final encrypted = encrypter.encryptBytes(utf8.encode(plaintext), iv: iv);
+      final encrypted = encryptor.encryptBytes(
+        Uint8List.fromList(utf8.encode(plaintext)),
+      );
 
-      final tampered = Uint8List.fromList(encrypted.bytes);
-      tampered[0] = tampered[0] ^ 0xFF; // flip bits in the ciphertext
+      final tampered = Uint8List.fromList(encrypted);
+      tampered[tampered.length - 1] ^= 0xFF; // flip bits in the GCM tag
 
       expect(
-        () => encrypter.decryptBytes(enc.Encrypted(tampered), iv: iv),
+        () => encryptor.decryptBytes(tampered),
         throwsA(anything),
       );
     });
 
     test('fails to decrypt with the wrong key', () {
       const plaintext = 'top secret playlist';
-      final iv = enc.IV.fromSecureRandom(12);
-      final encrypted = encrypter.encryptBytes(utf8.encode(plaintext), iv: iv);
+      final encrypted = encryptor.encryptBytes(
+        Uint8List.fromList(utf8.encode(plaintext)),
+      );
 
-      final wrongKey = enc.Key(Uint8List.fromList(List.filled(32, 0x42)));
-      final wrongEncrypter = enc.Encrypter(enc.AES(wrongKey, mode: enc.AESMode.gcm));
+      final wrongEncryptor = AesGcmEncryptor.fromKeyBytes(
+        List.filled(32, 0x42),
+      );
 
       expect(
-        () => wrongEncrypter.decryptBytes(encrypted, iv: iv),
+        () => wrongEncryptor.decryptBytes(encrypted),
         throwsA(anything),
       );
     });

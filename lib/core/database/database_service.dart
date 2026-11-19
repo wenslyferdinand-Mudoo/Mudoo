@@ -156,6 +156,12 @@ class MudooDatabase {
       // SQLiteHelper.artwork_covers table).
       await db.execute(CREATE_TABLE_ARTWORK_COVERS);
     }
+
+    if (oldVersion < 6) {
+      // Migration for Version 6: migration checkpoints table
+      // For tracking database consolidation migration state and backups.
+      await db.execute(CREATE_TABLE_MIGRATION_CHECKPOINTS);
+    }
   }
 
   /// Close database connection
