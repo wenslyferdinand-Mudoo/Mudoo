@@ -117,3 +117,34 @@ Cet inventaire est partiel : les appelants indirects, tous les imports, les écr
 - Migration historique : `lib/data/local/db/migrations/migration_v1.dart`
 - Initialisation : `lib/core/services/initialization_manager.dart`
 - Modèle : `lib/models/audio_track.dart`
+
+
+## 8. Contrôles supplémentaires sur les chemins applicatifs
+
+### 8.1 Deux chemins CRUD de playlists
+
+- `lib/core/services/playlist_service.dart` réalise des opérations via `MudooDatabase`.
+- `lib/features/playlist/repositories/playlist_repository.dart` expose un second chemin CRUD SQLite.
+- `lib/data/local/db/dao/playlist_dao.dart` constitue un troisième adaptateur DAO.
+- `PlaylistDao.getAllRaw()` trie par `created_at`, colonne absente du schéma v2 qui déclare `date_created`.
+- Plusieurs méthodes du DAO capturent les exceptions et renvoient des résultats neutres ; cela peut transformer une panne en playlist vide ou en opération apparemment terminée.
+- La suppression DAO effectue deux suppressions séparées, alors que le repository utilise une transaction.
+
+**Décision requise :** choisir une seule façade de persistance playlist et faire déléguer les autres couches à celle-ci, après tests de contrat.
+
+### 8.2 Le scan de bibliothèque n'est pas la persistance
+
+`MediaLibraryService.getAllSongs()` appelle `MusicScannerService.scanAllAudio()` et conserve les pistes dans `_cachedTracks`. Ce cache est en mémoire. Le chemin observé ne prouve donc pas que les pistes scannées sont enregistrées dans la base candidate.
+
+Avant de relier le scanner au stockage canonique, vérifier la stratégie de scan incrémental, les suppressions de fichiers, les chemins déplacés, les métadonnées éditées par l'utilisateur et la déduplication.
+
+### 8.3 Initialisation dégradée
+
+`InitializationManager._runStep()` capture chaque exception sans la relancer ; à la fin, le statut global passe à `done`, même si une étape DB a échoué. C'est utile pour éviter un crash global, mais le statut `done` ne signifie pas que la persistance est opérationnelle.
+
+Il faut conserver le démarrage résilient tout en exposant un état explicite par service (prêt / dégradé / indisponible) et empêcher les écrans d'écrire silencieusement dans un stockage non initialisé. Ne pas transformer une panne DB en bibliothèque vide.
+
+### 8.4 Ancien service SQLite : surface persistante large
+
+`lib/services/database_service.dart` contient encore un service d'environ 965 lignes avec création de schéma, CRUD pistes, playlists, compteurs, classifications et langues. La méthode `resetDatabase()` est présente et supprime le fichier DB dans son implémentation de reset. Aucun appel automatique à cette méthode n'a été confirmé pendant ce passage ; tous les call sites doivent être recherchés avant retrait du service.
+
