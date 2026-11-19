@@ -56,12 +56,27 @@ class CoverArtFetchService {
     }
   }
 
+  static const _downloadTimeout = Duration(seconds: 10);
+  static const _maxImageSizeBytes = 10 * 1024 * 1024; // 10MB safety threshold
+
   /// Downloads an image from [url] and saves it via [ArtworkRepository].
   Future<String?> _downloadAndCache(String url) async {
     try {
-      final response = await http.get(Uri.parse(url));
+      final uri = Uri.tryParse(url);
+      if (uri == null || uri.scheme != 'https') {
+        Logger.warning('CoverArtFetchService: blocked non-HTTPS or invalid URL: $url');
+        return null;
+      }
+
+      final response = await http.get(uri).timeout(_downloadTimeout);
       if (response.statusCode == 200) {
         final bytes = response.bodyBytes;
+        if (bytes.length > _maxImageSizeBytes) {
+          Logger.warning(
+            'CoverArtFetchService: image size (${bytes.length} bytes) exceeds limit ($_maxImageSizeBytes bytes)',
+          );
+          return null;
+        }
         // The ArtworkRepository handles deduplication
         return await _artworkRepo.saveArtwork(bytes);
       }

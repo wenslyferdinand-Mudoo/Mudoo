@@ -236,11 +236,29 @@ class CoverArtFetchService {
 
       if (artworkUrl == null) return false;
 
+      final artUri = Uri.tryParse(artworkUrl);
+      if (artUri == null || artUri.scheme != 'https') {
+        Logger.warning(
+          '[CoverArtFetchService] Blocked non-HTTPS artwork URL: $artworkUrl',
+          'COVER_ART',
+        );
+        return false;
+      }
+
       // Download artwork
       final imageResponse = await http
-          .get(Uri.parse(artworkUrl))
+          .get(artUri)
           .timeout(const Duration(seconds: 15));
       if (imageResponse.statusCode != 200) return false;
+
+      const maxImageSizeBytes = 10 * 1024 * 1024; // 10MB safety threshold
+      if (imageResponse.bodyBytes.length > maxImageSizeBytes) {
+        Logger.warning(
+          '[CoverArtFetchService] Downloaded image size (${imageResponse.bodyBytes.length} bytes) exceeds maximum allowed limit',
+          'COVER_ART',
+        );
+        return false;
+      }
 
       // Save to local storage
       final localPath = await _saveCoverArt(track.id, imageResponse.bodyBytes);
