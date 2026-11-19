@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
@@ -22,7 +23,33 @@ import '../core/logger.dart';
 class DatabaseService {
   static final DatabaseService _instance = DatabaseService._internal();
   factory DatabaseService() => _instance;
-  DatabaseService._internal();
+  DatabaseService._internal()
+    : _documentsDirectoryProvider = getApplicationDocumentsDirectory,
+      _databaseOpener = openDatabase;
+
+  @visibleForTesting
+  DatabaseService.forTesting({
+    required Future<Directory> Function() documentsDirectoryProvider,
+    required Future<Database> Function(
+      String path, {
+      int? version,
+      FutureOr<void> Function(Database db, int version)? onCreate,
+      FutureOr<void> Function(Database db, int oldVersion, int newVersion)?
+      onUpgrade,
+    })
+    databaseOpener,
+  }) : _documentsDirectoryProvider = documentsDirectoryProvider,
+       _databaseOpener = databaseOpener;
+
+  final Future<Directory> Function() _documentsDirectoryProvider;
+  final Future<Database> Function(
+    String path, {
+    int? version,
+    FutureOr<void> Function(Database db, int version)? onCreate,
+    FutureOr<void> Function(Database db, int oldVersion, int newVersion)?
+    onUpgrade,
+  })
+  _databaseOpener;
 
   Database? _database;
   bool _isInitialized = false;
@@ -38,30 +65,27 @@ class DatabaseService {
   static const String _userPreferencesTable = 'user_preferences';
   static const String _searchIndexTable = 'search_index';
 
-  /// Initialize the database — never throws, auto-recovers on corruption
+  /// Initialize the database without deleting existing user data on failure.
   Future<void> initialize() async {
     if (_isInitialized) return;
 
     try {
       await _openDatabase();
     } catch (e) {
-      Logger.error('Database open failed, attempting recovery: $e');
-      try {
-        await _resetDatabase();
-      } catch (e2) {
-        Logger.error('Database recovery also failed — running in-memory: $e2');
-        // Run app without persistent DB rather than crash
-        _isInitialized = true;
-      }
+      // An open error can mean a transient lock, unsupported schema, or
+      // corruption. Deleting the database here could permanently destroy the
+      // only copy of a user's library, so recovery must be explicit.
+      Logger.error('Database open failed; existing data was preserved: $e');
+      rethrow;
     }
   }
 
   /// Open database safely
   Future<void> _openDatabase() async {
-    final documentsDirectory = await getApplicationDocumentsDirectory();
+    final documentsDirectory = await _documentsDirectoryProvider();
     final path = join(documentsDirectory.path, _databaseName);
 
-    _database = await openDatabase(
+    _database = await _databaseOpener(
       path,
       version: _databaseVersion,
       onCreate: _onCreate,
@@ -72,7 +96,10 @@ class DatabaseService {
     Logger.info('Database initialized successfully');
   }
 
-  /// Delete and recreate the database (auto-recovery)
+  /// Delete and recreate the database after an explicit caller decision.
+  ///
+  /// This operation is destructive and must never be used as automatic
+  /// recovery for an open or migration error.
   Future<void> resetDatabase() async {
     await _resetDatabase();
   }
@@ -85,7 +112,7 @@ class DatabaseService {
         _database = null;
         _isInitialized = false;
       }
-      final documentsDirectory = await getApplicationDocumentsDirectory();
+      final documentsDirectory = await _documentsDirectoryProvider();
       final path = join(documentsDirectory.path, _databaseName);
       final file = File(path);
       if (await file.exists()) {

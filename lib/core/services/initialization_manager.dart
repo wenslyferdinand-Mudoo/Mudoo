@@ -76,7 +76,7 @@ class InitializationManager {
       await HiveDatabaseService().initialize();
     });
 
-    // 5. SQLite — crash-safe (auto-recovery built in)
+    // 5. SQLite — open failures are reported without deleting user data.
     await _runStep('SQLite Database', () async {
       await DatabaseService().initialize();
     });
