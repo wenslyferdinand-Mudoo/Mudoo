@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/core/database/schema_compatibility.dart';
+import 'package:sqflite/sqflite.dart';
 
 void main() {
   group('DatabaseSchemaCompatibility.classify', () {
@@ -104,5 +105,48 @@ void main() {
         DatabaseSchemaProfile.unknown,
       );
     });
+
+  group('DatabaseSchemaCompatibility.inspect', () {
+    test('a database with a user-defined view but no tables is unknown',
+        () async {
+      final inspection = await DatabaseSchemaCompatibility.inspect(
+        _ViewOnlyDatabase(),
+      );
+
+      expect(inspection.schemaObjects, hasLength(1));
+      expect(inspection.schemaObjects.single.type, 'view');
+      expect(inspection.tableColumns, isEmpty);
+      expect(inspection.profile, DatabaseSchemaProfile.unknown);
+    });
   });
+}
+
+class _ViewOnlyDatabase implements Database {
+  @override
+  Future<List<Map<String, Object?>>> rawQuery(
+    String sql, [
+    List<Object?>? arguments,
+  ]) async {
+    if (sql == 'PRAGMA user_version') {
+      return <Map<String, Object?>>[
+        <String, Object?>{'user_version': 1},
+      ];
+    }
+    if (sql.startsWith(
+      'SELECT type, name, tbl_name, sql FROM sqlite_master',
+    )) {
+      return <Map<String, Object?>>[
+        <String, Object?>{
+          'type': 'view',
+          'name': 'library_overview',
+          'tbl_name': 'library_overview',
+          'sql': 'CREATE VIEW library_overview AS SELECT 1 AS value',
+        },
+      ];
+    }
+    throw StateError('Unexpected SQL in view-only schema test: $sql');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
