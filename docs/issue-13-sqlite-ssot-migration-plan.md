@@ -5,15 +5,31 @@
 **Canonical implementation:** `MudooDatabase` under `lib/core/database/`  
 **Scope:** Issue #13 only. No user-library data is accessed or modified by this work.
 
-## Decision
+## Decision — conditional target, no filename switch authorized
 
-- Canonical database filename: `mudoo.db`. This is the existing filename used by the legacy `DatabaseService`; adopting it avoids abandoning the established file.
-- Canonical service: `MudooDatabase` in `lib/core/database/database_service.dart`.
-- The historical `DatabaseService` must become a compatibility facade over the canonical service, with no independent SQLite connection.
-- DAOs must be reconciled with the canonical schema before they are routed to it. DAO failures must not be silently treated as successful writes.
-- `mudoo_library.db` is a migration source only. It must remain intact until migration, row-level reconciliation, integrity checks, backup/restore, and rollback have been demonstrated.
-- Hive favorites, history, statistics and preferences are staged for migration. Cache remains ephemeral and is not required to migrate into SQLite.
-- No merge until migration tests, data-preservation tests, static checks, and required CI are green.
+- **No database filename is currently approved as the replacement canonical file.** In particular, `mudoo_library.db` must not yet be replaced by `mudoo.db`.
+- `mudoo.db` remains a candidate target because the historical `DatabaseService` already uses it; that fact alone is not evidence that its schema or contents are authoritative or safe to adopt.
+- `MudooDatabase` remains the intended single persistence service, but its runtime open path must not be changed until the release gates below are satisfied.
+- The historical `DatabaseService` must eventually become a compatibility facade, but only after all existing public methods and DAO contracts are reconciled and tested.
+- DAOs must be reconciled against verified schema generations. Persistence failures must be surfaced explicitly; they must never be silently converted into success, empty results, or missing records.
+- Both `mudoo_library.db` and `mudoo.db` are protected user-data sources. Neither may be overwritten, renamed, truncated, deleted, or auto-repaired during this work.
+- Hive favorites, history, statistics and durable preferences are additional protected data sources. Cache remains a separate classification and must not be discarded until its lifecycle is documented.
+- This PR remains draft and unmerged. No runtime migration or filename switch is authorized.
+
+### Mandatory authorization gates for any future canonical-file decision
+
+A future proposal must provide evidence for **every** gate, with reproducible tests and review artifacts:
+
+1. **Schema inventory:** exact fingerprints for every historical creator/opener and version, including tables, columns, nullability, defaults, primary/foreign keys, indexes, triggers, FTS objects and `PRAGMA user_version`. Unknown or mixed signatures must fail closed.
+2. **Backup:** consistent SQLite backup/snapshot procedure for each source, including WAL/SHM handling, integrity verification, protected backup retention and proof that the source remains byte-for-byte/logically unchanged.
+3. **Restore and rollback:** restore tested from the produced backup into an isolated temporary location; prove the restored DB opens and passes checks. Demonstrate interruption recovery and rollback without touching source files.
+4. **Integrity:** `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, table-level counts, stable-ID reconciliation, uniqueness checks and representative row/content-hash comparisons where available.
+5. **DAO contract:** every DAO read/write path tested against the proposed schema, including CRUD, relationships, transactions, error propagation and compatibility-facade behavior. No swallowed write failures.
+6. **Data-source reconciliation:** deterministic, idempotent import policy for both SQLite files and Hive durable data, with conflict handling and proof that favorites, history, play counts, playlists, metadata, artwork references and settings are preserved.
+7. **Operational safety:** explicit feature flag/rollout and rollback plan; no automatic deletion or cleanup; no network dependency introduced into core offline playback/library access; private listening history and library contents remain on-device.
+8. **Verification:** Flutter analyzer, unit/integration tests, fixture-based SQLite tests, CI and independent code review all pass on the exact proposed commit.
+
+A passing preflight, a successful database open, matching row counts, or a green build alone is **not** sufficient authorization. The filename decision requires a separate reviewed approval after all gates pass.
 
 ## Audit observations (from source review)
 
@@ -143,3 +159,14 @@ The supplied landing page was fetched successfully (HTTP 200). Its published pro
 - The helper is not wired into `MudooDatabase.database` yet. No runtime open behavior changed, and no migration or write path is enabled.
 - No production/device database or music data was opened or accessed.
 
+
+
+## Architecture decision record — data preservation is the release gate (2026-11-20)
+
+**Decision:** Defer the canonical SQLite filename switch. Do not replace `mudoo_library.db` with `mudoo.db` at this stage.
+
+**Rationale:** Source inspection has identified distinct database openers and incompatible schema contracts. The actual device databases have not been inspected, and no verified backup/restore, complete integrity suite, or DAO compatibility evidence exists yet. Selecting a filename before those facts are established would create avoidable data-loss risk.
+
+**Current implementation boundary:** The read-only preflight is diagnostic groundwork only. It is not connected to the production open path, does not authorize writes, and does not trigger migrations. The branch may add isolated fixtures and tests, but must not modify production database files or user library content.
+
+**Reconsideration condition:** Reopen this decision only when every mandatory gate in the Decision section has reproducible passing evidence on the exact reviewed commit. Until then, both database files and Hive durable stores remain protected sources.
