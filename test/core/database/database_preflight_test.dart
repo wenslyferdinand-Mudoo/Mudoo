@@ -107,7 +107,7 @@ void main() {
 class _RecordingDatabase implements Database {
   _RecordingDatabase({this.closeError});
 
-  final Object? closeError;
+  final Error? closeError;
   final List<String> statements = <String>[];
   bool closed = false;
 
