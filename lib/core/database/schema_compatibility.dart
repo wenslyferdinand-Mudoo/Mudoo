@@ -50,7 +50,8 @@ class DatabaseSchemaCompatibility {
     final columns = <String, Set<String>>{};
     for (final row in rows) {
       final name = row['name'] as String;
-      final info = await db.rawQuery('PRAGMA table_info("$name")');
+      final escapedName = name.replaceAll('"', '""');
+      final info = await db.rawQuery('PRAGMA table_info("$escapedName")');
       columns[name] = info.map((c) => c['name'] as String).toSet();
     }
     return DatabaseSchemaInspection(
