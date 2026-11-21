@@ -86,3 +86,28 @@ Required tests:
 - Phase 1 (partial): added a read-only schema-signature classifier at `lib/core/database/schema_compatibility.dart` and unit tests for empty, canonical V2, legacy DAO V1, partial/mixed, and unrelated table signatures.
 - These tests have been authored but **not executed** in a Flutter/Dart environment.
 - Phase 1 remains incomplete: classifier is not yet wired into database opening, canonical filename is not switched, and no automatic schema migration is enabled. This is intentional until open-path integration and fixtures are validated.
+
+
+## Follow-up audit — schema signatures and open-path risk (2026-11-20)
+
+A deeper read of `database_schema.dart`, `database_service.dart`, `MigrationV1`, `TrackDao`, and `PlaylistDao` reveals that Phase 1's first classifier is **not yet a reliable safety gate**:
+
+- The current canonical classifier checks only a small subset of required columns in `tracks` and `playlists`; it does not verify all canonical tables, indexes, FTS virtual tables, triggers, constraints, or the SQLite user_version. A partial database could be misclassified as canonical.
+- Its `legacyDaoV1` label describes the schema in `MigrationV1` (DAO-style tracks/playlists), not the distinct historical schema opened by the legacy `DatabaseService` at `mudoo.db`. These layouts must not be conflated.
+- The current `MudooDatabase` open path uses sqflite `version: 2` with `onUpgrade`. That callback performs ALTERs, FTS rebuilds and inserts; therefore, inspecting after versioned opening would be too late to protect an unknown/partial schema.
+- DAO writes are still caught/logged by `TrackDao` and `PlaylistDao`; some methods return empty/null defaults on failure, making persistence failures indistinguishable from missing data to callers.
+- The core track schema requires `file_hash` and uses `cover_art_path`; TrackDao currently writes `album_art_path` and omits `file_hash`. PlaylistDao uses legacy fields that do not match the canonical playlist schema. These are concrete compatibility blockers.
+
+### Corrective work sequence
+1. Treat the existing classifier as a non-authoritative prototype; do not wire it to opening or migrations.
+2. Inventory exact schemas for all database creators/openers and construct full schema fingerprints from checked-in SQL, including tables, required columns, SQLite user_version, and FTS/trigger/index expectations.
+3. Research and verify the sqflite API/path that allows opening an existing SQLite file without invoking versioned upgrade callbacks before read-only inspection. Do not assume API semantics; document the exact approach and test it.
+4. Build temporary SQLite fixtures for each checked-in schema generation and unknown/partial layouts; exercise read-only inspection, opening decisions, and no-write assertions.
+5. Fix DAO/core schema contract only with additive/versioned compatibility strategy and tests; persistence errors must be surfaced or represented as explicit failure, not swallowed.
+6. Only then design the backup/migration/canonical filename switch. Keep this PR draft and unmerged.
+
+### Progress update
+- Phase 0: decision and non-destructive constraints complete.
+- Phase 1: partial groundwork only; classifier and unit tests authored, not executed, and now explicitly flagged as insufficient for safe runtime gating.
+- Additional source audit: open-path migration callback risk and DAO error masking/column mismatch documented.
+- No runtime files, databases, music files, device data, or `main` branch were changed. No migration or Dart/Flutter tests were run.
