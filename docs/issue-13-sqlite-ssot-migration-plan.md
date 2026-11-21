@@ -118,3 +118,28 @@ A deeper read of `database_schema.dart`, `database_service.dart`, `MigrationV1`,
 The official sqflite API documentation confirms an `openReadOnlyDatabase(path)` API. The docs describe it as opening a database read-only and state that `readOnly: true` ignores other open parameters/callbacks; this supports investigating a read-only preflight using that API before opening the writable versioned database. This is **not yet implemented or runtime-tested**. The implementation must still verify that it handles absent files and schema inspection safely, closes the read-only handle, and avoids opening a writable database until classification passes.
 
 
+
+
+## Phase 1 implementation update — read-only preflight foundation (2026-11-20)
+
+### Product constraints confirmed from the Mudoo landing page
+The supplied landing page was fetched successfully (HTTP 200). Its published product positioning describes Mudoo as an offline-first Android audio player, with no streaming dependency; local playback and library organization; adaptive/AI-assisted organization; and a privacy promise that listening analytics, favorites, and history remain on-device. The database consolidation must preserve those properties: local-first operation, no dependency on network availability for core playback/library access, and no transfer of listening history or private library content as part of this persistence refactor. The landing page also advertises Android 7.0+, while the repository profile/roadmap currently targets a newer baseline; platform minimum must be reconciled separately before making compatibility claims.
+
+### Code added on the dedicated branch
+- Added `lib/core/database/database_preflight.dart`.
+- The preflight checks file existence before attempting an open.
+- Existing files are opened using sqflite `openReadOnlyDatabase(path, singleInstance: false)`; no schema version or migration callback is supplied.
+- It reads `PRAGMA user_version` and the existing read-only table/column inspection, then closes the inspection handle.
+- Missing and unreadable files are explicit outcomes. The helper never creates, upgrades, repairs, copies, renames, or deletes a database.
+- The result is diagnostic only: every result requires manual review; a recognized signature is not migration approval.
+- Renamed the previous `legacyDaoV1` profile to `legacyMigrationV1` to avoid falsely implying it represents the distinct historical `DatabaseService` database.
+- Added tests for missing-file behavior (including proving the opener is not called) and unreadable-open behavior.
+- Added SQL signature fixtures for canonical V2, DAO MigrationV1, and unknown/partial layouts.
+
+### Verification and remaining limitations
+- Official sqflite API docs confirm `openReadOnlyDatabase` is the read-only API; its implementation delegates to `openDatabase(readOnly: true)`. The preflight does not supply `version` or callbacks. See https://pub.dev/documentation/sqflite/latest/sqflite/openReadOnlyDatabase.html and https://pub.dev/documentation/sqflite/latest/sqflite/openDatabase.html.
+- Dart/Flutter tests and analyzer have **not** been executed in this environment. The SQL signature fixtures are committed but are not yet exercised by a real SQLite FFI integration test; that remains required.
+- The profile classifier remains intentionally conservative/provisional. The distinct historical `DatabaseService` schema still needs its complete exact fingerprint; do not treat it as recognized.
+- The helper is not wired into `MudooDatabase.database` yet. No runtime open behavior changed, and no migration or write path is enabled.
+- No production/device database or music data was opened or accessed.
+
