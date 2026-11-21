@@ -161,7 +161,11 @@ class DatabaseSchemaCompatibility {
     }
 
     return DatabaseSchemaInspection(
-      profile: classify(columns),
+      // A database containing user-defined views but no tables is not an
+      // empty database. Keep it unknown instead of suggesting a fresh install.
+      profile: columns.isEmpty && objects.isNotEmpty
+          ? DatabaseSchemaProfile.unknown
+          : classify(columns),
       userVersion: rawVersion,
       tableColumns: columns,
       schemaObjects: objects,
