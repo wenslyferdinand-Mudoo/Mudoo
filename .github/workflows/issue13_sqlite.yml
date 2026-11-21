@@ -11,6 +11,7 @@ on:
       - "lib/core/database/**"
       - "test/core/database/**"
       - "test/fixtures/database/**"
+      - "test/fixtures/database_preflight/**"
       - "docs/issue-13-sqlite-ssot-migration-plan.md"
       - ".github/workflows/issue13_sqlite.yml"
   workflow_dispatch:
@@ -48,3 +49,6 @@ jobs:
 
       - name: Run database unit tests
         run: flutter test test/core/database
+
+      - name: Validate SQL fixtures with isolated SQLite
+        run: python3 test/fixtures/database_preflight/validate_fixtures.py
