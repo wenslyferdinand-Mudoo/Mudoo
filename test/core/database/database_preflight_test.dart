@@ -22,6 +22,24 @@ void main() {
       expect(openAttempted, isFalse);
     });
 
+
+    test('filesystem inspection failure is reported as unreadable', () async {
+      var openAttempted = false;
+      final preflight = DatabasePreflight(
+        fileExists: (_) async => throw StateError('filesystem unavailable'),
+        openReadOnly: (_) async {
+          openAttempted = true;
+          throw StateError('must not reach SQLite');
+        },
+      );
+
+      final result = await preflight.inspectExistingDatabase('/fixture/mudoo.db');
+
+      expect(result.status, DatabasePreflightStatus.unreadable);
+      expect(result.error, contains('filesystem unavailable'));
+      expect(openAttempted, isFalse);
+    });
+
     test('open failure is reported as unreadable, never treated as empty', () async {
       final preflight = DatabasePreflight(
         fileExists: (_) async => true,
