@@ -22,11 +22,8 @@ class DatabasePreflightResult {
   final int? userVersion;
   final String? error;
 
-  bool get requiresManualReview =>
-      status != DatabasePreflightStatus.inspected ||
-      schema == null ||
-      schema!.profile == DatabaseSchemaProfile.unknown ||
-      schema!.profile == DatabaseSchemaProfile.empty;
+  /// Always true in this phase: inspection is evidence, never migration approval.
+  bool get requiresManualReview => true;
 }
 
 /// Performs a read-only preflight before any versioned/writable open.
