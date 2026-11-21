@@ -18,7 +18,7 @@ void main() {
       expect(DatabaseSchemaCompatibility.classify({
         'tracks': {'id','path','title','duration_ms','album_art_path','artist','album'},
         'playlists': {'id','name','cover_url','is_system','created_at','updated_at','description'},
-      }), DatabaseSchemaProfile.legacyDaoV1);
+      }), DatabaseSchemaProfile.legacyMigrationV1);
     });
 
     test('partial or mixed layout is unknown', () {
