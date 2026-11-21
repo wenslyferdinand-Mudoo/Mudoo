@@ -1,22 +1,44 @@
 import 'package:sqflite/sqflite.dart';
 
-/// Read-only schema classification for the SQLite consolidation in Issue #13.
-/// Unknown/partial layouts must be handled explicitly, never guessed.
-///
-/// IMPORTANT: these profiles are preliminary source-level signatures, not
-/// authorization to migrate, upgrade, or write to a database. A complete
-/// fingerprint must also validate user_version, constraints, indexes,
-/// triggers, and FTS definitions before any runtime decision is made.
-enum DatabaseSchemaProfile { empty, canonicalV2, legacyMigrationV1, unknown }
+/// Diagnostic classification only. These signatures are not migration gates.
+enum DatabaseSchemaProfile {
+  empty,
+  canonicalCoreV2Signature,
+  legacyDaoV1CoreSignature,
+  unknown,
+}
 
+/// A user-defined object recorded by SQLite's schema catalog.
+class DatabaseSchemaObject {
+  const DatabaseSchemaObject({
+    required this.type,
+    required this.name,
+    required this.tableName,
+    this.sql,
+  });
+
+  final String type;
+  final String name;
+  final String tableName;
+  final String? sql;
+}
+
+/// Read-only structural snapshot. This is evidence for human review, not
+/// authorization to migrate or to select a canonical database.
 class DatabaseSchemaInspection {
   const DatabaseSchemaInspection({
     required this.profile,
+    required this.userVersion,
     required this.tableColumns,
+    required this.schemaObjects,
+    required this.foreignKeysByTable,
   });
 
   final DatabaseSchemaProfile profile;
+  final int userVersion;
   final Map<String, Set<String>> tableColumns;
+  final List<DatabaseSchemaObject> schemaObjects;
+  final Map<String, List<Map<String, Object?>>> foreignKeysByTable;
 }
 
 class DatabaseSchemaCompatibility {
@@ -56,11 +78,13 @@ class DatabaseSchemaCompatibility {
     'updated_at',
   };
 
-  /// Recognizes preliminary core V2 and DAO MigrationV1 column signatures.
+  /// Recognizes only preliminary core column signatures.
   ///
-  /// This does not identify the separate historical DatabaseService schema.
-  /// Additional columns/tables are allowed; partial/mixed signatures are
-  /// unknown. A recognized profile is diagnostic only, not a safety gate.
+  /// It deliberately does not infer a complete historical schema from a
+  /// partial set of columns. Additional tables/columns are retained in the
+  /// snapshot but do not strengthen this classification. A recognized
+  /// signature is diagnostic only: user_version, constraints, indexes,
+  /// triggers, FTS definitions, and foreign keys still require review.
   static DatabaseSchemaProfile classify(
     Map<String, Set<String>> tableColumns,
   ) {
@@ -71,35 +95,77 @@ class DatabaseSchemaCompatibility {
 
     if (tracks.containsAll(_canonicalTracks) &&
         playlists.containsAll(_canonicalPlaylists)) {
-      return DatabaseSchemaProfile.canonicalV2;
+      return DatabaseSchemaProfile.canonicalCoreV2Signature;
     }
 
     if (tracks.containsAll(_legacyTracks) &&
         playlists.containsAll(_legacyPlaylists)) {
-      return DatabaseSchemaProfile.legacyMigrationV1;
+      return DatabaseSchemaProfile.legacyDaoV1CoreSignature;
     }
 
     return DatabaseSchemaProfile.unknown;
   }
 
-  /// Inspects table/column signatures without changing the database.
+  /// Captures user_version, table columns, SQLite object definitions, and
+  /// foreign-key declarations using read-only queries only.
   static Future<DatabaseSchemaInspection> inspect(Database db) async {
-    final rows = await db.rawQuery(
-      "SELECT name FROM sqlite_master "
-      "WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+    final versionRows = await db.rawQuery('PRAGMA user_version');
+    if (versionRows.isEmpty || versionRows.first.isEmpty) {
+      throw StateError('SQLite did not return PRAGMA user_version.');
+    }
+    final rawVersion = versionRows.first.values.first;
+    if (rawVersion is! int) {
+      throw StateError('Unexpected SQLite user_version value: $rawVersion');
+    }
+
+    final objectRows = await db.rawQuery(
+      "SELECT type, name, tbl_name, sql FROM sqlite_master "
+      "WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name",
     );
 
+    final objects = <DatabaseSchemaObject>[];
     final columns = <String, Set<String>>{};
-    for (final row in rows) {
+    final foreignKeys = <String, List<Map<String, Object?>>>{};
+
+    for (final row in objectRows) {
+      final type = row['type'] as String;
       final name = row['name'] as String;
+      final tableName = row['tbl_name'] as String;
+      final sql = row['sql'] as String?;
+
+      objects.add(
+        DatabaseSchemaObject(
+          type: type,
+          name: name,
+          tableName: tableName,
+          sql: sql,
+        ),
+      );
+
+      if (type != 'table') continue;
+
       final escapedName = name.replaceAll('"', '""');
       final info = await db.rawQuery('PRAGMA table_info("$escapedName")');
-      columns[name] = info.map((column) => column['name'] as String).toSet();
+      columns[name] = info
+          .map((column) => column['name'] as String)
+          .toSet();
+
+      final fkRows = await db.rawQuery(
+        'PRAGMA foreign_key_list("$escapedName")',
+      );
+      if (fkRows.isNotEmpty) {
+        foreignKeys[name] = fkRows
+            .map((entry) => Map<String, Object?>.from(entry))
+            .toList(growable: false);
+      }
     }
 
     return DatabaseSchemaInspection(
       profile: classify(columns),
+      userVersion: rawVersion,
       tableColumns: columns,
+      schemaObjects: objects,
+      foreignKeysByTable: foreignKeys,
     );
   }
 }
