@@ -105,6 +105,7 @@ void main() {
         DatabaseSchemaProfile.unknown,
       );
     });
+  });
 
   group('DatabaseSchemaCompatibility.inspect', () {
     test('a database with a user-defined view but no tables is unknown',
