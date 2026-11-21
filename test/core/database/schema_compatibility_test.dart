@@ -10,7 +10,7 @@ void main() {
       );
     });
 
-    test('recognizes canonical schema from required column signatures', () {
+    test('recognizes the preliminary canonical core signature', () {
       expect(
         DatabaseSchemaCompatibility.classify({
           'tracks': {
@@ -32,12 +32,13 @@ void main() {
             'date_modified',
             'description',
           },
+          'settings': {'key', 'value'},
         }),
-        DatabaseSchemaProfile.canonicalV2,
+        DatabaseSchemaProfile.canonicalCoreV2Signature,
       );
     });
 
-    test('recognizes legacy DAO schema', () {
+    test('recognizes the preliminary legacy DAO core signature', () {
       expect(
         DatabaseSchemaCompatibility.classify({
           'tracks': {
@@ -59,7 +60,7 @@ void main() {
             'description',
           },
         }),
-        DatabaseSchemaProfile.legacyMigrationV1,
+        DatabaseSchemaProfile.legacyDaoV1CoreSignature,
       );
     });
 
@@ -77,6 +78,27 @@ void main() {
       expect(
         DatabaseSchemaCompatibility.classify({
           'settings': {'key', 'value'},
+          'favorites': {'track_id'},
+        }),
+        DatabaseSchemaProfile.unknown,
+      );
+    });
+
+    test('a partial canonical signature plus unrelated tables stays unknown',
+        () {
+      expect(
+        DatabaseSchemaCompatibility.classify({
+          'tracks': {
+            'id',
+            'path',
+            'title',
+            'duration_ms',
+            'file_hash',
+            'date_added',
+            'date_modified',
+          },
+          'playlists': {'id', 'name', 'type'},
+          'lyrics': {'id', 'track_id', 'plain_text'},
           'favorites': {'track_id'},
         }),
         DatabaseSchemaProfile.unknown,
