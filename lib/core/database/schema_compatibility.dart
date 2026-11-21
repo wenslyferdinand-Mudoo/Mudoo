@@ -2,7 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 /// Read-only schema classification for the SQLite consolidation in Issue #13.
 /// Unknown/partial layouts must be handled explicitly, never guessed.
-enum DatabaseSchemaProfile { empty, canonicalV2, legacyDaoV1, unknown }
+enum DatabaseSchemaProfile { empty, canonicalV2, legacyMigrationV1, unknown }
 
 class DatabaseSchemaInspection {
   const DatabaseSchemaInspection({required this.profile, required this.tableColumns});
@@ -25,7 +25,7 @@ class DatabaseSchemaCompatibility {
     'id', 'name', 'cover_url', 'is_system', 'created_at', 'updated_at',
   };
 
-  /// Recognizes only the two signatures currently observed in source.
+  /// Recognizes only the core V2 and DAO MigrationV1 signatures observed in source.\n  /// This does not identify the separate historical DatabaseService schema.
   /// Additional columns/tables are allowed; partial/mixed signatures are unknown.
   static DatabaseSchemaProfile classify(Map<String, Set<String>> tableColumns) {
     if (tableColumns.isEmpty) return DatabaseSchemaProfile.empty;
@@ -37,7 +37,7 @@ class DatabaseSchemaCompatibility {
     }
     if (tracks.containsAll(_legacyTracks) &&
         playlists.containsAll(_legacyPlaylists)) {
-      return DatabaseSchemaProfile.legacyDaoV1;
+      return DatabaseSchemaProfile.legacyMigrationV1;
     }
     return DatabaseSchemaProfile.unknown;
   }
