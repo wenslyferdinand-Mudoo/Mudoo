@@ -1,0 +1,50 @@
+name: Issue 13 SQLite Safety Checks
+
+on:
+  push:
+    branches:
+      - "fix/issue-13-*"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "lib/core/database/**"
+      - "test/core/database/**"
+      - "test/fixtures/database/**"
+      - "docs/issue-13-sqlite-ssot-migration-plan.md"
+      - ".github/workflows/issue13_sqlite.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue-13-sqlite-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database-tests:
+    name: SQLite diagnostic tests (no APK / no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.4"
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze database code and tests
+        run: flutter analyze lib/core/database test/core/database
+
+      - name: Run database unit tests
+        run: flutter test test/core/database
