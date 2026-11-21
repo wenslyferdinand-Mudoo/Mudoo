@@ -44,9 +44,11 @@ A successful open, a partial signature match, matching row counts, or a green re
 
 ### Tests and fixtures
 - Unit tests cover empty, preliminary canonical core signature, preliminary legacy DAO core signature, partial/mixed and unrelated/extra-table signatures.
-- Preflight tests cover missing files, filesystem errors and read-only open errors.
-- SQL fixtures are present for preliminary schema signatures, but are not yet exercised through real SQLite integration tests.
-- Flutter/Dart analyzer and tests have not been run in this environment. Do not report them as passing.
+- Preflight tests cover missing files, filesystem errors, read-only open errors, successful schema inspection, the read-only SQL allowlist, and close failures.
+- A Python standard-library SQLite check executes all three SQL fixtures in isolated in-memory databases and verifies `user_version` plus expected columns.
+- The same check opens a temporary fixture database in SQLite read-only mode, confirms writes are rejected, and compares the file hash before and after.
+- These native SQLite checks do **not** exercise sqflite's platform implementation or prove Android/WAL side-effect behavior; dedicated sqflite integration tests remain required.
+- Flutter/Dart analyzer and tests must pass on the exact candidate commit before this phase is considered validated.
 
 ## Known blockers
 
@@ -73,6 +75,7 @@ A successful open, a partial signature match, matching row counts, or a green re
 - Clarified that preliminary schema profiles are diagnostic only.
 - Expanded read-only inspection to include `user_version`, SQLite schema object definitions, table columns and foreign-key declarations.
 - Updated preflight to use one schema snapshot rather than querying `user_version` twice.
-- Added coverage for a partial canonical signature accompanied by unrelated tables.
+- Added coverage for a partial canonical signature accompanied by unrelated tables and a view-only database that must remain `unknown`.
+- Added a Python/SQLite fixture validator and CI step for isolated schema and read-only write-rejection checks.
 - No production open path, filename, migration, DAO routing, Hive store, user database, or `main` branch was changed.
 - Exact-commit Flutter/Dart tests and analyzer remain pending.
