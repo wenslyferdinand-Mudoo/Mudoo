@@ -1,8 +1,8 @@
 # Issue #13 — SQLite SSOT consolidation and safe migration
 
-**Status:** Phase 0 (architecture decision and migration guardrails)  
-**Target:** `mudoo.db`  
-**Canonical implementation:** `MudooDatabase` under `lib/core/database/`  
+**Status:** Phase 0 complete; Phase 1 diagnostic groundwork only  
+**Candidate filename (not approved):** `mudoo.db`  
+**Intended persistence service:** `MudooDatabase` under `lib/core/database/`  
 **Scope:** Issue #13 only. No user-library data is accessed or modified by this work.
 
 ## Decision — conditional target, no filename switch authorized
@@ -46,13 +46,13 @@ These are source-level observations only. The physical databases on user devices
 ## Implementation sequence
 
 ### Phase 0 — Guardrails and inventory (this PR)
-- Record canonical filename/service decision.
+- Record conditional architecture decision; do not approve a canonical filename yet.
 - Enumerate database entry points, callers, tables, DAO contracts, Hive boxes and migration sources.
 - Define safety criteria and explicit non-destructive rules.
 
-### Phase 1 — Canonical open and schema compatibility
-- Implement safe database selection/opening for `mudoo.db`.
-- Detect schema version and table/column signatures before any migration.
+### Phase 1 — Read-only inventory and schema compatibility (no runtime activation)
+- Inventory and fingerprint all historical schemas without changing production open behavior.
+- Detect schema version and complete table/object signatures before designing any migration.
 - Do not run schema-changing logic against an unknown or unsupported signature.
 - Ensure migrations are transactional where SQLite permits; use backup-copy + atomic replacement strategy for file-level migrations.
 - Align canonical schema with DAO contracts using additive, versioned migrations. Avoid destructive rebuilds.
@@ -170,3 +170,12 @@ The supplied landing page was fetched successfully (HTTP 200). Its published pro
 **Current implementation boundary:** The read-only preflight is diagnostic groundwork only. It is not connected to the production open path, does not authorize writes, and does not trigger migrations. The branch may add isolated fixtures and tests, but must not modify production database files or user library content.
 
 **Reconsideration condition:** Reopen this decision only when every mandatory gate in the Decision section has reproducible passing evidence on the exact reviewed commit. Until then, both database files and Hive durable stores remain protected sources.
+
+
+### Senior-level hardening update (2026-11-20)
+- Formalized the filename decision as **deferred**: `mudoo.db` is a candidate only, not the approved canonical database. Both existing SQLite files remain protected sources.
+- Added eight mandatory evidence gates covering full schema fingerprints, backup, restore/rollback, integrity, DAO contracts, SQLite/Hive reconciliation, offline/privacy guarantees and exact-commit verification.
+- Hardened `DatabasePreflight`: filesystem inspection failures now return an explicit unreadable result; read-only handle close failures are captured and cannot silently override the inspection outcome. A close failure prevents the result being reported as successfully inspected.
+- Added a test for filesystem inspection failure. Existing tests and fixtures remain authored but unexecuted.
+- No production database open path, database filename, migration, DAO routing, Hive store, or `main` branch was changed.
+- PR #124 remains draft and must not be merged. Its mergeability status must be rechecked after GitHub recalculates branch checks.
