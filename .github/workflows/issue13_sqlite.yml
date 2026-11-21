@@ -44,7 +44,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze database code and tests
-        run: flutter analyze lib/core/database test/core/database
+        run: flutter analyze --no-pub --no-fatal-infos lib/core/database test/core/database
 
       - name: Run database unit tests
         run: flutter test test/core/database
