@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/core/database/database_preflight.dart';
+import 'package:mudoo/core/database/schema_compatibility.dart';
 import 'package:sqflite/sqflite.dart';
 
 void main() {
