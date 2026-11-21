@@ -119,8 +119,8 @@ class DatabaseSchemaCompatibility {
     }
 
     final objectRows = await db.rawQuery(
-      "SELECT type, name, tbl_name, sql FROM sqlite_master "
-      "WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name",
+      'SELECT type, name, tbl_name, sql FROM sqlite_master '
+      'WHERE name NOT LIKE \'sqlite_%\' ORDER BY type, name',
     );
 
     final objects = <DatabaseSchemaObject>[];
