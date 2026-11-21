@@ -83,4 +83,6 @@ Required tests:
 ## Progress log
 
 - Phase 0: branch created; decision and guardrails documented.
-- Phase 1 onward: **not implemented yet**. This PR is a draft planning checkpoint, not a code migration.
+- Phase 1 (partial): added a read-only schema-signature classifier at `lib/core/database/schema_compatibility.dart` and unit tests for empty, canonical V2, legacy DAO V1, partial/mixed, and unrelated table signatures.
+- These tests have been authored but **not executed** in a Flutter/Dart environment.
+- Phase 1 remains incomplete: classifier is not yet wired into database opening, canonical filename is not switched, and no automatic schema migration is enabled. This is intentional until open-path integration and fixtures are validated.
