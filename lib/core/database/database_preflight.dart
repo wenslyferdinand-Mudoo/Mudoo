@@ -58,21 +58,11 @@ class DatabasePreflight {
       }
 
       db = await _openReadOnly(path);
-      final versionRows = await db.rawQuery('PRAGMA user_version');
-      if (versionRows.isEmpty || versionRows.first.isEmpty) {
-        throw StateError('SQLite did not return PRAGMA user_version.');
-      }
-
-      final rawVersion = versionRows.first.values.first;
-      if (rawVersion is! int) {
-        throw StateError('Unexpected SQLite user_version value: $rawVersion');
-      }
-
       final schema = await DatabaseSchemaCompatibility.inspect(db);
       result = DatabasePreflightResult(
         status: DatabasePreflightStatus.inspected,
         schema: schema,
-        userVersion: rawVersion,
+        userVersion: schema.userVersion,
       );
     } catch (error) {
       failure = 'Preflight inspection failed: $error';
