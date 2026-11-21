@@ -111,3 +111,10 @@ A deeper read of `database_schema.dart`, `database_service.dart`, `MigrationV1`,
 - Phase 1: partial groundwork only; classifier and unit tests authored, not executed, and now explicitly flagged as insufficient for safe runtime gating.
 - Additional source audit: open-path migration callback risk and DAO error masking/column mismatch documented.
 - No runtime files, databases, music files, device data, or `main` branch were changed. No migration or Dart/Flutter tests were run.
+
+
+## API research — read-only preflight route
+
+The official sqflite API documentation confirms an `openReadOnlyDatabase(path)` API. The docs describe it as opening a database read-only and state that `readOnly: true` ignores other open parameters/callbacks; this supports investigating a read-only preflight using that API before opening the writable versioned database. This is **not yet implemented or runtime-tested**. The implementation must still verify that it handles absent files and schema inspection safely, closes the read-only handle, and avoids opening a writable database until classification passes.
+
+
