@@ -508,6 +508,20 @@ class MudooDatabase {
     );
   }
 
+  /// Set favorite state explicitly; unlike toggleFavorite this is idempotent.
+  Future<int> setFavorite(
+    String trackId, {
+    required bool isFavorite,
+  }) async {
+    final db = await database;
+    return db.update(
+      'tracks',
+      {'is_favorite': isFavorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [trackId],
+    );
+  }
+
   /// =====================================================
   /// SMART PLAYLIST GENERATION
   /// =====================================================
@@ -701,6 +715,11 @@ class MudooDatabase {
       limit: 1,
     );
     return results.isNotEmpty ? results.first['value'] as String? : null;
+  }
+
+  Future<int> deleteSetting(String key) async {
+    final db = await database;
+    return db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
 
   /// =====================================================
