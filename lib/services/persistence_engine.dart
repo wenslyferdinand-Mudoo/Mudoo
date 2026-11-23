@@ -3,7 +3,7 @@ import '../core_engine/events/event.dart';
 import '../core_engine/events/event_types.dart';
 import '../utils/logger.dart';
 import 'app_event_service.dart';
-import 'database_service.dart';
+import '../core/database/mudoo_persistence_store.dart';
 import '../core/services/play_history_service.dart';
 import '../core/services/equalizer_service.dart';
 
@@ -17,9 +17,9 @@ import '../core/services/equalizer_service.dart';
 ///
 ///  SONG_PLAYED       → PlayHistoryService.recordPlayById()
 ///  FAVORITE_ADDED    → PlayHistoryService.setFavorite(true)
-///                      + DatabaseService.addFavorite()
+///                      + MudooPersistenceStore.addFavorite()
 ///  FAVORITE_REMOVED  → PlayHistoryService.setFavorite(false)
-///                      + DatabaseService.removeFavorite()
+///                      + MudooPersistenceStore.removeFavorite()
 ///  PROFILE_UPDATED   → UserProfileService fields auto-saved
 ///  SETTINGS_CHANGED  → UserSettingsService fields auto-saved
 ///  PLAYLIST_UPDATED  → PlaylistService already persists
@@ -79,7 +79,7 @@ class PersistenceEngine {
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           PlayHistoryService().recordPlayById(trackId);
-          DatabaseService().recordPlaybackEvent(
+          MudooPersistenceStore.instance.recordPlaybackEvent(
             trackId: trackId,
             durationPlayedMs: event.payload?['duration'] as int? ?? 0,
           );
@@ -90,14 +90,14 @@ class PersistenceEngine {
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           PlayHistoryService().setFavorite(trackId, favorite: true);
-          DatabaseService().addFavorite(trackId);
+          MudooPersistenceStore.instance.addFavorite(trackId);
         }
 
       case EventTypes.favoriteRemoved:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           PlayHistoryService().setFavorite(trackId, favorite: false);
-          DatabaseService().removeFavorite(trackId);
+          MudooPersistenceStore.instance.removeFavorite(trackId);
         }
 
       // ── Settings ──────────────────────────────────────────
@@ -105,7 +105,7 @@ class PersistenceEngine {
         final key = event.payload?['key'] as String?;
         final value = event.payload?['value'];
         if (key != null && value != null) {
-          DatabaseService().setDbPreference(key, value);
+          MudooPersistenceStore.instance.setDbPreference(key, value);
         }
 
       // ── Profile ───────────────────────────────────────────
