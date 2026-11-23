@@ -187,6 +187,10 @@ dependencies:
   # Informations sur l'application (version, build pour updates)
   package_info_plus: ^8.1.2
   audio_decoder: ^0.8.1
+  # Microphone capture used by the audio fingerprinting service.
+  record: ^6.2.1
+  # Android/iOS home-screen widget bridge used by HomeWidgetService.
+  home_widget: ^0.9.4
   
   # === DÉVELOPPEMENT & DEBUG ===
   # Logger avancé pour debugging et monitoring
