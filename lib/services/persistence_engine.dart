@@ -72,7 +72,8 @@ class PersistenceEngine {
   // ── Event handler ─────────────────────────────────────────
 
   Future<void> _handleEvent(MudooEvent event) async {
-    switch (event.type) {
+    try {
+      switch (event.type) {
       // ── Playback ──────────────────────────────────────────
       case EventTypes.songPlayed:
       case EventTypes.playTrack:
@@ -118,6 +119,9 @@ class PersistenceEngine {
       case EventTypes.appClosed:
       case EventTypes.sessionEnded:
         _flushAll();
+      }
+    } catch (error) {
+      Logger.error('PersistenceEngine failed to persist event ${event.type}: $error');
     }
   }
 
