@@ -497,6 +497,17 @@ class MudooDatabase {
     );
   }
 
+  /// Set a favorite state explicitly; unlike toggleFavorite this is idempotent.
+  Future<void> setFavorite(String trackId, {required bool favorite}) async {
+    final db = await database;
+    await db.update(
+      'tracks',
+      {'is_favorite': favorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [trackId],
+    );
+  }
+
   Future<void> toggleFavorite(String trackId) async {
     final db = await database;
     await db.rawQuery(
@@ -690,6 +701,12 @@ class MudooDatabase {
       'value_type': value.runtimeType.toString(),
       'date_modified': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Delete one setting without changing the database schema.
+  Future<int> deleteSetting(String key) async {
+    final db = await database;
+    return db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
 
   Future<String?> getSetting(String key) async {
