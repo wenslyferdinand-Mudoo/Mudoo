@@ -199,8 +199,12 @@ class _MudooAppState extends ConsumerState<MudooApp>
 
   Future<void> _initAudioService() async {
     try {
-      // Initialize UnifiedAudioService via AudioService
-      // This creates the background service with MediaSession
+      // Create the singleton before AudioService invokes its builder.
+      // This also keeps the app usable when the platform background-service
+      // bridge is unavailable (for example, in widget tests).
+      await UnifiedAudioService.initialize();
+
+      // Register the already initialized handler with AudioService.
       _audioService = await audio_service.AudioService.init(
         builder: () => UnifiedAudioService(),
         config: const audio_service.AudioServiceConfig(
@@ -212,8 +216,11 @@ class _MudooAppState extends ConsumerState<MudooApp>
         ),
       );
     } catch (e) {
-      // AudioService init may fail if MainActivity doesn't extend
-      // FlutterFragmentActivity — app continues without background audio
+      // Keep local playback available if the native background-service bridge
+      // is unavailable. The singleton was initialized above.
+      if (UnifiedAudioService.isInitialized) {
+        _audioService = UnifiedAudioService.instance;
+      }
       debugPrint('⚠️ AudioService init failed: $e');
     }
   }
