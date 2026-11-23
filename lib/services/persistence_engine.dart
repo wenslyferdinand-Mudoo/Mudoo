@@ -64,10 +64,12 @@ class PersistenceEngine {
     Logger.info('PersistenceEngine initialized — listening to EventBus');
   }
 
-  Future<void> dispose() async {
-    await _subscription?.cancel();
+  void dispose() {
+    final subscription = _subscription;
     _subscription = null;
-    await _pendingEvents;
+    if (subscription != null) {
+      unawaited(subscription.cancel());
+    }
     _initialized = false;
     Logger.info('PersistenceEngine disposed');
   }
