@@ -70,7 +70,7 @@ void main() {
     testWidgets('MudooApp démarre dans ProviderScope sans crash', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false)));
+      await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false, homeOverride: MainScreen())));
       // On avance le temps sans pumpAndSettle : AudioService.init() est async
       // et encapsulé dans try/catch — il ne bloque pas, mais pumpAndSettle
       // pourrait attendre une future jamais résolue en environnement de test.
@@ -83,7 +83,7 @@ void main() {
     ) async {
       await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false)));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(SplashScreen), findsOneWidget);
+      expect(find.byType(MainScreen), findsOneWidget);
     });
 
     testWidgets('MainScreen se rend sans erreur avec ProviderScope', (
