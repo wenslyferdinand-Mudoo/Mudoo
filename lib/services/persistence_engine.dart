@@ -17,9 +17,9 @@ import '../core/services/equalizer_service.dart';
 ///
 ///  SONG_PLAYED       → PlayHistoryService.recordPlayById()
 ///  FAVORITE_ADDED    → PlayHistoryService.setFavorite(true)
-///                      + DatabaseService.addFavorite()
+///                      + MudooDatabase.setFavorite(true)
 ///  FAVORITE_REMOVED  → PlayHistoryService.setFavorite(false)
-///                      + DatabaseService.removeFavorite()
+///                      + MudooDatabase.setFavorite(false)
 ///  PROFILE_UPDATED   → UserProfileService fields auto-saved
 ///  SETTINGS_CHANGED  → UserSettingsService fields auto-saved
 ///  PLAYLIST_UPDATED  → PlaylistService already persists
@@ -82,9 +82,9 @@ class PersistenceEngine {
   Future<void> _handleEvent(MudooEvent event) async {
     try {
       switch (event.type) {
-      // ── Playback ──────────────────────────────────────────
-      case EventTypes.songPlayed:
-      case EventTypes.playTrack:
+        // ── Playback ──────────────────────────────────────────
+        case EventTypes.songPlayed:
+        case EventTypes.playTrack:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           await PlayHistoryService().recordPlayById(trackId);
@@ -94,38 +94,38 @@ class PersistenceEngine {
           );
         }
 
-      // ── Favorites ─────────────────────────────────────────
-      case EventTypes.favoriteAdded:
+        // ── Favorites ─────────────────────────────────────────
+        case EventTypes.favoriteAdded:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           await PlayHistoryService().setFavorite(trackId, favorite: true);
           await MudooDatabase().setFavorite(trackId, isFavorite: true);
         }
 
-      case EventTypes.favoriteRemoved:
+        case EventTypes.favoriteRemoved:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           await PlayHistoryService().setFavorite(trackId, favorite: false);
           await MudooDatabase().setFavorite(trackId, isFavorite: false);
         }
 
-      // ── Settings ──────────────────────────────────────────
-      case EventTypes.settingsChanged:
+        // ── Settings ──────────────────────────────────────────
+        case EventTypes.settingsChanged:
         final key = event.payload?['key'] as String?;
         final value = event.payload?['value'];
         if (key != null && value != null) {
           await MudooDatabase().setSetting(key, value);
         }
 
-      // ── Profile ───────────────────────────────────────────
-      case EventTypes.profileUpdated:
+        // ── Profile ───────────────────────────────────────────
+        case EventTypes.profileUpdated:
         // UserProfileService.setProfile() already auto-saves to SQLite.
         // Nothing additional needed here.
         Logger.debug('PersistenceEngine: PROFILE_UPDATED acknowledged');
 
-      // ── App lifecycle — flush everything ──────────────────
-      case EventTypes.appClosed:
-      case EventTypes.sessionEnded:
+        // ── App lifecycle — flush everything ──────────────────
+        case EventTypes.appClosed:
+        case EventTypes.sessionEnded:
         await _flushAll();
       }
     } catch (e, stackTrace) {
