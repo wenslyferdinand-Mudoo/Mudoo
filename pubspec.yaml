@@ -225,9 +225,6 @@ flutter:
   assets:
     # Images et illustrations
     - assets/images/
-    - assets/images/albums/
-    - assets/images/artists/
-    - assets/images/backgrounds/
     
     # Icône de l'application (app launcher icon source)
     - assets/icon/
@@ -237,24 +234,13 @@ flutter:
 
     # Icônes de l'application (thème sombre/clair)
     - assets/icons/
-    - assets/icons/player/
-    - assets/icons/ui/
-    - assets/icons/themes/
     
     # Animations Lottie (loading, player transitions)
     - assets/animations/
-    - assets/animations/player/
-    - assets/animations/loading/
-    - assets/animations/transitions/
     
     # Fichiers audio par défaut (sons système, notifications)
-    - assets/audio/
-    - assets/audio/effects/
-    - assets/audio/notifications/
     
     # Données de configuration et thèmes
-    - assets/config/
-    - assets/themes/
   
   # === POLICES DE CARACTÈRES (Typographie Moderne) ===
   # Note: Polices système utilisées pour compatibilité maximale
