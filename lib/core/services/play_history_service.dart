@@ -77,8 +77,8 @@ class PlayHistoryService {
       _isInitialized = true;
       Logger.info('PlayHistoryService initialized');
     } catch (e) {
-      Logger.error('PlayHistoryService init failed: $e');
-      _isInitialized = true; // continue without persistence
+      _prefs = null;
+      _isInitialized = false; // allow a later retry after transient storage failure
     }
   }
 
@@ -104,14 +104,61 @@ class PlayHistoryService {
   }
 
   Future<void> _persist() async {
+    final prefs = _prefs;
+    if (prefs == null) {
+      throw StateError('PlayHistoryService is not initialized');
+    }
+
+    final previousStats = prefs.getString(_keyStats);
+    final previousRecent = prefs.getStringList(_keyRecent);
+    final encoded = jsonEncode(
+      _statsCache.map((k, v) => MapEntry(k, v.toJson())),
+    );
+
     try {
-      final encoded = jsonEncode(
-        _statsCache.map((k, v) => MapEntry(k, v.toJson())),
+      final statsSaved = await prefs.setString(_keyStats, encoded);
+      if (!statsSaved) {
+        throw StateError('Failed to persist play statistics');
+      }
+
+      final recentSaved = await prefs.setStringList(
+        _keyRecent,
+        _recentTrackIds,
       );
-      await _prefs?.setString(_keyStats, encoded);
-      await _prefs?.setStringList(_keyRecent, _recentTrackIds);
-    } catch (e) {
-      Logger.error('PlayHistory persist error: $e');
+      if (!recentSaved) {
+        throw StateError('Failed to persist recent track IDs');
+      }
+    } catch (error) {
+      // SharedPreferences has no multi-key transaction. Restore the previous
+      // values best-effort so a partial write does not become the new baseline.
+      try {
+        if (previousStats == null) {
+          await prefs.remove(_keyStats);
+        } else {
+          await prefs.setString(_keyStats, previousStats);
+        }
+        if (previousRecent == null) {
+          await prefs.remove(_keyRecent);
+        } else {
+          await prefs.setStringList(_keyRecent, previousRecent);
+        }
+      } catch (rollbackError) {
+        Logger.error('PlayHistory persistence rollback failed: $rollbackError');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _persistMutation(
+    Map<String, TrackStats> previousStats,
+    List<String> previousRecent,
+  ) async {
+    try {
+      await _persist();
+    } catch (_) {
+      _statsCache = previousStats;
+      _recentTrackIds = previousRecent;
+      rethrow;
     }
   }
 
@@ -122,6 +169,8 @@ class PlayHistoryService {
   Future<void> recordPlayById(String trackId) async {
     if (trackId.isEmpty) return;
     try {
+      final previousStats = Map<String, TrackStats>.from(_statsCache);
+      final previousRecent = List<String>.from(_recentTrackIds);
       final existing = _statsCache[trackId];
       _statsCache[trackId] =
           (existing ?? TrackStats(trackId: trackId, playCount: 0)).copyWith(
@@ -135,7 +184,7 @@ class PlayHistoryService {
         _recentTrackIds = _recentTrackIds.take(_maxRecentTracks).toList();
       }
 
-      await _persist();
+      await _persistMutation(previousStats, previousRecent);
       _changesController.add(null);
     } catch (e) {
       Logger.error('recordPlayById error: $e');
@@ -145,12 +194,14 @@ class PlayHistoryService {
   /// Toggle favorite status for a track
   Future<void> toggleFavorite(String trackId) async {
     try {
+      final previousStats = Map<String, TrackStats>.from(_statsCache);
+      final previousRecent = List<String>.from(_recentTrackIds);
       final existing =
           _statsCache[trackId] ?? TrackStats(trackId: trackId, playCount: 0);
       _statsCache[trackId] = existing.copyWith(
         isFavorite: !existing.isFavorite,
       );
-      await _persist();
+      await _persistMutation(previousStats, previousRecent);
       _changesController.add(null);
     } catch (e) {
       Logger.error('toggleFavorite error: $e');
@@ -185,11 +236,13 @@ class PlayHistoryService {
   /// Set favorite status explicitly (instead of toggling)
   Future<void> setFavorite(String trackId, {required bool favorite}) async {
     try {
+      final previousStats = Map<String, TrackStats>.from(_statsCache);
+      final previousRecent = List<String>.from(_recentTrackIds);
       final existing =
           _statsCache[trackId] ?? TrackStats(trackId: trackId, playCount: 0);
       if (existing.isFavorite == favorite) return;
       _statsCache[trackId] = existing.copyWith(isFavorite: favorite);
-      await _persist();
+      await _persistMutation(previousStats, previousRecent);
       _changesController.add(null);
     } catch (e) {
       Logger.error('setFavorite error: $e');
@@ -198,6 +251,8 @@ class PlayHistoryService {
 
   /// Remove all favorites at once
   Future<void> clearFavorites() async {
+    final previousStats = Map<String, TrackStats>.from(_statsCache);
+    final previousRecent = List<String>.from(_recentTrackIds);
     try {
       for (final id in _statsCache.keys.toList()) {
         final s = _statsCache[id]!;
@@ -205,7 +260,7 @@ class PlayHistoryService {
           _statsCache[id] = s.copyWith(isFavorite: false);
         }
       }
-      await _persist();
+      await _persistMutation(previousStats, previousRecent);
       _changesController.add(null);
     } catch (e) {
       Logger.error('clearFavorites error: $e');
@@ -230,10 +285,12 @@ class PlayHistoryService {
 
   /// Clear all history
   Future<void> clearHistory() async {
+    final previousStats = Map<String, TrackStats>.from(_statsCache);
+    final previousRecent = List<String>.from(_recentTrackIds);
     try {
       _statsCache.clear();
       _recentTrackIds.clear();
-      await _persist();
+      await _persistMutation(previousStats, previousRecent);
       _changesController.add(null);
     } catch (e) {
       Logger.error('clearHistory error: $e');
