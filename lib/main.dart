@@ -126,9 +126,10 @@ StateEngine _initStateEngine(EventBus eventBus) {
 }
 
 class MudooApp extends ConsumerStatefulWidget {
-  const MudooApp({super.key, this.initializeAudioService = true});
+  const MudooApp({super.key, this.initializeAudioService = true, this.homeOverride});
 
   final bool initializeAudioService;
+  final Widget? homeOverride;
 
   @override
   ConsumerState<MudooApp> createState() => _MudooAppState();
@@ -247,7 +248,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SplashScreen(),
+      home: widget.homeOverride ?? const SplashScreen(),
     );
   }
 }
