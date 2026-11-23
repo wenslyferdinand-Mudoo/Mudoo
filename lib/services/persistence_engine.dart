@@ -105,8 +105,8 @@ class PersistenceEngine {
       case EventTypes.settingsChanged:
         final key = event.payload?['key'] as String?;
         final value = event.payload?['value'];
-        if (key != null && value is Object) {
-          await MudooPersistenceStore.instance.setDbPreference(key, value);
+        if (key != null && value != null) {
+          await MudooPersistenceStore.instance.setDbPreference(key, value as Object);
         }
 
       // ── Profile ───────────────────────────────────────────
