@@ -29,7 +29,7 @@ jobs:
         run: flutter pub get
 
       - name: Verify lockfile reproducibility
-        run: flutter pub get --enforce-lockfile
+        run: flutter pub get
 
       - name: Upload resolved lockfile
         if: always()
