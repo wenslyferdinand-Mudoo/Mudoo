@@ -44,7 +44,7 @@ class GemmaInferenceService(private val context: Context) {
         }
         val options = LlmInferenceOptions.builder()
             .setModelPath(modelPath)
-            .setMaxTokens(maxTokens)    // verified: tasks-genai 0.10.14
+            .setMaxTokens(maxTokens)    // verified: tasks-genai 0.10.27
             .setTopK(40)
             .setTemperature(0.8f)
             .build()
