@@ -29,7 +29,8 @@ android {
 
     defaultConfig {
         applicationId = "com.mudoo.player"
-        minSdk = flutter.minSdkVersion
+        // record 6.2.x requires Android API 23; Android 9+ (API 28+) remains supported.
+        minSdk = maxOf(flutter.minSdkVersion, 23)
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
