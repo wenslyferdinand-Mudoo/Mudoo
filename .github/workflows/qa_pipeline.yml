@@ -65,7 +65,7 @@ jobs:
         run: flutter test --reporter expanded
 
   build:
-    name: Build Android APK (validation only)
+    name: Build Release APK (CI validation only)
     runs-on: ubuntu-latest
     needs: [analyze, test]
     steps:
@@ -89,13 +89,13 @@ jobs:
         run: flutter pub get --enforce-lockfile
 
       - name: Build APK for CI validation
-        run: flutter build apk --debug --no-tree-shake-icons
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Upload validation APK
         uses: actions/upload-artifact@v4
         with:
-          name: mudoo-debug-validation-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: mudoo-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
 
   maestro-tests:
@@ -118,11 +118,11 @@ jobs:
             echo "Maestro suite not present; optional UI job skipped."
           fi
 
-      - name: Download validation APK
+      - name: Download release validation APK
         if: steps.maestro.outputs.available == 'true'
         uses: actions/download-artifact@v4
         with:
-          name: mudoo-debug-validation-apk
+          name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/
 
       - name: Install Maestro
@@ -139,7 +139,7 @@ jobs:
           arch: x86_64
           profile: Nexus 6
           script: |
-            adb install build/app/outputs/flutter-apk/app-debug.apk
+            adb install build/app/outputs/flutter-apk/app-release.apk
             maestro test maestro/smoke_test.yaml
 
   distribute:
@@ -172,7 +172,7 @@ jobs:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
         run: |
           firebase appdistribution:distribute \
-            build/app/outputs/flutter-apk/app-debug.apk \
+            build/app/outputs/flutter-apk/app-release.apk \
             --app "$FIREBASE_APP_ID" \
             --groups "mudoo-beta-testers" \
             --release-notes "Build automatique — commit ${{ github.sha }}" \
