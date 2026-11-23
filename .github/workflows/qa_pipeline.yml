@@ -179,10 +179,10 @@ jobs:
         with:
           submodules: false
 
-      - name: Download validation APK
+      - name: Download release APK
         uses: actions/download-artifact@v4
         with:
-          name: mudoo-debug-validation-apk
+          name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/
 
       - name: Setup Node.js
