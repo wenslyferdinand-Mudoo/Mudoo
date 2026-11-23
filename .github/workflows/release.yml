@@ -66,6 +66,10 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos
 
+      # ── 6b. Tests (must pass before release) ────────────────
+      - name: Flutter test
+        run: flutter test
+
       # ── 7. Build release APK ────────────────────────────────
       - name: Build release APK
         run: flutter build apk --release --no-tree-shake-icons
