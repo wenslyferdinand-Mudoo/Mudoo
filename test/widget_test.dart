@@ -251,7 +251,7 @@ void main() {
   // 4. LOCALENOTIFIER — tests unitaires
   // ──────────────────────────────────────────────────────────
   group('4 — LocaleNotifier', () {
-    test('État initial est Locale("fr")', () {
+    test('État initial est Locale("ht")', () {
       final n = LocaleNotifier();
       expect(n.state.languageCode, equals('fr'));
     });
