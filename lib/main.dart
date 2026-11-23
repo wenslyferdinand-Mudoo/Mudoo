@@ -126,7 +126,9 @@ StateEngine _initStateEngine(EventBus eventBus) {
 }
 
 class MudooApp extends ConsumerStatefulWidget {
-  const MudooApp({super.key});
+  const MudooApp({super.key, this.initializeAudioService = true});
+
+  final bool initializeAudioService;
 
   @override
   ConsumerState<MudooApp> createState() => _MudooAppState();
@@ -140,7 +142,9 @@ class _MudooAppState extends ConsumerState<MudooApp>
   @override
   void initState() {
     super.initState();
-    _initAudioService();
+    if (widget.initializeAudioService) {
+      _initAudioService();
+    }
     WidgetsBinding.instance.addObserver(this);
   }
 
