@@ -38,6 +38,7 @@ class LanguageDetectionWorker {
   final _db = DatabaseService();
 
   bool _isInitialized = false;
+  bool _backgroundTasksAvailable = false;
   bool _isRunning = false;
   int _processedCount = 0;
   int _failedCount = 0;
@@ -54,8 +55,18 @@ class LanguageDetectionWorker {
     await _repository.initialize();
     await _db.initialize();
 
-    // Register Workmanager callback
-    Workmanager().initialize(callbackDispatcher);
+    // Background scheduling is optional. Keep foreground analysis available
+    // on platforms where Workmanager has no native implementation.
+    try {
+      await Workmanager().initialize(callbackDispatcher);
+      _backgroundTasksAvailable = true;
+    } catch (error) {
+      _backgroundTasksAvailable = false;
+      Logger.warning(
+        'Workmanager unavailable; foreground language analysis remains enabled: $error',
+        'LanguageWorker',
+      );
+    }
 
     _isInitialized = true;
     Logger.info('LanguageDetectionWorker initialized', 'LanguageWorker');
@@ -64,6 +75,14 @@ class LanguageDetectionWorker {
   /// Register periodic background task
   Future<void> schedulePeriodicAnalysis() async {
     if (!_isInitialized) await initialize();
+
+    if (!_backgroundTasksAvailable) {
+      Logger.warning(
+        'Periodic analysis unavailable on this platform',
+        'LanguageWorker',
+      );
+      return;
+    }
 
     await Workmanager().registerPeriodicTask(
       uniqueWorkName,
@@ -84,6 +103,7 @@ class LanguageDetectionWorker {
 
   /// Cancel background tasks
   Future<void> cancelScheduledAnalysis() async {
+    if (!_backgroundTasksAvailable) return;
     await Workmanager().cancelByUniqueName(uniqueWorkName);
     Logger.info('Cancelled periodic language analysis', 'LanguageWorker');
   }
