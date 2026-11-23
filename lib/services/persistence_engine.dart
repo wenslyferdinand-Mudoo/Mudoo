@@ -3,7 +3,7 @@ import '../core_engine/events/event.dart';
 import '../core_engine/events/event_types.dart';
 import '../utils/logger.dart';
 import 'app_event_service.dart';
-import 'database_service.dart';
+import '../core/database/database_service.dart';
 import '../core/services/play_history_service.dart';
 import '../core/services/equalizer_service.dart';
 
@@ -79,9 +79,9 @@ class PersistenceEngine {
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           PlayHistoryService().recordPlayById(trackId);
-          DatabaseService().recordPlaybackEvent(
+          MudooDatabase().recordPlayEvent(
             trackId: trackId,
-            durationPlayedMs: event.payload?['duration'] as int? ?? 0,
+            durationListenedMs: event.payload?['duration'] as int? ?? 0,
           );
         }
 
@@ -90,14 +90,14 @@ class PersistenceEngine {
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           PlayHistoryService().setFavorite(trackId, favorite: true);
-          DatabaseService().addFavorite(trackId);
+          MudooDatabase().setFavorite(trackId, isFavorite: true);
         }
 
       case EventTypes.favoriteRemoved:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
           PlayHistoryService().setFavorite(trackId, favorite: false);
-          DatabaseService().removeFavorite(trackId);
+          MudooDatabase().setFavorite(trackId, isFavorite: false);
         }
 
       // ── Settings ──────────────────────────────────────────
@@ -105,7 +105,7 @@ class PersistenceEngine {
         final key = event.payload?['key'] as String?;
         final value = event.payload?['value'];
         if (key != null && value != null) {
-          DatabaseService().setDbPreference(key, value);
+          MudooDatabase().setSetting(key, value);
         }
 
       // ── Profile ───────────────────────────────────────────
