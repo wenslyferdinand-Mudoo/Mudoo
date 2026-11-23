@@ -208,6 +208,7 @@ dev_dependencies:
   
   # Testing avancé pour services audio
   mockito: ^5.4.4
+  sqflite_common_ffi: ^2.3.5+1
 
   # Génération automatique des icônes d'application
   flutter_launcher_icons: ^0.14.4
