@@ -77,29 +77,39 @@ class PlayHistoryService {
       _isInitialized = true;
       Logger.info('PlayHistoryService initialized');
     } catch (e) {
+      Logger.error('PlayHistoryService init failed: $e');
       _prefs = null;
       _isInitialized = false; // allow a later retry after transient storage failure
     }
   }
 
   Future<void> _loadCache() async {
-    try {
-      final statsJson = _prefs?.getString(_keyStats);
-      if (statsJson != null) {
-        final Map<String, dynamic> decoded =
-            jsonDecode(statsJson) as Map<String, dynamic>;
-        _statsCache = decoded.map(
-          (k, v) => MapEntry(k, TrackStats.fromJson(v as Map<String, dynamic>)),
-        );
-      }
-      final recentJson = _prefs?.getStringList(_keyRecent);
-      if (recentJson != null) {
-        _recentTrackIds = recentJson;
-      }
-    } catch (e) {
-      Logger.error('PlayHistory load cache error: $e');
-      _statsCache = {};
-      _recentTrackIds = [];
+    final prefs = _prefs;
+    if (prefs == null) {
+      throw StateError('PlayHistoryService is not initialized');
+    }
+
+    final statsJson = prefs.getString(_keyStats);
+    if (statsJson != null) {
+      final decoded = jsonDecode(statsJson) as Map<String, dynamic>;
+      _statsCache = decoded.map(
+        (key, value) => MapEntry(
+          key,
+          TrackStats.fromJson(value as Map<String, dynamic>),
+        ),
+      );
+    }
+
+    final recentJson = prefs.getStringList(_keyRecent);
+    if (recentJson != null) {
+      _recentTrackIds = recentJson;
+    }
+  }
+
+  Future<void> _ensureInitialized() async {
+    if (!_isInitialized) await initialize();
+    if (!_isInitialized || _prefs == null) {
+      throw StateError('PlayHistoryService could not initialize storage');
     }
   }
 
@@ -169,6 +179,7 @@ class PlayHistoryService {
   Future<void> recordPlayById(String trackId) async {
     if (trackId.isEmpty) return;
     try {
+      await _ensureInitialized();
       final previousStats = Map<String, TrackStats>.from(_statsCache);
       final previousRecent = List<String>.from(_recentTrackIds);
       final existing = _statsCache[trackId];
@@ -194,6 +205,7 @@ class PlayHistoryService {
   /// Toggle favorite status for a track
   Future<void> toggleFavorite(String trackId) async {
     try {
+      await _ensureInitialized();
       final previousStats = Map<String, TrackStats>.from(_statsCache);
       final previousRecent = List<String>.from(_recentTrackIds);
       final existing =
@@ -236,6 +248,7 @@ class PlayHistoryService {
   /// Set favorite status explicitly (instead of toggling)
   Future<void> setFavorite(String trackId, {required bool favorite}) async {
     try {
+      await _ensureInitialized();
       final previousStats = Map<String, TrackStats>.from(_statsCache);
       final previousRecent = List<String>.from(_recentTrackIds);
       final existing =
@@ -251,6 +264,7 @@ class PlayHistoryService {
 
   /// Remove all favorites at once
   Future<void> clearFavorites() async {
+    await _ensureInitialized();
     final previousStats = Map<String, TrackStats>.from(_statsCache);
     final previousRecent = List<String>.from(_recentTrackIds);
     try {
@@ -285,6 +299,7 @@ class PlayHistoryService {
 
   /// Clear all history
   Future<void> clearHistory() async {
+    await _ensureInitialized();
     final previousStats = Map<String, TrackStats>.from(_statsCache);
     final previousRecent = List<String>.from(_recentTrackIds);
     try {
