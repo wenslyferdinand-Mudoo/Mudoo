@@ -485,24 +485,21 @@ void main() {
         expect(result, isNull); // Should return null, not crash
       });
 
-      test('should handle worker failures gracefully', () async {
+      test('should complete an empty batch without reporting failures', () async {
         final worker = LanguageDetectionWorker();
         await worker.initialize();
 
-        var errorHandled = false;
+        var completed = false;
+        var failedCount = -1;
         worker.onComplete = (complete, success, failed) {
-          if (!complete || failed > 0) {
-            errorHandled = true;
-          }
+          completed = complete;
+          failedCount = failed;
         };
 
-        try {
-          await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
-        } catch (e) {
-          errorHandled = true;
-        }
+        await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
 
-        expect(errorHandled, isTrue);
+        expect(completed, isTrue);
+        expect(failedCount, 0);
       });
     });
 
