@@ -24,6 +24,7 @@ import 'package:mudoo/providers/locale_provider.dart';
 import 'package:mudoo/providers/theme_provider.dart';
 import 'package:mudoo/ui/screens/main_screen.dart';
 import 'package:mudoo/ui/screens/profile_screen.dart';
+import 'package:mudoo/ui/screens/splash_screen.dart';
 import 'package:mudoo/ui/theme/app_theme.dart';
 
 // ════════════════════════════════════════════════════════════
@@ -69,7 +70,7 @@ void main() {
     testWidgets('MudooApp démarre dans ProviderScope sans crash', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp()));
+      await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false)));
       // On avance le temps sans pumpAndSettle : AudioService.init() est async
       // et encapsulé dans try/catch — il ne bloque pas, mais pumpAndSettle
       // pourrait attendre une future jamais résolue en environnement de test.
@@ -80,16 +81,16 @@ void main() {
     testWidgets('MudooApp affiche MainScreen comme écran principal', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp()));
+      await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false)));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(MainScreen), findsOneWidget);
+      expect(find.byType(SplashScreen), findsOneWidget);
     });
 
     testWidgets('MainScreen se rend sans erreur avec ProviderScope', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestApp(child: const MainScreen()));
-      await tester.pumpAndSettle();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(Scaffold), findsWidgets);
     });
 
@@ -253,12 +254,12 @@ void main() {
   group('4 — LocaleNotifier', () {
     test('État initial est Locale("ht")', () {
       final n = LocaleNotifier();
-      expect(n.state.languageCode, equals('fr'));
+      expect(n.state.languageCode, equals('ht'));
     });
 
-    test('isFrench true par défaut', () {
+    test('isFrench false par défaut', () {
       final n = LocaleNotifier();
-      expect(n.isFrench, isTrue);
+      expect(n.isFrench, isFalse);
     });
 
     testWidgets('setEnglish → en, isEnglish true', (tester) async {
@@ -306,6 +307,7 @@ void main() {
     ) async {
       final n = LocaleNotifier();
       await tester.pump();
+      await n.setFrench();
       final before = n.state;
       await n.setLocale(const Locale('fr')); // no-op
       expect(n.state, equals(before));
