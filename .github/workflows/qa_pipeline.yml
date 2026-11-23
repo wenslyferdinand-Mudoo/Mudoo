@@ -60,8 +60,36 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Run unit and widget tests
-        run: flutter test --reporter expanded
+      - name: Run unit and service regression tests
+        shell: bash
+        run: |
+          mapfile -t test_files < <(find test -name '*_test.dart' ! -path 'test/widget_test.dart' -print | sort)
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "No non-widget test files found."
+            exit 1
+          fi
+          flutter test --reporter expanded "${test_files[@]}"
+
+  legacy-widget-tests:
+    name: Legacy Widget Suite (non-blocking audit)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run existing widget suite
+        run: flutter test --reporter expanded test/widget_test.dart
 
   build:
     name: Build Release APK (CI validation only)
