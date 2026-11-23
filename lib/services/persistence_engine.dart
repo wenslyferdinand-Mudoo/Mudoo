@@ -71,15 +71,15 @@ class PersistenceEngine {
 
   // ── Event handler ─────────────────────────────────────────
 
-  void _handleEvent(MudooEvent event) {
+  Future<void> _handleEvent(MudooEvent event) async {
     switch (event.type) {
       // ── Playback ──────────────────────────────────────────
       case EventTypes.songPlayed:
       case EventTypes.playTrack:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
-          PlayHistoryService().recordPlayById(trackId);
-          MudooPersistenceStore.instance.recordPlaybackEvent(
+          await PlayHistoryService().recordPlayById(trackId);
+          await MudooPersistenceStore.instance.recordPlaybackEvent(
             trackId: trackId,
             durationPlayedMs: event.payload?['duration'] as int? ?? 0,
           );
@@ -89,23 +89,23 @@ class PersistenceEngine {
       case EventTypes.favoriteAdded:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
-          PlayHistoryService().setFavorite(trackId, favorite: true);
-          MudooPersistenceStore.instance.addFavorite(trackId);
+          await PlayHistoryService().setFavorite(trackId, favorite: true);
+          await MudooPersistenceStore.instance.addFavorite(trackId);
         }
 
       case EventTypes.favoriteRemoved:
         final trackId = event.payload?['trackId'] as String?;
         if (trackId != null) {
-          PlayHistoryService().setFavorite(trackId, favorite: false);
-          MudooPersistenceStore.instance.removeFavorite(trackId);
+          await PlayHistoryService().setFavorite(trackId, favorite: false);
+          await MudooPersistenceStore.instance.removeFavorite(trackId);
         }
 
       // ── Settings ──────────────────────────────────────────
       case EventTypes.settingsChanged:
         final key = event.payload?['key'] as String?;
         final value = event.payload?['value'];
-        if (key != null && value != null) {
-          MudooPersistenceStore.instance.setDbPreference(key, value);
+        if (key != null && value is Object) {
+          await MudooPersistenceStore.instance.setDbPreference(key, value);
         }
 
       // ── Profile ───────────────────────────────────────────
