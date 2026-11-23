@@ -535,7 +535,7 @@ class LanguageCorrectionService {
         minDelta: 1,
       );
       if (bestLyrics != null) {
-        final confidence = (lyricScores[bestLyrics] ?? 0) >= 4 ? 0.80 : 0.74;
+        const confidence = 0.80;
         return LanguageCorrectionResult(
           language: bestLyrics,
           confidence: confidence,
