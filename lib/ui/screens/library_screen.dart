@@ -97,6 +97,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             SliverToBoxAdapter(child: _buildHorizontalCategories(libState)),
             if (libState.isScanning)
               SliverToBoxAdapter(child: _buildScanBanner(libState)),
+            if (libState.error != null)
+              SliverToBoxAdapter(
+                child: _buildLibraryErrorBanner(notifier),
+              ),
           ],
           body: _buildContent(libState, notifier),
         ),
@@ -529,6 +533,43 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   // ═══════════════════════════════════════════════════════════
   // CONTENU PRINCIPAL
   // ═══════════════════════════════════════════════════════════
+
+  Widget _buildLibraryErrorBanner(LibraryNotifier notifier) {
+    return Container(
+      margin: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceSm,
+      ),
+      padding: const EdgeInsets.all(MudooTheme.spaceMd),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.errorContainer.withValues(
+          alpha: 0.55,
+        ),
+        borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.error.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.warning_amber_rounded,
+            color: Theme.of(context).colorScheme.error,
+          ),
+          const SizedBox(width: MudooTheme.spaceSm),
+          const Expanded(
+            child: Text(
+              'La bibliothèque n’a pas pu être actualisée. Tes morceaux existants sont conservés.',
+            ),
+          ),
+          TextButton(
+            onPressed: notifier.scanMusic,
+            child: const Text('Réessayer'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildContent(LibraryState libState, LibraryNotifier notifier) {
     if (libState.isEmpty && !libState.isScanning) {
