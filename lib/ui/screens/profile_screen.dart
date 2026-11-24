@@ -1,3 +1,4 @@
+import 'dart:async';
 ﻿// cspell:disable
 import 'dart:io';
 import 'dart:math' as math;
@@ -67,6 +68,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   // ── History from service ──────────────────
   List<AudioTrackHistory> _recentHistory = [];
+  Timer? _counterStartTimer;
 
   @override
   void initState() {
@@ -94,11 +96,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
     _barAnim = CurvedAnimation(parent: _barCtrl, curve: Curves.easeOut);
 
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) {
-        _counterCtrl.forward();
-        _barCtrl.forward();
-      }
+    _counterStartTimer = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      _counterCtrl.forward();
+      _barCtrl.forward();
     });
 
     _loadHistory();
@@ -132,6 +133,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   @override
   void dispose() {
+    _counterStartTimer?.cancel();
     _tabController.dispose();
     _glowCtrl.dispose();
     _counterCtrl.dispose();
