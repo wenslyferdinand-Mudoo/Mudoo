@@ -20,6 +20,7 @@ class MediaLibraryService {
   bool get isInitialized => _isInitialized;
 
   List<AudioTrack> _cachedTracks = [];
+  bool _hasLoadedLibrary = false;
 
   final _libraryUpdateController = StreamController<void>.broadcast();
   Stream<void> get libraryUpdates => _libraryUpdateController.stream;
@@ -40,12 +41,25 @@ class MediaLibraryService {
 
   /// Retourne toutes les chansons (scan réel via MusicScannerService)
   Future<List<AudioTrack>> getAllSongs({bool forceRefresh = false}) async {
-    if (!forceRefresh && _cachedTracks.isNotEmpty) {
+    if (!forceRefresh && _hasLoadedLibrary) {
       return List.unmodifiable(_cachedTracks);
     }
 
     try {
-      _cachedTracks = await _scanner.scanAllAudio();
+      final scannedTracks = await _scanner.scanAllAudio();
+
+      // An empty result on a forced refresh must not silently discard a
+      // previously populated in-memory library (for example after a transient
+      // storage-permission or media-provider failure).
+      if (scannedTracks.isEmpty && _cachedTracks.isNotEmpty) {
+        throw MediaScanException(
+          'Le scan n’a retourné aucun morceau. La bibliothèque précédente est conservée.',
+          code: 'EMPTY_REFRESH_RESULT',
+        );
+      }
+
+      _cachedTracks = scannedTracks;
+      _hasLoadedLibrary = true;
       _libraryUpdateController.add(null);
       return List.unmodifiable(_cachedTracks);
     } catch (e) {
@@ -162,7 +176,7 @@ class MediaLibraryService {
   // ──────────────────────────────────────────
 
   Future<void> refreshLibrary() async {
-    _cachedTracks = [];
+    // Keep the last known library until a replacement scan succeeds.
     await getAllSongs(forceRefresh: true);
   }
 
