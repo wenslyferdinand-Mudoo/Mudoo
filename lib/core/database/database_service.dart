@@ -47,8 +47,35 @@ class MudooDatabase {
   }
 
   Future<void> _onCreate(Database db, int version) async {
+    // Core tables and ordinary indexes are mandatory. FTS5 is optional because
+    // some Android SQLite builds do not ship the FTS5 module (notably older
+    // vendor images). A missing FTS module must never prevent the local
+    // library database from opening.
     for (final sql in ALL_CREATE_TABLES) {
+      if (sql.contains('VIRTUAL TABLE') || sql.contains('_fts')) {
+        continue;
+      }
       await db.execute(sql);
+    }
+    await _tryCreateFtsIndexes(db);
+  }
+
+  Future<void> _tryCreateFtsIndexes(Database db) async {
+    try {
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
+      await db.execute(CREATE_FTS_INDEX_LYRICS);
+      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+      for (final trigger in CREATE_TRIGGERS_FTS) {
+        await db.execute(trigger);
+      }
+    } on DatabaseException catch (error) {
+      final message = error.toString().toLowerCase();
+      if (message.contains('no such module: fts5')) {
+        // Search methods already fall back to parameterized LIKE queries.
+        // Keep the primary tables intact and operate without full-text indexes.
+        return;
+      }
+      rethrow;
     }
   }
 
@@ -79,30 +106,36 @@ class MudooDatabase {
         }
       }
 
-      // Migration for Version 2: Add FTS indexes and Triggers
-      await db.execute(CREATE_FTS_INDEX_LYRICS);
-      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+      // FTS indexes are an optimization, not the source of truth. Rebuild them
+      // when the SQLite build supports FTS5; otherwise preserve the migrated
+      // relational tables and let searchTracks/searchPlaylists/searchLyrics
+      // use their existing LIKE fallbacks.
+      try {
+        await db.execute(CREATE_FTS_INDEX_LYRICS);
+        await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
 
-      // Recreate tracks_fts with genre and composer
-      await db.execute('DROP TABLE IF EXISTS tracks_fts');
-      await db.execute(CREATE_FTS_INDEX_TRACKS);
+        // Recreate only the derived search index; never drop user data tables.
+        await db.execute('DROP TABLE IF EXISTS tracks_fts');
+        await db.execute(CREATE_FTS_INDEX_TRACKS);
 
-      for (final trigger in CREATE_TRIGGERS_FTS) {
-        await db.execute(trigger);
+        for (final trigger in CREATE_TRIGGERS_FTS) {
+          await db.execute(trigger);
+        }
+
+        await db.execute(
+          'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
+        );
+        await db.execute(
+          'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
+        );
+        await db.execute(
+          'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
+        );
+      } on DatabaseException catch (error) {
+        if (!error.toString().toLowerCase().contains('no such module: fts5')) {
+          rethrow;
+        }
       }
-
-      // Populate new FTS tables with existing data
-      await db.execute(
-        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
-      );
-      await db.execute(
-        'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
-      );
-
-      // Populate tracks_fts
-      await db.execute(
-        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
-      );
     }
   }
 
