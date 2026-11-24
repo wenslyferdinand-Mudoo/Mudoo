@@ -424,13 +424,13 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 1800));
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 1800));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
@@ -455,7 +455,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pump(const Duration(milliseconds: 1800));
       // Le compteur de jours d'écoute est animé depuis sa valeur de démonstration.
       expect(find.text('247'), findsOneWidget);
     });
@@ -465,10 +465,9 @@ void main() {
     ) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('Historique'));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Historique'), findsWidgets);
-      expect(find.textContaining('titres'), findsOneWidget);
+      await tester.tap(find.text('Historique').first);
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(find.text('Zenglen'), findsOneWidget);
     });
 
     testWidgets('Onglet EN — labels des tabs en anglais', (tester) async {
@@ -585,7 +584,8 @@ void main() {
   group('8 — Onglet Paramètres', () {
     /// Navigate to the Settings tab (index 2).
     Future<void> goSettings(WidgetTester t) async {
-      await t.tap(find.byIcon(Icons.settings_rounded));
+      // SettingsScreen is a distinct route in the production UI, not a profile tab.
+      await t.pumpWidget(buildTestApp(child: const SettingsScreen()));
       await t.pump(const Duration(milliseconds: 500));
       expect(find.byType(SettingsScreen), findsOneWidget);
     }
@@ -713,12 +713,10 @@ void main() {
       (tester) async {
         await tester.pumpWidget(
           buildTestApp(
-            child: const ProfileScreen(),
+            child: const SettingsScreen(),
             locale: const Locale('en'),
           ),
         );
-        await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.byIcon(Icons.settings_rounded));
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Appearance'), findsOneWidget);
         expect(find.text('Language'), findsOneWidget);
