@@ -27,7 +27,7 @@ class UserProfile {
       if (email != null) 'email': email,
       if (avatarPath != null) 'avatar': avatarPath,
       'created_at': (createdAt ?? now).toUtc().toIso8601String(),
-      'updated_at': now.toIso8601String(),
+      'updated_at': (updatedAt ?? now).toUtc().toIso8601String(),
     };
   }
 
