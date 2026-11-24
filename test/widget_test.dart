@@ -424,27 +424,21 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      // Let the counter finish, then scroll until the sliver is actually built
-      // and visible. A fixed drag distance is viewport/device dependent.
-      await tester.pump(const Duration(milliseconds: 1800));
-      await tester.dragUntilVisible(
-        find.text('156h'),
-        find.byType(CustomScrollView),
-        const Offset(0, -100),
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('profile_stats_banner')),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1500));
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
-      await tester.dragUntilVisible(
-        find.text('2.4K'),
-        find.byType(CustomScrollView),
-        const Offset(0, -100),
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('profile_stats_banner')),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1500));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
