@@ -121,7 +121,7 @@ class MusicScannerService {
     } catch (e) {
       Logger.error('MusicScannerService.scanAllAudio: $e');
       _emit(0, 0, 0, 'Erreur lors du scan : $e');
-      return [];
+      rethrow;
     } finally {
       _isScanning = false;
     }
