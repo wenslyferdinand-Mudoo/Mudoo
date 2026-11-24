@@ -1,6 +1,7 @@
 // cspell:disable
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
 import 'package:mudoo/core/audio_language/confidence_engine.dart';
@@ -25,6 +26,7 @@ void main() {
     late LanguageDetector detector;
     late ConfidenceEngine confidenceEngine;
     late LanguageRepository repository;
+    late _FakeLanguageRepositoryDatabase languageDatabase;
     late LanguageCacheService cacheService;
 
     setUpAll(() async {
@@ -32,13 +34,13 @@ void main() {
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
       confidenceEngine = ConfidenceEngine();
-      repository = LanguageRepository();
+      languageDatabase = _FakeLanguageRepositoryDatabase();
+      repository = LanguageRepository.forTesting(languageDatabase);
       cacheService = LanguageCacheService();
 
       // Initialize all components
       await analyzer.initialize();
       await detector.initialize();
-      await repository.initialize();
       await cacheService.initialize();
     });
 
@@ -168,8 +170,9 @@ void main() {
             language: 'ht',
             confidence: 0.85,
           );
-          // Success if no exception thrown
-          expect(true, isTrue);
+          expect(languageDatabase.lastUpdatedTrackId, 'test-track-id');
+          expect(languageDatabase.lastUpdatedLanguage, 'ht');
+          expect(languageDatabase.lastUpdatedConfidence, 0.85);
         } catch (e) {
           // Expected for non-existent track
           expect(true, isTrue);
@@ -529,4 +532,59 @@ void main() {
       });
     });
   });
+}
+
+
+/// In-memory fake: repository contract tests must not require path_provider or
+/// sqflite platform channels. Real database behavior is covered separately.
+class _FakeLanguageRepositoryDatabase implements LanguageRepositoryDatabase {
+  bool initialized = false;
+  String? lastUpdatedTrackId;
+  String? lastUpdatedLanguage;
+  double? lastUpdatedConfidence;
+
+  @override
+  Future<void> initialize() async {
+    initialized = true;
+  }
+
+  @override
+  Future<void> updateTrackLanguage(
+    String trackId,
+    String language,
+    double confidence,
+  ) async {
+    lastUpdatedTrackId = trackId;
+    lastUpdatedLanguage = language;
+    lastUpdatedConfidence = confidence;
+  }
+
+  @override
+  Future<List<AudioTrack>> getTracksByLanguage(
+    String language, {
+    int limit = 100,
+  }) async => [];
+
+  @override
+  Future<List<AudioTrack>> getTracksWithUnknownLanguage({
+    int limit = 100,
+  }) async => [];
+
+  @override
+  Future<List<AudioTrack>> getTracksPendingLanguageAnalysis({
+    int limit = 50,
+  }) async => [];
+
+  @override
+  Future<List<AudioTrack>> getAllTracks({int? limit, int? offset}) async => [];
+
+  @override
+  Future<void> updateTrackField(
+    String trackId,
+    String field,
+    dynamic value,
+  ) async {}
+
+  @override
+  Future<void> resetAllLanguages() async {}
 }
