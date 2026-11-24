@@ -31,6 +31,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     with TickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchCtrl = TextEditingController();
+  Timer? _searchDebounce;
   String _searchQuery = '';
   String _sortBy = 'title';
   int _selectedFilterIndex = 0;
@@ -72,6 +73,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   void dispose() {
     _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
+    _searchDebounce?.cancel();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -117,7 +119,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+          filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
           child: Container(
             padding: const EdgeInsets.all(MudooTheme.spaceMd),
             decoration: BoxDecoration(
@@ -227,7 +229,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             decoration: BoxDecoration(
@@ -248,7 +250,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 Expanded(
                   child: TextField(
                     controller: _searchCtrl,
-                    onChanged: (v) => setState(() => _searchQuery = v),
+                    onChanged: (value) {
+                      _searchDebounce?.cancel();
+                      _searchDebounce = Timer(
+                        const Duration(milliseconds: 180),
+                        () {
+                          if (!mounted) return;
+                          final query = value.trim();
+                          if (query != _searchQuery) {
+                            setState(() => _searchQuery = query);
+                          }
+                        },
+                      );
+                    },
                     style: TextStyle(color: context.adaptiveText, fontSize: 15),
                     decoration: InputDecoration(
                       hintText: l10n.searchHint,
@@ -271,6 +285,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     ),
                     onPressed: () {
                       HapticService().tap();
+                      _searchDebounce?.cancel();
                       _searchCtrl.clear();
                       setState(() => _searchQuery = '');
                     },
