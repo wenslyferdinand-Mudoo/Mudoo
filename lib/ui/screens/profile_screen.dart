@@ -1,5 +1,5 @@
 import 'dart:async';
-﻿// cspell:disable
+// cspell:disable
 import 'dart:io';
 import 'dart:math' as math;
 
