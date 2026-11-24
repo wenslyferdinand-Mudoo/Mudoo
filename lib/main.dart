@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart' hide RepeatMode;
 import 'package:flutter/services.dart';
 import 'package:audio_service/audio_service.dart' as audio_service;
@@ -38,6 +37,7 @@ void main() async {
 
   // Initialiser tous les services de façon sécurisée — jamais de crash
   await InitializationManager().initialize();
+  await _initializeAudioBackgroundService();
 
   // Initialize and start the workflow orchestrator
   final orchestrator = _initOrchestrator();
@@ -56,6 +56,29 @@ void main() async {
       child: const MudooApp(),
     ),
   );
+}
+
+/// Bind the already initialized singleton to the native audio_service host.
+/// This runs once during application bootstrap, never from a widget lifecycle.
+Future<void> _initializeAudioBackgroundService() async {
+  if (!UnifiedAudioService.isInitialized) {
+    await UnifiedAudioService.initialize();
+  }
+  try {
+    await audio_service.AudioService.init(
+      builder: () => UnifiedAudioService(),
+      config: const audio_service.AudioServiceConfig(
+        androidNotificationChannelId: 'com.mudoo.audio',
+        androidNotificationChannelName: 'Mudoo Playback',
+        androidNotificationOngoing: true,
+        androidStopForegroundOnPause: true,
+        androidNotificationIcon: 'drawable/ic_notification',
+      ),
+    );
+  } catch (error) {
+    // Keep local playback available if the optional background host fails.
+    debugPrint('Audio background host initialization failed: $error');
+  }
 }
 
 /// Provider for accessing the State Engine throughout the app
@@ -134,20 +157,17 @@ class MudooApp extends ConsumerStatefulWidget {
 
 class _MudooAppState extends ConsumerState<MudooApp>
     with WidgetsBindingObserver {
-  UnifiedAudioService? _audioService;
   ThemeMode? _lastThemeMode;
 
   @override
   void initState() {
     super.initState();
-    _initAudioService();
     WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _audioService?.dispose();
     super.dispose();
   }
 
@@ -197,26 +217,6 @@ class _MudooAppState extends ConsumerState<MudooApp>
     );
   }
 
-  Future<void> _initAudioService() async {
-    try {
-      // Initialize UnifiedAudioService via AudioService
-      // This creates the background service with MediaSession
-      _audioService = await audio_service.AudioService.init(
-        builder: () => UnifiedAudioService(),
-        config: const audio_service.AudioServiceConfig(
-          androidNotificationChannelId: 'com.mudoo.audio',
-          androidNotificationChannelName: 'Mudoo Playback',
-          androidNotificationOngoing: true,
-          androidStopForegroundOnPause: true,
-          androidNotificationIcon: 'drawable/ic_notification',
-        ),
-      );
-    } catch (e) {
-      // AudioService init may fail if MainActivity doesn't extend
-      // FlutterFragmentActivity — app continues without background audio
-      debugPrint('⚠️ AudioService init failed: $e');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
