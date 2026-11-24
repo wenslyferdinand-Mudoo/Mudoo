@@ -7,12 +7,14 @@ void main() {
   group('UserProfile serialization', () {
     test('round-trips through the JSON representation used by local storage', () {
       final createdAt = DateTime.utc(2025, 3, 14, 9, 26);
+      final updatedAt = DateTime.utc(2025, 4, 2, 11, 45, 12, 345);
       final profile = UserProfile(
         id: 'local_user',
         name: 'Mudoo User',
         email: 'user@example.test',
         avatarPath: 'avatars/local.png',
         createdAt: createdAt,
+        updatedAt: updatedAt,
       );
 
       final encoded = jsonEncode(profile.toMap());
@@ -25,6 +27,8 @@ void main() {
       expect(restored.avatarPath, profile.avatarPath);
       expect(restored.createdAt, createdAt);
       expect(restored.createdAt!.isUtc, isTrue);
+      expect(restored.updatedAt, updatedAt);
+      expect(restored.updatedAt!.isUtc, isTrue);
       expect(restored.displayName, 'Mudoo User');
     });
 
