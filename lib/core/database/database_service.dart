@@ -151,7 +151,6 @@ class MudooDatabase {
       // The application data tables (tracks, playlists, lyrics) are untouched.
       await _rebuildFtsIndexes(db);
     }
-    }
   }
 
   /// Close database connection
