@@ -127,13 +127,18 @@ jobs:
           path: |
             /usr/local/lib/android/sdk/ndk/27.0.12077973
             /usr/local/lib/android/sdk/cmake/3.22.1
-          key: ${{ runner.os }}-android-native-ndk-27.0.12077973-cmake-3.22.1-v2
+          key: ${{ runner.os }}-android-native-ndk-27.0.12077973-cmake-3.22.1-v1
 
       - name: Diagnose Android build environment
         shell: bash
         run: |
           java -version
-          ./android/gradlew --version
+          gradle --version
+          echo "Bootstrapping the project-pinned Gradle 8.11.1 wrapper (wrapper scripts are not committed in this repository)."
+          cd android
+          gradle wrapper --gradle-version 8.11.1 --distribution-type bin
+          ./gradlew --version
+          cd ..
           df -h
           free -h
           echo "Gradle file-system watching disabled; max workers=2; parallel=false"
