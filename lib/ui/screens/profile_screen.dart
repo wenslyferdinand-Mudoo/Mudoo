@@ -553,7 +553,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   Widget _buildStatsBanner(BuildContext context, AppLocalizations l10n) {
     return SliverToBoxAdapter(
-      key: const ValueKey('profile_stats_banner'),
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
