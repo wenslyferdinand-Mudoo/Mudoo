@@ -306,7 +306,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS playlists_fts USING fts5(
   name,
   description,
   content=playlists,
-  content_rowid=id
+  content_rowid=rowid
 );
 ''';
 
@@ -317,17 +317,17 @@ const List<String> CREATE_TRIGGERS_FTS = [
   // Tracks Sync
   'CREATE TRIGGER IF NOT EXISTS tracks_ai AFTER INSERT ON tracks BEGIN INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.rowid, new.title, new.artist, new.album, new.genre, new.composer); END;',
   "CREATE TRIGGER IF NOT EXISTS tracks_ad AFTER DELETE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.rowid, old.title, old.artist, old.album, old.genre, old.composer); END;",
-  "CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.id, old.title, old.artist, old.album, old.genre, old.composer); INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.rowid, new.title, new.artist, new.album, new.genre, new.composer); END;",
+  "CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.rowid, old.title, old.artist, old.album, old.genre, old.composer); INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.rowid, new.title, new.artist, new.album, new.genre, new.composer); END;",
 
   // Lyrics Sync
   'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.rowid, new.plain_text); END;',
   "CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.rowid, old.plain_text); END;",
-  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.rowid, new.plain_text); END;",
+  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.rowid, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.rowid, new.plain_text); END;",
 
   // Playlists Sync
   'CREATE TRIGGER IF NOT EXISTS playlists_ai AFTER INSERT ON playlists BEGIN INSERT INTO playlists_fts(rowid, name, description) VALUES (new.rowid, new.name, new.description); END;',
   "CREATE TRIGGER IF NOT EXISTS playlists_ad AFTER DELETE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.rowid, old.name, old.description); END;",
-  "CREATE TRIGGER IF NOT EXISTS playlists_au AFTER UPDATE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.id, old.name, old.description); INSERT INTO playlists_fts(rowid, name, description) VALUES (new.rowid, new.name, new.description); END;",
+  "CREATE TRIGGER IF NOT EXISTS playlists_au AFTER UPDATE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.rowid, old.name, old.description); INSERT INTO playlists_fts(rowid, name, description) VALUES (new.rowid, new.name, new.description); END;",
 ];
 
 /// =====================================================
