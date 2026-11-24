@@ -69,10 +69,48 @@ class MudooDatabase {
         await db.execute(trigger);
       }
     } on DatabaseException catch (error) {
-      final message = error.toString().toLowerCase();
-      if (message.contains('no such module: fts5')) {
+      if (error.toString().toLowerCase().contains('no such module: fts5')) {
         // Search methods already fall back to parameterized LIKE queries.
-        // Keep the primary tables intact and operate without full-text indexes.
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _rebuildFtsIndexes(Database db) async {
+    try {
+      for (final name in [
+        'tracks_ai', 'tracks_ad', 'tracks_au',
+        'lyrics_ai', 'lyrics_ad', 'lyrics_au',
+        'playlists_ai', 'playlists_ad', 'playlists_au',
+      ]) {
+        await db.execute('DROP TRIGGER IF EXISTS $name');
+      }
+      await db.execute('DROP TABLE IF EXISTS tracks_fts');
+      await db.execute('DROP TABLE IF EXISTS lyrics_fts');
+      await db.execute('DROP TABLE IF EXISTS playlists_fts');
+
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
+      await db.execute(CREATE_FTS_INDEX_LYRICS);
+      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+      for (final trigger in CREATE_TRIGGERS_FTS) {
+        await db.execute(trigger);
+      }
+
+      // Populate indexes from the canonical relational tables using SQLite's
+      // integer rowid; text IDs remain unchanged in the source tables.
+      await db.execute(
+        'INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT rowid, title, artist, album, genre, composer FROM tracks',
+      );
+      await db.execute(
+        'INSERT INTO lyrics_fts(rowid, plain_text) SELECT rowid, plain_text FROM lyrics',
+      );
+      await db.execute(
+        'INSERT INTO playlists_fts(rowid, name, description) SELECT rowid, name, description FROM playlists',
+      );
+    } on DatabaseException catch (error) {
+      if (error.toString().toLowerCase().contains('no such module: fts5')) {
+        // FTS is derived and optional. Relational data remains authoritative.
         return;
       }
       rethrow;
@@ -106,36 +144,13 @@ class MudooDatabase {
         }
       }
 
-      // FTS indexes are an optimization, not the source of truth. Rebuild them
-      // when the SQLite build supports FTS5; otherwise preserve the migrated
-      // relational tables and let searchTracks/searchPlaylists/searchLyrics
-      // use their existing LIKE fallbacks.
-      try {
-        await db.execute(CREATE_FTS_INDEX_LYRICS);
-        await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+    }
 
-        // Recreate only the derived search index; never drop user data tables.
-        await db.execute('DROP TABLE IF EXISTS tracks_fts');
-        await db.execute(CREATE_FTS_INDEX_TRACKS);
-
-        for (final trigger in CREATE_TRIGGERS_FTS) {
-          await db.execute(trigger);
-        }
-
-        await db.execute(
-          'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
-        );
-        await db.execute(
-          'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
-        );
-        await db.execute(
-          'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
-        );
-      } on DatabaseException catch (error) {
-        if (!error.toString().toLowerCase().contains('no such module: fts5')) {
-          rethrow;
-        }
-      }
+    if (oldVersion < 3) {
+      // Rebuild derived full-text indexes against SQLite's integer rowid.
+      // The application data tables (tracks, playlists, lyrics) are untouched.
+      await _rebuildFtsIndexes(db);
+    }
     }
   }
 
@@ -211,7 +226,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT t.* FROM tracks t
-        JOIN tracks_fts fts ON t.id = fts.rowid
+        JOIN tracks_fts fts ON t.rowid = fts.rowid
         WHERE tracks_fts MATCH ?
         ORDER BY rank
       ''',
@@ -235,7 +250,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT p.* FROM playlists p
-        JOIN playlists_fts fts ON p.id = fts.rowid
+        JOIN playlists_fts fts ON p.rowid = fts.rowid
         WHERE playlists_fts MATCH ?
         ORDER BY rank
       ''',
@@ -259,7 +274,7 @@ class MudooDatabase {
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        JOIN lyrics_fts fts ON l.rowid = fts.rowid
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',
