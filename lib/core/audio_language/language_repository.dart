@@ -113,7 +113,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksByLanguage(language);
+      return await _db.getTracksByLanguage(language);
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks by language',
@@ -132,7 +132,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksWithUnknownLanguage(limit: limit);
+      return await _db.getTracksWithUnknownLanguage(limit: limit);
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks with unknown language',
@@ -149,7 +149,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksPendingLanguageAnalysis(limit: limit);
+      return await _db.getTracksPendingLanguageAnalysis(limit: limit);
     } catch (e, st) {
       Logger.error('Failed to get pending tracks', 'LanguageRepository', e, st);
       return [];
@@ -161,7 +161,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      final tracks = await _db!.getAllTracks();
+      final tracks = await _db.getAllTracks();
       final distribution = <String, int>{};
 
       for (final track in tracks) {
@@ -186,7 +186,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      final tracks = await _db!.getAllTracks();
+      final tracks = await _db.getAllTracks();
       var analyzed = 0;
       var unknown = 0;
       var highConfidence = 0;
@@ -221,8 +221,8 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackField(trackId, 'language', null);
-      await _db!.updateTrackField(trackId, 'languageConfidence', null);
+      await _db.updateTrackField(trackId, 'language', null);
+      await _db.updateTrackField(trackId, 'languageConfidence', null);
       Logger.info('Marked track $trackId for reanalysis', 'LanguageRepository');
     } catch (e, st) {
       Logger.error(
@@ -239,7 +239,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.resetAllLanguages();
+      await _db.resetAllLanguages();
       Logger.info('Reset all language data', 'LanguageRepository');
     } catch (e, st) {
       Logger.error('Failed to reset languages', 'LanguageRepository', e, st);
