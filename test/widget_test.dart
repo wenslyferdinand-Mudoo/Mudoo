@@ -424,19 +424,23 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      // Advance the delayed start timer before advancing the animation ticker.
+      // Bring the stats sliver into the viewport before asserting its text.
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
       await tester.pump();
+      // The counter starts after its delay and runs for 1400 ms.
+      await tester.pump(const Duration(milliseconds: 1500));
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      // Advance the delayed start timer before advancing the animation ticker.
+      // Bring the stats sliver into the viewport before asserting its text.
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
       await tester.pump();
+      // The counter starts after its delay and runs for 1400 ms.
+      await tester.pump(const Duration(milliseconds: 1500));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
