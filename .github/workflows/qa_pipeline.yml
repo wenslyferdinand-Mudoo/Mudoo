@@ -97,7 +97,7 @@ jobs:
     timeout-minutes: 45
     needs: [analyze, test]
     env:
-      GRADLE_OPTS: "-Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false"
+      GRADLE_OPTS: "-Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=1 -Dorg.gradle.parallel=false"
     steps:
       - uses: actions/checkout@v4
         with:
