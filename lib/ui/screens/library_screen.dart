@@ -1372,6 +1372,7 @@ class _LibraryTrackTile extends StatelessWidget {
               children: [
                 TrackArtwork(
                   trackId: track.id,
+                  albumArtPath: track.albumArtPath,
                   size: 54,
                   borderRadius: BorderRadius.circular(13),
                 ),
