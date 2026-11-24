@@ -424,17 +424,19 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1500));
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1500));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
-    testWidgets('Stat "12" (badges) affichée', (tester) async {
+    testWidgets('Série d’écoute affichée dans le header', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('12 jours'), findsOneWidget);
@@ -455,18 +457,20 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 1500));
       // Le compteur de jours d'écoute est animé depuis sa valeur de démonstration.
       expect(find.text('247'), findsOneWidget);
     });
 
-    testWidgets('Onglet Historique affiche des items (Zenglen)', (
+    testWidgets('Onglet Historique affiche un artiste de l’historique de démonstration (Zenglen)', (
       tester,
     ) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Historique').first);
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Zenglen'), findsOneWidget);
     });
 
