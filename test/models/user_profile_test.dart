@@ -24,7 +24,24 @@ void main() {
       expect(restored.email, profile.email);
       expect(restored.avatarPath, profile.avatarPath);
       expect(restored.createdAt, createdAt);
+      expect(restored.createdAt!.isUtc, isTrue);
       expect(restored.displayName, 'Mudoo User');
+    });
+
+    test('reads legacy epoch-second timestamps as UTC', () {
+      final profile = UserProfile.fromMap({
+        'id': 'legacy_user',
+        'name': 'Legacy User',
+        'created_at': 1741944360,
+        'updated_at': 1741944360,
+      });
+
+      expect(profile.createdAt, DateTime.fromMillisecondsSinceEpoch(
+        1741944360000,
+        isUtc: true,
+      ));
+      expect(profile.createdAt!.isUtc, isTrue);
+      expect(profile.updatedAt!.isUtc, isTrue);
     });
 
     test('copyWith preserves immutable identity and creation time', () {
