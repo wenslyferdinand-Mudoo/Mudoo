@@ -69,7 +69,9 @@ void main() {
     testWidgets('MudooApp démarre dans ProviderScope sans crash', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MudooApp(home: MainScreen())),
+      );
       // On avance le temps sans pumpAndSettle : AudioService.init() est async
       // et encapsulé dans try/catch — il ne bloque pas, mais pumpAndSettle
       // pourrait attendre une future jamais résolue en environnement de test.
@@ -251,14 +253,14 @@ void main() {
   // 4. LOCALENOTIFIER — tests unitaires
   // ──────────────────────────────────────────────────────────
   group('4 — LocaleNotifier', () {
-    test('État initial est Locale("fr")', () {
+    test('État initial est Kreyòl haïtien (ht)', () {
       final n = LocaleNotifier();
-      expect(n.state.languageCode, equals('fr'));
+      expect(n.state.languageCode, equals('ht'));
     });
 
-    test('isFrench true par défaut', () {
+    test('isHaitianCreole true par défaut', () {
       final n = LocaleNotifier();
-      expect(n.isFrench, isTrue);
+      expect(n.isHaitianCreole, isTrue);
     });
 
     testWidgets('setEnglish → en, isEnglish true', (tester) async {
@@ -307,7 +309,7 @@ void main() {
       final n = LocaleNotifier();
       await tester.pump();
       final before = n.state;
-      await n.setLocale(const Locale('fr')); // no-op
+      await n.setLocale(const Locale('ht')); // no-op
       expect(n.state, equals(before));
     });
   });
