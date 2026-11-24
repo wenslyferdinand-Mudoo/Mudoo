@@ -424,17 +424,13 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
-      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 1800));
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
-      await tester.pump(const Duration(milliseconds: 1500));
+      await tester.pump(const Duration(milliseconds: 1800));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
@@ -544,6 +540,8 @@ void main() {
         of: find.text('Nom complet'),
         matching: find.byType(TextField),
       );
+      await tester.ensureVisible(nameField);
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(nameField);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.enterText(nameField, 'Jean Baptiste');
@@ -564,6 +562,8 @@ void main() {
         of: find.text('Bio'),
         matching: find.byType(TextField),
       );
+      await tester.ensureVisible(bioField);
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(bioField);
       await tester.pump(const Duration(milliseconds: 500));
       await tester.enterText(bioField, 'Nouvelle bio de test');
