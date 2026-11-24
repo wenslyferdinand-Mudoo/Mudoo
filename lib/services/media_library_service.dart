@@ -49,7 +49,16 @@ class MediaLibraryService {
       _libraryUpdateController.add(null);
       return List.unmodifiable(_cachedTracks);
     } catch (e) {
-      return List.unmodifiable(_cachedTracks);
+      // Do not turn a failed scan into a misleading empty-library success.
+      // Preserve the last known cache and let the UI expose the failure.
+      if (_cachedTracks.isNotEmpty) {
+        return List.unmodifiable(_cachedTracks);
+      }
+      throw MediaScanException(
+        'Impossible de charger la bibliothèque musicale: $e',
+        code: 'LIBRARY_LOAD_ERROR',
+        originalError: e,
+      );
     }
   }
 
