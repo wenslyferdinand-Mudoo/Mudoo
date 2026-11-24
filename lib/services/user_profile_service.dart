@@ -71,16 +71,16 @@ class UserProfileService {
   Future<void> updateEmail(String email) async {
     final existing = _ensureProfile();
     final updated = existing.copyWith(email: email);
-    current.value = updated;
     await _persist(updated);
+    current.value = updated;
   }
 
   /// Update avatar path. AUTO-SAVES immediately.
   Future<void> updateAvatar(String avatarPath) async {
     final existing = _ensureProfile();
     final updated = existing.copyWith(avatarPath: avatarPath);
-    current.value = updated;
     await _persist(updated);
+    current.value = updated;
   }
 
   /// Update bio text in the canonical settings store.
