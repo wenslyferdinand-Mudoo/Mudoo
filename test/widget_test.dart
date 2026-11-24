@@ -426,7 +426,7 @@ void main() {
       await tester.pumpWidget(profileApp());
       // Bring the stats sliver into the viewport before asserting its text.
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
       await tester.pump();
       // The counter starts after its delay and runs for 1400 ms.
       await tester.pump(const Duration(milliseconds: 1500));
@@ -437,7 +437,7 @@ void main() {
       await tester.pumpWidget(profileApp());
       // Bring the stats sliver into the viewport before asserting its text.
       await tester.pump(const Duration(milliseconds: 350));
-      await tester.drag(find.byType(CustomScrollView), const Offset(0, -420));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -240));
       await tester.pump();
       // The counter starts after its delay and runs for 1400 ms.
       await tester.pump(const Duration(milliseconds: 1500));
