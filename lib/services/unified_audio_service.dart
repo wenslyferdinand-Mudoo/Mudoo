@@ -137,6 +137,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
   /// ==================== STREAM SUBSCRIPTIONS ====================
   StreamSubscription? _playerStateSub;
+  StreamSubscription? _currentIndexSub;
   StreamSubscription? _positionSub;
   StreamSubscription? _durationSub;
   StreamSubscription? _processingStateSub;
@@ -159,9 +160,8 @@ class UnifiedAudioService extends BaseAudioHandler
       // 2. Setup player stream listeners (synchronisation temps réel)
       _setupPlayerListeners();
 
-      // 3. Start visualizer & beat simulation
-      _startVisualizerSimulation();
-      _startBeatTimer();
+      // 3. Run visualizer work only while playback is active.
+      _setVisualizerRunning(player.playing);
 
       // 4. Initialize MediaSession state
       _updateMediaSessionState();
@@ -225,6 +225,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
       isPlaying.value = playing;
       isBuffering.value = processing == ja.ProcessingState.buffering;
+      _setVisualizerRunning(playing);
 
       // Sync to MediaSession
       _syncPlaybackStateToMediaSession();
@@ -236,7 +237,7 @@ class UnifiedAudioService extends BaseAudioHandler
     }, onError: (e) => error.value = 'Player state error: $e');
 
     // Track index changes (coordinatied with just_audio's internal sequence)
-    player.currentIndexStream.listen((index) {
+    _currentIndexSub = player.currentIndexStream.listen((index) {
       if (index != null && index < _queue.length) {
         final newTrack = _queue[index];
         if (newTrack.id != currentTrack.value?.id) {
@@ -692,10 +693,29 @@ class UnifiedAudioService extends BaseAudioHandler
   /// VISUALIZATION SIMULATION
   /// ============================================================
 
+  void _setVisualizerRunning(bool enabled) {
+    if (enabled) {
+      if (_visualizerTimer == null) _startVisualizerSimulation();
+      if (_beatTimer == null) _startBeatTimer();
+      return;
+    }
+
+    _visualizerTimer?.cancel();
+    _visualizerTimer = null;
+    _beatTimer?.cancel();
+    _beatTimer = null;
+    _fftBuffer.fillRange(0, _fftBuffer.length, 0.0);
+    waveformData.value = List<double>.filled(64, 0.0);
+    amplitude.value = 0.0;
+    bassIntensity.value = 0.0;
+    midIntensity.value = 0.0;
+    trebleIntensity.value = 0.0;
+  }
+
   void _startVisualizerSimulation() {
     _visualizerTimer?.cancel();
     _visualizerTimer = Timer.periodic(
-      const Duration(milliseconds: 16), // ~60fps
+      const Duration(milliseconds: 33), // ~30fps; sufficient for a decorative visualizer
       (timer) {
         if (!isPlaying.value) {
           _decayWaveform();
@@ -891,6 +911,7 @@ class UnifiedAudioService extends BaseAudioHandler
     _beatTimer?.cancel();
 
     await _playerStateSub?.cancel();
+    await _currentIndexSub?.cancel();
     await _positionSub?.cancel();
     await _durationSub?.cancel();
     await _processingStateSub?.cancel();
