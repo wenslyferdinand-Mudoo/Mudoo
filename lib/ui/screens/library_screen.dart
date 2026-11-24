@@ -63,6 +63,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     if (_tabController.indexIsChanging) {
       HapticService().light();
     }
+    if (_selectedFilterIndex != _tabController.index && mounted) {
+      setState(() => _selectedFilterIndex = _tabController.index);
+    }
   }
 
   @override
