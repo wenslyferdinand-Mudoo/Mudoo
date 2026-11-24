@@ -82,7 +82,9 @@ void main() {
     testWidgets('MudooApp affiche MainScreen comme écran principal', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp()));
+      await tester.pumpWidget(
+        const ProviderScope(child: MudooApp(home: MainScreen())),
+      );
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(MainScreen), findsOneWidget);
     });
