@@ -87,7 +87,10 @@ class UnifiedAudioService extends BaseAudioHandler
 
   /// ==================== AUDIO SESSION ====================
   AudioSession? _session;
+  StreamSubscription<dynamic>? _interruptionSubscription;
+  StreamSubscription<dynamic>? _becomingNoisySubscription;
   bool _audioSessionInitialized = false;
+  bool _resumeAfterInterruption = false;
 
   /// ==================== PLAYBACK STATE (ValueNotifiers) ====================
   /// Ces ValueNotifiers sont observés par Riverpod pour synchronisation temps réel
@@ -176,27 +179,32 @@ class UnifiedAudioService extends BaseAudioHandler
       _session = await AudioSession.instance;
       await _session!.configure(const AudioSessionConfiguration.music());
 
-      // Handle interruptions (appels, notifications)
-      _session!.interruptionEventStream.listen((event) {
+      // Keep subscriptions so they can be cancelled during service disposal.
+      // Resume only when playback was active before a pause-causing interruption.
+      _interruptionSubscription = _session!.interruptionEventStream.listen((
+        event,
+      ) {
         if (event.begin) {
+          _resumeAfterInterruption = isPlaying.value;
           switch (event.type) {
             case AudioInterruptionType.pause:
             case AudioInterruptionType.duck:
             case AudioInterruptionType.unknown:
-              pause();
+              unawaited(pause());
               break;
           }
-        } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
-            play();
-          }
+        } else if (_resumeAfterInterruption) {
+          _resumeAfterInterruption = false;
+          unawaited(play());
         }
       });
 
-      // Handle becoming noisy (débranchement casque)
-      _session!.becomingNoisyEventStream.listen((_) {
-        pause();
+      // Unplugging headphones must pause playback and must not auto-resume.
+      _becomingNoisySubscription = _session!.becomingNoisyEventStream.listen((
+        _,
+      ) {
+        _resumeAfterInterruption = false;
+        unawaited(pause());
       });
 
       _audioSessionInitialized = true;
@@ -886,6 +894,8 @@ class UnifiedAudioService extends BaseAudioHandler
     await _positionSub?.cancel();
     await _durationSub?.cancel();
     await _processingStateSub?.cancel();
+    await _interruptionSubscription?.cancel();
+    await _becomingNoisySubscription?.cancel();
 
     await player.dispose();
     _player = null;
