@@ -474,9 +474,9 @@ void main() {
     testWidgets('Onglet EN — labels des tabs en anglais', (tester) async {
       await tester.pumpWidget(profileApp(locale: const Locale('en')));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Statistics'), findsOneWidget);
+      expect(find.text('Stats'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Success'), findsOneWidget);
     });
   });
 
