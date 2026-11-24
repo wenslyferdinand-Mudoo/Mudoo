@@ -1,5 +1,6 @@
 // cspell:disable
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
@@ -30,6 +31,7 @@ void main() {
     late LanguageCacheService cacheService;
 
     setUpAll(() async {
+      SharedPreferences.setMockInitialValues({});
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
