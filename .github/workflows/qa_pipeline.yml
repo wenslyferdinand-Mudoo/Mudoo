@@ -93,8 +93,11 @@ jobs:
 
   build:
     name: Build Release APK (CI validation only)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     needs: [analyze, test]
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,6 +113,7 @@ jobs:
             android/*.gradle
             android/*.gradle.kts
             android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -123,19 +127,41 @@ jobs:
           path: |
             /usr/local/lib/android/sdk/ndk/27.0.12077973
             /usr/local/lib/android/sdk/cmake/3.22.1
-          key: ${{ runner.os }}-android-native-ndk-27.0.12077973-cmake-3.22.1-v1
+          key: ${{ runner.os }}-android-native-ndk-27.0.12077973-cmake-3.22.1-v2
+
+      - name: Diagnose Android build environment
+        shell: bash
+        run: |
+          java -version
+          ./android/gradlew --version
+          df -h
+          free -h
+          echo "Gradle file-system watching disabled; max workers=2; parallel=false"
 
       - name: Install dependencies
         run: flutter pub get
 
       - name: Build APK for CI validation
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release --no-tree-shake-icons --verbose
+
+      - name: Verify release APK
+        shell: bash
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          stat --printf="APK_SIZE_BYTES=%s\n" "$APK"
+          sha256sum "$APK"
+          if command -v aapt >/dev/null 2>&1; then
+            aapt dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          fi
 
       - name: Upload validation APK
         uses: actions/upload-artifact@v4
         with:
           name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           retention-days: 7
 
   maestro-tests:
