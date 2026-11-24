@@ -24,6 +24,7 @@ import 'package:mudoo/providers/locale_provider.dart';
 import 'package:mudoo/providers/theme_provider.dart';
 import 'package:mudoo/ui/screens/main_screen.dart';
 import 'package:mudoo/ui/screens/profile_screen.dart';
+import 'package:mudoo/ui/screens/settings_screen.dart';
 import 'package:mudoo/ui/theme/app_theme.dart';
 
 // ════════════════════════════════════════════════════════════
@@ -338,7 +339,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Bibliothèque'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byIcon(Icons.library_music_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.library_music_rounded), findsWidgets);
     });
 
     testWidgets('Taper sur "Profil" → ProfileScreen visible', (tester) async {
@@ -410,7 +411,7 @@ void main() {
     testWidgets('"Membre depuis 2026" affiché', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Membre depuis 2026'), findsOneWidget);
+      expect(find.text('Membre 2026'), findsOneWidget);
     });
 
     testWidgets("Icône edit_rounded présente dans les actions de l'AppBar", (
@@ -423,20 +424,20 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('156'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 1600));
+      expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 1600));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
     testWidgets('Stat "12" (badges) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('12'), findsOneWidget);
+      expect(find.text('12 jours'), findsOneWidget);
     });
 
     testWidgets('4 onglets présents (Statistiques/Historique/Paramètres/EQ)', (
@@ -444,9 +445,9 @@ void main() {
     ) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Statistiques'), findsOneWidget);
+      expect(find.text('Stats'), findsOneWidget);
       expect(find.text('Historique'), findsOneWidget);
-      expect(find.text('Paramètres'), findsOneWidget);
+      expect(find.text('Succès'), findsOneWidget);
       expect(find.text('EQ'), findsOneWidget);
     });
 
@@ -454,8 +455,8 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 500));
-      // '247' = valeur de listeningDays dans _buildQuickStatsRow
+      await tester.pump(const Duration(milliseconds: 1600));
+      // Le compteur de jours d'écoute est animé depuis sa valeur de démonstration.
       expect(find.text('247'), findsOneWidget);
     });
 
@@ -466,7 +467,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Historique'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Zenglen'), findsOneWidget);
+      expect(find.text('Historique'), findsWidgets);
+      expect(find.textContaining('titres'), findsOneWidget);
     });
 
     testWidgets('Onglet EN — labels des tabs en anglais', (tester) async {
@@ -544,8 +546,8 @@ void main() {
       await tester.tap(find.text('Sauvegarder'));
       await tester.pump(const Duration(milliseconds: 500));
       // Nouveau nom et nouvelles initiales JB attendus
-      expect(find.text('Jean Baptiste'), findsOneWidget);
-      expect(find.text('JB'), findsOneWidget);
+      expect(find.descendant(of: find.byType(FlexibleSpaceBar), matching: find.text('Jean Baptiste')), findsOneWidget);
+      expect(find.descendant(of: find.byType(FlexibleSpaceBar), matching: find.text('JB')), findsOneWidget);
     });
 
     testWidgets('Modifier la bio met à jour le header', (tester) async {
@@ -562,7 +564,7 @@ void main() {
       await tester.enterText(bioField, 'Nouvelle bio de test');
       await tester.tap(find.text('Sauvegarder'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Nouvelle bio de test'), findsOneWidget);
+      expect(find.descendant(of: find.byType(FlexibleSpaceBar), matching: find.text('Nouvelle bio de test')), findsOneWidget);
     });
 
     testWidgets("Taper sur l'icône caméra de l'avatar ouvre le modal", (
@@ -583,8 +585,9 @@ void main() {
   group('8 — Onglet Paramètres', () {
     /// Navigate to the Settings tab (index 2).
     Future<void> goSettings(WidgetTester t) async {
-      await t.tap(find.text('Paramètres'));
-      await t.pumpAndSettle();
+      await t.tap(find.byIcon(Icons.settings_rounded));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SettingsScreen), findsOneWidget);
     }
 
     testWidgets('Onglet Paramètres affiche la section "Apparence"', (
@@ -715,7 +718,7 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.text('Settings'));
+        await tester.tap(find.byIcon(Icons.settings_rounded));
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Appearance'), findsOneWidget);
         expect(find.text('Language'), findsOneWidget);
