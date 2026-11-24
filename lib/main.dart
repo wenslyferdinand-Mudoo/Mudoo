@@ -149,7 +149,11 @@ StateEngine _initStateEngine(EventBus eventBus) {
 }
 
 class MudooApp extends ConsumerStatefulWidget {
-  const MudooApp({super.key});
+  const MudooApp({super.key, this.home});
+
+  /// Optional root widget for embedding and isolated UI tests.
+  /// Production startup defaults to the permission-aware splash screen.
+  final Widget? home;
 
   @override
   ConsumerState<MudooApp> createState() => _MudooAppState();
@@ -236,7 +240,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SplashScreen(),
+      home: widget.home ?? const SplashScreen(),
     );
   }
 }
