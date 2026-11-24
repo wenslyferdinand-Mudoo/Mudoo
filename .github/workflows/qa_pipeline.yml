@@ -134,11 +134,23 @@ jobs:
         run: |
           java -version
           gradle --version
-          echo "Bootstrapping the project-pinned Gradle 8.11.1 wrapper (wrapper scripts are not committed in this repository)."
-          cd android
-          gradle wrapper --gradle-version 8.11.1 --distribution-type bin
+          echo "Bootstrapping the pinned Gradle 8.11.1 wrapper in an isolated temporary project."
+          BOOTSTRAP_DIR="$RUNNER_TEMP/gradle-wrapper-bootstrap"
+          mkdir -p "$BOOTSTRAP_DIR"
+          printf "rootProject.name = 'gradle-wrapper-bootstrap'\\n" > "$BOOTSTRAP_DIR/settings.gradle"
+          printf "plugins { id 'base' }\\n" > "$BOOTSTRAP_DIR/build.gradle"
+          (
+            cd "$BOOTSTRAP_DIR"
+            gradle wrapper --gradle-version 8.11.1 --distribution-type bin
+          )
+          install -D "$BOOTSTRAP_DIR/gradlew" "$GITHUB_WORKSPACE/android/gradlew"
+          install -D "$BOOTSTRAP_DIR/gradlew.bat" "$GITHUB_WORKSPACE/android/gradlew.bat"
+          install -D "$BOOTSTRAP_DIR/gradle/wrapper/gradle-wrapper.jar" "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.jar"
+          install -D "$BOOTSTRAP_DIR/gradle/wrapper/gradle-wrapper.properties" "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.properties"
+          chmod +x "$GITHUB_WORKSPACE/android/gradlew"
+          cd "$GITHUB_WORKSPACE/android"
           ./gradlew --version
-          cd ..
+          cd "$GITHUB_WORKSPACE"
           df -h
           free -h
           echo "Gradle file-system watching disabled; max workers=2; parallel=false"
