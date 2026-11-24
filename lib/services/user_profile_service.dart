@@ -55,16 +55,16 @@ class UserProfileService {
 
   /// Set or replace the entire profile. AUTO-SAVES immediately.
   Future<void> setProfile(UserProfile profile) async {
-    current.value = profile;
     await _persist(profile);
+    current.value = profile;
   }
 
   /// Update display name. AUTO-SAVES immediately.
   Future<void> updateName(String name) async {
     final existing = _ensureProfile();
     final updated = existing.copyWith(name: name);
-    current.value = updated;
     await _persist(updated);
+    current.value = updated;
   }
 
   /// Update email. AUTO-SAVES immediately.
@@ -92,8 +92,9 @@ class UserProfileService {
       } else {
         await MudooDatabase().setSetting(_bioPreferenceKey, normalized);
       }
-    } catch (e) {
-      Logger.error('UserProfileService.updateBio error: $e');
+    } catch (error, stackTrace) {
+      Logger.error('UserProfileService.updateBio error: $error');
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -111,9 +112,9 @@ class UserProfileService {
 
   /// Clear the local profile and its bio. Other settings and music data remain.
   Future<void> clearProfile() async {
-    current.value = null;
     await MudooDatabase().deleteSetting(_bioPreferenceKey);
     await MudooDatabase().deleteSetting(_profileSettingKey);
+    current.value = null;
     Logger.info('UserProfileService: profile cleared');
   }
 
@@ -132,8 +133,9 @@ class UserProfileService {
         jsonEncode(profile.toMap()),
       );
       Logger.debug('UserProfile persisted: ${profile.id}');
-    } catch (e) {
-      Logger.error('UserProfile persist error: $e');
+    } catch (error, stackTrace) {
+      Logger.error('UserProfile persist error: $error');
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -145,7 +147,6 @@ class UserProfileService {
       name: 'Mudoo User',
       createdAt: DateTime.now(),
     );
-    current.value = guest;
     return guest;
   }
 }
