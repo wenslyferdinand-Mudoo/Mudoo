@@ -13,7 +13,7 @@ import '../core/logger.dart';
 ///
 ///   L1 · ID3 language tag       → confidence 0.95
 ///   L2 · Genre keyword rules     → confidence 0.85
-///   L3 · Lyrics text analysis     → confidence 0.80
+///   L3 · Lyrics text analysis     → confidence 0.74–0.80
 ///   L4 · Artist origin heuristics → confidence 0.72
 ///   L5 · Artist / title text      → confidence 0.65
 ///   L6 · File-path patterns       → confidence 0.55
