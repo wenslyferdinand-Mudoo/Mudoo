@@ -1,4 +1,6 @@
 // cspell:disable
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +22,7 @@ import 'package:mudoo/core/audio_language/language_detection_worker.dart';
 void main() {
   // Initialize Flutter binding for tests
   TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory testDocumentsDirectory;
 
   group('Audio Language Detection System', () {
     late ProviderContainer container;
@@ -32,6 +35,23 @@ void main() {
 
     setUpAll(() async {
       SharedPreferences.setMockInitialValues({});
+      // Isolate the worker's legacy database path in a disposable test directory.
+      // This prevents platform-channel access to a real device documents folder.
+      testDocumentsDirectory = await Directory.systemTemp.createTemp(
+        'mudoo_language_worker_test_',
+      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async {
+          if (call.method == 'getApplicationDocumentsDirectory') {
+            return testDocumentsDirectory.path;
+          }
+          throw MissingPluginException(
+            'Unsupported path_provider test method: ${call.method}',
+          );
+        },
+      );
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
@@ -47,7 +67,15 @@ void main() {
     });
 
     tearDownAll(() async {
-      // Clean up resources (no dispose methods available)
+      // Remove only the synthetic directory created by this test suite.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        null,
+      );
+      if (await testDocumentsDirectory.exists()) {
+        await testDocumentsDirectory.delete(recursive: true);
+      }
       container.dispose();
     });
 
