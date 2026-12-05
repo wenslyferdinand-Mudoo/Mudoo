@@ -77,7 +77,7 @@ service cloud.firestore {
         allow update: if owns(uid)
           && preferenceId == 'settings'
           && request.resource.data.keys().size() <= 40
-          && request.resource.data.diff(resource.data).affectedKeys().hasNone([
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
             'isPremium', 'premium', 'role', 'roles', 'admin',
             'billing', 'subscription', 'entitlements'
           ]);
