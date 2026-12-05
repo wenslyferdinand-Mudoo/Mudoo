@@ -267,7 +267,8 @@ class MediaIndex {
       );
       return ftsResults.map(MediaTrack.fromMap).toList();
     } catch (_) {
-      final searchTerm = '%${normalized.replaceAll('\\\\', '\\\\\\\\').replaceAll('%', '\\\\%').replaceAll('_', '\\\\_')}%';
+      final escaped = normalized.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+      final searchTerm = '%$escaped%';
       final results = await db.query(
         'media_tracks',
         where: "title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\' OR genre LIKE ? ESCAPE '\\' OR composer LIKE ? ESCAPE '\\'",
