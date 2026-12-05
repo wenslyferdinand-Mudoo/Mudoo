@@ -50,7 +50,7 @@ class MudooDatabase {
 
     final safeTerms = <String>[];
     final termPattern = RegExp(
-      r'^([A-Za-z_][A-Za-z0-9_]*)(?:\\s+(ASC|DESC))?
+      r'^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?
   /// Inject custom database for unit testing
   void setDatabaseForTesting(Database? db) {
     _database = db;
