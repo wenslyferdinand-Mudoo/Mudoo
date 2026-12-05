@@ -50,9 +50,9 @@ void main() {
     test('escapes LIKE wildcards when FTS fails', () async {
       database.failFts = true;
       final repository = LyricsRepository(db: helper);
-      await repository.searchLyrics(r'100%_\\mix');
-      expect(database.sql, contains("LIKE ? ESCAPE '\\\\'"));
-      expect(database.arguments, [r'%100\\%\\_\\\\\\mix%', 100]);
+      await repository.searchLyrics(r'100%_\mix');
+      expect(database.sql, contains("LIKE ? ESCAPE '\\'"));
+      expect(database.arguments, [r'%100\%\_\\mix%', 100]);
     });
   });
 }
