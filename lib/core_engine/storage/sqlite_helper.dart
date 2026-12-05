@@ -267,6 +267,12 @@ class SQLiteHelper {
   }
 
   /// Close database
+  /// Inject an already-open database for isolated repository tests.
+  /// This does not alter the on-device database path or schema.
+  void setDatabaseForTesting(Database? database) {
+    _database = database;
+  }
+
   Future<void> close() async {
     if (_database != null) {
       await _database!.close();
