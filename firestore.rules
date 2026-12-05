@@ -21,7 +21,7 @@ service cloud.firestore {
 
       // Client profile fields only. Premium, roles and billing are never
       // writable from an untrusted mobile client.
-      allow create, update: if owns(uid)
+      allow create: if owns(uid)
         && request.resource.data.uid == uid
         && request.resource.data.keys().hasOnly([
           'uid', 'email', 'username', 'avatar', 'createdAt', 'updatedAt'
@@ -29,6 +29,22 @@ service cloud.firestore {
         && request.resource.data.email is string
         && request.resource.data.username is string
         && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt == request.time;
+
+      // Preserve legacy entitlement fields already stored on a document,
+      // but never allow a client to add, change or remove them.
+      allow update: if owns(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'username', 'avatar', 'createdAt', 'updatedAt',
+          'isPremium', 'premium', 'role', 'roles', 'admin',
+          'billing', 'subscription', 'entitlements'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'username', 'avatar', 'updatedAt'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.username is string
         && request.resource.data.updatedAt == request.time;
 
       match /songs/{songId} {
