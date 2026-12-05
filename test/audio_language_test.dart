@@ -4,12 +4,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
 import 'package:mudoo/core/audio_language/confidence_engine.dart';
 import 'package:mudoo/core/audio_language/language_repository.dart';
 import 'package:mudoo/core/audio_language/language_cache_service.dart';
 import 'package:mudoo/core/audio_language/language_detection_worker.dart';
+import 'package:mudoo/services/database_service.dart';
 
 /// ============================================================
 /// AUDIO LANGUAGE DETECTION SYSTEM TESTS
@@ -17,6 +19,35 @@ import 'package:mudoo/core/audio_language/language_detection_worker.dart';
 /// Comprehensive test suite for the Audio Language Intelligence Pipeline
 /// Tests all components: analyzer, detector, confidence engine, repository, cache
 /// ============================================================
+
+
+class _InMemoryDatabase extends Fake implements Database {
+  @override
+  Future<void> execute(String sql, [List<Object?>? arguments]) async {}
+
+  @override
+  Future<int> update(
+    String table,
+    Map<String, Object?> values, {
+    String? where,
+    List<Object?>? whereArgs,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) async => 1;
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) async => [];
+}
 
 void main() {
   // Initialize Flutter binding and provide the native path_provider contract.
@@ -51,7 +82,17 @@ void main() {
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
       confidenceEngine = ConfidenceEngine();
-      repository = LanguageRepository();
+      final fakeDatabase = _InMemoryDatabase();
+      final databaseService = DatabaseService.forTesting(
+        documentsDirectoryProvider: () async => testTempDirectory,
+        databaseOpener: (_, {version, onCreate, onUpgrade}) async {
+          if (onCreate != null) {
+            await onCreate(fakeDatabase, version ?? 1);
+          }
+          return fakeDatabase;
+        },
+      );
+      repository = LanguageRepository.forTesting(databaseService);
       cacheService = LanguageCacheService();
 
       // Initialize all components
