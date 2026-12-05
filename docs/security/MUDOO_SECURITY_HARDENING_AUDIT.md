@@ -577,3 +577,46 @@ The SQLite workflow was updated on the security branch so the complete Flutter t
 4. Obtain the new full-suite result and add direct tests for `LyricsRepository`, deprecated `MediaIndex`, and legacy `DatabaseService.searchTracks` before claiming repository-wide search hardening is fully regression-tested.
 
 **Gate status:** security-specific SQLite tests and Firestore Emulator tests passed on the prior exact head; full static analysis is failing and the full test suite has not yet been observed on that head. PR remains OPEN / Draft. No production rules, main branch, database data, authentication flow, audio engine, or release artifact was changed.
+
+## 18. Legacy search regression coverage and baseline analyzer comparison (2026-12-05)
+
+### Direct tests added
+
+Added focused regression suites for all three remaining search entry points:
+- `test/features/lyrics/lyrics_repository_search_test.dart`: empty/oversized input, FTS token quoting and bound limit, LIKE wildcard escaping after FTS failure.
+- `test/features/media_library/media_index_search_test.dart`: input bounds, FTS quoting, upper/lower result-limit clamping, LIKE fallback escaping.
+- `test/services/legacy_database_search_test.dart`: input bounds, literal LIKE wildcard handling, and capped result count.
+
+A test-only injection method was added to `SQLiteHelper` so the deprecated LyricsRepository can use a recording database in tests. It only sets the in-memory static database handle; it does not alter the production path, database filename, schema, migration, or stored data.
+
+### CI execution model
+
+The SQLite workflow now:
+- includes the three new test paths and the helper seam in its PR path filters;
+- runs each focused test as an independent step;
+- continues through remaining focused tests even when one fails;
+- runs `flutter analyze --no-pub` and the complete `flutter test --no-pub` suite independently;
+- evaluates all individual outcomes in a final required gate.
+
+This makes failures independently observable instead of allowing the first focused test to suppress the rest.
+
+### Main baseline analyzer comparison
+
+A separate temporary audit branch was created from unmodified `main` and ran the same Flutter 3.41.0 analyzer command. That baseline analysis also failed. Therefore the 110 diagnostics previously observed on the PR merge checkout cannot be treated as introduced by PR #129. The exact baseline count and a line-by-line diagnostic diff are not available from the current connector log retrieval; keep the analyzer gate classified as a pre-existing repository-level failure pending a full comparison.
+
+The temporary branch is `audit/main-flutter-baseline`; it contains only a diagnostic workflow change, not application code.
+
+### Latest validation status
+
+- Firestore Emulator suite: passed on candidate `0db9e309a3bc9c68bcb2b6694bfe1d2deb7512dc`.
+- Repository Structure Guard: passed on candidate `0db9e309a3bc9c68bcb2b6694bfe1d2deb7512dc`.
+- New direct search tests, independent test execution, analyzer and full-suite checks are running on latest candidate `d44dbfe3746c215577838bfb7578a27010c3add1`.
+- The preceding LyricsRepository-focused step failed on an earlier run; its exact failure output could not be retrieved from the current Actions log endpoint. The newer workflow is configured to run all remaining focused tests and expose their independent outcomes. Do not mark the PR green until that run finishes and any failure is resolved.
+
+### Remaining non-CI acceptance gates
+
+- Export and compare deployed Firestore Rules for project `mudoo-projet` against the candidate. No production Rules change has been made.
+- Verify actual Firestore document shapes and legacy profile compatibility.
+- Complete active sign-in UI to Firebase Auth call-graph tracing; no auth-flow changes are in scope.
+- Execute real-device regression on Samsung S9+ / Android 10.
+- Keep PR OPEN / Draft; no merge, production deployment, SQLite migration, reset, data deletion, APK release, or audio-engine modification.
