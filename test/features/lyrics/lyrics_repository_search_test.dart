@@ -15,7 +15,10 @@ class _RecordingDatabase extends Fake implements Database {
   Future<List<Map<String, Object?>>> rawQuery(String query, [List<Object?>? args]) async {
     sql = query;
     arguments = args;
-    if (failFts) throw StateError('simulated FTS parser failure');
+    if (failFts) {
+      failFts = false; // Fail only the FTS query; allow the LIKE fallback to run.
+      throw StateError('simulated FTS parser failure');
+    }
     return [];
   }
 }
