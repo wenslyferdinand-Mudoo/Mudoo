@@ -249,7 +249,7 @@ class MediaIndex {
 
     final safeLimit = limit.clamp(1, 100).toInt();
     final ftsQuery = normalized
-        .split(RegExp(r'\\s+'))
+        .split(RegExp(r'\s+'))
         .where((token) => token.isNotEmpty)
         .map((token) => '"${token.replaceAll('"', '""')}"*')
         .join(' AND ');
@@ -270,7 +270,7 @@ class MediaIndex {
       final searchTerm = '%${normalized.replaceAll('\\\\', '\\\\\\\\').replaceAll('%', '\\\\%').replaceAll('_', '\\\\_')}%';
       final results = await db.query(
         'media_tracks',
-        where: "title LIKE ? ESCAPE '\\\\' OR artist LIKE ? ESCAPE '\\\\' OR album LIKE ? ESCAPE '\\\\' OR genre LIKE ? ESCAPE '\\\\' OR composer LIKE ? ESCAPE '\\\\'",
+        where: "title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\' OR genre LIKE ? ESCAPE '\\' OR composer LIKE ? ESCAPE '\\'",
         whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm, searchTerm],
         limit: safeLimit,
       );
