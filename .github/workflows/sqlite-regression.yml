@@ -13,6 +13,7 @@ on:
       - "test/features/lyrics/**"
       - "test/features/media_library/**"
       - "test/services/legacy_database_search_test.dart"
+      - "test/widget_test.dart"
       - "lib/core_engine/storage/sqlite_helper.dart"
       - "lib/core/services/initialization_manager.dart"
       - "test/services/database_service_recovery_test.dart"
