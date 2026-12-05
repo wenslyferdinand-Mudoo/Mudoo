@@ -82,3 +82,193 @@ No application source code has been changed. No Firebase Console configuration o
 ## 6. Current status
 
 **Baseline only — not a security certification.** The evidence above is limited to the files successfully inspected. The next implementation step is to trace Firebase initialization/data access and inspect the complete SQLite/file/network call sites, then add tests before changing behavior.
+
+
+## 7. P0 deep-audit findings — source inspection (2026-12-04)
+
+The following findings come from read-only inspection of the current `main` source tree. They are code observations, not results from Firebase Console, an emulator, a built APK, or a full repository-history scan.
+
+### F-01 — Firebase Rules are not versioned in this repository (P0 / authorization blocker)
+
+**Evidence**
+- `firebase.json` configures Hosting only; it does not declare Firestore rules, Storage rules, or emulator configuration.
+- No root `firestore.rules` or `storage.rules` file was found in the inspected repository tree.
+- `pubspec.yaml` includes `cloud_firestore`, and `FirestoreService` performs authenticated client reads/writes.
+
+**Impact**
+Client-side checks are not an authorization boundary. Until deployed rules are inspected and negative-tested, cross-account isolation is unproven. A query constrained by the app to the current UID does not prevent a modified client from requesting another UID.
+
+**Required action**
+Obtain the deployed rules from Firebase project `mudoo-projet` (read-only inspection first), map the actual collections below, then commit the confirmed rules and emulator tests. Do not deploy guessed rules against production.
+
+### F-02 — Arbitrary UID is accepted by the profile read method (P0 / potential IDOR)
+
+**Evidence**
+- `lib/services/firestore_service.dart`, `getUserData(String uid)`: reads `/users/{uid}` using the caller-provided UID without comparing it to `FirebaseAuth.instance.currentUser.uid`.
+- Other methods use the authenticated UID for writes and nested reads, but this method does not.
+
+**Impact**
+If Firestore rules permit broad authenticated reads, one signed-in user may retrieve another user's profile. Client-side UI restrictions cannot fix this.
+
+**Required action**
+Rules must enforce `request.auth != null && request.auth.uid == uid` for private user documents. The service should also be changed to derive the target UID from the authenticated principal (or explicitly reject a non-matching UID) after checking all call sites and preserving any intentional admin workflow. Add emulator tests for user A reading user B, unauthenticated reads, and owner reads.
+
+### F-03 — Client can submit a premium entitlement field (P0 / privilege escalation risk)
+
+**Evidence**
+- `FirestoreService.saveUserData` writes `isPremium: user.isPremium` from the client model into `/users/{currentUser.uid}`.
+- The user model exposes `isPremium` and serializes it.
+
+**Impact**
+If rules permit a user to write this field, a modified client could self-grant premium status. A client-side boolean must never be the authority for paid entitlements.
+
+**Required action**
+Treat premium entitlement as server-controlled. Rules must reject client writes to `isPremium` and any role/entitlement fields. If premium is introduced, grant/revoke it only from a trusted backend using verified purchase/provider receipts and server-side authorization. No premium/payment backend is assumed to exist today.
+
+### F-04 — Firebase Auth implementation is not wired into the inspected startup path (P0 / authentication status unverified)
+
+**Evidence**
+- `lib/services/auth_service_final.dart` contains Firebase email/password and social sign-in implementation.
+- `lib/main.dart` calls `InitializationManager().initialize()`.
+- `lib/core/services/initialization_manager.dart` initializes local services and the legacy `lib/services/database_service.dart`; it does not import or initialize `AuthService` or `FirestoreService`.
+- A second `lib/services/auth_service.dart` contains a demo implementation that simulates sign-up/sign-in locally and explicitly accepts any valid email with a password of six or more characters.
+
+**Impact**
+The existence of a Firebase Auth class does not establish that the running app uses it. The duplicate demo service is a dangerous maintenance hazard if any UI or provider imports it. The active authentication path and route gating have not been established.
+
+**Required action**
+Trace all imports and call sites for both AuthService implementations and all auth/profile UI routes. Establish one canonical auth provider, initialize it deterministically before protected UI, and ensure protected cloud operations fail closed when the authenticated principal is absent. Do not delete/replace either implementation until references and navigation behavior are mapped.
+
+### F-05 — Firestore collection ownership model needs explicit rules (P0 / data isolation)
+
+**Observed data paths**
+- Private profile: `/users/{uid}`
+- Per-user song metadata: `/users/{uid}/songs/{songId}`
+- Per-user preferences: `/users/{uid}/preferences/settings`
+- Top-level playlists: `/playlists/{playlistId}`, with `ownerId` and `isPublic` fields
+- Listening statistics: `/listening_stats/{statsId}`, with `userId` in the document
+
+**Required authorization model**
+- `users/{uid}` and all descendants: owner-only by default; no client-side writes to roles, premium entitlements, billing, or server-managed audit fields.
+- `playlists/{playlistId}`: only `ownerId == request.auth.uid` may create/update/delete; public read must be explicit and must not imply public write. Owner identity must be immutable after creation. Validate allowed fields, types, string/list lengths, and document size.
+- `listening_stats/{statsId}`: owner-only; validate `userId` against auth UID and constrain numeric counters/ranges. Prefer server-generated IDs or rules that prevent forging another user's identity.
+- Unknown collections and unauthenticated requests: deny by default.
+
+The exact schema and all call sites must be reconciled before writing rules. Firestore rules are not filters; queries must be compatible with the rules' authorization constraints.
+
+### F-06 — Firestore offline cache is configured without a defined account-switch policy (P1 / shared-device privacy)
+
+**Evidence**
+- `FirestoreService.initialize` enables persistence and sets `cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED`.
+
+**Impact**
+The app has no documented policy in the inspected code for cached cloud data when a user signs out or another account signs in on the same device. Offline cache is useful, but it must not be mistaken for a per-user security boundary.
+
+**Required action**
+Define and test account-switch behavior. Decide whether sensitive cloud cache should be cleared at a safe lifecycle boundary or whether the app must use another supported isolation strategy. Test offline reads after sign-out/account switch. Do not call `clearPersistence()` while Firestore is active or introduce a cache reset that breaks the offline-first contract.
+
+### F-07 — Firebase Android client configuration is committed (informational; not automatically a secret leak)
+
+**Evidence**
+- `android/app/google-services.json` is tracked in Git and contains Firebase project identifiers, Android app ID, OAuth client identifiers and a Firebase API key.
+- No Firebase Admin service-account private key was identified in this file.
+
+**Assessment**
+This is the normal Firebase Android client configuration format. The API key is not an Admin credential and cannot be made secret by moving it into Dart defines or obfuscating the APK. Its presence alone is not proof of compromise.
+
+**Required action**
+Verify Google Cloud API-key restrictions for the Android package `com.mudoo.player` and the intended signing certificate fingerprints; apply appropriate API restrictions. Keep service-account JSON, Admin SDK keys, signing keys and backend secrets out of the client and Git. Rotate the client key only if evidence of abuse or an inappropriate restriction state warrants it; do not rotate blindly.
+
+### F-08 — SQLite parameter binding is present in inspected search paths; broader audit remains open (P1 / validation)
+
+**Evidence**
+- `LyricsRepository.searchLyrics` binds FTS input with `MATCH ?` and uses a bound `LIKE ?` fallback.
+- `MudooDatabase` track, playlist and lyrics FTS search paths bind user input as arguments; ordinary CRUD methods use `whereArgs`.
+- `test/features/fts_hardening_test.dart` covers malformed FTS syntax and fallback behavior.
+- Dynamic SQL in the inspected schema migration interpolates column names/types from a hard-coded internal map after checking existing columns.
+
+**Assessment**
+The inspected paths do not show direct concatenation of search input into SQL syntax. Parameter binding prevents SQL injection, but FTS has its own query grammar; malformed FTS input can still cause errors or expensive queries. Existing tests cover syntax fallback, not the complete SQL surface.
+
+**Required action**
+Extend tests with quotes, parentheses, operators, wildcard-heavy input, very long queries and fallback limits. Audit every raw SQL call in the canonical database service and legacy helper. Dynamic identifiers must remain allowlisted constants. No schema or filename migration is part of this PR without a separate approved migration plan.
+
+### F-09 — Two local database services exist; SSOT ownership must be confirmed (P0 / data integrity)
+
+**Evidence**
+- `lib/core/database/database_service.dart` defines `MudooDatabase`.
+- `lib/core/services/initialization_manager.dart` imports and initializes `lib/services/database_service.dart`, which is marked deprecated and uses a separate `mudoo.db` at schema version 1.
+- Other inspected services use `MudooDatabase` / `SQLiteHelper`.
+
+**Impact**
+This is an architecture and data-integrity risk: the startup path initializes a deprecated database service while newer services use another database abstraction. It is not safe to assume one canonical store without tracing all consumers, database files and migration history.
+
+**Required action**
+Produce a read-only inventory of database filenames, open calls, service imports, repositories and runtime consumers. Reconcile this with the approved SQLite SSOT roadmap. No rename, migration, deletion, routing change or reset is authorized in this security PR.
+
+### F-10 — AES-GCM key custody is not yet verified (P1 / cryptographic key management)
+
+**Evidence**
+- `lib/core/crypto/aes_gcm_encryptor.dart` derives a 256-bit AES key by applying SHA-256 to a caller-supplied string.
+- The constructor does not itself establish that the input key is randomly generated, hardware-backed, or stored in Android Keystore.
+
+**Impact**
+AES-GCM can be correctly implemented while key management remains weak. Hashing a low-entropy or hard-coded string does not make it a secure secret.
+
+**Required action**
+Trace all constructor call sites and key provenance. Verify nonce uniqueness, key entropy, rotation/recovery behavior and whether secrets are held in Android Keystore-backed storage. Do not change the existing encryption format or invalidate exported .mudoo files until compatibility and migration tests exist.
+
+## 8. P0 remediation sequence and acceptance criteria
+
+### Gate A — Establish the actual identity path
+- Trace all imports/call sites for `auth_service.dart`, `auth_service_final.dart`, profile providers, sign-in screens and route guards.
+- Confirm which service is used by the shipped app and whether Firebase initialization occurs on the startup path.
+- Remove any demo-only authentication from production reachability only after call-site proof and regression coverage.
+- Acceptance: unauthenticated state is explicit; protected cloud operations fail closed; login/logout/account-switch tests pass.
+
+### Gate B — Obtain and test deployed Firebase policy
+- Read deployed Firestore rules from the Firebase project without modifying them.
+- Confirm whether Storage is enabled and whether any client SDK path actually uses it.
+- Build an Emulator Suite rules test matrix using two distinct test users.
+- Acceptance: anonymous access denied; user A cannot read/write user B profile, songs, preferences, or stats; user A cannot mutate user B playlist; public playlist read is limited to intended public documents; premium/role fields cannot be client-written; unknown paths denied.
+
+### Gate C — Align service behavior with authorization
+- Make profile reads derive identity from Firebase Auth rather than accepting arbitrary caller UID, unless a separately authorized admin path is explicitly required.
+- Stop accepting client-authoritative entitlement fields.
+- Validate Firestore document shape, field allowlists, sizes and numeric ranges before writes.
+- Acceptance: emulator tests prove deny-by-default and owner-only access; no privilege field can be changed by a client.
+
+### Gate D — Verify client bundle and credentials
+- Inspect tracked files and release APK contents for service-account JSON, private keys, backend tokens and signing material.
+- Distinguish Firebase client config/API keys from privileged credentials; apply key restrictions in Google Cloud.
+- Run current-tree and full Git-history secret scanning. Do not print discovered secret values in logs or reports.
+- Acceptance: no privileged credential in source or APK; any confirmed exposed privileged credential has an owner-approved rotation plan and provider-side revocation evidence.
+
+### Gate E — Preserve offline-first behavior and SQLite integrity
+- Keep local playback, local playlists, favorites, history, scanning and existing DB contents operational without network access.
+- Test cloud cache behavior on sign-out and account switch.
+- Audit canonical and legacy SQLite call sites, FTS grammar, path handling and AES key provenance.
+- Acceptance: existing SQLite/audio regression suite passes; no schema/data migration is introduced; FTS malformed input cannot crash the app; offline regression tests pass.
+
+## 9. Updated status and evidence boundaries
+
+**Confirmed from source inspection**
+- The app startup path shown in `main.dart` initializes local services but does not initialize AuthService or FirestoreService through InitializationManager.
+- A Firebase-backed AuthService implementation exists, and a separate legacy/demo AuthService implementation also exists.
+- Firestore profile reads accept a caller-supplied UID.
+- The client profile save path submits `isPremium`.
+- Firestore persistence is enabled with an unlimited cache.
+- Firebase rules files and declarations were not found in the inspected repository tree.
+- Firebase Android client configuration is tracked; the file contains client configuration, not a service-account private key.
+- Parameter binding is present in the inspected SQLite search/CRUD paths; complete raw-SQL audit remains pending.
+- Two separate SQLite service abstractions exist and require SSOT reconciliation.
+
+**Not verified**
+- Actual deployed Firebase Security Rules and App Check enforcement state.
+- Firebase Console Authentication provider settings, account recovery and API-key restrictions.
+- Whether the demo AuthService is reachable from any production UI route.
+- Whether the Firestore service is initialized or invoked by another runtime entry point.
+- Whether the Firebase project has Storage enabled or any server-side privileged credentials.
+- Full Git-history secret scan, built APK inspection, dependency advisory scan, emulator rules tests, Flutter analysis/tests and device-level offline regressions.
+
+**No production changes made.** No Firebase rules were deployed, no credentials were rotated, no data was migrated, and no app code or release artifact was changed by this audit update. The PR remains Draft until all P0 gates have evidence.
