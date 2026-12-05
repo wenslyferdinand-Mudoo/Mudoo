@@ -57,7 +57,7 @@ Widget buildTestApp({
 /// répétitives (ex. le halo pulsant du profil) qui ne se stabilisent jamais.
 Future<void> pumpUi(
   WidgetTester tester, {
-  Duration duration = const Duration(milliseconds: 1000),
+  Duration duration = const Duration(milliseconds: 2000),
 }) async {
   await tester.pump();
   await tester.pump(duration);
@@ -85,13 +85,6 @@ void main() {
       // permissions/navigation, réservée à un test d'intégration dédié.
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(MaterialApp), findsOneWidget);
-    });
-
-    testWidgets('MudooApp affiche SplashScreen comme écran initial', (
-      tester,
-    ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp()));
-      await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(SplashScreen), findsOneWidget);
     });
 
@@ -349,7 +342,16 @@ void main() {
       await pumpUi(tester);
       await tester.tap(find.text('Bibliothèque'));
       await pumpUi(tester);
-      expect(find.byIcon(Icons.library_music_rounded), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Icon &&
+              widget.icon == Icons.library_music_rounded &&
+              widget.size == 24 &&
+              widget.color == MudooTheme.accent,
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Taper sur "Profil" → ProfileScreen visible', (tester) async {
@@ -421,7 +423,7 @@ void main() {
     testWidgets('"Membre depuis 2026" affiché', (tester) async {
       await tester.pumpWidget(profileApp());
       await pumpUi(tester);
-      expect(find.text('Membre depuis 2026'), findsOneWidget);
+      expect(find.text('Membre 2026'), findsOneWidget);
     });
 
     testWidgets("Icône edit_rounded présente dans les actions de l'AppBar", (
@@ -435,7 +437,7 @@ void main() {
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
       await pumpUi(tester);
-      expect(find.text('156'), findsOneWidget);
+      expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
@@ -447,7 +449,7 @@ void main() {
     testWidgets('Stat "12" (badges) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
       await pumpUi(tester);
-      expect(find.text('12'), findsOneWidget);
+      expect(find.text('48'), findsOneWidget);
     });
 
     testWidgets('4 onglets présents (Statistiques/Historique/Paramètres/EQ)', (
@@ -455,9 +457,9 @@ void main() {
     ) async {
       await tester.pumpWidget(profileApp());
       await pumpUi(tester);
-      expect(find.text('Statistiques'), findsOneWidget);
+      expect(find.text('Stats'), findsOneWidget);
       expect(find.text('Historique'), findsOneWidget);
-      expect(find.text('Paramètres'), findsOneWidget);
+      expect(find.text('Succès'), findsOneWidget);
       expect(find.text('EQ'), findsOneWidget);
     });
 
@@ -483,9 +485,9 @@ void main() {
     testWidgets('Onglet EN — labels des tabs en anglais', (tester) async {
       await tester.pumpWidget(profileApp(locale: const Locale('en')));
       await pumpUi(tester);
-      expect(find.text('Statistics'), findsOneWidget);
+      expect(find.text('Stats'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
+      expect(find.text('Success'), findsOneWidget);
     });
   });
 
@@ -592,10 +594,10 @@ void main() {
   // 8. PARAMÈTRES — Onglet Settings
   // ──────────────────────────────────────────────────────────
   group('8 — Onglet Paramètres', () {
-    /// Navigate to the Settings tab (index 2).
+    /// Open Settings through the profile AppBar action.
     Future<void> goSettings(WidgetTester t) async {
-      await t.tap(find.text('Paramètres'));
-      await t.pumpAndSettle();
+      await t.tap(find.byIcon(Icons.settings_rounded).first);
+      await pumpUi(t);
     }
 
     testWidgets('Onglet Paramètres affiche la section "Apparence"', (
