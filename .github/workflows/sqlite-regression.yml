@@ -15,6 +15,9 @@ on:
     branches: [main]
     paths:
       - "lib/services/database_service.dart"
+      - "lib/core/database/database_service.dart"
+      - "lib/core/database/database_schema.dart"
+      - "test/core/database/**"
       - "lib/core/services/initialization_manager.dart"
       - "test/services/database_service_recovery_test.dart"
       - ".github/workflows/sqlite-regression.yml"
