@@ -84,6 +84,24 @@ describe('Mudoo Firestore ownership rules', () => {
     }));
   });
 
+  it('allows safe profile edits without allowing legacy entitlement mutation', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/user-a'), {
+        ...profile('user-a'),
+        isPremium: true,
+      });
+    });
+    const db = testEnv.authenticatedContext('user-a').firestore();
+    await assertSucceeds(updateDoc(doc(db, 'users/user-a'), {
+      username: 'updated-name',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(db, 'users/user-a'), {
+      isPremium: false,
+      updatedAt: serverTimestamp(),
+    }));
+  });
+
   it('allows owner song metadata and denies another account', async () => {
     const song = {
       id: 'song-1',
