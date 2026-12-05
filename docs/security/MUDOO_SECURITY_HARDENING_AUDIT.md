@@ -272,3 +272,45 @@ Trace all constructor call sites and key provenance. Verify nonce uniqueness, ke
 - Full Git-history secret scan, built APK inspection, dependency advisory scan, emulator rules tests, Flutter analysis/tests and device-level offline regressions.
 
 **No production changes made.** No Firebase rules were deployed, no credentials were rotated, no data was migrated, and no app code or release artifact was changed by this audit update. The PR remains Draft until all P0 gates have evidence.
+
+
+## Mise à jour d'exécution — 2026-12-04
+
+### Vérifications complémentaires sur le chemin réellement exécuté
+
+- `main.dart` appelle `InitializationManager().initialize()`, puis affiche `SplashScreen`.
+- `SplashScreen` navigue directement vers `MainScreen`. Aucun contrôle d'authentification n'est effectué dans ce flux.
+- `InitializationManager` initialise les services locaux (Hive, SQLite, bibliothèque audio, etc.) mais n'initialise ni `AuthService` ni `FirestoreService`.
+- `lib/services/auth_service.dart` est une authentification de démonstration : inscription/connexion simulées, aucun contrôle de mot de passe côté serveur. Elle ne constitue pas une authentification exploitable en production.
+- `lib/services/auth_service_final.dart` contient une implémentation Firebase Auth, mais son branchement au démarrage et aux écrans de l'application n'est pas établi par les fichiers vérifiés.
+- Le produit actuellement exécuté suit donc un parcours local/offline sans authentification Firebase vérifiée. Il serait incorrect de prétendre que Firebase Auth protège déjà les données de l'application.
+
+### Correctif de défense en profondeur appliqué dans cette branche
+
+Fichier : `lib/services/firestore_service.dart`
+
+1. `getUserData(uid)` refuse maintenant toute lecture si aucun utilisateur Firebase n'est authentifié ou si le UID demandé diffère du UID authentifié.
+2. `saveUserData(user)` refuse maintenant un profil dont le UID diffère de l'utilisateur Firebase authentifié.
+3. L'écriture du profil ne transmet plus `isPremium` depuis le modèle client. Cette valeur ne doit pas être contrôlée par un client non fiable.
+
+Commit : `60ffd29425d6ac6db3b0911887f36efd9e0725c7`.
+
+Ce correctif Flutter réduit les erreurs d'accès par UID, mais **ne remplace pas les Firebase Security Rules**. Un client modifié peut contourner les contrôles Flutter ; la garantie demandée dépend impérativement des règles déployées côté Firebase.
+
+### Blocage externe — règles déployées non consultables depuis cette session
+
+Aucun connecteur Firebase/Firestore n'est disponible dans cette session. Le dépôt ne contient pas d'export des règles actuellement déployées. Les règles actives n'ont donc pas pu être lues en mode non destructif. Aucun déploiement ni changement dans Firebase Console n'a été effectué.
+
+Il faut obtenir un export en lecture seule des règles Firestore actives (Firebase Console → Firestore Database → Rules, copier le contenu sans cliquer sur Publish) et confirmer l'identifiant du projet Firebase ciblé. Ne pas inventer de règles de production à partir du seul code client : les collections, les usages légitimes et les règles actuelles doivent être rapprochés avant toute politique de remplacement.
+
+### Statut de validation
+
+- Correctif UID dans le service Flutter : appliqué sur la branche PR #129.
+- Authentification réellement utilisée par l'application : **non établie / non intégrée au démarrage observé**.
+- Règles Firebase déployées : **non inspectées**.
+- Cartographie Firestore : partielle, basée sur `FirestoreService` uniquement.
+- Firebase Emulator Suite : non configurée / non exécutée.
+- Tests négatifs avec deux comptes distincts : non exécutés.
+- Régressions Flutter et appareil Android hors ligne : non exécutées.
+
+**Décision de sécurité :** PR #129 reste Draft. Aucun changement de règles n'est publié, aucune migration SQLite n'est réalisée, et aucune fonctionnalité de lecture audio hors ligne n'est modifiée. L'accès inter-utilisateur n'est pas encore certifié bloqué côté serveur.
