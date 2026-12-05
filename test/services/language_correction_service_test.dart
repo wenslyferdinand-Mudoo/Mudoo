@@ -1,9 +1,35 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/services/language_correction_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory testTempDirectory;
+
+  setUpAll(() async {
+    testTempDirectory = await Directory.systemTemp.createTemp(
+      'mudoo_language_correction_test_',
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, (call) async {
+          if (call.method == 'getTemporaryDirectory') {
+            return testTempDirectory.path;
+          }
+          throw MissingPluginException('Unsupported path_provider method: ${call.method}');
+        });
+  });
+
+  tearDownAll(() async {
+    await AudioAnalyzer().cleanup();
+    await testTempDirectory.delete(recursive: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, null);
+  });
   late LanguageCorrectionService service;
 
   setUp(() {
