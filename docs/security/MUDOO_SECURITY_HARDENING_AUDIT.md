@@ -365,3 +365,33 @@ The new `Firebase Firestore Rules Tests` workflow completed successfully for imp
 - The repository guard workflow also completed successfully on that implementation commit.
 
 This validates the candidate rules against the test cases in the emulator. It does **not** establish that the candidate matches deployed production rules or the full production data schema, and it does not validate Flutter runtime integration or offline playback. The current PR head may include this documentation-only update after the tested implementation commit; the rules, emulator configuration and test code are unchanged by that documentation update.
+
+
+## 11. Follow-up review — query authorization and legacy preference compatibility (2026-12-04)
+
+### Playlist query coverage
+
+The emulator suite now includes explicit collection-query checks:
+- Querying playlists with `ownerId == authenticated UID` is expected to return only the caller's own playlists.
+- Querying with `isPublic == true` is expected to return public playlists.
+- An unfiltered collection query is expected to fail because it cannot prove that every possible result is readable.
+
+### Preference update compatibility correction
+
+A follow-up review found that the previous preference rule applied the privileged-field rejection helper to both create and update. That would reject an otherwise legitimate update to a legacy settings document if that document already contained a historical privileged field, even when the client did not modify it.
+
+The candidate rule now separates the operations:
+- Create: rejects privileged fields outright.
+- Update: permits existing legacy privileged fields to remain unchanged, but rejects adding, changing, or removing those fields through the client.
+- Both operations remain owner-bound and limited to at most 40 fields.
+
+A dedicated emulator test seeds a legacy settings document with `isPremium: true`, verifies that a safe theme update succeeds, and verifies that attempts to mutate `isPremium` or add `role` are denied.
+
+### Current validation state
+
+- Playlist query authorization coverage added.
+- Legacy preference preservation coverage added.
+- Latest candidate head: `e257efc058e6deb73d672014aad6eecb2fcdcec1`.
+- The repository guard and Firebase emulator workflow must both complete successfully on this exact head before these latest changes are considered validated.
+- Earlier emulator success on prior commits does not automatically validate this revised candidate.
+- No deployed rules, production data, Firebase project settings, SQLite database, or audio playback code were changed.
