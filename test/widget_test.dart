@@ -50,7 +50,7 @@ Widget buildTestApp({
       supportedLocales: AppLocalizations.supportedLocales,
       home: child,
     ),
-
+  );
 }
 
 /// Avance les animations sur une durée bornée sans attendre les animations
