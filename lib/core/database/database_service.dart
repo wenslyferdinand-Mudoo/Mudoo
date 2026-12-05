@@ -50,7 +50,24 @@ class MudooDatabase {
 
     final safeTerms = <String>[];
     final termPattern = RegExp(
-      r'^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?
+      r'^([A-Za-z_][A-Za-z0-9_]*)(?:\s+(ASC|DESC))?$',
+      caseSensitive: false,
+    );
+
+    for (final term in terms) {
+      final match = termPattern.firstMatch(term.trim());
+      if (match == null) return fallback;
+
+      final column = match.group(1)!.toLowerCase();
+      if (!_allowedTrackSortColumns.contains(column)) return fallback;
+
+      final direction = match.group(2)?.toUpperCase();
+      safeTerms.add(direction == null ? column : '$column $direction');
+    }
+
+    return safeTerms.join(', ');
+  }
+
   /// Inject custom database for unit testing
   void setDatabaseForTesting(Database? db) {
     _database = db;
