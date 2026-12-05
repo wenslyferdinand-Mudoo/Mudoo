@@ -67,10 +67,20 @@ service cloud.firestore {
 
       match /preferences/{preferenceId} {
         allow read, delete: if owns(uid);
-        allow create, update: if owns(uid)
+        allow create: if owns(uid)
           && preferenceId == 'settings'
           && hasNoPrivilegedFields()
           && request.resource.data.keys().size() <= 40;
+
+        // Existing legacy entitlement fields may remain untouched, but a
+        // client cannot add, change, or remove them during a settings update.
+        allow update: if owns(uid)
+          && preferenceId == 'settings'
+          && request.resource.data.keys().size() <= 40
+          && request.resource.data.diff(resource.data).affectedKeys().hasNone([
+            'isPremium', 'premium', 'role', 'roles', 'admin',
+            'billing', 'subscription', 'entitlements'
+          ]);
       }
 
       // No other user subcollections are accessible from the client.
