@@ -461,3 +461,37 @@ The core database search methods bind the user query as a parameter to FTS `MATC
 ### Next code gate
 
 Trace all `getAllTracks` callers and sort-option sources, then implement the narrow sort allowlist with tests. In parallel, add bounded/normalized FTS search tests. Do not switch SQLite SSOT or alter database filenames as part of this work.
+
+## 14. P1 remediation — SQLite ORDER BY allowlist (2026-12-05)
+
+### Change applied
+
+`MudooDatabase.getAllTracks(orderBy:)` no longer forwards an arbitrary caller-supplied sort fragment to sqflite. It now:
+- Accepts only a closed set of known track columns and optional `ASC`/`DESC` direction.
+- Supports up to three validated sort terms.
+- Explicitly preserves the existing static `RANDOM()` expression used by the discovery playlist.
+- Falls back to the existing `date_added DESC` order for malformed, unsupported, unknown-column or SQL-injection-shaped input.
+
+This preserves the known static sort cases identified in `PlaylistService` while preventing arbitrary SQL fragments from reaching the query builder.
+
+### Regression coverage
+
+Added `test/core/database/database_service_order_by_test.dart` with six cases:
+1. Existing `date_added DESC` behavior is preserved.
+2. Discovery `RANDOM()` behavior is preserved.
+3. Safe multi-column ordering is accepted.
+4. SQL metacharacters and injected statements fall back safely.
+5. Unsupported expressions such as `COLLATE` fall back safely.
+6. Unknown columns fall back safely.
+
+Updated `.github/workflows/sqlite-regression.yml` so the core database service/schema and new test path trigger the SQLite regression workflow on pull requests and main-branch pushes; the new test is executed in that workflow.
+
+### Validation status
+
+- Source change and regression tests are committed on the security branch.
+- The Flutter test workflow has not yet completed for this exact candidate; do not claim this change is test-passing until CI returns success.
+- No SQLite schema, database filename, existing database bytes, migration, reset path, playback code, or main branch was changed.
+
+### Remaining P1 work
+
+FTS query length/normalization and LIKE wildcard semantics remain a separate task. The current FTS code uses bound query parameters and catches parser failures, but still needs explicit input-boundary tests before modification.
