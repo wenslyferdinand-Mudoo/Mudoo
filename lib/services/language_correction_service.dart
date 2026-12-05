@@ -719,9 +719,9 @@ class LanguageCorrectionService {
     }
 
     return normalized
-        .replaceAll(RegExp(r'[\\u0300-\\u036f]'), '')
-        .replaceAll(RegExp(r'[^\\p{L}\\p{N}\\s]', unicode: true), ' ')
-        .replaceAll(RegExp(r'\\s+'), ' ')
+        .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
+        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }
 
