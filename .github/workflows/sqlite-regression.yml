@@ -41,3 +41,5 @@ jobs:
         run: flutter test test/services/database_service_recovery_test.dart
       - name: Verify SQLite sort expressions are allowlisted
         run: flutter test test/core/database/database_service_order_by_test.dart
+      - name: Verify bounded SQLite FTS search behavior
+        run: flutter test test/core/database/database_service_search_test.dart
