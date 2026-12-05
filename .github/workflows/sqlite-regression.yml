@@ -1,4 +1,4 @@
-name: SQLite data preservation regression
+name: Flutter regression and SQLite data preservation
 
 on:
   pull_request:
@@ -14,15 +14,15 @@ on:
       - "test/features/media_library/**"
       - "test/services/legacy_database_search_test.dart"
       - "test/widget_test.dart"
-      - "lib/services/language_correction_service.dart"
-      - "test/audio_language_test.dart"
-      - "test/services/language_correction_service_test.dart"
       - "lib/core_engine/storage/sqlite_helper.dart"
       - "lib/core/services/initialization_manager.dart"
       - "test/services/database_service_recovery_test.dart"
       - "lib/services/language_correction_service.dart"
       - "test/audio_language_test.dart"
       - "test/services/language_correction_service_test.dart"
+      - "lib/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
       - ".github/workflows/sqlite-regression.yml"
   push:
     branches: [main, security/mudoo-hardening-audit]
@@ -35,6 +35,9 @@ on:
       - "test/core/database/**"
       - "lib/core/services/initialization_manager.dart"
       - "test/services/database_service_recovery_test.dart"
+      - "lib/**"
+      - "pubspec.yaml"
+      - "pubspec.lock"
       - ".github/workflows/sqlite-regression.yml"
 
 permissions:
@@ -85,6 +88,12 @@ jobs:
         if: always()
         continue-on-error: true
         run: flutter test --no-pub
+      
+      - name: Build Android debug APK
+        id: debug_build
+        if: always()
+        continue-on-error: true
+        run: flutter build apk --debug --no-tree-shake-icons
 
       - name: Enforce all validation gates
         if: always()
@@ -97,11 +106,12 @@ jobs:
           LEGACY_SEARCH: ${{ steps.legacy_search.outcome }}
           ANALYZE: ${{ steps.flutter_analyze.outcome }}
           FULL_SUITE: ${{ steps.full_suite.outcome }}
+          DEBUG_BUILD: ${{ steps.debug_build.outcome }}
         run: |
-          printf 'recovery=%s\\norder_by=%s\\ncore_search=%s\\nlyrics_search=%s\\nmedia_search=%s\\nlegacy_search=%s\\nanalyze=%s\\nfull_suite=%s\\n' "$RECOVERY" "$ORDER_BY" "$CORE_SEARCH" "$LYRICS_SEARCH" "$MEDIA_SEARCH" "$LEGACY_SEARCH" "$ANALYZE" "$FULL_SUITE"
+          printf 'recovery=%s\\norder_by=%s\\ncore_search=%s\\nlyrics_search=%s\\nmedia_search=%s\\nlegacy_search=%s\\nanalyze=%s\\nfull_suite=%s\\ndebug_build=%s\\n' "$RECOVERY" "$ORDER_BY" "$CORE_SEARCH" "$LYRICS_SEARCH" "$MEDIA_SEARCH" "$LEGACY_SEARCH" "$ANALYZE" "$FULL_SUITE" "$DEBUG_BUILD"
           if [ "$ANALYZE" != success ]; then
             echo "::warning::Flutter analyzer is currently failing on the unmodified main baseline as well; retain this as a visible advisory until baseline diagnostics are reconciled."
           fi
-          if [ "$RECOVERY" != success ] || [ "$ORDER_BY" != success ] || [ "$CORE_SEARCH" != success ] || [ "$LYRICS_SEARCH" != success ] || [ "$MEDIA_SEARCH" != success ] || [ "$LEGACY_SEARCH" != success ] || [ "$FULL_SUITE" != success ]; then
+          if [ "$RECOVERY" != success ] || [ "$ORDER_BY" != success ] || [ "$CORE_SEARCH" != success ] || [ "$LYRICS_SEARCH" != success ] || [ "$MEDIA_SEARCH" != success ] || [ "$LEGACY_SEARCH" != success ] || [ "$FULL_SUITE" != success ] || [ "$DEBUG_BUILD" != success ]; then
             exit 1
           fi
