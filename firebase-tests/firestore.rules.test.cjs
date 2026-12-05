@@ -150,6 +150,29 @@ describe('Mudoo Firestore ownership rules', () => {
     await assertFails(deleteDoc(doc(dbA, 'playlists/private-1')));
   });
 
+  it('allows an owner to create and update their playlist', async () => {
+    const db = testEnv.authenticatedContext('user-a').firestore();
+    const playlistRef = doc(db, 'playlists/owned-1');
+    await assertSucceeds(setDoc(playlistRef, {
+      id: 'owned-1',
+      name: 'My playlist',
+      description: null,
+      ownerId: 'user-a',
+      songIds: ['song-1'],
+      isPublic: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }));
+    await assertSucceeds(updateDoc(playlistRef, {
+      name: 'Renamed playlist',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(playlistRef, {
+      ownerId: 'user-b',
+      updatedAt: serverTimestamp(),
+    }));
+  });
+
   it('prevents spoofed listening-stat ownership', async () => {
     const dbA = testEnv.authenticatedContext('user-a').firestore();
     await assertFails(setDoc(doc(dbA, 'listening_stats/user-b_2026_12_04'), {
