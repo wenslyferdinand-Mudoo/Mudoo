@@ -392,7 +392,7 @@ class DatabaseService {
     final safeLimit = limit.clamp(1, 100).toInt();
     final escaped = normalized
       .replaceAll('\\', '\\\\')
-        .replaceAll('%', '\\\\%')
+      .replaceAll('%', '\\%')
       .replaceAll('_', '\\_');
 
     try {
