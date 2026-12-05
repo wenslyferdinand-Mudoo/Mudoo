@@ -123,7 +123,7 @@ void main() {
       test('should initialize successfully', () async {
         // Test initialization by calling initialize again (should not throw)
         await analyzer.initialize();
-        expect(true, isTrue); // If we reach here, initialization worked
+        expect(worker.isInitialized, isTrue);
       });
 
       test('should extract audio features from valid file', () async {
@@ -342,14 +342,15 @@ void main() {
         final worker = testWorker;
         await worker.initialize();
 
-        // Run batch analysis (should not crash)
-        try {
-          await worker.runBatchAnalysis(maxTracks: 5, useIsolate: false);
-          expect(true, isTrue);
-        } catch (e) {
-          // Expected for test environment
-          expect(true, isTrue);
-        }
+        var completed = false;
+        worker.onComplete = (complete, success, failed) {
+          completed = complete && success == 0 && failed == 0;
+        };
+
+        await worker.runBatchAnalysis(maxTracks: 5, useIsolate: false);
+
+        // The injected in-memory database contains no pending tracks.
+        expect(completed, isTrue);
       });
 
       test('should provide progress callbacks', () async {
@@ -543,24 +544,19 @@ void main() {
         expect(result, isNull); // Should return null, not crash
       });
 
-      test('should handle worker failures gracefully', () async {
+      test('should complete safely when no tracks are pending', () async {
         final worker = testWorker;
         await worker.initialize();
 
-        var errorHandled = false;
+        var completionReceived = false;
         worker.onComplete = (complete, success, failed) {
-          if (!complete || failed > 0) {
-            errorHandled = true;
-          }
+          completionReceived = complete && success == 0 && failed == 0;
         };
 
-        try {
-          await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
-        } catch (e) {
-          errorHandled = true;
-        }
+        await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
 
-        expect(errorHandled, isTrue);
+        expect(completionReceived, isTrue);
+        expect(worker.isRunning, isFalse);
       });
     });
 
