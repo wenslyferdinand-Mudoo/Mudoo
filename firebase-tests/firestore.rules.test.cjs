@@ -6,8 +6,12 @@ const {
   assertSucceeds,
 } = require('@firebase/rules-unit-testing');
 const {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  query,
+  where,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -41,6 +45,17 @@ const profile = (uid) => ({
   avatar: '',
   createdAt: new Date(),
   updatedAt: serverTimestamp(),
+});
+
+const playlist = (id, ownerId, isPublic) => ({
+  id,
+  name: id,
+  description: '',
+  ownerId,
+  songIds: [],
+  isPublic,
+  createdAt: new Date(),
+  updatedAt: new Date(),
 });
 
 describe('Mudoo Firestore ownership rules', () => {
@@ -140,32 +155,32 @@ describe('Mudoo Firestore ownership rules', () => {
 
   it('allows public playlist reads but only owner mutations', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
-      await setDoc(doc(ctx.firestore(), 'playlists/public-1'), {
-        id: 'public-1',
-        name: 'Public',
-        description: '',
-        ownerId: 'user-b',
-        songIds: [],
-        isPublic: true,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
-      await setDoc(doc(ctx.firestore(), 'playlists/private-1'), {
-        id: 'private-1',
-        name: 'Private',
-        description: '',
-        ownerId: 'user-b',
-        songIds: [],
-        isPublic: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      });
+      await setDoc(doc(ctx.firestore(), 'playlists/public-1'), playlist('public-1', 'user-b', true));
+      await setDoc(doc(ctx.firestore(), 'playlists/private-1'), playlist('private-1', 'user-b', false));
     });
     const dbA = testEnv.authenticatedContext('user-a').firestore();
     await assertSucceeds(getDoc(doc(dbA, 'playlists/public-1')));
     await assertFails(getDoc(doc(dbA, 'playlists/private-1')));
     await assertFails(updateDoc(doc(dbA, 'playlists/public-1'), { name: 'Hijacked' }));
     await assertFails(deleteDoc(doc(dbA, 'playlists/private-1')));
+  });
+
+  it('constrains playlist list queries to documents the caller may read', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, 'playlists/owner-private'), playlist('owner-private', 'user-a', false));
+      await setDoc(doc(db, 'playlists/owner-public'), playlist('owner-public', 'user-a', true));
+      await setDoc(doc(db, 'playlists/other-public'), playlist('other-public', 'user-b', true));
+      await setDoc(doc(db, 'playlists/other-private'), playlist('other-private', 'user-b', false));
+    });
+
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    const ownerQuery = query(collection(dbA, 'playlists'), where('ownerId', '==', 'user-a'));
+    const publicQuery = query(collection(dbA, 'playlists'), where('isPublic', '==', true));
+
+    await assertSucceeds(getDocs(ownerQuery));
+    await assertSucceeds(getDocs(publicQuery));
+    await assertFails(getDocs(collection(dbA, 'playlists')));
   });
 
   it('allows an owner to create and update their playlist', async () => {
