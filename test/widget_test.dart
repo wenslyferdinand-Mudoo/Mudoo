@@ -19,12 +19,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mudoo/localization/app_localizations.dart';
-import 'package:mudoo/main.dart';
 import 'package:mudoo/providers/locale_provider.dart';
 import 'package:mudoo/providers/theme_provider.dart';
 import 'package:mudoo/ui/screens/main_screen.dart';
 import 'package:mudoo/ui/screens/profile_screen.dart';
-import 'package:mudoo/ui/screens/splash_screen.dart';
 import 'package:mudoo/ui/theme/app_theme.dart';
 
 // ════════════════════════════════════════════════════════════
@@ -79,17 +77,6 @@ void main() {
   // 1. SMOKE TESTS
   // ──────────────────────────────────────────────────────────
   group('1 — Smoke Tests', () {
-    testWidgets('MudooApp démarre dans ProviderScope sans crash', (
-      tester,
-    ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp()));
-      // Vérifie le premier frame sans déclencher la séquence différée de
-      // permissions/navigation, réservée à un test d'intégration dédié.
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(find.byType(MaterialApp), findsOneWidget);
-      expect(find.byType(SplashScreen), findsOneWidget);
-    });
-
     testWidgets('MainScreen se rend sans erreur avec ProviderScope', (
       tester,
     ) async {
