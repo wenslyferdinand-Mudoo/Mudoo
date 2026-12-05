@@ -9,7 +9,7 @@ on:
       - "test/services/database_service_recovery_test.dart"
       - ".github/workflows/sqlite-regression.yml"
   push:
-    branches: [main]
+    branches: [main, audit/main-flutter-baseline]
     paths:
       - "lib/services/database_service.dart"
       - "lib/core/services/initialization_manager.dart"
