@@ -9,6 +9,9 @@ class _RecordingDatabase extends Fake implements Database {
   bool failFts = false;
 
   @override
+  Future<void> close() async {}
+
+  @override
   Future<List<Map<String, Object?>>> rawQuery(String query, [List<Object?>? args]) async {
     sql = query;
     arguments = args;
