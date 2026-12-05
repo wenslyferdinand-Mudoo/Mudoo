@@ -510,3 +510,43 @@ FTS query length/normalization and LIKE wildcard semantics remain a separate tas
 **Important boundary:** this change hardens the canonical `MudooDatabase` search methods only. The separate `LyricsRepository`, deprecated `MediaIndex`, and legacy `DatabaseService` search paths remain candidates for call-graph review and consistent treatment before this PR can be described as a complete repository-wide FTS remediation. FTS MATCH parameters were already bound; this is syntax/resource/semantic hardening, not a claim of classic SQL injection.
 
 **Validation:** tests for the new FTS behavior are queued on the current PR head. Do not treat this section as validated until the exact-head SQLite workflow completes successfully.
+
+
+## 16. Search-path consistency and remaining integration gates (2026-12-05)
+
+### Additional search paths hardened
+
+The review expanded beyond the canonical `MudooDatabase`:
+
+- `LyricsRepository.searchLyrics`: rejects empty and >256-character input, quotes FTS prefix tokens, binds a 100-row limit, escapes LIKE metacharacters in fallback, and deduplicates returned song IDs.
+- Deprecated `MediaIndex.search`: rejects empty and >256-character input, normalizes FTS tokens, clamps caller result limits to 1–100, binds the limit, and escapes LIKE fallback metacharacters.
+- Deprecated `DatabaseService.searchTracks`: rejects empty and >256-character input, clamps caller result limits to 1–100, and treats LIKE wildcard characters literally.
+
+These legacy components remain deprecated; the changes are defense-in-depth and do not authorize a database migration or deletion. The separate `MediaIndex` database remains intact.
+
+### CI coverage expanded
+
+The SQLite regression workflow now triggers when any of the three additional search files change. It runs:
+- existing SQLite data-preservation regression;
+- ORDER BY allowlist tests;
+- bounded FTS search tests;
+- `flutter analyze --no-pub`;
+- full `flutter test --no-pub`.
+
+The workflow must complete on the exact current PR head before these changes are considered validated.
+
+### Firebase Auth integration finding
+
+The inspected application entry point calls `InitializationManager().initialize()`. That manager initializes local services and the legacy local `DatabaseService`; it does not initialize or invoke the Firebase `AuthService`. The repository contains both:
+- `lib/services/auth_service.dart`, a local/demo authentication implementation;
+- `lib/services/auth_service_final.dart`, a Firebase Authentication implementation.
+
+The presence of the Firebase implementation and dependencies does not prove that the app's active sign-in screens use Firebase Auth. Do not enable, wire, or replace the login flow as part of this security PR without tracing the screens and preserving the offline-first product contract. The app can remain a local offline music player without Firebase account sign-in.
+
+### External verification still blocked
+
+- Candidate `firestore.rules` and the Firestore Emulator tests are repository-side evidence only. The deployed rules in Firebase project `mudoo-projet` have not been exported/read and compared in this session. No production Rules deployment was performed.
+- No attached physical Android device or ADB session is available here. Samsung S9+ / Android 10 regression is therefore not executed.
+- Full Flutter analyze and test suite are delegated to the newly expanded PR workflow and are pending exact-head results.
+
+**Security posture:** code-level hardening is in progress; production Firebase equivalence, end-to-end auth behavior, and physical-device compatibility remain unverified.
