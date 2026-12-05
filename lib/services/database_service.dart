@@ -391,19 +391,19 @@ class DatabaseService {
     if (normalized.isEmpty || normalized.length > 256) return [];
     final safeLimit = limit.clamp(1, 100).toInt();
     final escaped = normalized
-        .replaceAll('\\\\', '\\\\\\\\')
+      .replaceAll('\\', '\\\\')
         .replaceAll('%', '\\\\%')
-        .replaceAll('_', '\\\\_');
+      .replaceAll('_', '\\_');
 
     try {
       final maps = await _database!.rawQuery(
         '''
         SELECT t.* FROM $_tracksTable t
-        WHERE t.title LIKE ? ESCAPE '\\\\' OR t.artist LIKE ? ESCAPE '\\\\' OR t.album LIKE ? ESCAPE '\\\\'
+        WHERE t.title LIKE ? ESCAPE '\\' OR t.artist LIKE ? ESCAPE '\\' OR t.album LIKE ? ESCAPE '\\'
         ORDER BY 
           CASE 
-            WHEN t.title LIKE ? ESCAPE '\\\\' THEN 1
-            WHEN t.artist LIKE ? ESCAPE '\\\\' THEN 2
+            WHEN t.title LIKE ? ESCAPE '\\' THEN 1
+            WHEN t.artist LIKE ? ESCAPE '\\' THEN 2
             ELSE 3
           END,
           t.title ASC
