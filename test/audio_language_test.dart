@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
 import 'package:mudoo/core/audio_language/confidence_engine.dart';
@@ -99,6 +100,7 @@ void main() {
       await analyzer.initialize();
       await detector.initialize();
       await repository.initialize();
+      SharedPreferences.setMockInitialValues({});
       await cacheService.initialize();
     });
 
