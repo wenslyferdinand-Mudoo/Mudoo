@@ -395,3 +395,32 @@ A dedicated emulator test seeds a legacy settings document with `isPremium: true
 - The repository guard and Firebase emulator workflow must both complete successfully on this exact head before these latest changes are considered validated.
 - Earlier emulator success on prior commits does not automatically validate this revised candidate.
 - No deployed rules, production data, Firebase project settings, SQLite database, or audio playback code were changed.
+
+## 12. Follow-up validation — corrected Firestore rules (2026-12-05)
+
+### Corrective change
+
+The first CI execution of the 13-scenario suite exposed an unsupported Firestore Rules Set method, `hasNone()`, in the legacy preferences update condition. The rule was corrected to use the equivalent supported negated `hasAny()` condition. This preserves the intended invariant: existing privileged preference fields may remain unchanged, but clients cannot add, modify, or remove them.
+
+Correction commit: `a8866c7e065082f66d88786fd96a965243c3b787`.
+
+### Exact-head validation
+
+On the corrected head `a8866c7e065082f66d88786fd96a965243c3b787`:
+
+- Firebase Firestore Rules Tests workflow #15 (pull_request): **SUCCESS**.
+- Firebase Firestore Rules Tests workflow #14 (push): **SUCCESS**.
+- Firestore Emulator test result: **13 passing**.
+- Mudoo Repository Guard workflow #266 (pull_request): **SUCCESS**.
+
+The 13 tests cover anonymous denial, owner profile create/read, cross-user profile denial, privilege-field rejection, safe profile edits preserving legacy entitlements, owner song access, owner-only preferences, legacy preference update compatibility, public/private playlist read and owner mutation, constrained playlist collection queries, owner playlist creation/update, listening-stat owner binding, and default-deny unknown collections.
+
+### Remaining validation boundaries
+
+- This is emulator validation of the candidate rules, not proof that the rules currently deployed in Firebase project `mudoo-projet` are equivalent.
+- The live Firestore rules export and actual production document schema remain unavailable for read-only comparison.
+- Firebase Auth is not yet confirmed as part of the active app startup/login flow.
+- Flutter analyzer, Flutter test suite, release APK build, and physical-device offline playback regression have not been executed for this candidate.
+- Separate push-triggered workflow failures #333 (PR Intelligence) and #304 (QA Pipeline) were observed. Their job details were not returned by the available workflow-jobs endpoint, so their failure causes remain undetermined; they must not be labelled as application-code failures without logs.
+
+No production Firebase rules, App Check settings, credentials, SQLite data, audio engine, main branch, or release artifacts were changed.
