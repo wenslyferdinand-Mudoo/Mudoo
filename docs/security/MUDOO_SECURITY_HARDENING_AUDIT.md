@@ -314,3 +314,42 @@ Il faut obtenir un export en lecture seule des règles Firestore actives (Fireba
 - Régressions Flutter et appareil Android hors ligne : non exécutées.
 
 **Décision de sécurité :** PR #129 reste Draft. Aucun changement de règles n'est publié, aucune migration SQLite n'est réalisée, et aucune fonctionnalité de lecture audio hors ligne n'est modifiée. L'accès inter-utilisateur n'est pas encore certifié bloqué côté serveur.
+
+
+## 10. Implementation update — Firebase rules candidate and emulator coverage (2026-12-04)
+
+### New repository artifacts
+
+- `firestore.rules`: candidate owner-scoped policy, default deny for unmatched paths.
+- `firebase.json`: points Firebase CLI at the candidate rules and configures a local Firestore emulator on port 8080. Hosting configuration is retained.
+- `firebase-tests/package.json` and `firebase-tests/firestore.rules.test.cjs`: emulator-based tests for anonymous denial, profile ownership, cross-user profile/song/preference denial, premium/role field rejection, playlist owner/public-read behavior, immutable playlist ownership, spoofed stats ownership, and unknown collection denial.
+- `.github/workflows/firebase-rules-tests.yml`: runs the rules tests in GitHub Actions on relevant PR/push changes. It does not deploy Firebase resources.
+
+### Candidate policy design
+
+- `users/{uid}`: profile read/delete restricted to owner. Profile creation allows only the client profile fields. Updates allow only safe profile-field changes; legacy entitlement fields may remain unchanged to avoid a destructive data migration, but cannot be added, changed, or removed by a client.
+- `users/{uid}/songs/{songId}`: owner-only with a field allowlist and basic type/range checks.
+- `users/{uid}/preferences/settings`: owner-only; rejects entitlement, role, admin and billing fields.
+- `playlists/{playlistId}`: public documents are readable; private documents are owner-readable; create/update/delete are owner-bound; owner ID and creation time are immutable.
+- `listening_stats/{statsId}`: read/write/delete are bound to the authenticated `userId`; creation rejects a spoofed owner.
+- All unlisted paths are denied.
+
+### Important compatibility boundary
+
+The policy was derived from the paths and fields observed in the checked-in `FirestoreService`, not from a live Firebase Rules export or complete production data/schema inventory. In particular, preference payloads are currently caller-defined maps and need a product-level field schema before stronger field-by-field validation can be asserted. Existing Firestore documents may contain legacy fields; the profile update rule intentionally permits them to remain unchanged but prevents client mutation. No data migration is included.
+
+### Flutter service hardening update
+
+- Profile reads now reject a stored `uid` that does not equal the current Firebase Auth UID.
+- `isPremium` is no longer trusted when reconstructing a profile from Firestore; the client model receives `false` until a trusted server entitlement flow exists.
+- The previous UID-bound read/write checks and removal of client-submitted `isPremium` remain in place.
+
+### Validation and deployment status
+
+- Emulator test harness and CI workflow: committed, **not yet executed in this session**.
+- Firebase Rules syntax/behavior: **not yet validated by the emulator**; CI must pass before treating the candidate as ready.
+- Deployed Firebase Rules: still **not inspected**. The candidate file is not proof of the currently deployed policy.
+- No `firebase deploy`, no Console edit, no App Check enforcement change, no production data migration, no APK release.
+- The app startup still does not initialize Firebase Auth/Firestore through the inspected `main.dart` → `InitializationManager` path. The candidate rules protect Firestore only if the application actually connects to that project and uses these collections.
+
+**Gate remaining:** execute the new emulator workflow, reconcile the candidate against the deployed rules export and real documents, then perform a two-account integration test against the emulator and only later prepare a separately approved production rules deployment.
