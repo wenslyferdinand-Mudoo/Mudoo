@@ -55,7 +55,7 @@ class LyricsRepository {
 
   String _escapeLike(String value) => value
       .replaceAll('\\', '\\\\')
-      .replaceAll('%', '\\\\%')
+      .replaceAll('%', '\\%')
       .replaceAll('_', '\\_');
   final SQLiteHelper _db;
 
