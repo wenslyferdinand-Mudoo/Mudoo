@@ -10,6 +10,10 @@ on:
       - "lib/core/database/database_service.dart"
       - "lib/core/database/database_schema.dart"
       - "test/core/database/**"
+      - "test/features/lyrics/**"
+      - "test/features/media_library/**"
+      - "test/services/legacy_database_search_test.dart"
+      - "lib/core_engine/storage/sqlite_helper.dart"
       - "lib/core/services/initialization_manager.dart"
       - "test/services/database_service_recovery_test.dart"
       - ".github/workflows/sqlite-regression.yml"
@@ -45,6 +49,12 @@ jobs:
         run: flutter test test/core/database/database_service_order_by_test.dart
       - name: Verify bounded SQLite FTS search behavior
         run: flutter test test/core/database/database_service_search_test.dart
+      - name: Verify LyricsRepository search boundaries
+        run: flutter test test/features/lyrics/lyrics_repository_search_test.dart
+      - name: Verify deprecated MediaIndex search boundaries
+        run: flutter test test/features/media_library/media_index_search_test.dart
+      - name: Verify legacy DatabaseService search boundaries
+        run: flutter test test/services/legacy_database_search_test.dart
       - name: Analyze Flutter application
         id: flutter_analyze
         run: flutter analyze --no-pub
