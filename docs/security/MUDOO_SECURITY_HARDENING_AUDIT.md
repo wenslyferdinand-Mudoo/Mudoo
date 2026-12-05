@@ -424,3 +424,40 @@ The 13 tests cover anonymous denial, owner profile create/read, cross-user profi
 - Separate push-triggered workflow failures #333 (PR Intelligence) and #304 (QA Pipeline) were observed. Their job details were not returned by the available workflow-jobs endpoint, so their failure causes remain undetermined; they must not be labelled as application-code failures without logs.
 
 No production Firebase rules, App Check settings, credentials, SQLite data, audio engine, main branch, or release artifacts were changed.
+
+## 13. Local SQLite and Android boundary review (2026-12-05)
+
+### Reviewed source paths
+
+Read-only review of:
+- `lib/core/database/database_service.dart` (Mudoo library database).
+- `lib/core/database/database_schema.dart` (schema and FTS definitions).
+- `lib/services/database_service.dart` (deprecated legacy database service).
+- `lib/core/services/initialization_manager.dart`.
+- `android/app/src/main/AndroidManifest.xml`.
+
+### Finding F-11 — caller-supplied SQLite sort expression (P1 / hardening)
+
+`MudooDatabase.getAllTracks({String? orderBy, int? limit, int? offset})` forwards `orderBy` directly to sqflite's `Database.query(orderBy: ...)`. Values in the WHERE clause are parameterized in reviewed query methods, but an `orderBy` expression is an SQL fragment/identifier position and cannot be protected by binding a value parameter.
+
+**Risk qualification:** this is a hardening finding, not a confirmed remotely exploitable injection. Exploitability depends on whether an untrusted value can reach this method. The call graph and all callers of `getAllTracks(orderBy:)` were not completely available in this review.
+
+**Required remediation before code change:** map sort choices to a closed set of known track columns and ASC/DESC directions; reject or default any other expression. First enumerate every call site and preserve currently supported sort behavior. Add tests for valid sort choices and SQL metacharacter payloads. No database schema or user data changes are required.
+
+### Finding F-12 — FTS query resource and syntax boundary (P1 / robustness)
+
+The core database search methods bind the user query as a parameter to FTS `MATCH ?`, which prevents SQL string concatenation injection. However, the value is augmented with a prefix operator and passed to the FTS parser. Parser failures are caught and fall back to parameterized LIKE queries. The current methods do not visibly impose a query-length bound or explicitly escape LIKE wildcard semantics.
+
+**Required remediation:** add a conservative input-length bound, define expected tokenization/prefix semantics, and escape LIKE wildcard characters if literal search semantics are intended. Add malformed FTS input, very long query, punctuation, Unicode, and wildcard regression tests. Preserve local search and fallback behavior.
+
+### Positive controls observed
+
+- Core database values in the reviewed raw SQL statements use bound parameters where user/data values are supplied.
+- The deprecated legacy service's destructive reset path is an explicit `resetDatabase()` operation; the inspected open-error path does not automatically delete the database.
+- Android manifest disables cleartext traffic with `android:usesCleartextTraffic="false"`.
+- The audio service and media-button receiver are exported with specific media intent filters; do not change their exported state without validating Android media-session integration.
+- No SQLite schema, DB filename, migration, reset, permission, or audio manifest change was made in this review.
+
+### Next code gate
+
+Trace all `getAllTracks` callers and sort-option sources, then implement the narrow sort allowlist with tests. In parallel, add bounded/normalized FTS search tests. Do not switch SQLite SSOT or alter database filenames as part of this work.
