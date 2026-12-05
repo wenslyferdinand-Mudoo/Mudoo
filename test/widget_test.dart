@@ -730,7 +730,7 @@ void main() {
           ),
         );
         await pumpUi(tester);
-        await tester.tap(find.text('Settings'));
+        await tester.tap(find.byIcon(Icons.settings_rounded).first);
         await pumpUi(tester);
         expect(find.text('APPEARANCE'), findsOneWidget);
         expect(find.text('LANGUAGE'), findsOneWidget);
