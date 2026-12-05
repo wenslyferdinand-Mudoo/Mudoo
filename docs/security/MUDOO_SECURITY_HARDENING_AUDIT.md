@@ -509,7 +509,7 @@ FTS query length/normalization and LIKE wildcard semantics remain a separate tas
 
 **Important boundary:** this change hardens the canonical `MudooDatabase` search methods only. The separate `LyricsRepository`, deprecated `MediaIndex`, and legacy `DatabaseService` search paths remain candidates for call-graph review and consistent treatment before this PR can be described as a complete repository-wide FTS remediation. FTS MATCH parameters were already bound; this is syntax/resource/semantic hardening, not a claim of classic SQL injection.
 
-**Validation:** tests for the new FTS behavior are queued on the current PR head. Do not treat this section as validated until the exact-head SQLite workflow completes successfully.
+**Validation:** on exact commit `608d3058d8b0305bff18207fc318f7f965f3aad8`, the SQLite workflow completed successfully, including the bounded FTS regression test. Subsequent legacy-search changes are covered by the expanded workflow and remain pending on the current PR head.
 
 
 ## 16. Search-path consistency and remaining integration gates (2026-12-05)
