@@ -1,0 +1,139 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function owns(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function hasNoPrivilegedFields() {
+      return !request.resource.data.keys().hasAny([
+        'isPremium', 'premium', 'role', 'roles', 'admin',
+        'billing', 'subscription', 'entitlements'
+      ]);
+    }
+
+    match /users/{uid} {
+      allow read, delete: if owns(uid);
+
+      // Client profile fields only. Premium, roles and billing are never
+      // writable from an untrusted mobile client.
+      allow create, update: if owns(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'username', 'avatar', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.email is string
+        && request.resource.data.username is string
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt == request.time;
+
+      match /songs/{songId} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid)
+          && request.resource.data.id == songId
+          && request.resource.data.keys().hasOnly([
+            'id', 'title', 'artist', 'album', 'genre', 'duration', 'year',
+            'trackNumber', 'playCount', 'isFavorite', 'rating', 'lyrics',
+            'tags', 'lastPlayed', 'syncedAt'
+          ])
+          && request.resource.data.title is string
+          && request.resource.data.title.size() <= 500
+          && request.resource.data.artist is string
+          && request.resource.data.artist.size() <= 500
+          && request.resource.data.playCount is int
+          && request.resource.data.playCount >= 0
+          && request.resource.data.isFavorite is bool;
+      }
+
+      match /preferences/{preferenceId} {
+        allow read, delete: if owns(uid);
+        allow create, update: if owns(uid)
+          && preferenceId == 'settings'
+          && hasNoPrivilegedFields()
+          && request.resource.data.keys().size() <= 40;
+      }
+
+      // No other user subcollections are accessible from the client.
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    match /playlists/{playlistId} {
+      function isOwner() {
+        return signedIn() && resource.data.ownerId == request.auth.uid;
+      }
+
+      function validPlaylist() {
+        return request.resource.data.keys().hasOnly([
+          'id', 'name', 'description', 'ownerId', 'songIds', 'isPublic',
+          'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.id == playlistId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 2000
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.songIds is list
+        && request.resource.data.songIds.size() <= 500
+        && request.resource.data.isPublic is bool;
+      }
+
+      allow get, list: if (signedIn() && resource.data.ownerId == request.auth.uid)
+        || resource.data.isPublic == true;
+
+      allow create: if signedIn()
+        && validPlaylist()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner()
+        && validPlaylist()
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if isOwner();
+    }
+
+    match /listening_stats/{statsId} {
+      allow read, delete: if owns(resource.data.userId);
+
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'userId', 'date', 'songId', 'playCount',
+          'totalListeningTime', 'lastPlayed', 'syncedAt'
+        ])
+        && request.resource.data.date is timestamp
+        && request.resource.data.songId is string
+        && request.resource.data.playCount is int
+        && request.resource.data.playCount >= 0
+        && request.resource.data.totalListeningTime is int
+        && request.resource.data.totalListeningTime >= 0
+        && request.resource.data.lastPlayed is timestamp;
+
+      allow update: if owns(resource.data.userId)
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.keys().hasOnly([
+          'userId', 'date', 'songId', 'playCount',
+          'totalListeningTime', 'lastPlayed', 'syncedAt'
+        ])
+        && request.resource.data.playCount is int
+        && request.resource.data.playCount >= 0
+        && request.resource.data.totalListeningTime is int
+        && request.resource.data.totalListeningTime >= 0;
+    }
+
+    // Deny all paths not explicitly covered above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
