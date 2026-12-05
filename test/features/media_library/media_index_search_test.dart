@@ -63,9 +63,9 @@ void main() {
 
     test('LIKE fallback escapes wildcards and enforces the lower limit', () async {
       database.failFts = true;
-      await index.search(r'100%_\\mix', limit: 0);
-      expect(database.where, contains("ESCAPE '\\\\'"));
-      expect(database.whereArgs?.first, r'%100\\%\\_\\\\\\mix%');
+      await index.search(r'100%_\mix', limit: 0);
+      expect(database.where, contains("ESCAPE '\\'"));
+      expect(database.whereArgs?.first, r'%100\%\_\\mix%');
       expect(database.limit, 1);
     });
   });
