@@ -93,7 +93,7 @@ jobs:
         id: debug_build
         if: always()
         continue-on-error: true
-        run: flutter build apk --debug --no-tree-shake-icons
+        run: flutter build apk --debug --no-tree-shake-icons --verbose
 
       - name: Enforce all validation gates
         if: always()
