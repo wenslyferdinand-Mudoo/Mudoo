@@ -80,7 +80,7 @@ class MudooDatabase {
     }
 
     final tokens = normalized
-        .split(RegExp(r'\\s+'))
+        .split(RegExp(r'\s+'))
         .where((token) => token.isNotEmpty)
         .map((token) => '"${token.replaceAll('"', '""')}"*')
         .toList(growable: false);
@@ -91,9 +91,9 @@ class MudooDatabase {
   /// Escapes LIKE metacharacters so fallback search treats input literally.
   String _escapeLikeQuery(String query) {
     return query
-        .replaceAll(r'\\', r'\\\\')
-        .replaceAll('%', r'\\%')
-        .replaceAll('_', r'\\_');
+        .replaceAll('\\', '\\\\')
+        .replaceAll('%', '\\%')
+        .replaceAll('_', '\\_');
   }
 
   /// Inject custom database for unit testing
