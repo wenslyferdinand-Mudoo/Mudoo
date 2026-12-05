@@ -4,7 +4,7 @@
   "description": "Local Firebase Emulator Suite authorization tests for Mudoo.",
   "scripts": {
     "test": "mocha --timeout 10000 firestore.rules.test.cjs",
-    "test:emulator": "firebase emulators:exec --only firestore \"npm test\""
+    "test:emulator": "firebase emulators:exec --project mudoo-rules-test --only firestore \"npm test\""
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^4.0.1",
