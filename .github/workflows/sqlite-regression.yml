@@ -44,20 +44,52 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Verify failed opens preserve existing database bytes
+        id: recovery
+        continue-on-error: true
         run: flutter test test/services/database_service_recovery_test.dart
       - name: Verify SQLite sort expressions are allowlisted
+        id: order_by
+        continue-on-error: true
         run: flutter test test/core/database/database_service_order_by_test.dart
       - name: Verify bounded SQLite FTS search behavior
+        id: core_search
+        continue-on-error: true
         run: flutter test test/core/database/database_service_search_test.dart
       - name: Verify LyricsRepository search boundaries
+        id: lyrics_search
+        continue-on-error: true
         run: flutter test test/features/lyrics/lyrics_repository_search_test.dart
       - name: Verify deprecated MediaIndex search boundaries
+        id: media_search
+        continue-on-error: true
         run: flutter test test/features/media_library/media_index_search_test.dart
       - name: Verify legacy DatabaseService search boundaries
+        id: legacy_search
+        continue-on-error: true
         run: flutter test test/services/legacy_database_search_test.dart
       - name: Analyze Flutter application
         id: flutter_analyze
+        continue-on-error: true
         run: flutter analyze --no-pub
       - name: Run complete Flutter test suite
+        id: full_suite
         if: always()
+        continue-on-error: true
         run: flutter test --no-pub
+
+      - name: Enforce all validation gates
+        if: always()
+        env:
+          RECOVERY: ${{ steps.recovery.outcome }}
+          ORDER_BY: ${{ steps.order_by.outcome }}
+          CORE_SEARCH: ${{ steps.core_search.outcome }}
+          LYRICS_SEARCH: ${{ steps.lyrics_search.outcome }}
+          MEDIA_SEARCH: ${{ steps.media_search.outcome }}
+          LEGACY_SEARCH: ${{ steps.legacy_search.outcome }}
+          ANALYZE: ${{ steps.flutter_analyze.outcome }}
+          FULL_SUITE: ${{ steps.full_suite.outcome }}
+        run: |
+          printf 'recovery=%s\\norder_by=%s\\ncore_search=%s\\nlyrics_search=%s\\nmedia_search=%s\\nlegacy_search=%s\\nanalyze=%s\\nfull_suite=%s\\n' "$RECOVERY" "$ORDER_BY" "$CORE_SEARCH" "$LYRICS_SEARCH" "$MEDIA_SEARCH" "$LEGACY_SEARCH" "$ANALYZE" "$FULL_SUITE"
+          if [ "$RECOVERY" != success ] || [ "$ORDER_BY" != success ] || [ "$CORE_SEARCH" != success ] || [ "$LYRICS_SEARCH" != success ] || [ "$MEDIA_SEARCH" != success ] || [ "$LEGACY_SEARCH" != success ] || [ "$ANALYZE" != success ] || [ "$FULL_SUITE" != success ]; then
+            exit 1
+          fi
