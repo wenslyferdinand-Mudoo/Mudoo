@@ -25,8 +25,10 @@ on:
       - "test/services/language_correction_service_test.dart"
       - ".github/workflows/sqlite-regression.yml"
   push:
-    branches: [main]
+    branches: [main, security/mudoo-hardening-audit]
     paths:
+      - "lib/core/audio_language/language_detection_worker.dart"
+      - "test/audio_language_test.dart"
       - "lib/services/database_service.dart"
       - "lib/core/database/database_service.dart"
       - "lib/core/database/database_schema.dart"
