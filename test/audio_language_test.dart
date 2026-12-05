@@ -63,6 +63,8 @@ void main() {
     late ConfidenceEngine confidenceEngine;
     late LanguageRepository repository;
     late LanguageCacheService cacheService;
+    late DatabaseService testDatabaseService;
+    late LanguageDetectionWorker testWorker;
 
     setUpAll(() async {
       testTempDirectory = await Directory.systemTemp.createTemp(
@@ -84,7 +86,7 @@ void main() {
       detector = LanguageDetector();
       confidenceEngine = ConfidenceEngine();
       final fakeDatabase = _InMemoryDatabase();
-      final databaseService = DatabaseService.forTesting(
+      testDatabaseService = DatabaseService.forTesting(
         documentsDirectoryProvider: () async => testTempDirectory,
         databaseOpener: (_, {version, onCreate, onUpgrade}) async {
           if (onCreate != null) {
@@ -93,8 +95,12 @@ void main() {
           return fakeDatabase;
         },
       );
-      repository = LanguageRepository.forTesting(databaseService);
+      repository = LanguageRepository.forTesting(testDatabaseService);
       cacheService = LanguageCacheService();
+      testWorker = LanguageDetectionWorker.forTesting(
+        repository: repository,
+        databaseService: testDatabaseService,
+      );
 
       // Initialize all components
       await analyzer.initialize();
@@ -327,13 +333,13 @@ void main() {
 
     group('LanguageDetectionWorker Tests', () {
       test('should initialize worker successfully', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
         expect(true, isTrue); // If we reach here, initialization worked
       });
 
       test('should handle batch analysis correctly', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
         // Run batch analysis (should not crash)
@@ -347,7 +353,7 @@ void main() {
       });
 
       test('should provide progress callbacks', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
         var progressReceived = false;
@@ -372,7 +378,7 @@ void main() {
       });
 
       test('should handle scheduled analysis', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
         try {
@@ -538,7 +544,7 @@ void main() {
       });
 
       test('should handle worker failures gracefully', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
         var errorHandled = false;
