@@ -33,7 +33,8 @@ class LanguageDetectionWorker {
     : _detector = LanguageDetector(),
       _cache = LanguageCacheService(),
       _repository = LanguageRepository(),
-      _db = DatabaseService();
+      _db = DatabaseService(),
+      _registerWorkmanager = true;
 
   /// Creates an isolated worker with injected local services for deterministic
   /// tests. The production factory continues to use the app singletons.
@@ -44,7 +45,8 @@ class LanguageDetectionWorker {
   }) : _detector = LanguageDetector(),
        _cache = LanguageCacheService(),
        _repository = repository,
-       _db = databaseService;
+       _db = databaseService,
+       _registerWorkmanager = false;
 
   static const String taskName = 'language_detection_batch';
   static const String uniqueWorkName = 'mudoo_language_analysis';
@@ -53,6 +55,7 @@ class LanguageDetectionWorker {
   final LanguageCacheService _cache;
   final LanguageRepository _repository;
   final DatabaseService _db;
+  final bool _registerWorkmanager;
 
   bool _isInitialized = false;
   bool _isRunning = false;
@@ -71,8 +74,10 @@ class LanguageDetectionWorker {
     await _repository.initialize();
     await _db.initialize();
 
-    // Register Workmanager callback
-    Workmanager().initialize(callbackDispatcher);
+    // Native background registration is omitted from isolated unit tests.
+    if (_registerWorkmanager) {
+      await Workmanager().initialize(callbackDispatcher);
+    }
 
     _isInitialized = true;
     Logger.info('LanguageDetectionWorker initialized', 'LanguageWorker');
@@ -219,6 +224,7 @@ class LanguageDetectionWorker {
 
   /// Check if analysis is running
   bool get isRunning => _isRunning;
+  bool get isInitialized => _isInitialized;
 
   /// Get current progress
   (int processed, int failed) get progress => (_processedCount, _failedCount);
