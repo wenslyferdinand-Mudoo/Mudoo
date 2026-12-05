@@ -271,7 +271,7 @@ class MudooDatabase {
       final searchTerm = '%${_escapeLikeQuery(query.trim())}%';
       return await db.query(
         'tracks',
-        where: "title LIKE ? ESCAPE '\\\\' OR artist LIKE ? ESCAPE '\\\\' OR album LIKE ? ESCAPE '\\\\' OR genre LIKE ? ESCAPE '\\\\'",
+        where: "title LIKE ? ESCAPE '\\' OR artist LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\' OR genre LIKE ? ESCAPE '\\'",
         whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
         orderBy: 'title',
         limit: _maxSearchResults,
@@ -299,7 +299,7 @@ class MudooDatabase {
       final searchTerm = '%${_escapeLikeQuery(query.trim())}%';
       return await db.query(
         'playlists',
-        where: "name LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\'",
+        where: "name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\'",
         whereArgs: [searchTerm, searchTerm],
         orderBy: 'name',
         limit: _maxSearchResults,
@@ -330,7 +330,7 @@ class MudooDatabase {
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        WHERE l.plain_text LIKE ? ESCAPE '\\\\'
+        WHERE l.plain_text LIKE ? ESCAPE '\\'
         LIMIT ?
         ''',
         [searchTerm, _maxSearchResults],
