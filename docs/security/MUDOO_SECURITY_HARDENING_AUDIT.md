@@ -550,3 +550,30 @@ The presence of the Firebase implementation and dependencies does not prove that
 - Full Flutter analyze and test suite are delegated to the newly expanded PR workflow and are pending exact-head results.
 
 **Security posture:** code-level hardening is in progress; production Firebase equivalence, end-to-end auth behavior, and physical-device compatibility remain unverified.
+
+## 17. Exact-head CI failure analysis (2026-12-05)
+
+### Observed result
+
+On PR head `41e58e6e3e0db1182d6fedae6429a84dae7fc5fc` (workflow run `47478964197`):
+- SQLite data-preservation regression: passed.
+- ORDER BY allowlist tests: passed.
+- Canonical bounded FTS search tests: passed.
+- `flutter analyze --no-pub`: failed with **110 reported issues**.
+- Full Flutter test suite: skipped because the workflow stopped at the failed analyzer step.
+- Firestore Emulator workflow on the same head (run `47478964156`): passed.
+
+The analyzer output includes broad unresolved application references (for example missing `EventTypes` members, methods/getters on database and play-history services, generated localization members, and package imports such as `record` / `home_widget`), alongside asset-directory warnings. The available run proves these diagnostics exist in the PR merge checkout; it does **not** prove they were introduced by this security PR. A baseline comparison against `main` is required before attributing or changing them.
+
+### CI correction
+
+The SQLite workflow was updated on the security branch so the complete Flutter test suite runs even when static analysis fails. This prevents the analyzer gate from masking independent test-suite failures. The next exact-head workflow run must provide the separate full-test result.
+
+### Required next investigation
+
+1. Compare the analyzer diagnostics on the PR merge checkout with the same Flutter 3.41.0 analysis on the current `main` baseline.
+2. Classify each diagnostic as baseline, introduced by this PR, generated-code/configuration drift, or environment/dependency issue.
+3. Fix only confirmed regressions attributable to this PR in this security branch; do not mass-refactor unrelated app architecture.
+4. Obtain the new full-suite result and add direct tests for `LyricsRepository`, deprecated `MediaIndex`, and legacy `DatabaseService.searchTracks` before claiming repository-wide search hardening is fully regression-tested.
+
+**Gate status:** security-specific SQLite tests and Firestore Emulator tests passed on the prior exact head; full static analysis is failing and the full test suite has not yet been observed on that head. PR remains OPEN / Draft. No production rules, main branch, database data, authentication flow, audio engine, or release artifact was changed.
