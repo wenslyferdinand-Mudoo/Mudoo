@@ -1,4 +1,7 @@
 // cspell:disable
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
@@ -16,8 +19,10 @@ import 'package:mudoo/core/audio_language/language_detection_worker.dart';
 /// ============================================================
 
 void main() {
-  // Initialize Flutter binding for tests
+  // Initialize Flutter binding and provide the native path_provider contract.
   TestWidgetsFlutterBinding.ensureInitialized();
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory testTempDirectory;
 
   group('Audio Language Detection System', () {
     late ProviderContainer container;
@@ -28,6 +33,16 @@ void main() {
     late LanguageCacheService cacheService;
 
     setUpAll(() async {
+      testTempDirectory = await Directory.systemTemp.createTemp(
+        'mudoo_audio_language_test_',
+      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProviderChannel, (call) async {
+            if (call.method == 'getTemporaryDirectory') {
+              return testTempDirectory.path;
+            }
+            throw MissingPluginException('Unsupported path_provider method: ${call.method}');
+          });
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
@@ -43,7 +58,11 @@ void main() {
     });
 
     tearDownAll(() async {
-      // Clean up resources (no dispose methods available)
+      // Clean up test-owned files and restore the native channel.
+      await analyzer.cleanup();
+      await testTempDirectory.delete(recursive: true);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProviderChannel, null);
       container.dispose();
     });
 
