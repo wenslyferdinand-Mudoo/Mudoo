@@ -153,6 +153,30 @@ describe('Mudoo Firestore ownership rules', () => {
     await assertFails(getDoc(doc(dbA, 'users/user-b/preferences/settings')));
   });
 
+  it('preserves legacy privileged preference fields while blocking their mutation', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/user-a/preferences/settings'), {
+        theme: 'dark',
+        language: 'fr',
+        isPremium: true,
+      });
+    });
+
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    await assertSucceeds(updateDoc(doc(dbA, 'users/user-a/preferences/settings'), {
+      theme: 'light',
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(dbA, 'users/user-a/preferences/settings'), {
+      isPremium: false,
+      updatedAt: serverTimestamp(),
+    }));
+    await assertFails(updateDoc(doc(dbA, 'users/user-a/preferences/settings'), {
+      role: 'admin',
+      updatedAt: serverTimestamp(),
+    }));
+  });
+
   it('allows public playlist reads but only owner mutations', async () => {
     await testEnv.withSecurityRulesDisabled(async (ctx) => {
       await setDoc(doc(ctx.firestore(), 'playlists/public-1'), playlist('public-1', 'user-b', true));
