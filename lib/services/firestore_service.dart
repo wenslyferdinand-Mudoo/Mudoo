@@ -67,13 +67,20 @@ class FirestoreService {
         return;
       }
 
+      // Bind the document and payload to the authenticated Firebase principal.
+      // Entitlements (including isPremium) are server-authoritative and must
+      // never be accepted from a client-controlled profile model.
+      if (user.id != currentUser.uid) {
+        Logger.warning('Cannot save user data: profile UID does not match authenticated user');
+        return;
+      }
+
       await _firestore!.collection(_usersCollection).doc(currentUser.uid).set({
-        'uid': user.id,
+        'uid': currentUser.uid,
         'email': user.email,
         'username': user.name,
         'avatar': user.avatar,
         'createdAt': Timestamp.fromDate(user.joinDate),
-        'isPremium': user.isPremium,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -88,7 +95,22 @@ class FirestoreService {
     if (!_initialized || _firestore == null) return null;
 
     try {
-      final doc = await _firestore!.collection(_usersCollection).doc(uid).get();
+      final currentUser = firebase_auth.FirebaseAuth.instance.currentUser;
+      if (currentUser == null) {
+        Logger.warning('Cannot read user data: no authenticated user');
+        return null;
+      }
+
+      // Never allow a caller-supplied UID to select another user's document.
+      if (uid != currentUser.uid) {
+        Logger.warning('Cannot read user data: requested UID does not match authenticated user');
+        return null;
+      }
+
+      final doc = await _firestore!
+          .collection(_usersCollection)
+          .doc(currentUser.uid)
+          .get();
 
       if (!doc.exists) return null;
 
