@@ -68,6 +68,34 @@ class MudooDatabase {
     return safeTerms.join(', ');
   }
 
+  static const int _maxSearchQueryLength = 256;
+  static const int _maxSearchResults = 100;
+
+  /// Converts plain user text into a bounded FTS4 prefix expression.
+  /// Each token is quoted so FTS operators and punctuation remain data.
+  String? _buildSafeFtsQuery(String query) {
+    final normalized = query.trim();
+    if (normalized.isEmpty || normalized.length > _maxSearchQueryLength) {
+      return null;
+    }
+
+    final tokens = normalized
+        .split(RegExp(r'\\s+'))
+        .where((token) => token.isNotEmpty)
+        .map((token) => '"${token.replaceAll('"', '""')}"*')
+        .toList(growable: false);
+    if (tokens.isEmpty) return null;
+    return tokens.join(' AND ');
+  }
+
+  /// Escapes LIKE metacharacters so fallback search treats input literally.
+  String _escapeLikeQuery(String query) {
+    return query
+        .replaceAll(r'\\', r'\\\\')
+        .replaceAll('%', r'\\%')
+        .replaceAll('_', r'\\_');
+  }
+
   /// Inject custom database for unit testing
   void setDatabaseForTesting(Database? db) {
     _database = db;
@@ -224,8 +252,10 @@ class MudooDatabase {
   }
 
   Future<List<Map<String, dynamic>>> searchTracks(String query) async {
+    final ftsQuery = _buildSafeFtsQuery(query);
+    if (ftsQuery == null) return [];
+
     final db = await database;
-    // Use FTS if available, fallback to LIKE
     try {
       return await db.rawQuery(
         '''
@@ -233,22 +263,26 @@ class MudooDatabase {
         JOIN tracks_fts fts ON t.id = fts.rowid
         WHERE tracks_fts MATCH ?
         ORDER BY rank
+        LIMIT ?
       ''',
-        ['$query*'],
+        [ftsQuery, _maxSearchResults],
       );
-    } catch (e) {
-      // Fallback to LIKE search
-      final searchTerm = '%$query%';
+    } catch (_) {
+      final searchTerm = '%${_escapeLikeQuery(query.trim())}%';
       return await db.query(
         'tracks',
-        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ?',
+        where: "title LIKE ? ESCAPE '\\\\' OR artist LIKE ? ESCAPE '\\\\' OR album LIKE ? ESCAPE '\\\\' OR genre LIKE ? ESCAPE '\\\\'",
         whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
         orderBy: 'title',
+        limit: _maxSearchResults,
       );
     }
   }
 
   Future<List<Map<String, dynamic>>> searchPlaylists(String query) async {
+    final ftsQuery = _buildSafeFtsQuery(query);
+    if (ftsQuery == null) return [];
+
     final db = await database;
     try {
       return await db.rawQuery(
@@ -257,21 +291,26 @@ class MudooDatabase {
         JOIN playlists_fts fts ON p.id = fts.rowid
         WHERE playlists_fts MATCH ?
         ORDER BY rank
+        LIMIT ?
       ''',
-        ['$query*'],
+        [ftsQuery, _maxSearchResults],
       );
-    } catch (e) {
-      final searchTerm = '%$query%';
+    } catch (_) {
+      final searchTerm = '%${_escapeLikeQuery(query.trim())}%';
       return await db.query(
         'playlists',
-        where: 'name LIKE ? OR description LIKE ?',
+        where: "name LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\'",
         whereArgs: [searchTerm, searchTerm],
         orderBy: 'name',
+        limit: _maxSearchResults,
       );
     }
   }
 
   Future<List<Map<String, dynamic>>> searchLyrics(String query) async {
+    final ftsQuery = _buildSafeFtsQuery(query);
+    if (ftsQuery == null) return [];
+
     final db = await database;
     try {
       return await db.rawQuery(
@@ -281,18 +320,20 @@ class MudooDatabase {
         JOIN lyrics_fts fts ON l.track_id = fts.rowid
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
+        LIMIT ?
       ''',
-        ['$query*'],
+        [ftsQuery, _maxSearchResults],
       );
-    } catch (e) {
-      final searchTerm = '%$query%';
+    } catch (_) {
+      final searchTerm = '%${_escapeLikeQuery(query.trim())}%';
       return await db.rawQuery(
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        WHERE l.plain_text LIKE ?
+        WHERE l.plain_text LIKE ? ESCAPE '\\\\'
+        LIMIT ?
         ''',
-        [searchTerm],
+        [searchTerm, _maxSearchResults],
       );
     }
   }
