@@ -244,11 +244,18 @@ class MediaIndex {
   Future<List<MediaTrack>> search(String query, {int limit = 50}) async {
     _ensureInitialized();
     final db = _db!;
+    final normalized = query.trim();
+    if (normalized.isEmpty || normalized.length > 256) return [];
 
-    if (query.trim().isEmpty) return [];
+    final safeLimit = limit.clamp(1, 100);
+    final ftsQuery = normalized
+        .split(RegExp(r'\\s+'))
+        .where((token) => token.isNotEmpty)
+        .map((token) => '"${token.replaceAll('"', '""')}"*')
+        .join(' AND ');
+    if (ftsQuery.isEmpty) return [];
 
     try {
-      // FTS search with ranking
       final ftsResults = await db.rawQuery(
         '''
         SELECT mt.* FROM media_tracks mt
@@ -256,18 +263,16 @@ class MediaIndex {
         WHERE media_tracks_fts MATCH ?
         LIMIT ?
         ''',
-        [query, limit],
+        [ftsQuery, safeLimit],
       );
-
       return ftsResults.map(MediaTrack.fromMap).toList();
-    } catch (e) {
-      // Fallback to LIKE search if FTS MATCH syntax query fails due to special characters
-      final searchTerm = '%$query%';
+    } catch (_) {
+      final searchTerm = '%${normalized.replaceAll('\\\\', '\\\\\\\\').replaceAll('%', '\\\\%').replaceAll('_', '\\\\_')}%';
       final results = await db.query(
         'media_tracks',
-        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ? OR composer LIKE ?',
+        where: "title LIKE ? ESCAPE '\\\\' OR artist LIKE ? ESCAPE '\\\\' OR album LIKE ? ESCAPE '\\\\' OR genre LIKE ? ESCAPE '\\\\' OR composer LIKE ? ESCAPE '\\\\'",
         whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm, searchTerm],
-        limit: limit,
+        limit: safeLimit,
       );
       return results.map(MediaTrack.fromMap).toList();
     }
