@@ -2,7 +2,7 @@ name: SQLite data preservation regression
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, audit/main-flutter-baseline]
     paths:
       - "lib/services/database_service.dart"
       - "lib/core/services/initialization_manager.dart"
@@ -33,3 +33,9 @@ jobs:
         run: flutter pub get
       - name: Verify failed opens preserve existing database bytes
         run: flutter test test/services/database_service_recovery_test.dart
+      - name: Analyze main baseline
+        id: flutter_analyze
+        run: flutter analyze --no-pub
+      - name: Run main baseline test suite
+        if: always()
+        run: flutter test --no-pub
