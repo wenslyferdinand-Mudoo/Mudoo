@@ -46,6 +46,8 @@ jobs:
       - name: Verify bounded SQLite FTS search behavior
         run: flutter test test/core/database/database_service_search_test.dart
       - name: Analyze Flutter application
+        id: flutter_analyze
         run: flutter analyze --no-pub
       - name: Run complete Flutter test suite
+        if: always()
         run: flutter test --no-pub
