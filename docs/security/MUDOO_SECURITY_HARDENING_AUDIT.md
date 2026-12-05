@@ -353,3 +353,15 @@ The policy was derived from the paths and fields observed in the checked-in `Fir
 - The app startup still does not initialize Firebase Auth/Firestore through the inspected `main.dart` → `InitializationManager` path. The candidate rules protect Firestore only if the application actually connects to that project and uses these collections.
 
 **Gate remaining:** execute the new emulator workflow, reconcile the candidate against the deployed rules export and real documents, then perform a two-account integration test against the emulator and only later prepare a separately approved production rules deployment.
+
+
+### Emulator validation result — GitHub Actions run #6
+
+The new `Firebase Firestore Rules Tests` workflow completed successfully for implementation commit `0d0b7240e28ea23036c813d75d80bfb92fbf10c8`.
+
+- Firestore Emulator started successfully in CI.
+- **11 authorization tests passed**.
+- Covered anonymous denial, owner profile create/read/update, cross-user profile denial, immutable legacy entitlement fields, owner song access, owner-only preferences, public/private playlist reads, owner playlist mutations, spoofed listening-stat denial, and unknown collection denial.
+- The repository guard workflow also completed successfully on that implementation commit.
+
+This validates the candidate rules against the test cases in the emulator. It does **not** establish that the candidate matches deployed production rules or the full production data schema, and it does not validate Flutter runtime integration or offline playback. The current PR head may include this documentation-only update after the tested implementation commit; the rules, emulator configuration and test code are unchanged by that documentation update.
