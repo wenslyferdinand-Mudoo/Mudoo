@@ -46,7 +46,7 @@ class LyricsRepository {
     final value = query.trim();
     if (value.isEmpty || value.length > _maxSearchLength) return null;
     final tokens = value
-        .split(RegExp(r'\\s+'))
+        .split(RegExp(r'\s+'))
         .where((token) => token.isNotEmpty)
         .map((token) => '"${token.replaceAll('"', '""')}"*')
         .toList(growable: false);
@@ -54,9 +54,9 @@ class LyricsRepository {
   }
 
   String _escapeLike(String value) => value
-      .replaceAll('\\\\', '\\\\\\\\')
+      .replaceAll('\\', '\\\\')
       .replaceAll('%', '\\\\%')
-      .replaceAll('_', '\\\\_');
+      .replaceAll('_', '\\_');
   final SQLiteHelper _db;
 
   LyricsRepository({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
@@ -145,7 +145,7 @@ class LyricsRepository {
     } catch (_) {
       final searchTerm = '%${_escapeLike(query.trim())}%';
       final rows = await db.rawQuery(
-        "SELECT song_id FROM lyrics_fts WHERE content LIKE ? ESCAPE '\\\\' LIMIT ?",
+        "SELECT song_id FROM lyrics_fts WHERE content LIKE ? ESCAPE '\\' LIMIT ?",
         [searchTerm, _maxSearchResults],
       );
       return rows.map((r) => r['song_id'] as String).toSet().toList();
