@@ -495,3 +495,18 @@ Updated `.github/workflows/sqlite-regression.yml` so the core database service/s
 ### Remaining P1 work
 
 FTS query length/normalization and LIKE wildcard semantics remain a separate task. The current FTS code uses bound query parameters and catches parser failures, but still needs explicit input-boundary tests before modification.
+
+
+## 15. SQLite FTS search hardening (F-13)
+
+**Scope:** the canonical `MudooDatabase` search entry points for tracks, playlists, and lyrics.
+
+- User input is trimmed and rejected when empty or longer than 256 characters.
+- FTS input is converted into quoted prefix tokens joined with `AND`; user-supplied FTS operators and quotes are treated as data rather than executable FTS syntax.
+- FTS result counts are capped at 100 rows using a bound `LIMIT ?`.
+- If FTS parsing fails, the LIKE fallback escapes backslash, `%`, and `_` and declares an explicit one-character escape sequence. Fallback results are also capped at 100.
+- Added focused regression coverage for empty/oversized input, quoted/operator-containing terms, wildcard escaping, and result limits.
+
+**Important boundary:** this change hardens the canonical `MudooDatabase` search methods only. The separate `LyricsRepository`, deprecated `MediaIndex`, and legacy `DatabaseService` search paths remain candidates for call-graph review and consistent treatment before this PR can be described as a complete repository-wide FTS remediation. FTS MATCH parameters were already bound; this is syntax/resource/semantic hardening, not a claim of classic SQL injection.
+
+**Validation:** tests for the new FTS behavior are queued on the current PR head. Do not treat this section as validated until the exact-head SQLite workflow completes successfully.
