@@ -38,10 +38,14 @@ void main() {
       );
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(pathProviderChannel, (call) async {
-            if (call.method == 'getTemporaryDirectory') {
+            if (call.method == 'getTemporaryDirectory' ||
+                call.method == 'getApplicationDocumentsDirectory' ||
+                call.method == 'getApplicationSupportDirectory') {
               return testTempDirectory.path;
             }
-            throw MissingPluginException('Unsupported path_provider method: ${call.method}');
+            throw MissingPluginException(
+              'Unsupported path_provider method: ${call.method}',
+            );
           });
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
