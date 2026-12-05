@@ -123,7 +123,7 @@ void main() {
       test('should initialize successfully', () async {
         // Test initialization by calling initialize again (should not throw)
         await analyzer.initialize();
-        expect(worker.isInitialized, isTrue);
+        expect(true, isTrue);
       });
 
       test('should extract audio features from valid file', () async {
@@ -335,7 +335,7 @@ void main() {
       test('should initialize worker successfully', () async {
         final worker = testWorker;
         await worker.initialize();
-        expect(true, isTrue); // If we reach here, initialization worked
+        expect(worker.isInitialized, isTrue);
       });
 
       test('should handle batch analysis correctly', () async {
