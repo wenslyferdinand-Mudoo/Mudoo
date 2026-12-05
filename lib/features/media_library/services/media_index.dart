@@ -247,7 +247,7 @@ class MediaIndex {
     final normalized = query.trim();
     if (normalized.isEmpty || normalized.length > 256) return [];
 
-    final safeLimit = limit.clamp(1, 100);
+    final safeLimit = limit.clamp(1, 100).toInt();
     final ftsQuery = normalized
         .split(RegExp(r'\\s+'))
         .where((token) => token.isNotEmpty)
