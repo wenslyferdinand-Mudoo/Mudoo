@@ -18,12 +18,16 @@ class LanguageRepository {
   factory LanguageRepository() => _instance ??= LanguageRepository._();
   LanguageRepository._();
 
+  /// Test seam for injecting an isolated local database implementation.
+  LanguageRepository.forTesting(DatabaseService databaseService)
+    : _db = databaseService;
+
   DatabaseService? _db;
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    _db = DatabaseService();
+    _db ??= DatabaseService();
     await _db!.initialize();
     _initialized = true;
     Logger.info('LanguageRepository initialized', 'LanguageRepository');
