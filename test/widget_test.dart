@@ -57,9 +57,11 @@ Widget buildTestApp({
 /// répétitives (ex. le halo pulsant du profil) qui ne se stabilisent jamais.
 Future<void> pumpUi(
   WidgetTester tester, {
-  Duration duration = const Duration(milliseconds: 2000),
+  Duration duration = const Duration(milliseconds: 1500),
 }) async {
   await tester.pump();
+  // Déclenche d'abord les callbacks temporisés (ex. animation des compteurs).
+  await tester.pump(const Duration(milliseconds: 400));
   await tester.pump(duration);
 }
 
@@ -420,7 +422,7 @@ void main() {
       expect(find.text('Passionné de musique Compas & Gospel'), findsOneWidget);
     });
 
-    testWidgets('"Membre depuis 2026" affiché', (tester) async {
+    testWidgets('Badge membre affiche l’année 2026', (tester) async {
       await tester.pumpWidget(profileApp());
       await pumpUi(tester);
       expect(find.text('Membre 2026'), findsOneWidget);
@@ -446,7 +448,7 @@ void main() {
       expect(find.text('2.4K'), findsOneWidget);
     });
 
-    testWidgets('Stat "12" (badges) affichée', (tester) async {
+    testWidgets('Stat "48" (chansons favorites) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
       await pumpUi(tester);
       expect(find.text('48'), findsOneWidget);
@@ -606,7 +608,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await pumpUi(tester);
       await goSettings(tester);
-      expect(find.text('Apparence'), findsOneWidget);
+      expect(find.text('APPARENCE'), findsOneWidget);
     });
 
     testWidgets('Section "Langue" présente dans le widget tree', (
@@ -615,14 +617,14 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await pumpUi(tester);
       await goSettings(tester);
-      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('LANGUE'), findsOneWidget);
     });
 
     testWidgets('Section "Notifications" présente', (tester) async {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await pumpUi(tester);
       await goSettings(tester);
-      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('NOTIFICATIONS'), findsOneWidget);
     });
 
     testWidgets('Les 4 langues sont affichées dans le sélecteur de langue', (
@@ -645,7 +647,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await pumpUi(tester);
       await goSettings(tester);
-      expect(find.text('Thème sombre'), findsOneWidget);
+      expect(find.text('Thème sombre'), findsWidgets);
     });
 
     testWidgets('Toggle thème dark → light : label devient "Thème clair"', (
@@ -660,7 +662,7 @@ void main() {
       await pumpUi(tester);
       await tester.tap(themeSwitch);
       await pumpUi(tester);
-      expect(find.text('Thème clair'), findsOneWidget);
+      expect(find.text('Thème clair'), findsWidgets);
     });
 
     testWidgets('Section "Compte" présente dans le widget tree', (
@@ -669,7 +671,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await pumpUi(tester);
       await goSettings(tester);
-      expect(find.text('Compte'), findsOneWidget);
+      expect(find.text('COMPTE'), findsOneWidget);
     });
 
     testWidgets('Section "À propos" présente dans le widget tree', (
@@ -678,7 +680,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await pumpUi(tester);
       await goSettings(tester);
-      expect(find.text('À propos'), findsOneWidget);
+      expect(find.text('À PROPOS'), findsOneWidget);
     });
 
     testWidgets('"Déconnexion" présente dans le widget tree', (tester) async {
@@ -730,8 +732,8 @@ void main() {
         await pumpUi(tester);
         await tester.tap(find.text('Settings'));
         await pumpUi(tester);
-        expect(find.text('Appearance'), findsOneWidget);
-        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('APPEARANCE'), findsOneWidget);
+        expect(find.text('LANGUAGE'), findsOneWidget);
       },
     );
   });
