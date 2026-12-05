@@ -115,14 +115,23 @@ class FirestoreService {
       if (!doc.exists) return null;
 
       final data = doc.data()!;
-      // Note: Reconstruction partielle, les champs complexes nécessitent plus de logique
+
+      // Reject malformed or stale documents rather than reconstructing a
+      // profile whose stored identity differs from the signed-in principal.
+      if (data['uid'] != currentUser.uid) {
+        Logger.warning('Cannot read user data: stored profile UID is inconsistent');
+        return null;
+      }
+
       return model.User(
-        id: (data['uid'] as String?) ?? uid,
+        id: currentUser.uid,
         name: (data['username'] as String?) ?? '',
         email: (data['email'] as String?) ?? '',
         avatar: data['avatar'] as String?,
         joinDate: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-        isPremium: (data['isPremium'] as bool?) ?? false,
+        // A client-readable Firestore field is not proof of an entitlement.
+        // Keep premium disabled until a trusted server entitlement flow exists.
+        isPremium: false,
         stats: model.UserStats.empty,
         achievements: [],
       );
