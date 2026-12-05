@@ -14,9 +14,15 @@ on:
       - "test/features/media_library/**"
       - "test/services/legacy_database_search_test.dart"
       - "test/widget_test.dart"
+      - "lib/services/language_correction_service.dart"
+      - "test/audio_language_test.dart"
+      - "test/services/language_correction_service_test.dart"
       - "lib/core_engine/storage/sqlite_helper.dart"
       - "lib/core/services/initialization_manager.dart"
       - "test/services/database_service_recovery_test.dart"
+      - "lib/services/language_correction_service.dart"
+      - "test/audio_language_test.dart"
+      - "test/services/language_correction_service_test.dart"
       - ".github/workflows/sqlite-regression.yml"
   push:
     branches: [main]
