@@ -1,0 +1,179 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds,
+} = require('@firebase/rules-unit-testing');
+const {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  serverTimestamp,
+} = require('firebase/firestore');
+
+const projectId = 'mudoo-rules-test';
+let testEnv;
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId,
+    firestore: {
+      rules: fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8'),
+    },
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+const profile = (uid) => ({
+  uid,
+  email: uid + '@example.test',
+  username: uid,
+  avatar: '',
+  createdAt: new Date(),
+  updatedAt: serverTimestamp(),
+});
+
+describe('Mudoo Firestore ownership rules', () => {
+  it('denies unauthenticated access to private profiles', async () => {
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(db, 'users/user-a')));
+    await assertFails(setDoc(doc(db, 'users/user-a'), profile('user-a')));
+  });
+
+  it('allows an owner to create and read their own profile', async () => {
+    const db = testEnv.authenticatedContext('user-a').firestore();
+    await assertSucceeds(setDoc(doc(db, 'users/user-a'), profile('user-a')));
+    await assertSucceeds(getDoc(doc(db, 'users/user-a')));
+  });
+
+  it('denies cross-user profile reads and writes', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/user-b'), {
+        uid: 'user-b',
+        email: 'user-b@example.test',
+        username: 'user-b',
+        avatar: '',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    });
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    await assertFails(getDoc(doc(dbA, 'users/user-b')));
+    await assertFails(setDoc(doc(dbA, 'users/user-b'), profile('user-b')));
+  });
+
+  it('rejects client attempts to set premium or role fields', async () => {
+    const db = testEnv.authenticatedContext('user-a').firestore();
+    await assertFails(setDoc(doc(db, 'users/user-a'), {
+      ...profile('user-a'),
+      isPremium: true,
+    }));
+    await assertFails(setDoc(doc(db, 'users/user-a'), {
+      ...profile('user-a'),
+      role: 'admin',
+    }));
+  });
+
+  it('allows owner song metadata and denies another account', async () => {
+    const song = {
+      id: 'song-1',
+      title: 'Local song',
+      artist: 'Artist',
+      album: '',
+      genre: '',
+      duration: 180000,
+      year: 2024,
+      trackNumber: 1,
+      playCount: 2,
+      isFavorite: false,
+      rating: 0,
+      lyrics: '',
+      tags: [],
+      lastPlayed: new Date(),
+      syncedAt: new Date(),
+    };
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    await assertSucceeds(setDoc(doc(dbA, 'users/user-a/songs/song-1'), song));
+    await assertFails(getDoc(doc(dbA, 'users/user-b/songs/song-1')));
+    await assertFails(setDoc(doc(dbA, 'users/user-b/songs/song-1'), song));
+  });
+
+  it('restricts preferences to their owner and blocks privileged fields', async () => {
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    await assertSucceeds(setDoc(doc(dbA, 'users/user-a/preferences/settings'), {
+      theme: 'dark',
+      language: 'fr',
+    }));
+    await assertFails(setDoc(doc(dbA, 'users/user-a/preferences/settings'), {
+      isPremium: true,
+    }));
+    await assertFails(getDoc(doc(dbA, 'users/user-b/preferences/settings')));
+  });
+
+  it('allows public playlist reads but only owner mutations', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'playlists/public-1'), {
+        id: 'public-1',
+        name: 'Public',
+        description: '',
+        ownerId: 'user-b',
+        songIds: [],
+        isPublic: true,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await setDoc(doc(ctx.firestore(), 'playlists/private-1'), {
+        id: 'private-1',
+        name: 'Private',
+        description: '',
+        ownerId: 'user-b',
+        songIds: [],
+        isPublic: false,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+    });
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    await assertSucceeds(getDoc(doc(dbA, 'playlists/public-1')));
+    await assertFails(getDoc(doc(dbA, 'playlists/private-1')));
+    await assertFails(updateDoc(doc(dbA, 'playlists/public-1'), { name: 'Hijacked' }));
+    await assertFails(deleteDoc(doc(dbA, 'playlists/private-1')));
+  });
+
+  it('prevents spoofed listening-stat ownership', async () => {
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    await assertFails(setDoc(doc(dbA, 'listening_stats/user-b_2026_12_04'), {
+      userId: 'user-b',
+      date: new Date(),
+      songId: 'song-1',
+      playCount: 1,
+      totalListeningTime: 1000,
+      lastPlayed: new Date(),
+    }));
+    await assertSucceeds(setDoc(doc(dbA, 'listening_stats/user-a_2026_12_04'), {
+      userId: 'user-a',
+      date: new Date(),
+      songId: 'song-1',
+      playCount: 1,
+      totalListeningTime: 1000,
+      lastPlayed: new Date(),
+    }));
+    await assertFails(getDoc(doc(dbA, 'listening_stats/user-b_2026_12_04')));
+  });
+
+  it('denies unknown collections by default', async () => {
+    const db = testEnv.authenticatedContext('user-a').firestore();
+    await assertFails(getDoc(doc(db, 'admin_secrets/secret-1')));
+    await assertFails(setDoc(doc(db, 'admin_secrets/secret-1'), { secret: 'x' }));
+  });
+});
