@@ -44,14 +44,14 @@ void main() {
     });
 
     test('escapes LIKE wildcards and binds a capped result limit', () async {
-      await service.searchTracks(r'100%_\\mix', limit: 500);
-      expect(database.sql, contains("LIKE ? ESCAPE '\\\\'"));
+      await service.searchTracks(r'100%_\mix', limit: 500);
+      expect(database.sql, contains("LIKE ? ESCAPE '\\'"));
       expect(database.arguments, [
-        r'%100\\%\\_\\\\\\mix%',
-        r'%100\\%\\_\\\\\\mix%',
-        r'%100\\%\\_\\\\\\mix%',
-        r'100\\%\\_\\\\\\mix%',
-        r'100\\%\\_\\\\\\mix%',
+        r'%100\%\_\\mix%',
+        r'%100\%\_\\mix%',
+        r'%100\%\_\\mix%',
+        r'100\%\_\\mix',
+        r'100\%\_\\mix',
         100,
       ]);
     });
