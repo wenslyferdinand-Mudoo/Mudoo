@@ -4,6 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart' show databaseFactory;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:mudoo/services/database_service.dart';
 import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
@@ -34,6 +37,10 @@ void main() {
     late LanguageCacheService cacheService;
 
     setUpAll(() async {
+      // The worker uses the legacy sqflite DatabaseService. Install the FFI
+      // factory explicitly so Linux tests never depend on a native plugin.
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
       SharedPreferences.setMockInitialValues({});
       // Isolate the worker's legacy database path in a disposable test directory.
       // This prevents platform-channel access to a real device documents folder.
@@ -67,6 +74,11 @@ void main() {
     });
 
     tearDownAll(() async {
+      // Close the worker's SQLite handle before deleting its isolated directory.
+      final workerDatabase = DatabaseService().getDatabase();
+      if (workerDatabase != null) {
+        await workerDatabase.close();
+      }
       // Remove only the synthetic directory created by this test suite.
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(

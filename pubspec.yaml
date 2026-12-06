@@ -209,6 +209,9 @@ dev_dependencies:
   # Testing avancé pour services audio
   mockito: ^5.4.4
 
+  # SQLite FFI factory for isolated Linux unit tests (Dart 3.11 compatible).
+  sqflite_common_ffi: 2.4.0+3
+
   # Génération automatique des icônes d'application
   flutter_launcher_icons: ^0.14.4
 
