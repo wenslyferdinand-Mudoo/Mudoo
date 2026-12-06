@@ -394,6 +394,13 @@ void main() {
       // Render the frame that starts the ticker, then advance its full duration.
       await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 1400));
+      final textValues = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((widget) => widget.data)
+          .whereType<String>()
+          .where((value) => value.endsWith('h') || value.contains('K') || RegExp(r'^\\d').hasMatch(value))
+          .toList();
+      debugPrint('PROFILE_COUNTER_DEBUG: $textValues');
     }
 
     testWidgets('ProfileScreen contient une SliverAppBar', (tester) async {
