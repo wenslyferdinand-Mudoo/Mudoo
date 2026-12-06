@@ -94,4 +94,8 @@ dependencies {
     // Firebase Authentication
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-auth")
+
+    // Required by GemmaInferenceService (LLM Inference API).
+    // Keep pinned: the upstream API is maintenance-only; do not float to latest.release.
+    implementation("com.google.mediapipe:tasks-genai:0.10.27")
 }
