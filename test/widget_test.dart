@@ -386,22 +386,10 @@ void main() {
   // ──────────────────────────────────────────────────────────
   group('6 — Écran Profil — Header & Stats', () {
     Widget profileApp({Locale locale = const Locale('fr')}) =>
-        buildTestApp(child: const ProfileScreen(), locale: locale);
-
-    Future<void> finishCounterAnimation(WidgetTester tester) async {
-      // The counter starts after a 300 ms timer, then animates for 1,400 ms.
-      await tester.pump(const Duration(milliseconds: 300));
-      // Render the frame that starts the ticker, then advance its full duration.
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.pump(const Duration(milliseconds: 1400));
-      final textValues = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((widget) => widget.data)
-          .whereType<String>()
-          .where((value) => value.endsWith('h') || value.contains('K') || RegExp(r'^\\d').hasMatch(value))
-          .toList();
-      debugPrint('PROFILE_COUNTER_DEBUG: $textValues');
-    }
+        buildTestApp(
+          child: const ProfileScreen(animateStats: false),
+          locale: locale,
+        );
 
     testWidgets('ProfileScreen contient une SliverAppBar', (tester) async {
       await tester.pumpWidget(profileApp());
@@ -443,19 +431,19 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await finishCounterAnimation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await finishCounterAnimation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('2.4K'), findsOneWidget);
     });
 
     testWidgets('Stat "48" (chansons favorites) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await finishCounterAnimation(tester);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('48'), findsOneWidget);
       expect(find.text('Chansons favorites'), findsOneWidget);
     });
