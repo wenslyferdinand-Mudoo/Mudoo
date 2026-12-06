@@ -62,6 +62,9 @@ jobs:
       - name: Run targeted audio language and SQLite FFI tests
         run: flutter test test/audio_language_test.dart
 
+      - name: Run targeted profile and settings widget tests
+        run: flutter test test/widget_test.dart
+
       - name: Run full test suite
         run: flutter test
 
