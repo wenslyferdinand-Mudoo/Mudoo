@@ -28,7 +28,7 @@ jobs:
           cache: true
 
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
 
       - name: Preserve resolved dependency lockfile
         uses: actions/upload-artifact@v4
