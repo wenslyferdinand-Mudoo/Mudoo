@@ -390,7 +390,9 @@ void main() {
 
     Future<void> finishCounterAnimation(WidgetTester tester) async {
       // The counter starts after a 300 ms timer, then animates for 1,400 ms.
-      await tester.pump(const Duration(milliseconds: 301));
+      await tester.pump(const Duration(milliseconds: 300));
+      // Render the frame that starts the ticker, then advance its full duration.
+      await tester.pump(const Duration(milliseconds: 1));
       await tester.pump(const Duration(milliseconds: 1400));
     }
 
@@ -727,8 +729,7 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 500));
-        await tester.tap(find.byIcon(Icons.settings_rounded));
-        await tester.pump(const Duration(milliseconds: 500));
+        await goSettings(tester);
         expect(find.text('APPEARANCE'), findsOneWidget);
         expect(find.text('LANGUAGE'), findsOneWidget);
       },
