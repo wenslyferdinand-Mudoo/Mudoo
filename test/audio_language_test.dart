@@ -673,7 +673,6 @@ class _FakeWorkmanagerPlatform extends WorkmanagerPlatform {
     BackoffPolicy? backoffPolicy,
     Duration? backoffPolicyDelay,
     String? tag,
-    ForegroundServiceConfig? foregroundServiceConfig,
   }) async {
     periodicTaskCalls++;
   }
