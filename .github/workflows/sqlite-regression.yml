@@ -23,6 +23,7 @@ on:
       - "lib/**"
       - "pubspec.yaml"
       - "pubspec.lock"
+      - "android/**"
       - ".github/workflows/sqlite-regression.yml"
   push:
     branches: [main, security/mudoo-hardening-audit]
@@ -38,6 +39,7 @@ on:
       - "lib/**"
       - "pubspec.yaml"
       - "pubspec.lock"
+      - "android/**"
       - ".github/workflows/sqlite-regression.yml"
 
 permissions:
