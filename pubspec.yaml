@@ -211,6 +211,7 @@ dev_dependencies:
 
   # SQLite FFI factory for isolated Linux unit tests (Dart 3.11 compatible).
   sqflite_common_ffi: 2.4.0+3
+  workmanager_platform_interface: 0.9.1+1
 
   # Génération automatique des icônes d'application
   flutter_launcher_icons: ^0.14.4
