@@ -2,7 +2,7 @@ name: Mudoo QA Pipeline
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, fix/p0-persistence-contracts]
   pull_request:
     branches: [main]
   workflow_dispatch:
