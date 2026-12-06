@@ -388,6 +388,12 @@ void main() {
     Widget profileApp({Locale locale = const Locale('fr')}) =>
         buildTestApp(child: const ProfileScreen(), locale: locale);
 
+    Future<void> finishCounterAnimation(WidgetTester tester) async {
+      // The counter starts after a 300 ms timer, then animates for 1,400 ms.
+      await tester.pump(const Duration(milliseconds: 301));
+      await tester.pump(const Duration(milliseconds: 1400));
+    }
+
     testWidgets('ProfileScreen contient une SliverAppBar', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
@@ -412,10 +418,10 @@ void main() {
       expect(find.text('Passionné de musique Compas & Gospel'), findsOneWidget);
     });
 
-    testWidgets('"Membre depuis 2026" affiché', (tester) async {
+    testWidgets('Badge membre 2026 affiché', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('2026'), findsWidgets);
+      expect(find.text('Membre 2026'), findsOneWidget);
     });
 
     testWidgets("Icône edit_rounded présente dans les actions de l'AppBar", (
@@ -428,20 +434,21 @@ void main() {
 
     testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
+      await finishCounterAnimation(tester);
       expect(find.text('156h'), findsOneWidget);
     });
 
     testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
+      await finishCounterAnimation(tester);
       expect(find.text('2.4K'), findsOneWidget);
     });
 
-    testWidgets('Stat "12" (badges) affichée', (tester) async {
+    testWidgets('Stat "48" (chansons favorites) affichée', (tester) async {
       await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 1800));
-      expect(find.text('12'), findsOneWidget);
+      await finishCounterAnimation(tester);
+      expect(find.text('48'), findsOneWidget);
+      expect(find.text('Chansons favorites'), findsOneWidget);
     });
 
     testWidgets('4 onglets présents (Statistiques/Historique/Paramètres/EQ)', (
@@ -451,7 +458,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Stats'), findsOneWidget);
       expect(find.text('Historique'), findsOneWidget);
-      expect(find.text('Success'), findsOneWidget);
+      expect(find.text('Succès'), findsOneWidget);
       expect(find.text('EQ'), findsOneWidget);
     });
 
@@ -598,7 +605,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await tester.pump(const Duration(milliseconds: 500));
       await goSettings(tester);
-      expect(find.text('Apparence'), findsOneWidget);
+      expect(find.text('APPARENCE'), findsOneWidget);
     });
 
     testWidgets('Section "Langue" présente dans le widget tree', (
@@ -607,14 +614,14 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await tester.pump(const Duration(milliseconds: 500));
       await goSettings(tester);
-      expect(find.text('Langue'), findsOneWidget);
+      expect(find.text('LANGUE'), findsOneWidget);
     });
 
     testWidgets('Section "Notifications" présente', (tester) async {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await tester.pump(const Duration(milliseconds: 500));
       await goSettings(tester);
-      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.text('NOTIFICATIONS'), findsOneWidget);
     });
 
     testWidgets('Les 4 langues sont affichées dans le sélecteur de langue', (
@@ -637,7 +644,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await tester.pump(const Duration(milliseconds: 500));
       await goSettings(tester);
-      expect(find.text('Thème sombre'), findsOneWidget);
+      expect(find.text('Thème sombre'), findsNWidgets(2));
     });
 
     testWidgets('Toggle thème dark → light : label devient "Thème clair"', (
@@ -652,7 +659,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(themeSwitch);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Thème clair'), findsOneWidget);
+      expect(find.text('Thème clair'), findsNWidgets(2));
     });
 
     testWidgets('Section "Compte" présente dans le widget tree', (
@@ -661,7 +668,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await tester.pump(const Duration(milliseconds: 500));
       await goSettings(tester);
-      expect(find.text('Compte'), findsOneWidget);
+      expect(find.text('COMPTE'), findsOneWidget);
     });
 
     testWidgets('Section "À propos" présente dans le widget tree', (
@@ -670,7 +677,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(child: const ProfileScreen()));
       await tester.pump(const Duration(milliseconds: 500));
       await goSettings(tester);
-      expect(find.text('À propos'), findsOneWidget);
+      expect(find.text('À PROPOS'), findsOneWidget);
     });
 
     testWidgets('"Déconnexion" présente dans le widget tree', (tester) async {
@@ -722,8 +729,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         await tester.tap(find.byIcon(Icons.settings_rounded));
         await tester.pump(const Duration(milliseconds: 500));
-        expect(find.text('Appearance'), findsOneWidget);
-        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('APPEARANCE'), findsOneWidget);
+        expect(find.text('LANGUAGE'), findsOneWidget);
       },
     );
   });
