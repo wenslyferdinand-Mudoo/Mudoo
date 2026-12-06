@@ -59,8 +59,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Run targeted SQLite FFI worker tests
-        run: flutter test test/audio_language_test.dart --plain-name "LanguageDetectionWorker Tests"
+      - name: Run targeted audio language and SQLite FFI tests
+        run: flutter test test/audio_language_test.dart
 
       - name: Run full test suite
         run: flutter test

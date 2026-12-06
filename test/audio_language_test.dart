@@ -529,24 +529,24 @@ void main() {
         expect(result, isNull); // Should return null, not crash
       });
 
-      test('should handle worker failures gracefully', () async {
+      test('should complete gracefully when no tracks are pending', () async {
         final worker = LanguageDetectionWorker();
         await worker.initialize();
 
-        var errorHandled = false;
+        bool? completed;
+        var successCount = -1;
+        var failedCount = -1;
         worker.onComplete = (complete, success, failed) {
-          if (!complete || failed > 0) {
-            errorHandled = true;
-          }
+          completed = complete;
+          successCount = success;
+          failedCount = failed;
         };
 
-        try {
-          await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
-        } catch (e) {
-          errorHandled = true;
-        }
+        await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
 
-        expect(errorHandled, isTrue);
+        expect(completed, isTrue);
+        expect(successCount, 0);
+        expect(failedCount, 0);
       });
     });
 
