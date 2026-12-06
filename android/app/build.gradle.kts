@@ -30,7 +30,8 @@ android {
     defaultConfig {
         applicationId = "com.mudoo.player"
         // record 6.2.x requires Android API 23; Android 9+ (API 28+) remains supported.
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        // MediaPipe Tasks GenAI requires Android API 28 or newer.
+        minSdk = maxOf(flutter.minSdkVersion, 28)
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -95,4 +96,7 @@ dependencies {
     // Firebase Authentication
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-auth")
+
+    // On-device Gemma inference. Keep the MediaPipe API version pinned.
+    implementation("com.google.mediapipe:tasks-genai:0.10.27")
 }
