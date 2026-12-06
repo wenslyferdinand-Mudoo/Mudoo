@@ -15,7 +15,7 @@ jobs:
   # ── Analyse statique ──────────────────────────────────────
   analyze:
     name: Flutter Analyze
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,7 +43,7 @@ jobs:
   # ── Tests unitaires & widget ──────────────────────────────
   test:
     name: Flutter Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: analyze
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +82,8 @@ jobs:
   # ── Build APK ────────────────────────────────────────────
   build:
     name: Build Release APK
-    runs-on: ubuntu-latest
+    # Pin the runner image to avoid ubuntu-latest moving between major OS releases.
+    runs-on: ubuntu-24.04
     needs: [analyze, test]
     steps:
       - uses: actions/checkout@v4
@@ -90,7 +91,7 @@ jobs:
           submodules: false
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -167,7 +168,7 @@ jobs:
   # ── Firebase App Distribution ────────────────────────────
   distribute:
     name: Firebase App Distribution
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: build
     if: github.ref == 'refs/heads/main'
     steps:
