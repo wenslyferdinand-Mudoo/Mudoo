@@ -1734,7 +1734,7 @@ class _FavCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    track.artist,
+                    _displayArtist(track.artist),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: context.adaptiveMutedText,
                     ),
