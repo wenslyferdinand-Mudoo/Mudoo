@@ -22,6 +22,10 @@ import 'localization/app_localizations.dart';
 import 'core_engine/workflows/duplicate_workflow.dart';
 
 /// Point d'entrée principal de l'application Mudoo
+/// Navigator shared with external audio-intent handling.
+final GlobalKey<NavigatorState> rootNavigatorKey =
+    GlobalKey<NavigatorState>();
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -122,7 +126,10 @@ StateEngine _initStateEngine(EventBus eventBus) {
 }
 
 class MudooApp extends ConsumerStatefulWidget {
-  const MudooApp({super.key});
+  const MudooApp({super.key, this.initializeAudioService = true, this.homeOverride});
+
+  final bool initializeAudioService;
+  final Widget? homeOverride;
 
   @override
   ConsumerState<MudooApp> createState() => _MudooAppState();
@@ -136,7 +143,9 @@ class _MudooAppState extends ConsumerState<MudooApp>
   @override
   void initState() {
     super.initState();
-    _initAudioService();
+    if (widget.initializeAudioService) {
+      _initAudioService();
+    }
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -195,8 +204,12 @@ class _MudooAppState extends ConsumerState<MudooApp>
 
   Future<void> _initAudioService() async {
     try {
-      // Initialize UnifiedAudioService via AudioService
-      // This creates the background service with MediaSession
+      // Create the singleton before AudioService invokes its builder.
+      // This also keeps the app usable when the platform background-service
+      // bridge is unavailable (for example, in widget tests).
+      await UnifiedAudioService.initialize();
+
+      // Register the already initialized handler with AudioService.
       _audioService = await audio_service.AudioService.init(
         builder: () => UnifiedAudioService(),
         config: const audio_service.AudioServiceConfig(
@@ -208,8 +221,11 @@ class _MudooAppState extends ConsumerState<MudooApp>
         ),
       );
     } catch (e) {
-      // AudioService init may fail if MainActivity doesn't extend
-      // FlutterFragmentActivity — app continues without background audio
+      // Keep local playback available if the native background-service bridge
+      // is unavailable. The singleton was initialized above.
+      if (UnifiedAudioService.isInitialized) {
+        _audioService = UnifiedAudioService.instance;
+      }
       debugPrint('⚠️ AudioService init failed: $e');
     }
   }
@@ -223,6 +239,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
     // MudooMaterialLocalizationsDelegate handles ht→fr fallback internally,
     // so we pass the real locale directly — no Localizations.override needed.
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
       title: 'Mudoo',
       debugShowCheckedModeBanner: false,
       theme: MudooTheme.lightTheme,
@@ -231,7 +248,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SplashScreen(),
+      home: widget.homeOverride ?? const SplashScreen(),
     );
   }
 }

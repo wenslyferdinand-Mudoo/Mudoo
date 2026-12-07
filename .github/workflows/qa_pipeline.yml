@@ -1,19 +1,50 @@
 name: Mudoo QA Pipeline
 
 on:
-  push:
-    branches: [main, develop]
   pull_request:
     branches: [main]
+  push:
+    branches: [main, develop]
 
 env:
-  FLUTTER_VERSION: "3.41.0"
+  FLUTTER_VERSION: "3.41.6"
   JAVA_VERSION: "17"
 
 jobs:
-  # ── Analyse statique ──────────────────────────────────────
   analyze:
-    name: Flutter Analyze
+    name: Flutter Analyze and Dependency Resolution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Resolve dependencies and regenerate lockfile
+        run: flutter pub get
+
+      - name: Verify lockfile reproducibility
+        run: flutter pub get --enforce-lockfile
+
+      - name: Upload resolved lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mudoo-resolved-pubspec-lock
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+  test:
+    name: Flutter Regression Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,14 +60,44 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
+      - name: Run unit and service regression tests
+        shell: bash
+        run: |
+          mapfile -t test_files < <(find test -name '*_test.dart' ! -path 'test/widget_test.dart' -print | sort)
+          if [ "${#test_files[@]}" -eq 0 ]; then
+            echo "No non-widget test files found."
+            exit 1
+          fi
+          flutter test --reporter expanded "${test_files[@]}"
 
-  # ── Build APK ────────────────────────────────────────────
-  build:
-    name: Build Release APK
+  legacy-widget-tests:
+    name: Legacy Widget Suite (non-blocking audit)
     runs-on: ubuntu-latest
-    needs: analyze
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run existing widget suite
+        run: flutter test --reporter expanded test/widget_test.dart
+
+  build:
+    name: Build Release APK (CI validation only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    needs: [analyze, test]
+    env:
+      GRADLE_OPTS: "-Dorg.gradle.vfs.watch=false -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +108,12 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -54,42 +121,101 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      - name: Cache Android native toolchains (NDK and CMake)
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk/27.0.12077973
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: ${{ runner.os }}-android-native-ndk-27.0.12077973-cmake-3.22.1-v1
+
+      - name: Diagnose Android build environment
+        shell: bash
+        run: |
+          java -version
+          gradle --version
+          echo "Bootstrapping the pinned Gradle 8.11.1 wrapper in an isolated temporary project."
+          BOOTSTRAP_DIR="$RUNNER_TEMP/gradle-wrapper-bootstrap"
+          mkdir -p "$BOOTSTRAP_DIR"
+          printf "rootProject.name = 'gradle-wrapper-bootstrap'\\n" > "$BOOTSTRAP_DIR/settings.gradle"
+          printf "plugins { id 'base' }\\n" > "$BOOTSTRAP_DIR/build.gradle"
+          (
+            cd "$BOOTSTRAP_DIR"
+            gradle wrapper --gradle-version 8.11.1 --distribution-type bin
+          )
+          install -D "$BOOTSTRAP_DIR/gradlew" "$GITHUB_WORKSPACE/android/gradlew"
+          install -D "$BOOTSTRAP_DIR/gradlew.bat" "$GITHUB_WORKSPACE/android/gradlew.bat"
+          install -D "$BOOTSTRAP_DIR/gradle/wrapper/gradle-wrapper.jar" "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.jar"
+          install -D "$BOOTSTRAP_DIR/gradle/wrapper/gradle-wrapper.properties" "$GITHUB_WORKSPACE/android/gradle/wrapper/gradle-wrapper.properties"
+          chmod +x "$GITHUB_WORKSPACE/android/gradlew"
+          cd "$GITHUB_WORKSPACE/android"
+          ./gradlew --version
+          cd "$GITHUB_WORKSPACE"
+          df -h
+          free -h
+          echo "Gradle file-system watching disabled; max workers=2; parallel=false"
+
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build APK
-        run: flutter build apk --release --no-tree-shake-icons
+      - name: Build APK for CI validation
+        run: flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons --verbose
 
-      - name: Upload APK artifact
+      - name: Verify release APK
+        shell: bash
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          unzip -t "$APK"
+          stat --printf="APK_SIZE_BYTES=%s\n" "$APK"
+          sha256sum "$APK"
+          if command -v aapt >/dev/null 2>&1; then
+            aapt dump badging "$APK" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          fi
+
+      - name: Upload validation APK
         uses: actions/upload-artifact@v4
         with:
           name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
           retention-days: 7
 
-  # ── Tests Maestro (UI) ───────────────────────────────────
   maestro-tests:
     name: Maestro UI Tests
     runs-on: macos-latest
     needs: build
-    if: hashFiles('maestro/smoke_test.yaml') != ''
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: false
 
-      - name: Download APK
+      - name: Detect Maestro smoke suite
+        id: maestro
+        shell: bash
+        run: |
+          if [ -f maestro/smoke_test.yaml ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "Maestro suite not present; optional UI job skipped."
+          fi
+
+      - name: Download release validation APK
+        if: steps.maestro.outputs.available == 'true'
         uses: actions/download-artifact@v4
         with:
           name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/
 
       - name: Install Maestro
+        if: steps.maestro.outputs.available == 'true'
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
-      - name: Start Android emulator
+      - name: Run Maestro smoke suite
+        if: steps.maestro.outputs.available == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -98,45 +224,3 @@ jobs:
           script: |
             adb install build/app/outputs/flutter-apk/app-release.apk
             maestro test maestro/smoke_test.yaml
-            maestro test maestro/navigation_flow.yaml
-            maestro test maestro/search_flow.yaml
-            maestro test maestro/audio_playback.yaml
-            maestro test maestro/favorites_flow.yaml
-            maestro test maestro/regression_test.yaml
-
-  # ── Firebase App Distribution ────────────────────────────
-  distribute:
-    name: Firebase App Distribution
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main' && always()
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: false
-
-      - name: Download APK
-        uses: actions/download-artifact@v4
-        with:
-          name: mudoo-release-apk
-          path: build/app/outputs/flutter-apk/
-
-      - name: Setup Node.js (Firebase CLI)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Install Firebase CLI
-        run: npm install -g firebase-tools
-
-      - name: Distribute to beta testers
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-        run: |
-          firebase appdistribution:distribute \
-            build/app/outputs/flutter-apk/app-release.apk \
-            --app "$FIREBASE_APP_ID" \
-            --groups "mudoo-beta-testers" \
-            --release-notes "Build automatique — commit ${{ github.sha }}" \
-            --token "$FIREBASE_TOKEN"

@@ -47,8 +47,73 @@ class MudooDatabase {
   }
 
   Future<void> _onCreate(Database db, int version) async {
+    // Core tables and ordinary indexes are mandatory. FTS5 is optional because
+    // some Android SQLite builds do not ship the FTS5 module (notably older
+    // vendor images). A missing FTS module must never prevent the local
+    // library database from opening.
     for (final sql in ALL_CREATE_TABLES) {
+      if (sql.contains('VIRTUAL TABLE') || sql.contains('_fts')) {
+        continue;
+      }
       await db.execute(sql);
+    }
+    await _tryCreateFtsIndexes(db);
+  }
+
+  Future<void> _tryCreateFtsIndexes(Database db) async {
+    try {
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
+      await db.execute(CREATE_FTS_INDEX_LYRICS);
+      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+      for (final trigger in CREATE_TRIGGERS_FTS) {
+        await db.execute(trigger);
+      }
+    } on DatabaseException catch (error) {
+      if (error.toString().toLowerCase().contains('no such module: fts5')) {
+        // Search methods already fall back to parameterized LIKE queries.
+        return;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _rebuildFtsIndexes(Database db) async {
+    try {
+      for (final name in [
+        'tracks_ai', 'tracks_ad', 'tracks_au',
+        'lyrics_ai', 'lyrics_ad', 'lyrics_au',
+        'playlists_ai', 'playlists_ad', 'playlists_au',
+      ]) {
+        await db.execute('DROP TRIGGER IF EXISTS $name');
+      }
+      await db.execute('DROP TABLE IF EXISTS tracks_fts');
+      await db.execute('DROP TABLE IF EXISTS lyrics_fts');
+      await db.execute('DROP TABLE IF EXISTS playlists_fts');
+
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
+      await db.execute(CREATE_FTS_INDEX_LYRICS);
+      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+      for (final trigger in CREATE_TRIGGERS_FTS) {
+        await db.execute(trigger);
+      }
+
+      // Populate indexes from the canonical relational tables using SQLite's
+      // integer rowid; text IDs remain unchanged in the source tables.
+      await db.execute(
+        'INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT rowid, title, artist, album, genre, composer FROM tracks',
+      );
+      await db.execute(
+        'INSERT INTO lyrics_fts(rowid, plain_text) SELECT rowid, plain_text FROM lyrics',
+      );
+      await db.execute(
+        'INSERT INTO playlists_fts(rowid, name, description) SELECT rowid, name, description FROM playlists',
+      );
+    } on DatabaseException catch (error) {
+      if (error.toString().toLowerCase().contains('no such module: fts5')) {
+        // FTS is derived and optional. Relational data remains authoritative.
+        return;
+      }
+      rethrow;
     }
   }
 
@@ -79,30 +144,12 @@ class MudooDatabase {
         }
       }
 
-      // Migration for Version 2: Add FTS indexes and Triggers
-      await db.execute(CREATE_FTS_INDEX_LYRICS);
-      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+    }
 
-      // Recreate tracks_fts with genre and composer
-      await db.execute('DROP TABLE IF EXISTS tracks_fts');
-      await db.execute(CREATE_FTS_INDEX_TRACKS);
-
-      for (final trigger in CREATE_TRIGGERS_FTS) {
-        await db.execute(trigger);
-      }
-
-      // Populate new FTS tables with existing data
-      await db.execute(
-        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
-      );
-      await db.execute(
-        'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
-      );
-
-      // Populate tracks_fts
-      await db.execute(
-        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
-      );
+    if (oldVersion < 3) {
+      // Rebuild derived full-text indexes against SQLite's integer rowid.
+      // The application data tables (tracks, playlists, lyrics) are untouched.
+      await _rebuildFtsIndexes(db);
     }
   }
 
@@ -178,7 +225,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT t.* FROM tracks t
-        JOIN tracks_fts fts ON t.id = fts.rowid
+        JOIN tracks_fts fts ON t.rowid = fts.rowid
         WHERE tracks_fts MATCH ?
         ORDER BY rank
       ''',
@@ -202,7 +249,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT p.* FROM playlists p
-        JOIN playlists_fts fts ON p.id = fts.rowid
+        JOIN playlists_fts fts ON p.rowid = fts.rowid
         WHERE playlists_fts MATCH ?
         ORDER BY rank
       ''',
@@ -226,7 +273,7 @@ class MudooDatabase {
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        JOIN lyrics_fts fts ON l.rowid = fts.rowid
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',
@@ -497,6 +544,17 @@ class MudooDatabase {
     );
   }
 
+  /// Set a favorite state explicitly; unlike toggleFavorite this is idempotent.
+  Future<void> setFavorite(String trackId, {required bool favorite}) async {
+    final db = await database;
+    await db.update(
+      'tracks',
+      {'is_favorite': favorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [trackId],
+    );
+  }
+
   Future<void> toggleFavorite(String trackId) async {
     final db = await database;
     await db.rawQuery(
@@ -690,6 +748,12 @@ class MudooDatabase {
       'value_type': value.runtimeType.toString(),
       'date_modified': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// Delete one setting without changing the database schema.
+  Future<int> deleteSetting(String key) async {
+    final db = await database;
+    return db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
 
   Future<String?> getSetting(String key) async {

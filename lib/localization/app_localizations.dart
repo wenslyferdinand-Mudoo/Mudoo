@@ -204,6 +204,17 @@ class AppLocalizations {
       'appSlogan': 'Listen better.\nOrganize smartly.',
       'appSloganSub': 'Discover your music differently with Mudoo.',
       'download': 'Download',
+      'removeFromPlaylist': 'Remove from playlist',
+      'playAll': 'Play all',
+      'deleteFromDevice': 'Delete from device',
+      'deleteFromDeviceDesc': 'This will permanently delete the audio file from your device.',
+      'selectionMode': 'Selection mode',
+      'selectedCount': '{count} selected',
+      'deselectAll': 'Deselect all',
+      'selectAll': 'Select all',
+      'favoriteSelected': 'Favorite',
+      'addSelectedToPlaylist': 'Add to playlist',
+      'deleteSelected': 'Delete',
 
       // i18n v2.1 — enrichissement Kreyòl
       'quickPlaylists': 'Quick Playlists',
@@ -459,6 +470,17 @@ class AppLocalizations {
       'appSlogan': '\u00c9coutez mieux.\nOrganisez intelligemment.',
       'appSloganSub': 'Découvrez votre musique autrement avec Mudoo.',
       'download': 'Télécharger',
+      'removeFromPlaylist': 'Retirer de la playlist',
+      'playAll': 'Tout lire',
+      'deleteFromDevice': 'Supprimer de l’appareil',
+      'deleteFromDeviceDesc': 'Cette action supprimera définitivement le fichier audio de votre appareil.',
+      'selectionMode': 'Mode sélection',
+      'selectedCount': '{count} sélectionné(s)',
+      'deselectAll': 'Tout désélectionner',
+      'selectAll': 'Tout sélectionner',
+      'favoriteSelected': 'Ajouter aux favoris',
+      'addSelectedToPlaylist': 'Ajouter à une playlist',
+      'deleteSelected': 'Supprimer',
 
       // i18n v2.1 — enrichissement Kreyòl
       'quickPlaylists': 'Listes rapides',
@@ -713,6 +735,17 @@ class AppLocalizations {
       'appSlogan': 'Koute pi byen.\nOganize avèk entelijans.',
       'appSloganSub': 'Dekouvri mizik ou yon lòt fason ak Mudoo.',
       'download': 'Telechaje',
+      'removeFromPlaylist': 'Retire nan playlist la',
+      'playAll': 'Jwe tout',
+      'deleteFromDevice': 'Efase sou aparèy la',
+      'deleteFromDeviceDesc': 'Aksyon sa a ap efase fichye odyo a nèt sou aparèy ou.',
+      'selectionMode': 'Mòd seleksyon',
+      'selectedCount': '{count} chwazi',
+      'deselectAll': 'Anile tout seleksyon',
+      'selectAll': 'Chwazi tout',
+      'favoriteSelected': 'Ajoute nan favori',
+      'addSelectedToPlaylist': 'Ajoute nan playlist',
+      'deleteSelected': 'Efase',
 
       // i18n v2.1 — enrichissement Kreyòl
       'quickPlaylists': 'Lis lekti rapid',
@@ -965,6 +998,17 @@ class AppLocalizations {
       'appSlogan': 'Escucha mejor.\nOrganiza inteligentemente.',
       'appSloganSub': 'Descubre tu m\u00fasica de otra manera con Mudoo.',
       'download': 'Descargar',
+      'removeFromPlaylist': 'Quitar de la lista',
+      'playAll': 'Reproducir todo',
+      'deleteFromDevice': 'Eliminar del dispositivo',
+      'deleteFromDeviceDesc': 'Esta acción eliminará permanentemente el archivo de audio de tu dispositivo.',
+      'selectionMode': 'Modo de selección',
+      'selectedCount': '{count} seleccionados',
+      'deselectAll': 'Deseleccionar todo',
+      'selectAll': 'Seleccionar todo',
+      'favoriteSelected': 'Añadir a favoritos',
+      'addSelectedToPlaylist': 'Añadir a una lista',
+      'deleteSelected': 'Eliminar',
 
       // i18n v2.1 — enrichissement Kreyòl
       'quickPlaylists': 'Listas rápidas',
@@ -1331,6 +1375,19 @@ class AppLocalizations {
   String get newFeatures => _t('newFeatures');
   String get level => _t('level');
   String get compactMode => _t('compactMode');
+
+  String get removeFromPlaylist => _t('removeFromPlaylist');
+  String get playAll => _t('playAll');
+  String get deleteFromDevice => _t('deleteFromDevice');
+  String get deleteFromDeviceDesc => _t('deleteFromDeviceDesc');
+  String get selectionMode => _t('selectionMode');
+  String selectedCount(int count) =>
+      _tp('selectedCount', {'count': '$count'});
+  String get deselectAll => _t('deselectAll');
+  String get selectAll => _t('selectAll');
+  String get favoriteSelected => _t('favoriteSelected');
+  String get addSelectedToPlaylist => _t('addSelectedToPlaylist');
+  String get deleteSelected => _t('deleteSelected');
 }
 
 /// Custom localization delegate for AppLocalizations
