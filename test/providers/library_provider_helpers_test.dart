@@ -3,6 +3,45 @@ import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/providers/library_provider.dart';
 
 void main() {
+  group('Home track search filtering', () {
+    final tracks = [
+      AudioTrack(
+        id: '1',
+        path: '/music/compas-song.mp3',
+        title: 'Compas Song',
+        artist: 'Jean Artist',
+        album: 'Island',
+        durationMs: 180000,
+        genre: 'Compas',
+      ),
+      AudioTrack(
+        id: '2',
+        path: '/music/gospel-song.mp3',
+        title: 'Gospel Song',
+        artist: 'Choir',
+        album: 'Praise',
+        durationMs: 210000,
+        genre: 'Gospel',
+      ),
+    ];
+
+    test('matches title, artist, album and genre without case sensitivity', () {
+      expect(filterTracksByQuery(tracks, ' COMPAS ').map((t) => t.id), ['1']);
+      expect(filterTracksByQuery(tracks, 'choir').map((t) => t.id), ['2']);
+      expect(filterTracksByQuery(tracks, 'praise').map((t) => t.id), ['2']);
+      expect(filterTracksByQuery(tracks, 'gospel').map((t) => t.id), ['2']);
+    });
+
+    test('empty query returns every track', () {
+      expect(filterTracksByQuery(tracks, '').map((t) => t.id), ['1', '2']);
+      expect(filterTracksByQuery(tracks, '   ').map((t) => t.id), ['1', '2']);
+    });
+
+    test('unmatched query returns no tracks', () {
+      expect(filterTracksByQuery(tracks, 'not-found'), isEmpty);
+    });
+  });
+
   group('Genre Indexing Helpers', () {
     test('normalizeGenreToken trims and capitalizes first letter', () {
       expect(normalizeGenreToken('  rock  '), 'Rock');
