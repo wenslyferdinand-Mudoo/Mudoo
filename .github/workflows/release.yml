@@ -1,10 +1,21 @@
 name: Mudoo Release
 
-# Triggered by: git tag v1.0.1 && git push origin v1.0.1
+# Manual release only. Tag pushes never publish automatically.
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing version tag to publish (example: v1.0.5). This workflow does not create tags."
+        required: true
+        type: string
+      confirm_release:
+        description: "Explicitly type PUBLISH to authorize GitHub Release and hosting deployment."
+        required: true
+        type: choice
+        options:
+          - "NO"
+          - "PUBLISH"
+        default: "NO"
 
 env:
   FLUTTER_VERSION: "3.41.0"
@@ -13,23 +24,37 @@ env:
 
 jobs:
   release:
-    name: Build · Release · Deploy
+    name: Build · Release · Deploy (manual approval only)
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_release == 'PUBLISH'
     runs-on: ubuntu-latest
+    environment: production-release
     permissions:
       contents: write  # required to create GitHub Release
 
     steps:
       # ── 1. Checkout ─────────────────────────────────────────
-      - name: Checkout repository
+      - name: Checkout existing release tag
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag }}
           submodules: false
 
       # ── 2. Parse version from tag ───────────────────────────
       - name: Extract version info
         id: meta
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          TAG="${{ github.ref_name }}"
+          TAG="$RELEASE_TAG"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid release tag: $TAG"
+            exit 1
+          fi
+          RESOLVED_TAG="$(git describe --tags --exact-match HEAD)"
+          if [[ "$RESOLVED_TAG" != "$TAG" ]]; then
+            echo "Checked out tag does not match requested tag."
+            exit 1
+          fi
           VERSION="${TAG#v}"
           APK_NAME="mudoo-${VERSION}.apk"
           echo "tag=$TAG"           >> $GITHUB_OUTPUT
@@ -53,8 +78,11 @@ jobs:
 
       # ── 5. Dependencies ─────────────────────────────────────
       - name: Set Flutter package version from release tag
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="$RELEASE_TAG"
+          VERSION="${VERSION#v}"
           BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
           sed -i -E "s/^version: .*/version: ${VERSION}+${BUILD_NUMBER}/" pubspec.yaml
           grep '^version:' pubspec.yaml
