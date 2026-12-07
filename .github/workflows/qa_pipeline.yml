@@ -2,7 +2,7 @@ name: Mudoo QA Pipeline
 
 on:
   push:
-    branches: [main, develop, security/mudoo-hardening-audit]
+    branches: [main, develop]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -14,7 +14,7 @@ env:
 jobs:
   # ── Analyse statique ──────────────────────────────────────
   analyze:
-    name: Flutter Analyze
+    name: Flutter Analyze diagnostics (baseline-aware)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +27,17 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      - name: Diagnose Android build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          cd android
+          ./gradlew --version
+          cd ..
+          df -h
+          free -h
+
       - name: Install dependencies
         run: flutter pub get --enforce-lockfile
 
@@ -38,6 +49,7 @@ jobs:
           retention-days: 1
 
       - name: Analyze
+        id: analyzer
         continue-on-error: true
         shell: bash
         run: |
@@ -53,11 +65,14 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Enforce analyzer success outside pull requests
+        if: github.event_name != 'pull_request'
+        run: test "${{ steps.analyzer.outcome }}" = "success"
+
   # ── Main baseline comparison (diagnostic only) ────────────
   analyze-baseline:
     name: Flutter Analyze (main baseline)
     if: github.event_name == 'pull_request'
-    continue-on-error: true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -75,26 +90,27 @@ jobs:
         run: flutter pub get
 
       - name: Analyze unmodified main baseline
+        continue-on-error: true
         shell: bash
         run: |
-          set +e
+          set -o pipefail
           flutter analyze --no-fatal-infos 2>&1 | tee baseline-analyze.log
-          status=${PIPESTATUS[0]}
-          exit "$status"
 
       - name: Upload baseline diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: main-baseline-analyzer-log
-          path: baseline-analyze.log
+          path: |
+            baseline-analyze.log
+            pubspec.lock
           retention-days: 7
           if-no-files-found: ignore
 
   # ── Compare diagnostics with main; only new errors/warnings block ──
   compare-analysis:
     name: Reject new analyzer diagnostics
-    if: github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request'
     needs: [analyze, analyze-baseline]
     runs-on: ubuntu-24.04
     steps:
@@ -209,11 +225,17 @@ jobs:
 
   # ── Build APK ────────────────────────────────────────────
   build:
-    name: Build Release APK
+    name: Build Release APK (arm64 CI artifact)
     # Pin the runner image to avoid ubuntu-latest moving between major OS releases.
     runs-on: ubuntu-24.04
-    needs: [test, compare-analysis]
-    if: always() && needs.test.result == 'success' && (needs.compare-analysis.result == 'success' || needs.compare-analysis.result == 'skipped')
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: >-
+        -Dorg.gradle.vfs.watch=false
+        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.parallel=false
+    needs: [test, analyze, analyze-baseline, compare-analysis]
+    if: always() && needs.test.result == 'success' && ((github.event_name == 'pull_request' && needs.compare-analysis.result == 'success') || (github.event_name != 'pull_request' && needs.analyze.result == 'success'))
     steps:
       - uses: actions/checkout@v4
         with:
@@ -224,6 +246,12 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -235,7 +263,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons --verbose
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
