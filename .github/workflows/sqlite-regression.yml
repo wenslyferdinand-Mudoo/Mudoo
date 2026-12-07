@@ -144,3 +144,62 @@ jobs:
           if [ "$RECOVERY" != success ] || [ "$ORDER_BY" != success ] || [ "$CORE_SEARCH" != success ] || [ "$LYRICS_SEARCH" != success ] || [ "$MEDIA_SEARCH" != success ] || [ "$LEGACY_SEARCH" != success ] || [ "$FULL_SUITE" != success ] || [ "$DEBUG_BUILD" != success ]; then
             exit 1
           fi
+
+  android-sqflite-fts:
+    name: Android sqflite FTS5 integration (isolated in-memory DB)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.0"
+          cache: true
+      # The main app filters native ABIs to arm64/armeabi-v7a and includes MediaPipe;
+      # this minimal probe isolates the same sqflite plugin on the x86_64 CI emulator.
+      - name: Create minimal Android sqflite probe app
+        shell: bash
+        run: |
+          set -euo pipefail
+          PROBE_DIR="$RUNNER_TEMP/mudoo_sqflite_probe"
+          flutter create --platforms=android --project-name mudoo_sqflite_probe --org com.mudoo.probe "$PROBE_DIR"
+          cp "$GITHUB_WORKSPACE/lib/core/database/database_schema.dart" "$PROBE_DIR/lib/database_schema.dart"
+          mkdir -p "$PROBE_DIR/integration_test"
+          cp "$GITHUB_WORKSPACE/integration_test/fts_rowid_android_test.dart" "$PROBE_DIR/integration_test/"
+          sed -i 's|package:mudoo/core/database/database_schema.dart|package:mudoo_sqflite_probe/database_schema.dart|' "$PROBE_DIR/integration_test/fts_rowid_android_test.dart"
+          cat > "$PROBE_DIR/pubspec.yaml" <<'EOF'
+          name: mudoo_sqflite_probe
+          publish_to: none
+          environment:
+            sdk: ">=3.11.0 <4.0.0"
+          dependencies:
+            flutter:
+              sdk: flutter
+            sqflite: 2.4.2
+          dev_dependencies:
+            flutter_test:
+              sdk: flutter
+            integration_test:
+              sdk: flutter
+          dependency_overrides:
+            sqflite_android: 2.4.2+3
+            sqflite_common: 2.5.6
+          flutter:
+            uses-material-design: true
+          EOF
+          cd "$PROBE_DIR"
+          flutter pub get
+          flutter pub deps --style=compact | grep -E 'sqflite|integration_test'
+      - name: Run sqflite FTS5 characterization on Android API 29
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          disable-animations: true
+          script: |
+            cd "$RUNNER_TEMP/mudoo_sqflite_probe"
+            flutter test integration_test/fts_rowid_android_test.dart -d emulator-5554
