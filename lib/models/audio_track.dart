@@ -139,7 +139,7 @@ class AudioTrack {
     if ('_'.allMatches(normalized).length >= 2) {
       normalized = normalized.replaceAll(RegExp(r'_+'), ' ');
     }
-    return normalized.replaceAll(RegExp(r'\\s+'), ' ').trim();
+    return normalized.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   /// Calcule le titre affichable (interne).
