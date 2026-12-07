@@ -185,7 +185,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          currentTrack.title,
+                          currentTrack.displayTitle,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w600,
@@ -196,7 +196,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          currentTrack.artist,
+                          currentTrack.displayArtist,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,
