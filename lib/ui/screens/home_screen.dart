@@ -902,9 +902,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       0,
       (sum, t) => sum + t.durationMs,
     );
-    final durationValue = totalDuration > 0
-        ? '${(totalDuration / 3600000).toStringAsFixed(1)} h'
-        : '—';
+    final durationValue = totalDuration <= 0
+        ? '—'
+        : totalDuration < 3600000
+        ? '${(totalDuration / 60000).round()} min'
+        : '${(totalDuration / 3600000).toStringAsFixed(1)} h';
     final playCount = PlayHistoryService().totalPlayCount;
 
     return Container(
