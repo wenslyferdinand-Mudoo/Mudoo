@@ -227,3 +227,43 @@ The canonical playlist write contract should be centralized in one DAO/repositor
 No service redirection or duplicate-write removal should begin until the project owner approves the target ownership of these additional feature domains. In particular, do not drop `SQLiteHelper` or `MediaIndex` merely because their classes carry `@Deprecated`: they still have live consumers and durable data.
 
 The next safe task is a domain-level schema mapping for the newly discovered tables and settings keys, followed by a complete call-site map. Runtime code changes remain blocked pending that evidence.
+
+
+## 13. Canonical schema crosswalk — SQLiteHelper feature tables
+
+The canonical schema was inspected directly at PR #127 head. It is version 2 and currently declares: `tracks`, `albums`, `artists`, `genres`, `playlists`, `playlist_tracks`, `listening_history`, `listening_analytics`, `lyrics`, `metadata_cache`, `audio_fingerprints`, `scan_jobs`, `settings`, plus FTS virtual tables and triggers.
+
+The following crosswalk is based on table definitions, not a claim that data has been migrated:
+
+| SQLiteHelper table | Closest canonical structure | Compatibility assessment |
+|---|---|---|
+| `user_states` | None identified | No canonical destination; product/domain decision required |
+| `listening_history(song_id, song_title, artist, duration_seconds, timestamp)` | `listening_history(track_id, played_at, duration_listened_ms, ...)` | Transform required; title/artist snapshots and any orphan song IDs need explicit retention policy |
+| `playlists` + `playlist_songs(playlist_id, song_id, position)` | `playlists` + `playlist_tracks(playlist_id, track_id, position, date_added, ...)` | Mapping required; source playlist IDs are integer while canonical IDs are text; missing timestamp/date_added and FK behavior need explicit handling |
+| `favorites(song_id, added_at)` | `tracks.is_favorite` | Reconcile by track ID; retain added_at only if product requires it because canonical tracks has no favorite timestamp |
+| `lyrics(song_id, content, format, is_synced, source, created_at, is_user_edited)` + `lyric_lines` | `lyrics(track_id, source, is_synced, plain_text, synced_data, language, date_fetched, last_modified)` | Transform required; canonical schema has no separate lyric_lines table and does not declare `format` or `is_user_edited`; do not discard user-edit metadata |
+| `audio_fingerprints(song_id, file_hash, fingerprint_data, recorded_at, is_identified, identified_title/artist/album)` | `audio_fingerprints(recording_path, fingerprint_data, recorded_at, is_processed, result_track_id, result_confidence, result_metadata, processed_at)` plus track fingerprint columns | Not field-compatible; identity/result semantics and file hash need a documented mapping |
+| `recognition_queue` | None identified | Add canonical table or retain a separately owned queue; no silent drop |
+| `enrichment_queue` | Partial relation to `metadata_cache` / `scan_jobs` | Not equivalent; queue status/attempts/fields-needed need an explicit destination |
+| `wrapped_snapshots` | None identified | Could be rebuildable derived output, but retention/caching behavior must be decided |
+| `smart_playlists` | `playlists.type/filter_criteria/sort_order` | Potential mapping; current canonical columns do not exactly represent all source rule fields and refresh semantics |
+| `dj_sessions` | None identified | Requires a destination or explicit decision to treat as ephemeral; preserve active session/queue if durable |
+| `share_packages` | `playlists.share_token/share_qr_data` only partially overlaps | Not equivalent; package path, content type/payload and expiry need a destination |
+| `lyrics_fts` | canonical `lyrics_fts` | Rebuildable index, but tokenization and content mapping must be verified |
+
+### 13.1 Canonical schema risk identified
+
+The canonical `tracks.file_hash` is declared `TEXT NOT NULL`, while some older track records do not have a corresponding hash. The media scanner calculates a hash for new/updated records, but a legacy import cannot assume every historical row can be assigned a trustworthy value. The import contract must define whether to recompute hashes from accessible files, preserve unresolved records with a nullable staging representation, or block those records for manual reconciliation. Fabricated hashes are prohibited.
+
+### 13.2 Additional API/transaction issues
+
+- `PlaylistDao` uses old field names against canonical playlist storage and catches errors; it must not remain a parallel writer.
+- The canonical playlist repository/service has multi-step create/add/remove/reorder operations. Operations that update both playlist rows and membership rows should use one transaction.
+- `MediaScannerService` removes tracks not found in a full scan. Before relying on this behavior, verify FK cascades and the product policy for preserving history/favorites/playlists when a source audio file is temporarily inaccessible.
+- The canonical database schema enables foreign keys in `onConfigure`, but the schema crosswalk still needs a real-device/integration proof that every connection path and migration maintains the expected PRAGMA state.
+
+## 14. Recommended architecture decision for review
+
+Do not force every feature table into `MudooDatabase` without a product-level ownership decision. The safe target is one authoritative local persistence boundary, which may internally own multiple SQLite tables/files only if the data ownership, transaction boundaries, backup contract and lifecycle are explicit. If the requirement is literally one physical SQLite file, all feature tables listed above need a reviewed canonical schema extension and migration plan before any legacy opener is retired.
+
+The next implementation gate is therefore not merely a code refactor: it is approval of the canonical data model for feature domains that currently have no equivalent table, followed by an importer that can preserve all user-owned fields.
