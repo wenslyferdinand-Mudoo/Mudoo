@@ -193,6 +193,19 @@ class LanguageCorrectionService {
     'toujou',
     'bel',
     'deye',
+    'se',
+    'yon',
+    'bagay',
+    'renmen',
+    'anpil',
+    'nou',
+    'tout',
+    'ou',
+    'ak',
+    'nan',
+    'pou',
+    'pa',
+    'gen',
     'ayiti',
     'peyi',
     'ayisyen',
@@ -228,6 +241,22 @@ class LanguageCorrectionService {
     'ton',
     'beau',
     'belle',
+    'est',
+    'une',
+    'je',
+    'aime',
+    'taime',
+    'beaucoup',
+    'nous',
+    'vous',
+    'chose',
+    'amis',
+    'avec',
+    'pour',
+    'mais',
+    'pas',
+    'dans',
+    'sur',
   ];
   static const List<String> _englishWords = [
     'love',
@@ -671,8 +700,26 @@ class LanguageCorrectionService {
   }
 
   String _normalizeText(String value) {
-    return value
-        .toLowerCase()
+    var normalized = value.toLowerCase();
+
+    // Fold common Latin diacritics and ligatures so metadata and lyrics use
+    // the same lexical form (e.g. "bèl" → "bel", "cœur" → "coeur").
+    const replacements = <String, String>{
+      'à': 'a', 'á': 'a', 'â': 'a', 'ä': 'a', 'ã': 'a', 'å': 'a',
+      'ç': 'c',
+      'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e',
+      'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+      'ò': 'o', 'ó': 'o', 'ô': 'o', 'ö': 'o', 'õ': 'o',
+      'ù': 'u', 'ú': 'u', 'û': 'u', 'ü': 'u',
+      'ý': 'y', 'ÿ': 'y',
+      'œ': 'oe', 'æ': 'ae',
+    };
+    for (final entry in replacements.entries) {
+      normalized = normalized.replaceAll(entry.key, entry.value);
+    }
+
+    return normalized
+        .replaceAll(RegExp(r'[\u0300-\u036f]'), '')
         .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();

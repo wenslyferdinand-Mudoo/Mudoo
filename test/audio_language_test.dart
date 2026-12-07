@@ -1,12 +1,18 @@
 // cspell:disable
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
 import 'package:mudoo/core/audio_language/confidence_engine.dart';
 import 'package:mudoo/core/audio_language/language_repository.dart';
 import 'package:mudoo/core/audio_language/language_cache_service.dart';
 import 'package:mudoo/core/audio_language/language_detection_worker.dart';
+import 'package:mudoo/services/database_service.dart';
 
 /// ============================================================
 /// AUDIO LANGUAGE DETECTION SYSTEM TESTS
@@ -15,9 +21,40 @@ import 'package:mudoo/core/audio_language/language_detection_worker.dart';
 /// Tests all components: analyzer, detector, confidence engine, repository, cache
 /// ============================================================
 
+
+class _InMemoryDatabase extends Fake implements Database {
+  @override
+  Future<void> execute(String sql, [List<Object?>? arguments]) async {}
+
+  @override
+  Future<int> update(
+    String table,
+    Map<String, Object?> values, {
+    String? where,
+    List<Object?>? whereArgs,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) async => 1;
+
+  @override
+  Future<List<Map<String, Object?>>> query(
+    String table, {
+    bool? distinct,
+    List<String>? columns,
+    String? where,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
+    String? orderBy,
+    int? limit,
+    int? offset,
+  }) async => [];
+}
+
 void main() {
-  // Initialize Flutter binding for tests
+  // Initialize Flutter binding and provide the native path_provider contract.
   TestWidgetsFlutterBinding.ensureInitialized();
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory testTempDirectory;
 
   group('Audio Language Detection System', () {
     late ProviderContainer container;
@@ -26,24 +63,59 @@ void main() {
     late ConfidenceEngine confidenceEngine;
     late LanguageRepository repository;
     late LanguageCacheService cacheService;
+    late DatabaseService testDatabaseService;
+    late LanguageDetectionWorker testWorker;
 
     setUpAll(() async {
+      testTempDirectory = await Directory.systemTemp.createTemp(
+        'mudoo_audio_language_test_',
+      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProviderChannel, (call) async {
+            if (call.method == 'getTemporaryDirectory' ||
+                call.method == 'getApplicationDocumentsDirectory' ||
+                call.method == 'getApplicationSupportDirectory') {
+              return testTempDirectory.path;
+            }
+            throw MissingPluginException(
+              'Unsupported path_provider method: ${call.method}',
+            );
+          });
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
       confidenceEngine = ConfidenceEngine();
-      repository = LanguageRepository();
+      final fakeDatabase = _InMemoryDatabase();
+      testDatabaseService = DatabaseService.forTesting(
+        documentsDirectoryProvider: () async => testTempDirectory,
+        databaseOpener: (_, {version, onCreate, onUpgrade}) async {
+          if (onCreate != null) {
+            await onCreate(fakeDatabase, version ?? 1);
+          }
+          return fakeDatabase;
+        },
+      );
+      repository = LanguageRepository.forTesting(testDatabaseService);
       cacheService = LanguageCacheService();
+      testWorker = LanguageDetectionWorker.forTesting(
+        repository: repository,
+        databaseService: testDatabaseService,
+      );
 
       // Initialize all components
       await analyzer.initialize();
       await detector.initialize();
       await repository.initialize();
+      SharedPreferences.setMockInitialValues({});
       await cacheService.initialize();
     });
 
     tearDownAll(() async {
-      // Clean up resources (no dispose methods available)
+      // Clean up test-owned files and restore the native channel.
+      await analyzer.cleanup();
+      await testTempDirectory.delete(recursive: true);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProviderChannel, null);
       container.dispose();
     });
 
@@ -51,7 +123,7 @@ void main() {
       test('should initialize successfully', () async {
         // Test initialization by calling initialize again (should not throw)
         await analyzer.initialize();
-        expect(true, isTrue); // If we reach here, initialization worked
+        expect(true, isTrue);
       });
 
       test('should extract audio features from valid file', () async {
@@ -261,27 +333,28 @@ void main() {
 
     group('LanguageDetectionWorker Tests', () {
       test('should initialize worker successfully', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
-        expect(true, isTrue); // If we reach here, initialization worked
+        expect(worker.isInitialized, isTrue);
       });
 
       test('should handle batch analysis correctly', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
-        // Run batch analysis (should not crash)
-        try {
-          await worker.runBatchAnalysis(maxTracks: 5, useIsolate: false);
-          expect(true, isTrue);
-        } catch (e) {
-          // Expected for test environment
-          expect(true, isTrue);
-        }
+        var completed = false;
+        worker.onComplete = (complete, success, failed) {
+          completed = complete && success == 0 && failed == 0;
+        };
+
+        await worker.runBatchAnalysis(maxTracks: 5, useIsolate: false);
+
+        // The injected in-memory database contains no pending tracks.
+        expect(completed, isTrue);
       });
 
       test('should provide progress callbacks', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
         var progressReceived = false;
@@ -306,7 +379,7 @@ void main() {
       });
 
       test('should handle scheduled analysis', () async {
-        final worker = LanguageDetectionWorker();
+        final worker = testWorker;
         await worker.initialize();
 
         try {
@@ -471,24 +544,19 @@ void main() {
         expect(result, isNull); // Should return null, not crash
       });
 
-      test('should handle worker failures gracefully', () async {
-        final worker = LanguageDetectionWorker();
+      test('should complete safely when no tracks are pending', () async {
+        final worker = testWorker;
         await worker.initialize();
 
-        var errorHandled = false;
+        var completionReceived = false;
         worker.onComplete = (complete, success, failed) {
-          if (!complete || failed > 0) {
-            errorHandled = true;
-          }
+          completionReceived = complete && success == 0 && failed == 0;
         };
 
-        try {
-          await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
-        } catch (e) {
-          errorHandled = true;
-        }
+        await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
 
-        expect(errorHandled, isTrue);
+        expect(completionReceived, isTrue);
+        expect(worker.isRunning, isFalse);
       });
     });
 

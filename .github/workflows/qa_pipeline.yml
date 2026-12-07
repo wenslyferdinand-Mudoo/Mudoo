@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 env:
   FLUTTER_VERSION: "3.41.0"
@@ -13,8 +14,181 @@ env:
 jobs:
   # ── Analyse statique ──────────────────────────────────────
   analyze:
-    name: Flutter Analyze
-    runs-on: ubuntu-latest
+    name: Flutter Analyze diagnostics (baseline-aware)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Diagnose Android build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          cd android
+          ./gradlew --version
+          cd ..
+          df -h
+          free -h
+
+      - name: Install dependencies
+        run: flutter pub get --enforce-lockfile
+
+      - name: Preserve resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-pubspec-lock
+          path: pubspec.lock
+          retention-days: 1
+
+      - name: Analyze
+        id: analyzer
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee pr-analyze.log
+
+      - name: Upload PR analyzer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-analyzer-log
+          path: pr-analyze.log
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Enforce analyzer success outside pull requests
+        if: github.event_name != 'pull_request'
+        run: test "${{ steps.analyzer.outcome }}" = "success"
+
+  # ── Main baseline comparison (diagnostic only) ────────────
+  analyze-baseline:
+    name: Flutter Analyze (main baseline)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install main dependencies
+        run: flutter pub get
+
+      - name: Analyze unmodified main baseline
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee baseline-analyze.log
+
+      - name: Upload baseline diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-baseline-analyzer-log
+          path: |
+            baseline-analyze.log
+            pubspec.lock
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # ── Compare diagnostics with main; only new errors/warnings block ──
+  compare-analysis:
+    name: Reject new analyzer diagnostics
+    if: always() && github.event_name == 'pull_request'
+    needs: [analyze, analyze-baseline]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download PR analyzer log
+        uses: actions/download-artifact@v4
+        with:
+          name: pr-analyzer-log
+          path: pr
+
+      - name: Download main baseline analyzer log
+        uses: actions/download-artifact@v4
+        with:
+          name: main-baseline-analyzer-log
+          path: main
+
+      - name: Compare new errors and warnings
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          import re
+          import sys
+
+          pattern = re.compile(
+              r'\s+(error|warning|info)\s+•\s+(.*?)\s+•\s+(.+?):\d+:\d+\s+•\s+([a-z0-9_]+)'
+          )
+
+          def parse(path):
+              diagnostics = Counter()
+              totals = Counter()
+              with open(path, encoding="utf-8") as stream:
+                  content = stream.read()
+              summary = re.search(r'(\d+)\s+issues? found', content)
+              if summary:
+                  reported_total = int(summary.group(1))
+              elif "No issues found" in content:
+                  reported_total = 0
+              else:
+                  raise RuntimeError(f"Analyzer summary missing from {path}")
+              for line in content.splitlines():
+                  match = pattern.search(line)
+                  if not match:
+                      continue
+                  severity, message, file_path, code = match.groups()
+                  totals[severity] += 1
+                  if severity in ("error", "warning"):
+                      diagnostics[(severity, file_path, code, message)] += 1
+              parsed_total = sum(totals.values())
+              if parsed_total != reported_total:
+                  raise RuntimeError(
+                      f"Incomplete analyzer log {path}: parsed {parsed_total}, "
+                      f"summary reported {reported_total}"
+                  )
+              return diagnostics, totals
+
+          pr, pr_totals = parse("pr/pr-analyze.log")
+          main, main_totals = parse("main/baseline-analyze.log")
+          new = pr - main
+          resolved = main - pr
+
+          print(f"PR diagnostics: {dict(pr_totals)}")
+          print(f"Main diagnostics: {dict(main_totals)}")
+          print(f"New blocking diagnostics: {sum(new.values())}")
+          print(f"Resolved blocking diagnostics: {sum(resolved.values())}")
+
+          if new:
+              print("\nNew errors/warnings relative to main:")
+              for (severity, file_path, code, message), count in sorted(new.items()):
+                  print(f"{count}x {severity}: {file_path} [{code}] {message}")
+              sys.exit(1)
+
+          print("No new analyzer errors or warnings relative to main.")
+          PY
+
+  # ── Tests unitaires & widget ──────────────────────────────
+  test:
+    name: Flutter Tests
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,24 +203,55 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
+      - name: Run targeted audio language and SQLite FFI tests
+        run: flutter test test/audio_language_test.dart
+
+      - name: Run targeted profile and settings widget tests
+        run: flutter test test/widget_test.dart
+
+      - name: Run full test suite
+        run: flutter test
+
+      - name: Upload test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-diagnostics
+          path: |
+            test/
+            build/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # ── Build APK ────────────────────────────────────────────
   build:
-    name: Build Release APK
-    runs-on: ubuntu-latest
-    needs: analyze
+    name: Build Release APK (arm64 CI artifact)
+    # Pin the runner image to avoid ubuntu-latest moving between major OS releases.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: >-
+        -Dorg.gradle.vfs.watch=false
+        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.parallel=false
+    needs: [test, analyze, analyze-baseline, compare-analysis]
+    if: always() && needs.test.result == 'success' && ((github.event_name == 'pull_request' && needs.compare-analysis.result == 'success') || (github.event_name != 'pull_request' && needs.analyze.result == 'success'))
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: false
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -58,7 +263,7 @@ jobs:
         run: flutter pub get
 
       - name: Build APK
-        run: flutter build apk --release --no-tree-shake-icons
+        run: flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons --verbose
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -72,24 +277,36 @@ jobs:
     name: Maestro UI Tests
     runs-on: macos-latest
     needs: build
-    if: hashFiles('maestro/smoke_test.yaml') != ''
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: false
 
+      - name: Check Maestro tests exist
+        id: check
+        run: |
+          if [ -f maestro/smoke_test.yaml ]; then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No maestro/ directory — skipping Maestro UI tests."
+          fi
+
       - name: Download APK
+        if: steps.check.outputs.has_tests == 'true'
         uses: actions/download-artifact@v4
         with:
           name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/
 
       - name: Install Maestro
+        if: steps.check.outputs.has_tests == 'true'
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> $GITHUB_PATH
 
       - name: Start Android emulator
+        if: steps.check.outputs.has_tests == 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -103,40 +320,3 @@ jobs:
             maestro test maestro/audio_playback.yaml
             maestro test maestro/favorites_flow.yaml
             maestro test maestro/regression_test.yaml
-
-  # ── Firebase App Distribution ────────────────────────────
-  distribute:
-    name: Firebase App Distribution
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main' && always()
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: false
-
-      - name: Download APK
-        uses: actions/download-artifact@v4
-        with:
-          name: mudoo-release-apk
-          path: build/app/outputs/flutter-apk/
-
-      - name: Setup Node.js (Firebase CLI)
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Install Firebase CLI
-        run: npm install -g firebase-tools
-
-      - name: Distribute to beta testers
-        env:
-          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
-          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
-        run: |
-          firebase appdistribution:distribute \
-            build/app/outputs/flutter-apk/app-release.apk \
-            --app "$FIREBASE_APP_ID" \
-            --groups "mudoo-beta-testers" \
-            --release-notes "Build automatique — commit ${{ github.sha }}" \
-            --token "$FIREBASE_TOKEN"

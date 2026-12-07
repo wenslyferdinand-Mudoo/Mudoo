@@ -1,6 +1,7 @@
 // cspell:disable
 import 'dart:async';
 import 'dart:isolate';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:workmanager/workmanager.dart';
 import 'language_detector.dart';
 import 'language_cache_service.dart';
@@ -27,15 +28,34 @@ class LanguageDetectionWorker {
   static LanguageDetectionWorker? _instance;
   factory LanguageDetectionWorker() =>
       _instance ??= LanguageDetectionWorker._();
-  LanguageDetectionWorker._();
+
+  LanguageDetectionWorker._()
+    : _detector = LanguageDetector(),
+      _cache = LanguageCacheService(),
+      _repository = LanguageRepository(),
+      _db = DatabaseService(),
+      _registerWorkmanager = true;
+
+  /// Creates an isolated worker with injected local services for deterministic
+  /// tests. The production factory continues to use the app singletons.
+  @visibleForTesting
+  LanguageDetectionWorker.forTesting({
+    required LanguageRepository repository,
+    required DatabaseService databaseService,
+  }) : _detector = LanguageDetector(),
+       _cache = LanguageCacheService(),
+       _repository = repository,
+       _db = databaseService,
+       _registerWorkmanager = false;
 
   static const String taskName = 'language_detection_batch';
   static const String uniqueWorkName = 'mudoo_language_analysis';
 
-  final _detector = LanguageDetector();
-  final _cache = LanguageCacheService();
-  final _repository = LanguageRepository();
-  final _db = DatabaseService();
+  final LanguageDetector _detector;
+  final LanguageCacheService _cache;
+  final LanguageRepository _repository;
+  final DatabaseService _db;
+  final bool _registerWorkmanager;
 
   bool _isInitialized = false;
   bool _isRunning = false;
@@ -54,8 +74,10 @@ class LanguageDetectionWorker {
     await _repository.initialize();
     await _db.initialize();
 
-    // Register Workmanager callback
-    Workmanager().initialize(callbackDispatcher);
+    // Native background registration is omitted from isolated unit tests.
+    if (_registerWorkmanager) {
+      await Workmanager().initialize(callbackDispatcher);
+    }
 
     _isInitialized = true;
     Logger.info('LanguageDetectionWorker initialized', 'LanguageWorker');
@@ -202,6 +224,7 @@ class LanguageDetectionWorker {
 
   /// Check if analysis is running
   bool get isRunning => _isRunning;
+  bool get isInitialized => _isInitialized;
 
   /// Get current progress
   (int processed, int failed) get progress => (_processedCount, _failedCount);

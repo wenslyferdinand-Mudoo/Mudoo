@@ -39,6 +39,24 @@ List<LyricLine> parseLrc(String content, int lyricsId) {
 
 /// Persist and retrieve lyrics from SQLite.
 class LyricsRepository {
+  static const int _maxSearchLength = 256;
+  static const int _maxSearchResults = 100;
+
+  String? _safeFtsQuery(String query) {
+    final value = query.trim();
+    if (value.isEmpty || value.length > _maxSearchLength) return null;
+    final tokens = value
+        .split(RegExp(r'\s+'))
+        .where((token) => token.isNotEmpty)
+        .map((token) => '"${token.replaceAll('"', '""')}"*')
+        .toList(growable: false);
+    return tokens.isEmpty ? null : tokens.join(' AND ');
+  }
+
+  String _escapeLike(String value) => value
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
   final SQLiteHelper _db;
 
   LyricsRepository({SQLiteHelper? db}) : _db = db ?? SQLiteHelper();
@@ -114,19 +132,21 @@ class LyricsRepository {
 
   /// Full-text search across all stored lyrics.
   Future<List<String>> searchLyrics(String query) async {
+    final ftsQuery = _safeFtsQuery(query);
+    if (ftsQuery == null) return [];
+
     final db = await _db.database;
     try {
       final rows = await db.rawQuery(
-        'SELECT song_id FROM lyrics_fts WHERE content MATCH ?',
-        [query],
+        'SELECT song_id FROM lyrics_fts WHERE content MATCH ? LIMIT ?',
+        [ftsQuery, _maxSearchResults],
       );
-      return rows.map((r) => r['song_id'] as String).toList();
-    } catch (e) {
-      // Fallback to LIKE search if FTS MATCH syntax query fails due to special characters
-      final searchTerm = '%$query%';
+      return rows.map((r) => r['song_id'] as String).toSet().toList();
+    } catch (_) {
+      final searchTerm = '%${_escapeLike(query.trim())}%';
       final rows = await db.rawQuery(
-        'SELECT song_id FROM lyrics_fts WHERE content LIKE ?',
-        [searchTerm],
+        "SELECT song_id FROM lyrics_fts WHERE content LIKE ? ESCAPE '\\' LIMIT ?",
+        [searchTerm, _maxSearchResults],
       );
       return rows.map((r) => r['song_id'] as String).toSet().toList();
     }

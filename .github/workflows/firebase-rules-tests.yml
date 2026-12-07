@@ -1,0 +1,36 @@
+name: Firebase Firestore Rules Tests
+
+on:
+  pull_request:
+    paths:
+      - 'firestore.rules'
+      - 'firebase.json'
+      - 'firebase-tests/**'
+      - '.github/workflows/firebase-rules-tests.yml'
+  push:
+    branches:
+      - security/mudoo-hardening-audit
+    paths:
+      - 'firestore.rules'
+      - 'firebase.json'
+      - 'firebase-tests/**'
+      - '.github/workflows/firebase-rules-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install test dependencies
+        working-directory: firebase-tests
+        run: npm install --no-audit --no-fund
+      - name: Run Firestore Emulator Suite tests
+        working-directory: firebase-tests
+        run: npm run test:emulator

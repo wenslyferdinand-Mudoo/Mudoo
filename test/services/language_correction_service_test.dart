@@ -1,9 +1,35 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/services/language_correction_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+  late Directory testTempDirectory;
+
+  setUpAll(() async {
+    testTempDirectory = await Directory.systemTemp.createTemp(
+      'mudoo_language_correction_test_',
+    );
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, (call) async {
+          if (call.method == 'getTemporaryDirectory') {
+            return testTempDirectory.path;
+          }
+          throw MissingPluginException('Unsupported path_provider method: ${call.method}');
+        });
+  });
+
+  tearDownAll(() async {
+    await AudioAnalyzer().cleanup();
+    await testTempDirectory.delete(recursive: true);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProviderChannel, null);
+  });
   late LanguageCorrectionService service;
 
   setUp(() {
@@ -48,7 +74,7 @@ void main() {
       expect(result.languageConfidence, greaterThan(0.70));
     });
 
-    test('L4: Artist origin hints detect Haitian artist', () {
+    test('L4: Haitian artist origin alone is insufficient evidence', () {
       final track = AudioTrack(
         id: '3',
         path: '/music/song.mp3',
@@ -59,11 +85,11 @@ void main() {
 
       final result = service.correctTrack(track);
 
-      expect(result.language, 'ht');
-      expect(result.languageConfidence, 0.72);
+      expect(result.language, 'unknown');
+      expect(result.languageConfidence, 0.0);
     });
 
-    test('L4: Artist origin hints detect French artist', () {
+    test('L4: French artist origin alone is insufficient evidence', () {
       final track = AudioTrack(
         id: '4',
         path: '/music/song.mp3',
@@ -74,11 +100,11 @@ void main() {
 
       final result = service.correctTrack(track);
 
-      expect(result.language, 'fr');
-      expect(result.languageConfidence, 0.72);
+      expect(result.language, 'unknown');
+      expect(result.languageConfidence, 0.0);
     });
 
-    test('L4: Artist origin hints detect Spanish artist', () {
+    test('L4: Spanish artist origin alone is insufficient evidence', () {
       final track = AudioTrack(
         id: '5',
         path: '/music/song.mp3',
@@ -89,8 +115,8 @@ void main() {
 
       final result = service.correctTrack(track);
 
-      expect(result.language, 'es');
-      expect(result.languageConfidence, 0.72);
+      expect(result.language, 'unknown');
+      expect(result.languageConfidence, 0.0);
     });
 
     test('L7: Fallback to unknown when no language heuristics trigger', () {
@@ -187,9 +213,7 @@ void main() {
       await service.initialize();
       final corrected = await service.correctAll(tracks);
 
-      expect(corrected[0].language, 'ht');
-      expect(corrected[1].language, 'fr');
-      expect(corrected[2].language, 'es');
+      expect(corrected.map((track) => track.language), ['unknown', 'unknown', 'unknown']);
     });
   });
 }

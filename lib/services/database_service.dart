@@ -387,21 +387,29 @@ class DatabaseService {
     if (!_isInitialized) await initialize();
     if (_database == null) return [];
 
+    final normalized = query.trim();
+    if (normalized.isEmpty || normalized.length > 256) return [];
+    final safeLimit = limit.clamp(1, 100).toInt();
+    final escaped = normalized
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
+
     try {
       final maps = await _database!.rawQuery(
         '''
         SELECT t.* FROM $_tracksTable t
-        WHERE t.title LIKE ? OR t.artist LIKE ? OR t.album LIKE ?
+        WHERE t.title LIKE ? ESCAPE '\\' OR t.artist LIKE ? ESCAPE '\\' OR t.album LIKE ? ESCAPE '\\'
         ORDER BY 
           CASE 
-            WHEN t.title LIKE ? THEN 1
-            WHEN t.artist LIKE ? THEN 2
+            WHEN t.title LIKE ? ESCAPE '\\' THEN 1
+            WHEN t.artist LIKE ? ESCAPE '\\' THEN 2
             ELSE 3
           END,
           t.title ASC
         LIMIT ?
       ''',
-        ['%$query%', '%$query%', '%$query%', '$query%', '$query%', limit],
+        ['%$escaped%', '%$escaped%', '%$escaped%', '$escaped%', '$escaped%', safeLimit],
       );
 
       return maps.map(_mapToTrack).toList();
