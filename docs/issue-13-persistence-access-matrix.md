@@ -525,7 +525,7 @@ Source evidence on PR #127 head `c4a063d1b22ff207bcdc9b27ec67d85722c28870`:
   `content=tracks, content_rowid=id`.
 - The `tracks_ai` trigger inserts `new.id` into the FTS5 integer `rowid`.
 - `MediaScannerService._extractMetadata()` generates a new ID as
-  `'\u0024{now}_\u0024{fileHash.substring(0, 16)}'`, i.e. a timestamp, underscore
+  ``<timestamp>_<16 hex characters>``, i.e. a timestamp, underscore
   and hexadecimal hash. This is not an integer rowid.
 - The same canonical FTS design uses `playlists.id` and `lyrics.track_id`
   as FTS rowids; their declared storage types are TEXT as well.
