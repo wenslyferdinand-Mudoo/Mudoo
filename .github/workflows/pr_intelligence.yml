@@ -7,7 +7,7 @@ name: Mudoo PR Intelligence Gate
 on:
   pull_request:
     types: [opened, synchronize, reopened]
-    branches: [main, develop, fix/issue-13-sqlite-ssot-migration-plan, fix/p0-persistence-contracts, audit/issue-13-persistence-access-matrix, audit/issue-13-schema-profiles]
+    branches: ['**']
 
 permissions:
   pull-requests: write
