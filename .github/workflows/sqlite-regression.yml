@@ -2,7 +2,7 @@ name: Flutter regression and SQLite data preservation
 
 on:
   pull_request:
-    branches: [main, security/mudoo-hardening-audit, audit/issue-13-android-sqflite-fts]
+    branches: [main, security/mudoo-hardening-audit]
     paths:
       - "lib/services/database_service.dart"
       - "lib/features/media_library/services/media_index.dart"
@@ -27,7 +27,7 @@ on:
       - "android/**"
       - ".github/workflows/sqlite-regression.yml"
   push:
-    branches: [main, security/mudoo-hardening-audit]
+    branches: [main, security/mudoo-hardening-audit, audit/issue-13-android-sqflite-fts]
     paths:
       - "lib/core/audio_language/language_detection_worker.dart"
       - "test/audio_language_test.dart"
