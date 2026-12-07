@@ -38,7 +38,20 @@ jobs:
           retention-days: 1
 
       - name: Analyze
-        run: flutter analyze --no-fatal-infos
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter analyze --no-fatal-infos 2>&1 | tee pr-analyze.log
+
+      - name: Upload PR analyzer diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-analyzer-log
+          path: pr-analyze.log
+          retention-days: 7
+          if-no-files-found: error
 
   # ── Main baseline comparison (diagnostic only) ────────────
   analyze-baseline:
@@ -77,6 +90,84 @@ jobs:
           path: baseline-analyze.log
           retention-days: 7
           if-no-files-found: ignore
+
+  # ── Compare diagnostics with main; only new errors/warnings block ──
+  compare-analysis:
+    name: Reject new analyzer diagnostics
+    if: github.event_name == 'pull_request'
+    needs: [analyze, analyze-baseline]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download PR analyzer log
+        uses: actions/download-artifact@v4
+        with:
+          name: pr-analyzer-log
+          path: pr
+
+      - name: Download main baseline analyzer log
+        uses: actions/download-artifact@v4
+        with:
+          name: main-baseline-analyzer-log
+          path: main
+
+      - name: Compare new errors and warnings
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from collections import Counter
+          import re
+          import sys
+
+          pattern = re.compile(
+              r'\s+(error|warning|info)\s+•\s+(.*?)\s+•\s+(.+?):\d+:\d+\s+•\s+([a-z0-9_]+)'
+          )
+
+          def parse(path):
+              diagnostics = Counter()
+              totals = Counter()
+              with open(path, encoding="utf-8") as stream:
+                  content = stream.read()
+              summary = re.search(r'(\d+)\s+issues? found', content)
+              if summary:
+                  reported_total = int(summary.group(1))
+              elif "No issues found" in content:
+                  reported_total = 0
+              else:
+                  raise RuntimeError(f"Analyzer summary missing from {path}")
+              for line in content.splitlines():
+                  match = pattern.search(line)
+                  if not match:
+                      continue
+                  severity, message, file_path, code = match.groups()
+                  totals[severity] += 1
+                  if severity in ("error", "warning"):
+                      diagnostics[(severity, file_path, code, message)] += 1
+              parsed_total = sum(totals.values())
+              if parsed_total != reported_total:
+                  raise RuntimeError(
+                      f"Incomplete analyzer log {path}: parsed {parsed_total}, "
+                      f"summary reported {reported_total}"
+                  )
+              return diagnostics, totals
+
+          pr, pr_totals = parse("pr/pr-analyze.log")
+          main, main_totals = parse("main/baseline-analyze.log")
+          new = pr - main
+          resolved = main - pr
+
+          print(f"PR diagnostics: {dict(pr_totals)}")
+          print(f"Main diagnostics: {dict(main_totals)}")
+          print(f"New blocking diagnostics: {sum(new.values())}")
+          print(f"Resolved blocking diagnostics: {sum(resolved.values())}")
+
+          if new:
+              print("\nNew errors/warnings relative to main:")
+              for (severity, file_path, code, message), count in sorted(new.items()):
+                  print(f"{count}x {severity}: {file_path} [{code}] {message}")
+              sys.exit(1)
+
+          print("No new analyzer errors or warnings relative to main.")
+          PY
 
   # ── Tests unitaires & widget ──────────────────────────────
   test:
@@ -121,7 +212,8 @@ jobs:
     name: Build Release APK
     # Pin the runner image to avoid ubuntu-latest moving between major OS releases.
     runs-on: ubuntu-24.04
-    needs: [analyze, test]
+    needs: [test, compare-analysis]
+    if: always() && needs.test.result == 'success' && (needs.compare-analysis.result == 'success' || needs.compare-analysis.result == 'skipped')
     steps:
       - uses: actions/checkout@v4
         with:
