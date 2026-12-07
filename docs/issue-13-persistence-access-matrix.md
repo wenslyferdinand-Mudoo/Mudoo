@@ -638,7 +638,7 @@ before duplicate detection is consolidated.
 
 ### 17.6 Review of the FTS rowid remediation candidate (PR #128)
 
-**Source reviewed:** Draft PR [#128](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/128), branch `work/p0-flutter-sdk-execution`, candidate commit `87668a8a62f6afe69fe414fa10d53aa9b434941f`. This is a broad 40-file PR based on `main`; the FTS changes must be evaluated independently and must not be treated as authorization to merge the full branch.
+**Source reviewed:** Draft PR [#128](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/128), branch `work/p0-flutter-sdk-execution`, FTS implementation commit `87668a8a62f6afe69fe414fa10d53aa9b434941f`, latest branch head `e4fc257551930405a1dcaca07620753fdb2d8a91`. This is a broad 40-file PR based on `main`; the FTS changes must be evaluated independently and must not be treated as authorization to merge the full branch.
 
 **Candidate correction confirmed in source:**
 
@@ -654,7 +654,8 @@ This is a technically plausible remediation for the nonnumeric-ID failure descri
 
 - `test/core/database/fts_rowid_test.dart` uses an in-memory `sqflite_common_ffi` database.
 - It inserts nonnumeric IDs (`track-a`, `playlist-a`) through the FTS triggers, joins FTS results through the base-table `rowid`, and checks that a track update removes the old indexed term and exposes the new one.
-- This verifies the core rowid mapping on the FFI SQLite implementation. It is not an Android `sqflite` plugin test and does not prove behavior on the Samsung Galaxy S9+ / Android 10 SQLite runtime.
+- This verifies the core rowid mapping on the FFI SQLite implementation. It is not an Android `sqflite` plugin test and does not prove behavior on the Android device/runtime matrix.
+- This test covers fresh-schema creation and update-trigger behavior only. It does not invoke the actual v2→v3 `onUpgrade` callback, test rollback/interruption, or exercise the FTS5-unavailable fallback.
 
 **Validation gaps before accepting the remediation:**
 
@@ -665,6 +666,6 @@ This is a technically plausible remediation for the nonnumeric-ID failure descri
 5. Validate the actual SQLite/FTS5 capability on the supported Android API/device matrix. FFI success alone is insufficient.
 6. Keep any schema-version change and migration code in a Draft candidate until the migration/rollback review is complete. Do not execute it against user databases or devices in this phase.
 
-**Separate CI/CD safety finding:** PR #128's proposed `.github/workflows/qa_pipeline.yml` still defines a Firebase App Distribution job on pushes to `main`, which sends the generated APK to the `mudoo-beta-testers` group. That behavior conflicts with the current no-distribution/no-release constraint. Do not merge that workflow unchanged. PR #127's latest branch update removes the distribution job from its own QA workflow; preserve that safeguard when reconciling branches.
+**Separate CI/CD safety finding:** the earlier PR #128 QA workflow contained a Firebase App Distribution job on pushes to `main`. That job was removed from the current PR #128 branch head `e4fc257` on 2026-12-07; its APK remains an internal CI artifact. The `main` branch itself still contains the automatic distribution job until a reviewed CI-safety PR is merged (PR #132 or an equivalent). Preserve the removal when reconciling branches and do not merge a workflow that reintroduces distribution.
 
 **Decision:** retain PR #128 as a reference implementation only. The FTS rowid design is a promising candidate, not an Android-validated fix. Porting it requires a focused diff, the platform/migration tests above, and a separate review; do not merge the broad PR #128 as a shortcut.
