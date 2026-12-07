@@ -84,19 +84,61 @@ class DatabaseSchemaCompatibility {
   static const _sqliteHelperHistory = {
     'id', 'song_id', 'song_title', 'artist', 'duration_seconds', 'timestamp',
   };
+  static const _sqliteHelperPlaylists = {
+    'id', 'name', 'created_at', 'updated_at',
+  };
+  static const _sqliteHelperPlaylistSongs = {
+    'playlist_id', 'song_id', 'position',
+  };
+  static const _sqliteHelperFavorites = {'song_id', 'added_at'};
   static const _sqliteHelperLyrics = {
     'id', 'song_id', 'content', 'format', 'is_synced', 'source',
     'created_at', 'is_user_edited',
   };
+  static const _sqliteHelperLyricLines = {
+    'id', 'lyrics_id', 'timestamp_ms', 'text',
+  };
   static const _sqliteHelperFingerprints = {
     'id', 'song_id', 'file_hash', 'fingerprint_data', 'recorded_at',
-    'is_identified',
+    'is_identified', 'identified_title', 'identified_artist', 'identified_album',
   };
+  static const _sqliteHelperRecognitionQueue = {
+    'id', 'fingerprint_id', 'audio_clip_path', 'attempts', 'last_attempt',
+    'status',
+  };
+  static const _sqliteHelperEnrichmentQueue = {
+    'id', 'song_id', 'fields_needed', 'attempts', 'status', 'created_at',
+  };
+  static const _sqliteHelperWrappedSnapshots = {
+    'id', 'year', 'data_json', 'generated_at',
+  };
+  static const _sqliteHelperSmartPlaylists = {
+    'id', 'name', 'rule_type', 'params_json', 'is_auto_refresh',
+    'created_at', 'updated_at',
+  };
+  static const _sqliteHelperDjSessions = {
+    'id', 'seed_track_id', 'queue_json', 'created_at', 'is_active',
+  };
+  static const _sqliteHelperSharePackages = {
+    'id', 'package_path', 'content_type', 'content_json', 'created_at',
+    'expires_at',
+  };
+  static const _sqliteHelperLyricsFts = {'song_id', 'content'};
+
   static const _mediaIndexTracks = {
-    'id', 'path', 'file_hash', 'indexed_at', 'last_modified',
-    'file_extension', 'file_size_bytes',
+    'id', 'path', 'title', 'artist', 'album', 'album_artist', 'genre',
+    'composer', 'year', 'duration_ms', 'track_number', 'disc_number',
+    'bitrate', 'sample_rate', 'file_size_bytes', 'file_extension',
+    'mime_type', 'last_modified', 'indexed_at', 'media_type', 'index_status',
+    'file_hash', 'content_hash', 'fingerprint', 'has_embedded_art',
+    'has_embedded_lyrics', 'is_metadata_complete',
+  };
+  static const _mediaIndexFts = {
+    'id', 'title', 'artist', 'album', 'genre', 'composer',
   };
   static const _mediaIndexHashes = {'file_hash', 'track_id', 'path'};
+  static const _mediaIndexDuplicateGroups = {'id', 'reason', 'created_at'};
+  static const _mediaIndexDuplicateGroupTracks = {'group_id', 'track_id'};
 
   /// Recognizes only preliminary core column signatures.
   ///
@@ -113,31 +155,42 @@ class DatabaseSchemaCompatibility {
     final tracks = tableColumns['tracks'] ?? const <String>{};
     final playlists = tableColumns['playlists'] ?? const <String>{};
 
-    final helperHistory = tableColumns['listening_history'] ?? const <String>{};
-    final helperLyrics = tableColumns['lyrics'] ?? const <String>{};
-    final helperFingerprints =
-        tableColumns['audio_fingerprints'] ?? const <String>{};
-    if (helperHistory.containsAll(_sqliteHelperHistory) &&
-        helperLyrics.containsAll(_sqliteHelperLyrics) &&
-        helperFingerprints.containsAll(_sqliteHelperFingerprints) &&
-        tableColumns.containsKey('recognition_queue') &&
-        tableColumns.containsKey('enrichment_queue') &&
-        tableColumns.containsKey('wrapped_snapshots') &&
-        tableColumns.containsKey('smart_playlists') &&
-        tableColumns.containsKey('dj_sessions') &&
-        tableColumns.containsKey('share_packages') &&
-        tableColumns.containsKey('lyric_lines') &&
-        tableColumns.containsKey('lyrics_fts')) {
+    final helperSignatures = <String, Set<String>>{
+      'listening_history': _sqliteHelperHistory,
+      'playlists': _sqliteHelperPlaylists,
+      'playlist_songs': _sqliteHelperPlaylistSongs,
+      'favorites': _sqliteHelperFavorites,
+      'lyrics': _sqliteHelperLyrics,
+      'lyric_lines': _sqliteHelperLyricLines,
+      'audio_fingerprints': _sqliteHelperFingerprints,
+      'recognition_queue': _sqliteHelperRecognitionQueue,
+      'enrichment_queue': _sqliteHelperEnrichmentQueue,
+      'wrapped_snapshots': _sqliteHelperWrappedSnapshots,
+      'smart_playlists': _sqliteHelperSmartPlaylists,
+      'dj_sessions': _sqliteHelperDjSessions,
+      'share_packages': _sqliteHelperSharePackages,
+      'lyrics_fts': _sqliteHelperLyricsFts,
+    };
+    final hasCompleteHelperSignature = helperSignatures.entries.every(
+      (entry) =>
+          (tableColumns[entry.key] ?? const <String>{}).containsAll(entry.value),
+    );
+    if (hasCompleteHelperSignature) {
       return DatabaseSchemaProfile.sqliteHelperV2CoreSignature;
     }
 
-    final mediaTracks = tableColumns['media_tracks'] ?? const <String>{};
-    final mediaHashes = tableColumns['media_hashes'] ?? const <String>{};
-    if (mediaTracks.containsAll(_mediaIndexTracks) &&
-        mediaHashes.containsAll(_mediaIndexHashes) &&
-        tableColumns.containsKey('media_tracks_fts') &&
-        tableColumns.containsKey('duplicate_groups') &&
-        tableColumns.containsKey('duplicate_group_tracks')) {
+    final mediaSignatures = <String, Set<String>>{
+      'media_tracks': _mediaIndexTracks,
+      'media_tracks_fts': _mediaIndexFts,
+      'media_hashes': _mediaIndexHashes,
+      'duplicate_groups': _mediaIndexDuplicateGroups,
+      'duplicate_group_tracks': _mediaIndexDuplicateGroupTracks,
+    };
+    final hasCompleteMediaSignature = mediaSignatures.entries.every(
+      (entry) =>
+          (tableColumns[entry.key] ?? const <String>{}).containsAll(entry.value),
+    );
+    if (hasCompleteMediaSignature) {
       return DatabaseSchemaProfile.mediaIndexV1CoreSignature;
     }
 
