@@ -119,7 +119,7 @@ jobs:
           import sys
 
           pattern = re.compile(
-              r'\\s+(error|warning|info)\\s+•\\s+(.*?)\\s+•\\s+(.+?):\\d+:\\d+\\s+•\\s+([a-z0-9_]+)'
+              r'\s+(error|warning|info)\s+•\s+(.*?)\s+•\s+(.+?):\d+:\d+\s+•\s+([a-z0-9_]+)'
           )
 
           def parse(path):
@@ -147,7 +147,7 @@ jobs:
           print(f"Resolved blocking diagnostics: {sum(resolved.values())}")
 
           if new:
-              print("\\nNew errors/warnings relative to main:")
+              print("\nNew errors/warnings relative to main:")
               for (severity, file_path, code, message), count in sorted(new.items()):
                   print(f"{count}x {severity}: {file_path} [{code}] {message}")
               sys.exit(1)
