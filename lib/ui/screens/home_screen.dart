@@ -853,7 +853,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     },
                     style: TextStyle(color: context.adaptiveText, fontSize: 15),
                     decoration: InputDecoration(
-                      hintText: 'Rechercher des morceaux, artistes...',
+                      hintText: l10n.searchHint,
                       hintStyle: TextStyle(
                         color: context.adaptiveMutedText,
                         fontSize: 15,
@@ -902,7 +902,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       0,
       (sum, t) => sum + t.durationMs,
     );
-    final hours = (totalDuration / 3600000).toStringAsFixed(1);
+    final durationValue = totalDuration > 0
+        ? '${(totalDuration / 3600000).toStringAsFixed(1)} h'
+        : '—';
     final playCount = PlayHistoryService().totalPlayCount;
 
     return Container(
@@ -919,8 +921,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
           const SizedBox(width: 8),
           _StatCard(
-            value: '${hours}h',
-            label: AppLocalizations.of(context).musicListening,
+            value: durationValue,
+            label: AppLocalizations.of(context).libraryDuration,
             icon: Icons.schedule_rounded,
           ),
           const SizedBox(width: 8),
@@ -1623,7 +1625,7 @@ class _QuickActionBtn extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
           gradient: isPrimary ? MudooTheme.accentGradient : null,
           color: isPrimary ? null : context.adaptiveSurface,
@@ -1649,9 +1651,9 @@ class _QuickActionBtn extends StatelessWidget {
               color: isPrimary
                   ? context.adaptiveText
                   : context.adaptiveTextOnSurface,
-              size: 18,
+              size: 16,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Flexible(
               child: Text(
                 label,
