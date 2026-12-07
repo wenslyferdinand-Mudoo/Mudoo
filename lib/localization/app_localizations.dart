@@ -211,6 +211,7 @@ class AppLocalizations {
       'listen': 'Listen',
       'musicTrack': 'Track',
       'musicListening': 'Listening',
+      'libraryDuration': 'Library duration',
       'libraryStyle': 'Style',
       'genre': 'Genre',
       'keepAll': 'Keep all',
@@ -466,6 +467,7 @@ class AppLocalizations {
       'listen': 'Écouter',
       'musicTrack': 'Morceau',
       'musicListening': "D'écoute",
+      'libraryDuration': 'Durée bibliothèque',
       'libraryStyle': 'Style',
       'genre': 'Genre',
       'keepAll': 'Tout garder',
@@ -720,6 +722,7 @@ class AppLocalizations {
       'listen': 'Koute',
       'musicTrack': 'Mizik',
       'musicListening': 'Koute',
+      'libraryDuration': 'Dire total bibliyotèk la',
       'libraryStyle': 'Stil',
       'genre': 'Jan',
       'keepAll': 'Tout rete tout',
@@ -972,6 +975,7 @@ class AppLocalizations {
       'listen': 'Escuchar',
       'musicTrack': 'Pista',
       'musicListening': 'Escucha',
+      'libraryDuration': 'Duración de la biblioteca',
       'libraryStyle': 'Estilo',
       'genre': 'Género',
       'keepAll': 'Guardar todo',
@@ -1306,6 +1310,7 @@ class AppLocalizations {
   String get listen => _t('listen');
   String get musicTrack => _t('musicTrack');
   String get musicListening => _t('musicListening');
+  String get libraryDuration => _t('libraryDuration');
   String get libraryStyle => _t('libraryStyle');
   String get genre => _t('genre');
   String get keepAll => _t('keepAll');
