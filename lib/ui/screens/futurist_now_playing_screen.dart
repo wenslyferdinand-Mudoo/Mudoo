@@ -946,7 +946,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           // Settings/more options with glassmorphism
           _buildGlassmorphicButton(
             onTap: () => _showAccessibilityOptions(),
-            icon: Icons.more_vert_rounded,
+            icon: Icons.settings_rounded,
             size: 48,
           ),
         ],
