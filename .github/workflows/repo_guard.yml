@@ -4,7 +4,7 @@ name: Mudoo Repository Guard
 # Blocks merges that introduce unauthorized directories or agent artifacts.
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'fix/**', 'audit/**']
   pull_request:
     branches: [main, develop]
 
