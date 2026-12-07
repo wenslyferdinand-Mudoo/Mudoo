@@ -126,14 +126,28 @@ jobs:
               diagnostics = Counter()
               totals = Counter()
               with open(path, encoding="utf-8") as stream:
-                  for line in stream:
-                      match = pattern.search(line)
-                      if not match:
-                          continue
-                      severity, message, file_path, code = match.groups()
-                      totals[severity] += 1
-                      if severity in ("error", "warning"):
-                          diagnostics[(severity, file_path, code, message)] += 1
+                  content = stream.read()
+              summary = re.search(r'(\\d+)\\s+issues? found', content)
+              if summary:
+                  reported_total = int(summary.group(1))
+              elif "No issues found" in content:
+                  reported_total = 0
+              else:
+                  raise RuntimeError(f"Analyzer summary missing from {path}")
+              for line in content.splitlines():
+                  match = pattern.search(line)
+                  if not match:
+                      continue
+                  severity, message, file_path, code = match.groups()
+                  totals[severity] += 1
+                  if severity in ("error", "warning"):
+                      diagnostics[(severity, file_path, code, message)] += 1
+              parsed_total = sum(totals.values())
+              if parsed_total != reported_total:
+                  raise RuntimeError(
+                      f"Incomplete analyzer log {path}: parsed {parsed_total}, "
+                      f"summary reported {reported_total}"
+                  )
               return diagnostics, totals
 
           pr, pr_totals = parse("pr/pr-analyze.log")
