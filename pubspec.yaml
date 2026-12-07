@@ -210,6 +210,7 @@ dev_dependencies:
 
   # Génération automatique du splash screen natif
   flutter_native_splash: ^2.4.0
+  sqflite_common_ffi: 2.4.0+3
 
 flutter:
   uses-material-design: true
