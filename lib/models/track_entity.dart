@@ -187,8 +187,17 @@ class TrackEntity {
     return _normalizeDisplayTitle(sourceTitle);
   }
 
-  /// Display artist (never empty)
+  /// Display artist (legacy English fallback retained for non-UI callers).
   String get displayArtist => artist.isNotEmpty ? artist : 'Unknown Artist';
+
+  /// Returns a localized fallback when artist metadata is absent or a placeholder.
+  String displayArtistOr(String fallback) {
+    final value = artist.trim();
+    if (value.isEmpty || value.toLowerCase() == 'unknown artist') {
+      return fallback;
+    }
+    return value;
+  }
 
   /// Display album (never empty)
   String get displayAlbum => album.isNotEmpty ? album : 'Unknown Album';
