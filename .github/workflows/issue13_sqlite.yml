@@ -4,15 +4,15 @@ on:
   push:
     branches:
       - "fix/issue-13-*"
+      - "audit/issue-13-*"
   pull_request:
     branches:
-      - main
+      - "**"
     paths:
       - "lib/core/database/**"
       - "test/core/database/**"
       - "test/fixtures/database/**"
       - "test/fixtures/database_preflight/**"
-      - "docs/issue-13-sqlite-ssot-migration-plan.md"
       - ".github/workflows/issue13_sqlite.yml"
   workflow_dispatch:
 
