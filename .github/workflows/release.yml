@@ -42,8 +42,10 @@ jobs:
       # ── 2. Parse version from tag ───────────────────────────
       - name: Extract version info
         id: meta
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          TAG="${{ inputs.release_tag }}"
+          TAG="$RELEASE_TAG"
           if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid release tag: $TAG"
             exit 1
@@ -76,8 +78,10 @@ jobs:
 
       # ── 5. Dependencies ─────────────────────────────────────
       - name: Set Flutter package version from release tag
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          VERSION="${{ inputs.release_tag }}"
+          VERSION="$RELEASE_TAG"
           VERSION="${VERSION#v}"
           BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
           sed -i -E "s/^version: .*/version: ${VERSION}+${BUILD_NUMBER}/" pubspec.yaml
