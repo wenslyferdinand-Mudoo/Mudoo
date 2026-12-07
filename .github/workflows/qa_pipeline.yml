@@ -127,7 +127,7 @@ jobs:
               totals = Counter()
               with open(path, encoding="utf-8") as stream:
                   content = stream.read()
-              summary = re.search(r'(\\d+)\\s+issues? found', content)
+              summary = re.search(r'(\d+)\s+issues? found', content)
               if summary:
                   reported_total = int(summary.group(1))
               elif "No issues found" in content:
