@@ -2,9 +2,39 @@ name: Mudoo QA Pipeline
 
 on:
   push:
-    branches: [main, develop, fix/issue-13-sqlite-ssot-migration-plan, fix/p0-persistence-contracts, audit/issue-13-persistence-access-matrix, audit/issue-13-schema-profiles]
+    branches: [main, develop]
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'macos/**'
+      - 'windows/**'
+      - 'linux/**'
+      - 'web/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'l10n.yaml'
+      - '**/*.arb'
+      - '.github/workflows/**'
   pull_request:
-    branches: [main, develop, fix/issue-13-sqlite-ssot-migration-plan, fix/p0-persistence-contracts, audit/issue-13-persistence-access-matrix, audit/issue-13-schema-profiles]
+    branches: ['**']
+    paths:
+      - 'lib/**'
+      - 'test/**'
+      - 'android/**'
+      - 'ios/**'
+      - 'macos/**'
+      - 'windows/**'
+      - 'linux/**'
+      - 'web/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'l10n.yaml'
+      - '**/*.arb'
+      - '.github/workflows/**'
 
 env:
   FLUTTER_VERSION: "3.41.0"
