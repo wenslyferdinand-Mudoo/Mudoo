@@ -20,6 +20,14 @@ import 'futurist_now_playing_screen.dart';
 /// HOME SCREEN - MUDOO
 /// ============================================
 
+String _localizedDisplayArtist(BuildContext context, String artist) {
+  final value = artist.trim();
+  if (value.isEmpty || value.toLowerCase() == 'unknown artist') {
+    return AppLocalizations.of(context).unknownArtist;
+  }
+  return value;
+}
+
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -677,14 +685,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // ── ACTIONS ───────────────────────────────────────────────
 
-  String _displayArtist(String artist) {
-    final value = artist.trim();
-    if (value.isEmpty || value.toLowerCase() == 'unknown artist') {
-      return AppLocalizations.of(context).unknownArtist;
-    }
-    return value;
-  }
-
   void _playTrack(AudioTrack track, List<AudioTrack> queue) {
     HapticService().action();
     AudioLibraryManager().playTrack(track, queue: queue);
@@ -1145,7 +1145,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        _displayArtist(track.artist),
+                        _localizedDisplayArtist(context, track.artist),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: context.adaptiveMutedText,
                         ),
@@ -1393,7 +1393,7 @@ class _TrackCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              _displayArtist(track.artist),
+              _localizedDisplayArtist(context, track.artist),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: context.adaptiveMutedText,
               ),
@@ -1480,7 +1480,7 @@ class _TrackListTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    _displayArtist(track.artist),
+                    _localizedDisplayArtist(context, track.artist),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: context.adaptiveMutedText,
                     ),
@@ -1734,7 +1734,7 @@ class _FavCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    _displayArtist(track.artist),
+                    _localizedDisplayArtist(context, track.artist),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: context.adaptiveMutedText,
                     ),
