@@ -111,15 +111,43 @@ class AudioTrack {
     return '${remainingMinutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
   }
 
-  /// Calcule le titre affichable (interne)
-  static String _computeDisplayTitle(String title, String path) {
-    if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
+  /// Normalise uniquement le libellé destiné à l'interface.
+  /// Les champs [title] et [path] restent inchangés pour la persistance.
+  static String _normalizeDisplayTitle(String value) {
+    var normalized = value.trim();
+    const audioExtensions = [
+      '.mp3',
+      '.m4a',
+      '.aac',
+      '.flac',
+      '.wav',
+      '.ogg',
+      '.opus',
+      '.wma',
+    ];
+
+    for (final extension in audioExtensions) {
+      if (normalized.toLowerCase().endsWith(extension)) {
+        normalized = normalized.substring(
+          0,
+          normalized.length - extension.length,
+        );
+        break;
+      }
     }
-    // Extraire le nom de fichier sans extension
-    final fileName = path.split('/').last.split('\\').last;
-    final dotIndex = fileName.lastIndexOf('.');
-    return dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+
+    if ('_'.allMatches(normalized).length >= 2) {
+      normalized = normalized.replaceAll(RegExp(r'_+'), ' ');
+    }
+    return normalized.replaceAll(RegExp(r'\\s+'), ' ').trim();
+  }
+
+  /// Calcule le titre affichable (interne).
+  static String _computeDisplayTitle(String title, String path) {
+    final sourceTitle = title.isNotEmpty && title != 'Unknown Title'
+        ? title
+        : path.split('/').last.split('\\').last;
+    return _normalizeDisplayTitle(sourceTitle);
   }
 
   /// Calcule la chaîne de recherche normalisée (interne)
