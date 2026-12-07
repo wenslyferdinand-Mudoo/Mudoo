@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/core/database/database_schema.dart';
-import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -65,7 +64,7 @@ void main() {
     });
 
     final matches = await db.rawQuery(
-      "SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH ?",
+      'SELECT rowid FROM tracks_fts WHERE tracks_fts MATCH ?',
       ['Numeric'],
     );
     expect(matches, hasLength(1));
