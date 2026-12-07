@@ -2,7 +2,7 @@ name: Flutter regression and SQLite data preservation
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/mudoo-hardening-audit]
     paths:
       - "lib/services/database_service.dart"
       - "lib/features/media_library/services/media_index.dart"
