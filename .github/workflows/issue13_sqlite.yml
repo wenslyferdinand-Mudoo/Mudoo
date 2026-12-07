@@ -13,7 +13,6 @@ on:
       - "test/core/database/**"
       - "test/fixtures/database/**"
       - "test/fixtures/database_preflight/**"
-      - ".github/workflows/issue13_sqlite.yml"
   workflow_dispatch:
 
 permissions:
