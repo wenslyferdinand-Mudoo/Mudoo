@@ -14,7 +14,7 @@ env:
 jobs:
   # ── Analyse statique ──────────────────────────────────────
   analyze:
-    name: Flutter Analyze
+    name: Flutter Analyze diagnostics (baseline-aware)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -38,6 +38,7 @@ jobs:
           retention-days: 1
 
       - name: Analyze
+        id: analyzer
         continue-on-error: true
         shell: bash
         run: |
@@ -53,11 +54,14 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Enforce analyzer success outside pull requests
+        if: github.event_name != 'pull_request'
+        run: test "${{ steps.analyzer.outcome }}" = "success"
+
   # ── Main baseline comparison (diagnostic only) ────────────
   analyze-baseline:
     name: Flutter Analyze (main baseline)
     if: github.event_name == 'pull_request'
-    continue-on-error: true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -75,12 +79,11 @@ jobs:
         run: flutter pub get
 
       - name: Analyze unmodified main baseline
+        continue-on-error: true
         shell: bash
         run: |
-          set +e
+          set -o pipefail
           flutter analyze --no-fatal-infos 2>&1 | tee baseline-analyze.log
-          status=${PIPESTATUS[0]}
-          exit "$status"
 
       - name: Upload baseline diagnostics
         if: always()
@@ -96,7 +99,7 @@ jobs:
   # ── Compare diagnostics with main; only new errors/warnings block ──
   compare-analysis:
     name: Reject new analyzer diagnostics
-    if: github.event_name == 'pull_request'
+    if: always() && github.event_name == 'pull_request'
     needs: [analyze, analyze-baseline]
     runs-on: ubuntu-24.04
     steps:
@@ -214,8 +217,8 @@ jobs:
     name: Build Release APK
     # Pin the runner image to avoid ubuntu-latest moving between major OS releases.
     runs-on: ubuntu-24.04
-    needs: [test, compare-analysis]
-    if: always() && needs.test.result == 'success' && (needs.compare-analysis.result == 'success' || needs.compare-analysis.result == 'skipped')
+    needs: [test, analyze, analyze-baseline, compare-analysis]
+    if: always() && needs.test.result == 'success' && ((github.event_name == 'pull_request' && needs.compare-analysis.result == 'success') || (github.event_name != 'pull_request' && needs.analyze.result == 'success'))
     steps:
       - uses: actions/checkout@v4
         with:
