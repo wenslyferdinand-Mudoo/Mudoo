@@ -87,7 +87,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: main-baseline-analyzer-log
-          path: baseline-analyze.log
+          path: |
+            baseline-analyze.log
+            pubspec.lock
           retention-days: 7
           if-no-files-found: ignore
 
