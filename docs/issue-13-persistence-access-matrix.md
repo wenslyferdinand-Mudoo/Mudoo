@@ -468,3 +468,125 @@ event is not proven by this pass. Do not assume the SQLite copy is complete or a
 screen/provider call sites, all generic `PrefsManager` keys, every Hive consumer, every
 `SQLiteHelper` table consumer and all indirect/dynamic invocations still require a
 repository-wide search or analyzer-assisted inventory. Runtime routing remains blocked.
+
+
+## 17. Schema fingerprints and FTS integrity gate
+
+### 17.1 What the current preflight actually fingerprints
+
+Source: `lib/core/database/schema_compatibility.dart` and
+`lib/core/database/database_preflight.dart` on branch
+`fix/issue-13-sqlite-ssot-migration-plan`.
+
+The read-only inspection currently captures:
+
+- `PRAGMA user_version`;
+- user-defined `sqlite_master` objects (`type`, `name`, `tbl_name`, SQL definition);
+- column names from `PRAGMA table_info`;
+- foreign-key declarations from `PRAGMA foreign_key_list`.
+
+Its classifier recognizes only preliminary core signatures:
+`canonicalCoreV2Signature` and `legacyDaoV1CoreSignature`, plus
+`empty` and `unknown`. It does not currently expose dedicated profiles for
+`SQLiteHelperV2` or `MediaIndexV1`. The classifier explicitly says it is
+diagnostic only and not a migration gate.
+
+The captured SQL object definitions can support later review of declared indexes,
+triggers, CHECK clauses and virtual-table definitions, but the current result does
+not normalize or compare their semantics. It also does not collect `PRAGMA
+index_list` / `index_xinfo`, `PRAGMA table_xinfo`, `PRAGMA integrity_check`
+or `PRAGMA foreign_key_check`. Those are additional validation requirements,
+not claims that the current preflight has already performed them.
+
+### 17.2 Four source identities must remain distinct
+
+| Source identity | Open path rule | Schema version in source | Required fingerprint profile |
+|---|---|---:|---|
+| Canonical `MudooDatabase` | Documents directory + `mudoo_library.db` | 2 | Canonical V2, including FTS5/triggers/indexes |
+| Legacy `DatabaseService` | Documents directory + `mudoo.db` | 1 | Legacy DAO V1, including legacy playlist/stats/classification tables |
+| Feature `SQLiteHelper` | `getDatabasesPath()` + `mudoo.db` | 2 | SQLiteHelper V2, including FTS4 and feature queue tables |
+| `MediaIndex` | `getDatabasesPath()` + `mudoo_media_index.db` | 1 | MediaIndex V1, including FTS4/hash/duplicate tables |
+
+The two `mudoo.db` openers are different path rules. Their physical identity
+must be established on a controlled Android device by resolving both absolute
+paths and comparing canonical file identity. Filename equality alone is not proof
+that they are the same file. The current preflight API accepts a path and inspects
+one file; it does not discover these four paths or establish their relationship.
+
+### 17.3 Confirmed canonical FTS rowid incompatibility with scanner IDs
+
+**Severity: P0 candidate — must be reproduced with the app's exact sqflite /
+Android SQLite runtime before assigning final incident severity.**
+
+Source evidence on PR #127 head `c4a063d1b22ff207bcdc9b27ec67d85722c28870`:
+
+- Canonical `tracks.id` is declared `TEXT PRIMARY KEY`.
+- Canonical `tracks_fts` is an FTS5 external-content table declared with
+  `content=tracks, content_rowid=id`.
+- The `tracks_ai` trigger inserts `new.id` into the FTS5 integer `rowid`.
+- `MediaScannerService._extractMetadata()` generates a new ID as
+  `'\u0024{now}_\u0024{fileHash.substring(0, 16)}'`, i.e. a timestamp, underscore
+  and hexadecimal hash. This is not an integer rowid.
+- The same canonical FTS design uses `playlists.id` and `lyrics.track_id`
+  as FTS rowids; their declared storage types are TEXT as well.
+
+**Isolated reproduction performed in this work:** Python's built-in SQLite
+3.46.1 with FTS5 enabled, using the same essential external-content FTS5
+configuration and insert trigger. Numeric and negative-numeric text IDs inserted
+and joined successfully. A nonnumeric ID such as
+`1790000000000_d41d8cd98f00b204` failed during the base-table insert trigger
+with `sqlite3.IntegrityError: datatype mismatch`. A UUID-shaped ID failed too.
+This is an isolated SQLite reproduction, not an Android/sqflite integration test.
+
+**Impact if reproduced on the supported Android SQLite runtime:** a newly
+scanned track can fail when the `tracks_ai` trigger attempts to write the
+nonnumeric text ID as FTS5's integer rowid. Since `MediaScannerService`
+queues new tracks in a batch, one such trigger failure may abort the batch
+commit and prevent new tracks in that batch from being persisted. Lyrics and
+playlist FTS triggers have the same text-ID-to-integer-rowid design exposure
+for nonnumeric identifiers.
+
+**Required next action before changing schema or IDs:**
+
+1. Add an isolated regression test using the exact canonical SQL and the exact
+   scanner-generated ID format.
+2. Run it against the Android SQLite implementation used by the app through
+   `sqflite`, including insert, update, delete, FTS search and transaction
+   rollback.
+3. Establish all ID generators and legacy ID formats for tracks, playlists
+   and lyrics; do not assume every ID is numeric.
+4. Choose and review a compatible FTS rowid design (for example, a stable
+   integer surrogate key or a separately maintained integer FTS rowid mapping)
+   without silently changing public/domain IDs.
+5. Add migration/rebuild tests for existing FTS content, triggers and
+   interrupted index rebuilds.
+6. Keep runtime schema changes blocked until a versioned migration and
+   rollback plan are reviewed and separately approved.
+
+### 17.4 Fingerprint completeness and validation matrix
+
+The following is the minimum structural snapshot required for each source file
+before migration design is considered complete:
+
+| Evidence | Current preflight | Required extension / independent check |
+|---|---|---|
+| Physical path and file identity | Caller supplies one path | Resolve all four path rules on Android; record canonical path, size and file hash without mutation |
+| `user_version` | Captured | Compare against expected version and migration history |
+| Tables/views/triggers/index SQL | User objects and SQL captured | Normalize and compare every object definition; include virtual tables and shadow-table handling |
+| Columns | `table_info` names captured | Capture type, not-null, default, PK ordinal and hidden/generated columns using `table_xinfo` |
+| Indexes | SQL definitions may appear in `sqlite_master` | Capture uniqueness, origin, partial predicate, ordered columns and collation with `index_list` / `index_xinfo` |
+| Foreign keys | Declarations captured | Run `foreign_key_check` and record enforcement state |
+| Integrity | Not run by preflight | Run `integrity_check` on an isolated read-only copy or controlled fixture; preserve original file |
+| FTS | SQL definitions captured | Validate FTS version, tokenizer, content mode, rowid mapping, triggers, rebuild parity and search results |
+| WAL/SHM | Not inspected by preflight | Validate safe snapshot/backup behavior with open handles and WAL sidecars on Android |
+| Data-level invariants | Not inspected by preflight | Counts and per-domain digests; favorites, playlist order, history chronology, lyric edits/lines, queues and duplicate groups |
+
+A source fingerprint should be a versioned structured artifact, not a single
+column-name signature. It must identify the source opener/path rule and include
+schema version, normalized object definitions, constraints, indexes, triggers,
+FTS configuration and validation outcomes. It must never authorize a migration
+by itself.
+
+**Exit status:** schema fingerprint design gaps and a concrete FTS rowid
+reproduction are now documented. No application schema, runtime code, database
+file, device data or migration was modified.
