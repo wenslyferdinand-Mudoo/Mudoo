@@ -65,6 +65,66 @@ void main() {
       );
     });
 
+
+    test('recognizes the preliminary SQLiteHelper V2 feature signature', () {
+      expect(
+        DatabaseSchemaCompatibility.classify({
+          'listening_history': {
+            'id', 'song_id', 'song_title', 'artist', 'duration_seconds',
+            'timestamp',
+          },
+          'playlists': {'id', 'name', 'created_at', 'updated_at'},
+          'playlist_songs': {'playlist_id', 'song_id', 'position'},
+          'favorites': {'song_id', 'added_at'},
+          'lyrics': {
+            'id', 'song_id', 'content', 'format', 'is_synced', 'source',
+            'created_at', 'is_user_edited',
+          },
+          'lyric_lines': {'id', 'lyrics_id', 'timestamp_ms', 'text'},
+          'audio_fingerprints': {
+            'id', 'song_id', 'file_hash', 'fingerprint_data', 'recorded_at',
+            'is_identified',
+          },
+          'recognition_queue': {'id', 'fingerprint_id', 'attempts', 'status'},
+          'enrichment_queue': {'id', 'song_id', 'fields_needed'},
+          'wrapped_snapshots': {'id', 'year', 'data_json'},
+          'smart_playlists': {'id', 'name', 'rule_type', 'params_json'},
+          'dj_sessions': {'id', 'seed_track_id', 'queue_json'},
+          'share_packages': {'id', 'package_path', 'content_json'},
+          'lyrics_fts': {'song_id', 'content'},
+        }),
+        DatabaseSchemaProfile.sqliteHelperV2CoreSignature,
+      );
+    });
+
+    test('recognizes the preliminary MediaIndex V1 signature', () {
+      expect(
+        DatabaseSchemaCompatibility.classify({
+          'media_tracks': {
+            'id', 'path', 'file_hash', 'indexed_at', 'last_modified',
+            'file_extension', 'file_size_bytes',
+          },
+          'media_tracks_fts': {
+            'id', 'title', 'artist', 'album', 'genre', 'composer',
+          },
+          'media_hashes': {'file_hash', 'track_id', 'path'},
+          'duplicate_groups': {'id', 'reason', 'created_at'},
+          'duplicate_group_tracks': {'group_id', 'track_id'},
+        }),
+        DatabaseSchemaProfile.mediaIndexV1CoreSignature,
+      );
+    });
+
+    test('partial feature-store signatures remain unknown', () {
+      expect(
+        DatabaseSchemaCompatibility.classify({
+          'media_tracks': {'id', 'path', 'file_hash'},
+          'media_hashes': {'file_hash', 'track_id'},
+        }),
+        DatabaseSchemaProfile.unknown,
+      );
+    });
+
     test('partial or mixed layout is unknown', () {
       expect(
         DatabaseSchemaCompatibility.classify({
