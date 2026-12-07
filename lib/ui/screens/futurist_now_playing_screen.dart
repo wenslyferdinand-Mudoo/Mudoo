@@ -714,12 +714,20 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                       widget.song?['title']
                                                           as String? ??
                                                       l10n.noMusic;
-                                                  final artist =
-                                                      currentTrack
-                                                          ?.displayArtist ??
+                                                  final artistSource =
+                                                      currentTrack?.artist ??
                                                       widget.song?['artist']
                                                           as String? ??
-                                                      '—';
+                                                      '';
+                                                  final normalizedArtist =
+                                                      artistSource.trim();
+                                                  final artist =
+                                                      normalizedArtist.isEmpty ||
+                                                          normalizedArtist
+                                                                  .toLowerCase() ==
+                                                              'unknown artist'
+                                                      ? l10n.unknownArtist
+                                                      : normalizedArtist;
                                                   final album =
                                                       currentTrack
                                                           ?.displayAlbum ??
