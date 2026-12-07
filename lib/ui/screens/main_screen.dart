@@ -196,7 +196,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          currentTrack.displayArtist,
+                          currentTrack.displayArtistOr(
+                            AppLocalizations.of(context).unknownArtist,
+                          ),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,
