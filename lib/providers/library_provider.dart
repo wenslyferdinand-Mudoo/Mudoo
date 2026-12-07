@@ -200,10 +200,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
   }
 
   List<AudioTrack> searchTracksSync(String query) {
-    if (query.isEmpty) return state.tracks;
-    final q = query.toLowerCase();
-    // Utilisation de la chaîne de recherche pré-calculée pour éviter O(N) allocations et transformations
-    return state.tracks.where((t) => t.searchString.contains(q)).toList();
+    return filterTracksByQuery(state.tracks, query);
   }
 
 
@@ -217,6 +214,16 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 // ============================================================
 // HELPERS
 // ============================================================
+
+/// Filters tracks using the precomputed searchable metadata.
+/// An empty query returns a copy of the original collection.
+List<AudioTrack> filterTracksByQuery(Iterable<AudioTrack> tracks, String query) {
+  final normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.isEmpty) return tracks.toList();
+  return tracks
+      .where((track) => track.searchString.contains(normalizedQuery))
+      .toList();
+}
 
 /// Normalizes a genre token (trims whitespace, capitalizes, maps aliases).
 ///
