@@ -546,13 +546,15 @@ commit and prevent new tracks in that batch from being persisted. Lyrics and
 playlist FTS triggers have the same text-ID-to-integer-rowid design exposure
 for nonnumeric identifiers.
 
+**Additional sqflite_common_ffi characterization (PR #134, 2026-12-07):** a test-only suite now uses the canonical FTS5 virtual-table definitions and insert-trigger constants from `database_schema.dart`, with minimal in-memory base-table fixtures preserving the relevant TEXT identifier columns. On `sqflite_common_ffi`, it confirms that the exact scanner-style track ID, `smart_<timestamp>` playlist IDs, and nonnumeric lyrics `track_id` values fail with a `DatabaseException` at their FTS5 insert triggers; a numeric legacy track ID succeeds. Failed inserts leave no base-table row. Both exact-head CI runs passed: push #47920627302 and PR #47920635276. This strengthens the earlier Python SQLite reproduction, but it remains FFI evidence, not Android `sqflite` plugin proof.
+
 **Required next action before changing schema or IDs:**
 
-1. Add an isolated regression test using the exact canonical SQL and the exact
-   scanner-generated ID format.
-2. Run it against the Android SQLite implementation used by the app through
-   `sqflite`, including insert, update, delete, FTS search and transaction
-   rollback.
+1. Add an Android integration test using the exact canonical base-table schema,
+   FTS definitions and triggers through the app's `sqflite` plugin. Include the
+   scanner-generated ID, `smart_<timestamp>` playlist ID and nonnumeric lyrics ID.
+2. Exercise insert, update, delete, FTS search and transaction rollback on the
+   actual Android SQLite runtime.
 3. Establish all ID generators and legacy ID formats for tracks, playlists
    and lyrics; do not assume every ID is numeric.
 4. Choose and review a compatible FTS rowid design (for example, a stable
