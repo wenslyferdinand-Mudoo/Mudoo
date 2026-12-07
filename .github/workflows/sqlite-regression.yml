@@ -10,6 +10,7 @@ on:
       - "lib/core/database/database_service.dart"
       - "lib/core/database/database_schema.dart"
       - "test/core/database/**"
+      - "integration_test/**"
       - "test/features/lyrics/**"
       - "test/features/media_library/**"
       - "test/services/legacy_database_search_test.dart"
@@ -26,7 +27,7 @@ on:
       - "android/**"
       - ".github/workflows/sqlite-regression.yml"
   push:
-    branches: [main, security/mudoo-hardening-audit]
+    branches: [main]
     paths:
       - "lib/core/audio_language/language_detection_worker.dart"
       - "test/audio_language_test.dart"
@@ -48,25 +49,41 @@ permissions:
 
 jobs:
   sqlite-open-failure:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GRADLE_OPTS: >-
+        -Dorg.gradle.vfs.watch=false
+        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.parallel=false
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle
+            android/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            android/gradle.properties
+      - name: Diagnose Android build environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          cd android
+          ./gradlew --version
+          cd ..
+          df -h
+          free -h
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.41.0"
           cache: true
       - name: Install dependencies
-        run: flutter pub get
+        run: flutter pub get --enforce-lockfile
       - name: Verify failed opens preserve existing database bytes
         id: recovery
         continue-on-error: true
@@ -105,7 +122,7 @@ jobs:
         id: debug_build
         if: always()
         continue-on-error: true
-        run: flutter build apk --debug --no-tree-shake-icons --verbose
+        run: flutter build apk --debug --target-platform android-arm64 --no-tree-shake-icons --verbose
 
       - name: Enforce all validation gates
         if: always()
