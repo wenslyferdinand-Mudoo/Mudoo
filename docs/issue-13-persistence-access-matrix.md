@@ -380,3 +380,91 @@ Source opener: `lib/features/media_library/services/media_index.dart`
 **Exit status:** inventory expanded; runtime migration remains blocked. No application code,
 database schema, database file, user data, branch protection, deployment, release or `main`
 was modified by this documentation update.
+
+
+## 16. Confirmed consumer graph — expanded source pass
+
+**Snapshot:** PR #127 head `c4a063d1b22ff207bcdc9b27ec67d85722c28870`.
+The Git tree contained 326 Dart files. This pass inspected the 53 persistence-/feature-related
+paths selected by filename and symbol relevance. This is a targeted source pass, not yet a
+complete compiler-backed call graph of all 326 files.
+
+### 16.1 Active consumers of deprecated SQLiteHelper
+
+| Persistence entry point | Confirmed consumer chain | Durable data touched |
+|---|---|---|
+| `SQLiteHelper` | `FingerprintRepository` → `FingerprintService` | `audio_fingerprints`, `recognition_queue` |
+| `SQLiteHelper` | `LyricsRepository` → `LyricsService` | `lyrics`, `lyric_lines`, `lyrics_fts` |
+| `SQLiteHelper` | `SmartPlaylistEngine` | `smart_playlists` definitions/rules |
+| `SQLiteHelper` | `WrappedAnalyticsEngine` | `listening_history`, `wrapped_snapshots` |
+
+The `@Deprecated` annotation therefore does not make this database unused. Removing or
+redirecting the helper before replacing these consumers would break feature persistence.
+
+### 16.2 Active consumers of deprecated MediaIndex
+
+| Persistence entry point | Confirmed consumer chain | Durable data touched |
+|---|---|---|
+| `MediaIndex` | `DuplicateDetectionService` → `DuplicateDetectionNotifier` / Riverpod provider | media index, hashes, duplicate groups |
+| `MediaIndex` | `DuplicateDetectionService` → `DuplicateWorkflow` | duplicate scan results and stored groups |
+
+The duplicate review UI/provider reads stored groups through this service. The separate
+database is therefore still in the active application graph at this snapshot.
+
+### 16.3 Playlist persistence is split across three models
+
+1. `core/services/playlist_service.dart` stores manual playlist JSON under
+   SharedPreferences key `mudoo_playlists`. Its `_persist()` catches and suppresses errors.
+2. The same service stores smart-playlist definitions under `mudoo_smart_playlists`,
+   then writes generated membership and playlist rows into `MudooDatabase` in a transaction.
+3. `features/playlist/PlaylistService` → `PlaylistRepository` writes canonical
+   `playlists` and `playlist_tracks`. A separate `PlaylistDao` also targets those tables
+   but uses field names that do not match the inspected canonical schema.
+
+These are not one repository or one transaction boundary. Before migration, identify which
+screens/providers call each service, reconcile IDs and feature semantics, and select one
+repository contract. Do not copy only the SQLite playlist rows while ignoring the JSON
+manual-playlist store.
+
+### 16.4 SharedPreferences settings remain active durable storage
+
+Confirmed services and key families in this source snapshot:
+
+- `UserSettingsService`: `setting_theme`, `setting_language`,
+  `setting_crossfade`, `setting_normalization`, `setting_auto_stop`,
+  `setting_default_speed`, `setting_sleep_timer`, `setting_skip_silence`,
+  `setting_show_lyrics`, `setting_notif_controls`, `setting_hq_cover`,
+  `setting_cache_limit_mb`, `setting_compact_mode`, `setting_widget_enabled`,
+  `setting_haptic`, plus typed generic keys.
+- `WidgetSettingsService`: `mudoo_widget_enabled_quick_actions`,
+  `mudoo_widget_enabled_player_full`, `mudoo_widget_enabled_player_mini`.
+- `PlayHistoryService`: `mudoo_play_stats` and `mudoo_recent_tracks`.
+- `EqualizerService`: dedicated `eq_*` keys; `PersistenceEngine.flush()` invokes
+  `EqualizerService.save()`.
+- `PrefsManager`: generic SharedPreferences access, including app/session/playback state.
+
+`PersistenceEngine` currently writes settings-change events to `MudooDatabase.settings`,
+while `UserSettingsService` independently persists its typed settings to SharedPreferences.
+This establishes two active settings mechanisms; whether every UI mutation emits the same
+event is not proven by this pass. Do not assume the SQLite copy is complete or authoritative.
+
+### 16.5 Additional blockers found
+
+- `PlaylistService._persist()`, `PlayHistoryService` mutation/persist paths,
+  `WidgetSettingsService`, and several legacy DAO methods suppress persistence errors.
+  A future single-owner contract must make write failure observable to the initiating
+  operation and must not signal success before commit.
+- `SmartPlaylistEngine` depends on the feature database for saved definitions, even though
+  another smart-playlist implementation exists in `core/services/playlist_service.dart`.
+  Their rule models and refresh behavior must be compared before either is retired.
+- `MediaIndex.getFavorites()` and `getRecentlyPlayed()` are not semantically equivalent
+  to canonical favorite and event-history queries (see §15.2); a mechanical table copy will
+  not correct these behavior differences.
+- `PersistenceEngine` sequentially performs the PlayHistory SharedPreferences write and
+  canonical SQLite write for playback/favorites. The duplicate write is confirmed; it is
+  not an atomic dual-store transaction and error suppression can hide partial success.
+
+**Call-graph exit status:** the major feature entry points above are now identified, but
+screen/provider call sites, all generic `PrefsManager` keys, every Hive consumer, every
+`SQLiteHelper` table consumer and all indirect/dynamic invocations still require a
+repository-wide search or analyzer-assisted inventory. Runtime routing remains blocked.
