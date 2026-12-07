@@ -159,6 +159,8 @@ jobs:
         with:
           flutter-version: "3.41.0"
           cache: true
+      # The main app filters native ABIs to arm64/armeabi-v7a and includes MediaPipe;
+      # this minimal probe isolates the same sqflite plugin on the x86_64 CI emulator.
       - name: Create minimal Android sqflite probe app
         shell: bash
         run: |
