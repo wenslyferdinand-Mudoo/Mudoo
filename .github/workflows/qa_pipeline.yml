@@ -40,11 +40,48 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
+  # ── Main baseline comparison (diagnostic only) ────────────
+  analyze-baseline:
+    name: Flutter Analyze (main baseline)
+    if: github.event_name == 'pull_request'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install main dependencies
+        run: flutter pub get
+
+      - name: Analyze unmodified main baseline
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos 2>&1 | tee baseline-analyze.log
+          status=${PIPESTATUS[0]}
+          exit "$status"
+
+      - name: Upload baseline diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: main-baseline-analyzer-log
+          path: baseline-analyze.log
+          retention-days: 7
+          if-no-files-found: ignore
+
   # ── Tests unitaires & widget ──────────────────────────────
   test:
     name: Flutter Tests
     runs-on: ubuntu-24.04
-    needs: analyze
     steps:
       - uses: actions/checkout@v4
         with:
