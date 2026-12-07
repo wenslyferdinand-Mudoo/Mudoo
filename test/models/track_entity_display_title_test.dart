@@ -1,12 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/models/track_entity.dart';
 
-TrackEntity _track({required String title, String path = '/music/track.mp3'}) {
+TrackEntity _track({
+  required String title,
+  String path = '/music/track.mp3',
+  String artist = 'Artist',
+}) {
   return TrackEntity(
     id: 'track-1',
     path: path,
     title: title,
-    artist: 'Artist',
+    artist: artist,
     album: 'Album',
     duration: Duration.zero,
   );
@@ -33,6 +37,31 @@ void main() {
           path: '/storage/music/LOST_IN_SPACE.flac',
         ).displayTitle,
         'LOST IN SPACE',
+      );
+    });
+  });
+
+  group('TrackEntity.displayArtistOr', () {
+    test('uses the supplied localized fallback for a placeholder artist', () {
+      expect(
+        _track(title: 'Track', artist: 'Unknown Artist')
+            .displayArtistOr('Artiste inconnu'),
+        'Artiste inconnu',
+      );
+    });
+
+    test('uses the supplied localized fallback for blank artist metadata', () {
+      expect(
+        _track(title: 'Track', artist: '   ')
+            .displayArtistOr('Artiste inconnu'),
+        'Artiste inconnu',
+      );
+    });
+
+    test('preserves a known artist name', () {
+      expect(
+        _track(title: 'Track', artist: 'Adele').displayArtistOr('Unknown artist'),
+        'Adele',
       );
     });
   });
