@@ -123,3 +123,107 @@ This inventory commit does not:
 - merge PR #124 or PR #127.
 
 **Exit criterion:** this inventory is complete only when every durable read/write call site has a source reference and owner, every schema has a full fingerprint, and the conflict/reconciliation rules are reviewed. Until then, status remains **IN PROGRESS**.
+
+
+---
+
+## 10. Second-pass findings — additional SQLite stores and concrete consumers
+
+The repository tree was inspected at PR #127 head `c4a063d1b22ff207bcdc9b27ec67d85722c28870`. The following components were then fetched and read directly.
+
+### 10.1 Three distinct SQLite file locations are present
+
+| Component | Path construction | Filename | Schema/version | Confirmed role |
+|---|---|---|---|---|
+| `MudooDatabase` | `getApplicationDocumentsDirectory()` + filename | `mudoo_library.db` | `MEDIA_LIBRARY_DB_VERSION` | Current canonical candidate |
+| Legacy `DatabaseService` | `getApplicationDocumentsDirectory()` + filename | `mudoo.db` | version 1 | Legacy track/playlists/settings store |
+| `SQLiteHelper` | `getDatabasesPath()` + filename | `mudoo.db` | version 2 | Separate legacy feature store |
+| `MediaIndex` | `getDatabasesPath()` + filename | `mudoo_media_index.db` | version 1 | Media metadata/search/hash/duplicate index |
+
+**Important:** `DatabaseService` and `SQLiteHelper` use the same filename but different path providers. Their resolved physical paths must be measured on supported Android devices before any assumption that they are the same file. The current evidence indicates separate path namespaces; the actual resolved paths have not been measured on-device.
+
+### 10.2 SQLiteHelper schema and confirmed consumers
+
+`SQLiteHelper` creates or upgrades these tables:
+
+- `user_states`
+- `listening_history` with `song_id`, `song_title`, `artist`, `duration_seconds`, `timestamp`
+- `playlists` and `playlist_songs`
+- `favorites`
+- `lyrics` and `lyric_lines`
+- `audio_fingerprints` and `recognition_queue`
+- `enrichment_queue`
+- `wrapped_snapshots`
+- `smart_playlists`
+- `dj_sessions`
+- `share_packages`
+- `lyrics_fts`
+
+Confirmed repositories/engines directly constructed with `SQLiteHelper`:
+
+| Consumer | Reads | Writes | Migration concern |
+|---|---|---|---|
+| `FingerprintRepository` | fingerprint by file hash, unidentified fingerprints, pending recognition queue | save fingerprint, mark identified, enqueue/update/clear queue | Fingerprint table semantics and queue status must be preserved |
+| `LyricsRepository` | lyrics by song, lyric lines, FTS search | save lyrics, replace lines, update FTS, delete lyrics | User-edited lyrics protection and line timestamps must be retained |
+| `WrappedAnalyticsEngine` | listening history by `timestamp`, cached wrapped snapshots | persist generated yearly snapshots | Its history schema is not equivalent to canonical `listening_history` columns |
+
+The `SQLiteHelper` class is marked deprecated but is still directly instantiated by these consumers. Deprecation annotations do not make its runtime use disappear.
+
+### 10.3 MediaIndex data and consumer
+
+`MediaIndex` owns the `mudoo_media_index.db` file and stores:
+- `media_tracks`: metadata, file path, size, modification time, media type, file/content hashes, fingerprint and metadata completeness flags;
+- `media_tracks_fts`: full-text index;
+- `media_hashes`: file-hash-to-track/path mapping;
+- `duplicate_groups` and `duplicate_group_tracks`: duplicate review state.
+
+Confirmed consumer: `DuplicateDetectionService` uses `MediaIndex.instance` to load indexed tracks, persist duplicate groups and retrieve group members. The service is not merely a disposable text-search cache: duplicate-group review state and hash/path relations are durable data. Migration must preserve or explicitly rebuild these records from source media, without discarding user-reviewed grouping decisions.
+
+The class is marked deprecated but remains used by `DuplicateDetectionService`. No complete proof of all `MediaIndex` references is available yet.
+
+### 10.4 Media scanner and media-library distinction
+
+- `MediaScannerService` directly writes batches of extracted track metadata into `MudooDatabase`'s `tracks` table. It uses a batch commit, and has deletion logic for tracks no longer found during a non-incremental scan. That deletion behavior needs separate review against playlists/history/favorites and foreign-key policy before it can be treated as safe.
+- `MediaLibraryService` is a separate in-memory facade over `MusicScannerService`; its `_cachedTracks` list is a transient projection. It does not itself persist the scanned list in the inspected implementation.
+- Therefore the two scanner classes must not be conflated: one is an in-memory scan facade, while the other writes the canonical candidate SQLite store.
+
+### 10.5 SharedPreferences persistence is broader than history and EQ
+
+Additional confirmed services:
+
+| Component | Keys / data | Operations | Consolidation decision |
+|---|---|---|---|
+| `UserSettingsService` | `setting_theme`, `setting_language`, crossfade, normalization, auto-stop, speed, sleep timer, skip silence, lyrics display, notification controls, cover quality, cache limit, compact mode, widget enabled, haptic feedback, plus generic keys | Loads and immediately saves each setter | Candidate for canonical settings, but preserve key types/defaults and identify all consumers before redirect |
+| `WidgetSettingsService` | `mudoo_widget_enabled_<id>` for three widget IDs | Read, set, load-all | Move to canonical settings only if native widget/background readers can access the same storage contract |
+| `PrefsManager` | Generic SharedPreferences wrapper; last session, theme, language, playback volume, shuffle, repeat | Generic get/set/remove/clear | Must inventory every caller; generic `clear()` is destructive and cannot be used during migration |
+| `WorkManagerService` background callback | `stats_total_playtime_minutes`, `stats_tracks_played`, `stats_favorite_genre`, `last_daily_report`, keys prefixed `cache_` | Reads stats and writes daily report timestamp | Background isolate data contract must be addressed; these keys are not proven to be authoritative or synchronized with canonical SQLite |
+| `PlayHistoryService` | `mudoo_play_stats`, `mudoo_recent_tracks` | Serialized track stats and recent IDs | Compatibility/import source until read consumers move |
+| `EqualizerService` | eight `eq_*` keys | Load/save | Canonical settings migration candidate |
+
+The previous matrix's description of Hive as five boxes is confirmed by direct source inspection: `favorites`, `history`, `preferences`, `stats`, `cache`. The first four contain durable user/domain data; `cache` is rebuildable. `HiveDatabaseService.clearAll()` clears every box including the cache and must not be invoked as a migration or repair shortcut.
+
+### 10.6 Playlist persistence has multiple implementations
+
+- `PlaylistRepository` writes canonical `MudooDatabase` tables `playlists` and `playlist_tracks`.
+- `PlaylistService` delegates to that repository.
+- `PlaylistDao` also targets `MudooDatabase`, but serializes `cover_url`, `is_system`, `created_at`, `updated_at`, while the canonical playlist model/schema inspected elsewhere uses `type`, `date_created`, `date_modified` and related fields. Its CRUD methods catch errors and return without surfacing failure.
+- `PlaylistRepository` has operations that mutate membership and then update aggregate fields in a separate database call rather than one transaction; create-with-tracks also inserts playlist then each membership separately. A crash can leave partial business operations.
+- `clearTracks` does not call the aggregate-stat update helper in the inspected implementation.
+
+The canonical playlist write contract should be centralized in one DAO/repository and all multi-row operations should be transactional.
+
+## 11. Revised blocking issues
+
+1. The storage inventory now includes at least **four SQLite openers/files**, counting both distinct `mudoo.db` path namespaces, plus Hive and SharedPreferences. The exact device-resolved file paths remain unverified.
+2. `SQLiteHelper` stores feature data not represented as equivalent canonical tables/columns in the current inventory. It is not safe to redirect or retire it until lyrics, fingerprints/recognition, user states, wrapped snapshots, smart playlists, DJ sessions, local-share packages and enrichment queue have explicit destination decisions.
+3. `MediaIndex` includes user-facing duplicate-group state as well as rebuildable indexes. These must be separated in migration design.
+4. The `WrappedAnalyticsEngine` history schema (`song_id/timestamp/duration_seconds`) differs from canonical history (`track_id/played_at/duration_listened_ms`). A blind table rename/copy is unsafe.
+5. `UserSettingsService`, `WidgetSettingsService`, `PrefsManager` and WorkManager background callbacks introduce more SharedPreferences keys and consumers than the first-pass matrix recorded.
+6. The current `InitializationManager` does not explicitly initialize `SQLiteHelper` or `MediaIndex`; consumers can open them lazily. Their readiness, close and background-isolate lifecycle must be documented.
+7. The full reference graph is still not exhaustive: GitHub code search returned no matches in this repository context, so the absence of additional callers cannot be inferred. Direct imports and call sites in remaining source files and platform/background entry points still require enumeration.
+
+## 12. Revised implementation boundary
+
+No service redirection or duplicate-write removal should begin until the project owner approves the target ownership of these additional feature domains. In particular, do not drop `SQLiteHelper` or `MediaIndex` merely because their classes carry `@Deprecated`: they still have live consumers and durable data.
+
+The next safe task is a domain-level schema mapping for the newly discovered tables and settings keys, followed by a complete call-site map. Runtime code changes remain blocked pending that evidence.
