@@ -5,6 +5,8 @@ enum DatabaseSchemaProfile {
   empty,
   canonicalCoreV2Signature,
   legacyDaoV1CoreSignature,
+  sqliteHelperV2CoreSignature,
+  mediaIndexV1CoreSignature,
   unknown,
 }
 
@@ -78,6 +80,24 @@ class DatabaseSchemaCompatibility {
     'updated_at',
   };
 
+
+  static const _sqliteHelperHistory = {
+    'id', 'song_id', 'song_title', 'artist', 'duration_seconds', 'timestamp',
+  };
+  static const _sqliteHelperLyrics = {
+    'id', 'song_id', 'content', 'format', 'is_synced', 'source',
+    'created_at', 'is_user_edited',
+  };
+  static const _sqliteHelperFingerprints = {
+    'id', 'song_id', 'file_hash', 'fingerprint_data', 'recorded_at',
+    'is_identified',
+  };
+  static const _mediaIndexTracks = {
+    'id', 'path', 'file_hash', 'indexed_at', 'last_modified',
+    'file_extension', 'file_size_bytes',
+  };
+  static const _mediaIndexHashes = {'file_hash', 'track_id', 'path'};
+
   /// Recognizes only preliminary core column signatures.
   ///
   /// It deliberately does not infer a complete historical schema from a
@@ -92,6 +112,34 @@ class DatabaseSchemaCompatibility {
 
     final tracks = tableColumns['tracks'] ?? const <String>{};
     final playlists = tableColumns['playlists'] ?? const <String>{};
+
+    final helperHistory = tableColumns['listening_history'] ?? const <String>{};
+    final helperLyrics = tableColumns['lyrics'] ?? const <String>{};
+    final helperFingerprints =
+        tableColumns['audio_fingerprints'] ?? const <String>{};
+    if (helperHistory.containsAll(_sqliteHelperHistory) &&
+        helperLyrics.containsAll(_sqliteHelperLyrics) &&
+        helperFingerprints.containsAll(_sqliteHelperFingerprints) &&
+        tableColumns.containsKey('recognition_queue') &&
+        tableColumns.containsKey('enrichment_queue') &&
+        tableColumns.containsKey('wrapped_snapshots') &&
+        tableColumns.containsKey('smart_playlists') &&
+        tableColumns.containsKey('dj_sessions') &&
+        tableColumns.containsKey('share_packages') &&
+        tableColumns.containsKey('lyric_lines') &&
+        tableColumns.containsKey('lyrics_fts')) {
+      return DatabaseSchemaProfile.sqliteHelperV2CoreSignature;
+    }
+
+    final mediaTracks = tableColumns['media_tracks'] ?? const <String>{};
+    final mediaHashes = tableColumns['media_hashes'] ?? const <String>{};
+    if (mediaTracks.containsAll(_mediaIndexTracks) &&
+        mediaHashes.containsAll(_mediaIndexHashes) &&
+        tableColumns.containsKey('media_tracks_fts') &&
+        tableColumns.containsKey('duplicate_groups') &&
+        tableColumns.containsKey('duplicate_group_tracks')) {
+      return DatabaseSchemaProfile.mediaIndexV1CoreSignature;
+    }
 
     if (tracks.containsAll(_canonicalTracks) &&
         playlists.containsAll(_canonicalPlaylists)) {
