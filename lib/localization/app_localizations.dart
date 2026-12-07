@@ -467,7 +467,7 @@ class AppLocalizations {
       'listen': 'Écouter',
       'musicTrack': 'Morceau',
       'musicListening': "D'écoute",
-      'libraryDuration': 'Durée bibliothèque',
+      'libraryDuration': 'Durée de la bibliothèque',
       'libraryStyle': 'Style',
       'genre': 'Genre',
       'keepAll': 'Tout garder',
