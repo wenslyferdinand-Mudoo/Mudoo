@@ -251,6 +251,57 @@ describe('Mudoo Firestore ownership rules', () => {
     await assertFails(getDoc(doc(dbA, 'listening_stats/user-b_2026_12_04')));
   });
 
+  it('prevents listening-stat ownership changes and negative counters', async () => {
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'listening_stats/user-a_2026_12_04'), {
+        userId: 'user-a',
+        date: new Date(),
+        songId: 'song-1',
+        playCount: 1,
+        totalListeningTime: 1000,
+        lastPlayed: new Date(),
+      });
+    });
+
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    const statsRef = doc(dbA, 'listening_stats/user-a_2026_12_04');
+
+    await assertFails(updateDoc(statsRef, { userId: 'user-b' }));
+    await assertFails(updateDoc(statsRef, { playCount: -1 }));
+    await assertFails(updateDoc(statsRef, { totalListeningTime: -1 }));
+    await assertSucceeds(updateDoc(statsRef, {
+      playCount: 2,
+      totalListeningTime: 2000,
+    }));
+  });
+
+  it('rejects malformed or privileged song metadata updates', async () => {
+    const dbA = testEnv.authenticatedContext('user-a').firestore();
+    const songRef = doc(dbA, 'users/user-a/songs/song-guard-1');
+    const validSong = {
+      id: 'song-guard-1',
+      title: 'Local song',
+      artist: 'Artist',
+      album: '',
+      genre: '',
+      duration: 180000,
+      year: 2024,
+      trackNumber: 1,
+      playCount: 0,
+      isFavorite: false,
+      rating: 0,
+      lyrics: '',
+      tags: [],
+      lastPlayed: new Date(),
+      syncedAt: new Date(),
+    };
+
+    await assertSucceeds(setDoc(songRef, validSong));
+    await assertFails(updateDoc(songRef, { playCount: -1 }));
+    await assertFails(updateDoc(songRef, { isFavorite: 'yes' }));
+    await assertFails(updateDoc(songRef, { isPremium: true }));
+  });
+
   it('denies unknown collections by default', async () => {
     const db = testEnv.authenticatedContext('user-a').firestore();
     await assertFails(getDoc(doc(db, 'admin_secrets/secret-1')));
