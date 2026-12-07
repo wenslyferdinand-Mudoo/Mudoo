@@ -590,3 +590,45 @@ by itself.
 **Exit status:** schema fingerprint design gaps and a concrete FTS rowid
 reproduction are now documented. No application schema, runtime code, database
 file, device data or migration was modified.
+
+
+### 17.5 Additional identity and hash-domain incompatibilities
+
+A second nonnumeric identifier is created by the smart-playlist service:
+`core/services/playlist_service.dart` constructs IDs with the
+`smart_<timestamp>` format, then writes the definition/membership to the
+canonical `playlists` / `playlist_tracks` tables. The canonical
+`playlists_ai` trigger also writes `new.id` into FTS5's integer rowid.
+This is another concrete execution path exposed to the same datatype mismatch,
+not merely a hypothetical UUID import.
+
+The track ID generators are not uniform across the application:
+
+- `AudioTrack.generateId(path)` returns Dart's `path.hashCode.toString()`,
+  a numeric string in the current implementation.
+- `MediaScannerService._extractMetadata()` creates new canonical IDs in the
+  `<timestamp>_<16 hex characters>` format, which is nonnumeric.
+- Smart playlist definitions use the `smart_<timestamp>` format.
+- Other legacy and feature repositories accept arbitrary string IDs; their
+  complete ID-generation graph has not yet been established.
+
+The hash fields also have distinct semantics and must not be merged by column
+name alone:
+
+| Source | Source-level hash description | Compatibility rule |
+|---|---|---|
+| Canonical `MediaScannerService._computeFileHash()` | MD5 of complete file bytes; fallback MD5 of path + size + modified timestamp when file reading fails | Mark the fallback as a different provenance/algorithm; it is not a content digest |
+| `MediaTrack.fileHash` model in `MediaIndex` | Comment documents FNV-1a 32-bit of file bytes | Treat as a separate algorithm namespace; do not compare directly with canonical MD5 |
+| Fingerprint feature model/engine | Earlier inspected implementation uses sampled FNV-1a 32-bit for a fingerprint lookup hash | Keep separate from both file-content MD5 and MediaIndex file hash |
+
+**Required policy:** every hash value must carry algorithm, input scope
+(full bytes / sampled bytes / path+size+mtime), and version/provenance. A
+migration must not silently treat values named `file_hash` as equivalent.
+If a canonical digest is required, recompute only from an accessible source file,
+record failures explicitly, and never fabricate a digest for unavailable media.
+
+**Current severity decision:** the FTS rowid issue remains a P0 candidate until
+reproduced with Android `sqflite`; the Python SQLite reproduction is strong
+evidence but not a substitute for that platform test. Hash-domain mixing is a
+migration-integrity blocker and requires explicit namespacing/reconciliation
+before duplicate detection is consolidated.
