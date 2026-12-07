@@ -107,6 +107,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final libState = ref.watch(libraryProvider);
+    final searchQuery = _searchQuery.trim();
+    final visibleTracks = filterTracksByQuery(libState.tracks, searchQuery);
+    final visibleState = libState.copyWith(tracks: visibleTracks);
 
     return Scaffold(
       backgroundColor: context.adaptiveBackground,
@@ -142,16 +145,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             if (libState.isEmpty && !libState.isScanning)
               SliverToBoxAdapter(child: _buildScanCTA(l10n)),
 
+            // Search results
+            if (!libState.isEmpty &&
+                searchQuery.isNotEmpty &&
+                visibleTracks.isEmpty)
+              SliverToBoxAdapter(
+                child: _buildEmptyChip('Aucun résultat pour « $searchQuery »'),
+              ),
+
             // Main Content
-            if (!libState.isEmpty) ...[
+            if (!libState.isEmpty && visibleTracks.isNotEmpty) ...[
               // Quick Actions
-              SliverToBoxAdapter(child: _buildQuickActions(libState)),
+              SliverToBoxAdapter(child: _buildQuickActions(visibleState)),
 
               // Mood Selector
               SliverToBoxAdapter(child: _buildMoodSelector()),
 
               // Genre Chips
-              SliverToBoxAdapter(child: _buildGenreChips(libState)),
+              SliverToBoxAdapter(child: _buildGenreChips(visibleState)),
 
               // Recently Played
               SliverToBoxAdapter(
@@ -161,7 +172,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   onSeeAll: () {},
                 ),
               ),
-              SliverToBoxAdapter(child: _buildRecentSection(libState)),
+              SliverToBoxAdapter(child: _buildRecentSection(visibleState)),
 
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
@@ -174,7 +185,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   accentColor: MudooTheme.accent,
                 ),
               ),
-              SliverToBoxAdapter(child: _buildAIRecommendations(libState)),
+              SliverToBoxAdapter(child: _buildAIRecommendations(visibleState)),
 
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
@@ -186,7 +197,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   onSeeAll: () {},
                 ),
               ),
-              SliverToBoxAdapter(child: _buildTopPlayedSection(libState)),
+              SliverToBoxAdapter(child: _buildTopPlayedSection(visibleState)),
 
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
@@ -198,7 +209,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   onSeeAll: () {},
                 ),
               ),
-              SliverToBoxAdapter(child: _buildFavoritesSection(libState)),
+              SliverToBoxAdapter(child: _buildFavoritesSection(visibleState)),
 
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
 
@@ -210,7 +221,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   onSeeAll: () {},
                 ),
               ),
-              SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
+              SliverToBoxAdapter(child: _buildQuickPlaylists(visibleState)),
 
               // Bottom Spacing
               const SliverToBoxAdapter(child: SizedBox(height: 120)),
