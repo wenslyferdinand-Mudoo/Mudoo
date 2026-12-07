@@ -115,6 +115,49 @@ void main() {
       );
     });
 
+    test('SQLiteHelper signature with a missing required history column stays unknown', () {
+      expect(
+        DatabaseSchemaCompatibility.classify({
+          'listening_history': {
+            'id', 'song_id', 'song_title', 'artist', 'duration_seconds',
+          },
+          'lyrics': {
+            'id', 'song_id', 'content', 'format', 'is_synced', 'source',
+            'created_at', 'is_user_edited',
+          },
+          'audio_fingerprints': {
+            'id', 'song_id', 'file_hash', 'fingerprint_data', 'recorded_at',
+            'is_identified',
+          },
+          'recognition_queue': <String>{},
+          'enrichment_queue': <String>{},
+          'wrapped_snapshots': <String>{},
+          'smart_playlists': <String>{},
+          'dj_sessions': <String>{},
+          'share_packages': <String>{},
+          'lyric_lines': <String>{},
+          'lyrics_fts': <String>{},
+        }),
+        DatabaseSchemaProfile.unknown,
+      );
+    });
+
+    test('MediaIndex signature with a missing required track column stays unknown', () {
+      expect(
+        DatabaseSchemaCompatibility.classify({
+          'media_tracks': {
+            'id', 'path', 'file_hash', 'indexed_at', 'last_modified',
+            'file_extension',
+          },
+          'media_tracks_fts': <String>{},
+          'media_hashes': {'file_hash', 'track_id', 'path'},
+          'duplicate_groups': <String>{},
+          'duplicate_group_tracks': <String>{},
+        }),
+        DatabaseSchemaProfile.unknown,
+      );
+    });
+
     test('partial feature-store signatures remain unknown', () {
       expect(
         DatabaseSchemaCompatibility.classify({
