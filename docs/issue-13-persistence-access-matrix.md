@@ -632,3 +632,37 @@ reproduced with Android `sqflite`; the Python SQLite reproduction is strong
 evidence but not a substitute for that platform test. Hash-domain mixing is a
 migration-integrity blocker and requires explicit namespacing/reconciliation
 before duplicate detection is consolidated.
+
+
+### 17.6 Review of the FTS rowid remediation candidate (PR #128)
+
+**Source reviewed:** Draft PR [#128](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/128), branch `work/p0-flutter-sdk-execution`, candidate commit `87668a8a62f6afe69fe414fa10d53aa9b434941f`. This is a broad 40-file PR based on `main`; the FTS changes must be evaluated independently and must not be treated as authorization to merge the full branch.
+
+**Candidate correction confirmed in source:**
+
+- `MEDIA_LIBRARY_DB_VERSION` is advanced from 2 to 3.
+- External-content FTS tables for tracks, lyrics and playlists change their `content_rowid` mapping to SQLite's hidden integer `rowid`, rather than the text domain keys (`id` / `track_id`).
+- Insert, update and delete triggers use `new.rowid` / `old.rowid`.
+- The v3 upgrade drops and recreates only the derived FTS tables and their triggers, then repopulates the indexes from the relational tables using `rowid`. The code does not rewrite the track, playlist or lyric domain identifiers.
+- Initial database creation treats FTS5 as optional and retains parameterized LIKE search as the fallback when the SQLite build reports that the FTS5 module is unavailable.
+
+This is a technically plausible remediation for the nonnumeric-ID failure described in §17.3–17.5. It is preferable to coercing domain IDs into integers or changing public IDs.
+
+**Evidence actually present in the candidate:**
+
+- `test/core/database/fts_rowid_test.dart` uses an in-memory `sqflite_common_ffi` database.
+- It inserts nonnumeric IDs (`track-a`, `playlist-a`) through the FTS triggers, joins FTS results through the base-table `rowid`, and checks that a track update removes the old indexed term and exposes the new one.
+- This verifies the core rowid mapping on the FFI SQLite implementation. It is not an Android `sqflite` plugin test and does not prove behavior on the Samsung Galaxy S9+ / Android 10 SQLite runtime.
+
+**Validation gaps before accepting the remediation:**
+
+1. Add an Android integration test using the actual `sqflite` plugin and an isolated temporary/in-memory database; include the scanner's exact `<timestamp>_<16 hex characters>` track ID and `smart_<timestamp>` playlist ID formats.
+2. Cover insert, update and delete triggers for tracks, playlists and lyrics; verify search joins, row counts and FTS/base-table parity.
+3. Exercise the v2→v3 upgrade against a copied synthetic v2 database containing existing tracks, playlists, lyrics and FTS objects; verify that relational rows and IDs remain byte-/value-equivalent while the derived FTS indexes are rebuilt.
+4. Exercise v1→v3 upgrade, FTS5-unavailable fallback, failure during index rebuild, transaction rollback and reopening after interruption.
+5. Validate the actual SQLite/FTS5 capability on the supported Android API/device matrix. FFI success alone is insufficient.
+6. Keep any schema-version change and migration code in a Draft candidate until the migration/rollback review is complete. Do not execute it against user databases or devices in this phase.
+
+**Separate CI/CD safety finding:** PR #128's proposed `.github/workflows/qa_pipeline.yml` still defines a Firebase App Distribution job on pushes to `main`, which sends the generated APK to the `mudoo-beta-testers` group. That behavior conflicts with the current no-distribution/no-release constraint. Do not merge that workflow unchanged. PR #127's latest branch update removes the distribution job from its own QA workflow; preserve that safeguard when reconciling branches.
+
+**Decision:** retain PR #128 as a reference implementation only. The FTS rowid design is a promising candidate, not an Android-validated fix. Porting it requires a focused diff, the platform/migration tests above, and a separate review; do not merge the broad PR #128 as a shortcut.
