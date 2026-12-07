@@ -121,6 +121,10 @@ jobs:
     runs-on: macos-latest
     needs: build
     steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
       - name: Check Maestro tests exist
         id: check
         run: |
@@ -130,11 +134,6 @@ jobs:
             echo "has_tests=false" >> "$GITHUB_OUTPUT"
             echo "No maestro/ directory — skipping Maestro UI tests."
           fi
-
-      - uses: actions/checkout@v4
-        if: steps.check.outputs.has_tests == 'true'
-        with:
-          submodules: false
 
       - name: Download APK
         if: steps.check.outputs.has_tests == 'true'
