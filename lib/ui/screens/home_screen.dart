@@ -213,7 +213,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
 
               // Bottom Spacing
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ],
         ),
