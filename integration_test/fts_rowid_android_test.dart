@@ -24,7 +24,7 @@ void main() {
       // This output records the exact Android SQLite runtime used by CI.
       // FTS5 creation below remains the authoritative capability check.
       // ignore: avoid_print
-      print('Android SQLite version: ${version.first['version']}');
+      print("Android SQLite version: ${version.first["version"]}");
       // ignore: avoid_print
       print('SQLite compile options report FTS5: $fts5Option');
 
