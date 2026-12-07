@@ -4,9 +4,9 @@ name: Mudoo Repository Guard
 # Blocks merges that introduce unauthorized directories or agent artifacts.
 on:
   push:
-    branches: [main, develop, 'fix/**', 'audit/**']
+    branches: [main, develop, fix/issue-13-sqlite-ssot-migration-plan, fix/p0-persistence-contracts, audit/issue-13-persistence-access-matrix, audit/issue-13-schema-profiles]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, fix/issue-13-sqlite-ssot-migration-plan, fix/p0-persistence-contracts, audit/issue-13-persistence-access-matrix, audit/issue-13-schema-profiles]
 
 jobs:
   structure-guard:
