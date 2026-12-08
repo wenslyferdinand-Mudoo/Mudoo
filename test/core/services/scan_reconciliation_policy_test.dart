@@ -104,9 +104,9 @@ void main() {
     test('matches found paths after separator normalization', () {
       expect(
         ScanReconciliationPolicy.stalePaths(
-          existingPaths: const [r'C:\\Music\\current.mp3'],
+          existingPaths: const [r'C:\Music\current.mp3'],
           foundPaths: const {r'C:/Music/current.mp3'},
-          scannedRoots: const [r'C:\\Music'],
+          scannedRoots: const [r'C:\Music'],
         ),
         isEmpty,
       );
