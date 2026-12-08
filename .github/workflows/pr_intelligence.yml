@@ -335,52 +335,52 @@ jobs:
 
             const comment = `## ${emoji} PR Intelligence Report — \`${label}\`
 
-> 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*
+            > 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*
 
----
+            ---
 
-## 📊 Summary
+            ## 📊 Summary
 
-| Category | Files |
-|---|---|
-| **Total changed** | ${totalFiles} |
-| **Flutter/Dart** (\`lib/\`) | ${libCount} |
-| **Tests** (\`test/\`) | ${testCount} |
-| **Android native** (\`android/\`) | ${androidCount} |
-| **CI/CD** (\`\.github/\`) | ${ciCount} |
+            | Category | Files |
+            |---|---|
+            | **Total changed** | ${totalFiles} |
+            | **Flutter/Dart** (\`lib/\`) | ${libCount} |
+            | **Tests** (\`test/\`) | ${testCount} |
+            | **Android native** (\`android/\`) | ${androidCount} |
+            | **CI/CD** (\`\.github/\`) | ${ciCount} |
 
----
+            ---
 
-## 🏷️ Classification
+            ## 🏷️ Classification
 
-**\`${label}\` ${emoji}**
+            **\`${label}\` ${emoji}**
 
----
+            ---
 
-## ⚠️ Risk Analysis
+            ## ⚠️ Risk Analysis
 
-### Architecture Risks
-${riskSection}
+            ### Architecture Risks
+            ${riskSection}
 
-### Code Anti-Patterns (Mudoo Forbidden Patterns)
-${antiSection}
+            ### Code Anti-Patterns (Mudoo Forbidden Patterns)
+            ${antiSection}
 
-### Agent Contamination & Security
-${contamSection}
+            ### Agent Contamination & Security
+            ${contamSection}
 
----
+            ---
 
-## 🔀 Merge Recommendation
+            ## 🔀 Merge Recommendation
 
-${recEmoji} **${recommendation}**
+            ${recEmoji} **${recommendation}**
 
-${label === 'SAFE TO MERGE' ? '' : `
-### Suggested actions before merge
-${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}${pubspecRisk ? '- Run `flutter pub get` && `flutter analyze --no-fatal-infos`\n' : ''}${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}
-`}
+            ${label === 'SAFE TO MERGE' ? '' : `
+            ### Suggested actions before merge
+            ${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}${pubspecRisk ? '- Run `flutter pub get` && `flutter analyze --no-fatal-infos`\n' : ''}${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}
+            `}
 
----
-<sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
+            ---
+            <sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
 
             // Find and update existing bot comment, or create new one
             const { data: comments } = await github.rest.issues.listComments({
