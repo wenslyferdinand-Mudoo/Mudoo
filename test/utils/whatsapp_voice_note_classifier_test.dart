@@ -12,10 +12,10 @@ void main() {
       );
     });
 
-    test('recognizes WhatsApp Business and moved voice notes', () {
+    test('recognizes moved voice notes and names without extensions', () {
       expect(
         WhatsAppVoiceNoteClassifier.isVoiceNotePath(
-          r'C:\\Music\\AUD-20240131-WA1234.m4a',
+          r'C:\Music\AUD-20240131-WA1234.m4a',
         ),
         isTrue,
       );
