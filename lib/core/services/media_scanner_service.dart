@@ -98,6 +98,7 @@ class MediaScannerService {
   bool _isScanning = false;
   bool _shouldCancel = false;
   bool _discoveryComplete = true;
+  final List<String> _discoveryErrors = <String>[];
   List<String> _lastScannedRoots = <String>[];
 
   /// Stream of scan progress updates
@@ -135,12 +136,14 @@ class MediaScannerService {
     int removedTracks = 0;
 
     _discoveryComplete = true;
+    _discoveryErrors.clear();
     _lastScannedRoots = <String>[];
 
     try {
       // Discover all audio files
       _reportProgress(status: 'Discovering files...', processed: 0, total: 0);
       final musicFiles = await _discoverAudioFiles(customPaths);
+      errors.addAll(_discoveryErrors);
 
       if (_shouldCancel) {
         return _createCancelledResult(stopwatch);
@@ -267,6 +270,7 @@ class MediaScannerService {
           searchDirs.add(dir);
         } else {
           _discoveryComplete = false;
+          _discoveryErrors.add('Scan root does not exist or is inaccessible: $path');
         }
       }
     } else {
@@ -344,6 +348,7 @@ class MediaScannerService {
       // A partially traversed tree must never be used as evidence that files
       // were deleted. Keep all existing database entries in this case.
       _discoveryComplete = false;
+      _discoveryErrors.add('Unable to completely scan ${dir.path}: $e');
       Logger.debug('Error scanning ${dir.path}: $e', 'MediaScanner');
     }
   }
@@ -580,11 +585,18 @@ class MediaScannerService {
       scannedRoots: scannedRoots,
     );
 
-    for (final path in stalePaths) {
-      final id = existing[path]!['id'] as String;
-      await _database.deleteTrack(id);
-      removed++;
-    }
+    if (stalePaths.isEmpty) return 0;
+
+    // Delete the complete stale set atomically. A database error must roll back
+    // this reconciliation instead of leaving a partially deleted library.
+    final db = await _database.database;
+    await db.transaction((txn) async {
+      for (final path in stalePaths) {
+        final id = existing[path]!['id'] as String;
+        await txn.delete('tracks', where: 'id = ?', whereArgs: [id]);
+        removed++;
+      }
+    });
 
     return removed;
   }
