@@ -54,8 +54,8 @@ class LanguageDetectionWorker {
     await _repository.initialize();
     await _db.initialize();
 
-    // Register Workmanager callback
-    Workmanager().initialize(callbackDispatcher);
+    // Register Workmanager callback and await plugin readiness before marking initialized.
+    await Workmanager().initialize(callbackDispatcher);
 
     _isInitialized = true;
     Logger.info('LanguageDetectionWorker initialized', 'LanguageWorker');

@@ -13,7 +13,7 @@ import '../core/logger.dart';
 ///
 ///   L1 · ID3 language tag       → confidence 0.95
 ///   L2 · Genre keyword rules     → confidence 0.85
-///   L3 · Lyrics text analysis     → confidence 0.80
+///   L3 · Lyrics text analysis     → confidence 0.74–0.80
 ///   L4 · Artist origin heuristics → confidence 0.72
 ///   L5 · Artist / title text      → confidence 0.65
 ///   L6 · File-path patterns       → confidence 0.55
@@ -67,7 +67,7 @@ class LanguageCorrectionService {
   bool _initialized = false;
   bool get isInitialized => _initialized;
   bool _persistenceEnabled = true;
-  static const double _minimumAcceptedConfidence = 0.8;
+  static const double _minimumAcceptedConfidence = 0.72;
 
   // ── ISO codes accepted from ID3 tags ────────────────────────
   static const Map<String, String> _id3Map = {
@@ -549,7 +549,7 @@ class LanguageCorrectionService {
     if (artistHint != null) {
       return LanguageCorrectionResult(
         language: artistHint,
-        confidence: 0.68,
+        confidence: 0.72,
         method: CorrectionMethod.artistOrigin,
       );
     }

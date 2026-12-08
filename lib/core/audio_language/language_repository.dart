@@ -1,5 +1,6 @@
 // cspell:disable
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import '../../services/database_service.dart';
 import '../../models/audio_track.dart';
 import '../logger.dart';
@@ -13,18 +14,72 @@ import '../logger.dart';
 /// - Get language distribution statistics
 /// ============================================================
 
-class LanguageRepository {
-  static LanguageRepository? _instance;
-  factory LanguageRepository() => _instance ??= LanguageRepository._();
-  LanguageRepository._();
 
-  DatabaseService? _db;
+/// Narrow persistence contract used by language classification.
+/// This keeps rule-engine tests independent from platform database plugins.
+abstract interface class LanguageRepositoryDatabase {
+  Future<void> initialize();
+  Future<void> updateTrackLanguage(String trackId, String language, double confidence);
+  Future<List<AudioTrack>> getTracksByLanguage(String language, {int limit = 100});
+  Future<List<AudioTrack>> getTracksWithUnknownLanguage({int limit = 100});
+  Future<List<AudioTrack>> getTracksPendingLanguageAnalysis({int limit = 50});
+  Future<List<AudioTrack>> getAllTracks({int? limit, int? offset});
+  Future<void> updateTrackField(String trackId, String field, dynamic value);
+  Future<void> resetAllLanguages();
+}
+
+class _DatabaseServiceLanguageAdapter implements LanguageRepositoryDatabase {
+  _DatabaseServiceLanguageAdapter(this._service);
+
+  final DatabaseService _service;
+
+  @override
+  Future<void> initialize() => _service.initialize();
+
+  @override
+  Future<void> updateTrackLanguage(String trackId, String language, double confidence) =>
+      _service.updateTrackLanguage(trackId, language, confidence);
+
+  @override
+  Future<List<AudioTrack>> getTracksByLanguage(String language, {int limit = 100}) =>
+      _service.getTracksByLanguage(language, limit: limit);
+
+  @override
+  Future<List<AudioTrack>> getTracksWithUnknownLanguage({int limit = 100}) =>
+      _service.getTracksWithUnknownLanguage(limit: limit);
+
+  @override
+  Future<List<AudioTrack>> getTracksPendingLanguageAnalysis({int limit = 50}) =>
+      _service.getTracksPendingLanguageAnalysis(limit: limit);
+
+  @override
+  Future<List<AudioTrack>> getAllTracks({int? limit, int? offset}) =>
+      _service.getAllTracks(limit: limit, offset: offset);
+
+  @override
+  Future<void> updateTrackField(String trackId, String field, dynamic value) =>
+      _service.updateTrackField(trackId, field, value);
+
+  @override
+  Future<void> resetAllLanguages() => _service.resetAllLanguages();
+}
+
+class LanguageRepository {
+  static final LanguageRepository _instance = LanguageRepository._();
+  factory LanguageRepository() => _instance;
+  LanguageRepository._()
+    : _db = _DatabaseServiceLanguageAdapter(DatabaseService());
+
+  @visibleForTesting
+  LanguageRepository.forTesting(LanguageRepositoryDatabase database)
+    : _db = database;
+
+  final LanguageRepositoryDatabase _db;
   bool _initialized = false;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    _db = DatabaseService();
-    await _db!.initialize();
+    await _db.initialize();
     _initialized = true;
     Logger.info('LanguageRepository initialized', 'LanguageRepository');
   }
@@ -38,7 +93,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackLanguage(trackId, language, confidence);
+      await _db.updateTrackLanguage(trackId, language, confidence);
       Logger.info(
         'Updated language for track $trackId: $language ($confidence)',
         'LanguageRepository',
@@ -58,7 +113,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksByLanguage(language);
+      return await _db.getTracksByLanguage(language);
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks by language',
@@ -77,7 +132,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksWithUnknownLanguage(limit: limit);
+      return await _db.getTracksWithUnknownLanguage(limit: limit);
     } catch (e, st) {
       Logger.error(
         'Failed to get tracks with unknown language',
@@ -94,7 +149,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      return await _db!.getTracksPendingLanguageAnalysis(limit: limit);
+      return await _db.getTracksPendingLanguageAnalysis(limit: limit);
     } catch (e, st) {
       Logger.error('Failed to get pending tracks', 'LanguageRepository', e, st);
       return [];
@@ -106,7 +161,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      final tracks = await _db!.getAllTracks();
+      final tracks = await _db.getAllTracks();
       final distribution = <String, int>{};
 
       for (final track in tracks) {
@@ -131,7 +186,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      final tracks = await _db!.getAllTracks();
+      final tracks = await _db.getAllTracks();
       var analyzed = 0;
       var unknown = 0;
       var highConfidence = 0;
@@ -166,8 +221,8 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.updateTrackField(trackId, 'language', null);
-      await _db!.updateTrackField(trackId, 'languageConfidence', null);
+      await _db.updateTrackField(trackId, 'language', null);
+      await _db.updateTrackField(trackId, 'languageConfidence', null);
       Logger.info('Marked track $trackId for reanalysis', 'LanguageRepository');
     } catch (e, st) {
       Logger.error(
@@ -184,7 +239,7 @@ class LanguageRepository {
     if (!_initialized) await initialize();
 
     try {
-      await _db!.resetAllLanguages();
+      await _db.resetAllLanguages();
       Logger.info('Reset all language data', 'LanguageRepository');
     } catch (e, st) {
       Logger.error('Failed to reset languages', 'LanguageRepository', e, st);

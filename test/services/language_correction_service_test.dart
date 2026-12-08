@@ -29,7 +29,7 @@ void main() {
       final result = service.correctTrack(track);
 
       expect(result.language, 'ht');
-      expect(result.languageConfidence, 0.80);
+      expect(result.languageConfidence, 0.74);
     });
 
     test('L3: Lyrics analysis detects French from lyrics', () {
