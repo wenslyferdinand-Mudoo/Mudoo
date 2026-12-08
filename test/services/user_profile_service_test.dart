@@ -107,4 +107,85 @@ void main() {
       throwsA(isA<DatabaseException>()),
     );
   });
+
+  test('propagates profile initialization read failures and remains retryable',
+      () async {
+    await database.execute('DROP TABLE settings');
+
+    await expectLater(
+      profileService.initialize(),
+      throwsA(isA<DatabaseException>()),
+    );
+
+    expect(profileService.isInitialized, isFalse);
+  });
+
+  test('propagates bio read failures instead of treating them as an empty bio',
+      () async {
+    await database.execute('DROP TABLE settings');
+
+    await expectLater(
+      profileService.getBio(),
+      throwsA(isA<DatabaseException>()),
+    );
+  });
+
+  test('clears profile and bio atomically after SQLite commits', () async {
+    final profile = UserProfile(
+      id: 'local_user',
+      name: 'Existing profile',
+    );
+    profileService.current.value = profile;
+    await database.insert('settings', {
+      'key': 'user_profile_bio',
+      'value': 'Private bio',
+    });
+    await database.insert('settings', {
+      'key': 'user_profile_v1',
+      'value': jsonEncode(profile.toMap()),
+    });
+
+    await profileService.clearProfile();
+
+    expect(profileService.current.value, isNull);
+    expect(await database.query('settings'), isEmpty);
+  });
+
+  test('rolls back the bio deletion if profile deletion fails', () async {
+    final profile = UserProfile(
+      id: 'local_user',
+      name: 'Existing profile',
+    );
+    profileService.current.value = profile;
+    await database.insert('settings', {
+      'key': 'user_profile_bio',
+      'value': 'Private bio',
+    });
+    await database.insert('settings', {
+      'key': 'user_profile_v1',
+      'value': jsonEncode(profile.toMap()),
+    });
+    await database.execute('''
+      CREATE TRIGGER reject_profile_delete
+      BEFORE DELETE ON settings
+      WHEN OLD.key = 'user_profile_v1'
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated profile delete failure');
+      END
+    ''');
+
+    await expectLater(
+      profileService.clearProfile(),
+      throwsA(isA<DatabaseException>()),
+    );
+
+    expect(profileService.current.value, same(profile));
+    final rows = await database.query(
+      'settings',
+      where: 'key IN (?, ?)',
+      whereArgs: ['user_profile_bio', 'user_profile_v1'],
+    );
+    expect(rows, hasLength(2));
+  });
+
 }

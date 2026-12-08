@@ -46,10 +46,10 @@ class UserProfileService {
       Logger.info(
         'UserProfileService initialized — profile: ${current.value?.displayName}',
       );
-    } catch (e) {
-      Logger.error('UserProfileService init error: $e');
-      // Keep the stored value intact; a later explicit repair can inspect it.
-      _initialized = true;
+    } catch (error, stackTrace) {
+      Logger.error('UserProfileService init error: $error');
+      // Leave initialization retryable and make the read failure observable.
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
@@ -104,16 +104,27 @@ class UserProfileService {
       final value = await MudooDatabase().getSetting(_bioPreferenceKey);
       final normalized = value?.trim();
       return (normalized == null || normalized.isEmpty) ? null : normalized;
-    } catch (e) {
-      Logger.error('UserProfileService.getBio error: $e');
-      return null;
+    } catch (error, stackTrace) {
+      Logger.error('UserProfileService.getBio error: $error');
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 
   /// Clear the local profile and its bio. Other settings and music data remain.
   Future<void> clearProfile() async {
-    await MudooDatabase().deleteSetting(_bioPreferenceKey);
-    await MudooDatabase().deleteSetting(_profileSettingKey);
+    final db = await MudooDatabase().database;
+    await db.transaction((txn) async {
+      await txn.delete(
+        'settings',
+        where: 'key = ?',
+        whereArgs: [_bioPreferenceKey],
+      );
+      await txn.delete(
+        'settings',
+        where: 'key = ?',
+        whereArgs: [_profileSettingKey],
+      );
+    });
     current.value = null;
     Logger.info('UserProfileService: profile cleared');
   }
