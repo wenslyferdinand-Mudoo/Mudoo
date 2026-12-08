@@ -858,13 +858,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             // Queue overlay
             if (_showQueue) _buildQueueOverlay(),
 
-            // Smart contextual menu overlay - Synchronisé avec état lecture
-            ValueListenableBuilder<bool>(
-              valueListenable: audioService.isPlaying,
-              builder: (context, isPlaying, child) {
-                return _buildSmartMenuButton(isPlaying);
-              },
-            ),
           ],
         ),
       ),
@@ -955,8 +948,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
           // Settings/more options with glassmorphism
           _buildGlassmorphicButton(
-            onTap: () => _showAccessibilityOptions(),
-            icon: Icons.settings_rounded,
+            onTap: () => _showSmartContextualMenu(
+              UnifiedAudioService.instance.isPlaying.value,
+            ),
+            icon: Icons.more_vert_rounded,
             size: 48,
           ),
         ],
@@ -2356,36 +2351,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  // Smart contextual menu button
-  Widget _buildSmartMenuButton(bool isPlaying) {
-    return Positioned(
-      top: MediaQuery.of(context).padding.top + 80,
-      right: 20,
-      child: GestureDetector(
-        onTap: () => _showSmartContextualMenu(isPlaying),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.white.withAlpha(30), Colors.white.withAlpha(10)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withAlpha(40), width: 1),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 10),
-            ],
-          ),
-          child: const Icon(
-            Icons.more_vert_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-        ),
-      ),
-    );
-  }
-
   void _showSmartContextualMenu(bool isPlaying) {
     showModalBottomSheet(
       context: context,
@@ -2441,14 +2406,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 },
               ),
               _buildMenuItem(
-                icon: Icons.playlist_add_rounded,
-                title: 'Add to Playlist',
-                subtitle: 'Save to your collection',
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-              _buildMenuItem(
                 icon: Icons.timer_rounded,
                 title: 'Sleep Timer',
                 subtitle: _sleepTimer == SleepTimerOption.off
@@ -2470,7 +2427,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               ),
               _buildMenuItem(
                 icon: Icons.accessibility_rounded,
-                title: 'Accessibility',
+                title: 'Reduce Motion',
                 subtitle: _motionReduced
                     ? 'Motion reduced: ON'
                     : 'Motion reduced: OFF',
@@ -2681,60 +2638,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  void _showAccessibilityOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SwitchListTile(
-                title: Text(
-                  'Reduce Motion',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge?.copyWith(color: Colors.white),
-                ),
-                subtitle: Text(
-                  'Minimize animations for accessibility',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.adaptiveMutedText,
-                  ),
-                ),
-                value: _motionReduced,
-                activeColor: _moodColors[0],
-                onChanged: (value) {
-                  setState(() => _motionReduced = value);
-                  Navigator.pop(context);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
 }
 
 // Particle field background painter
