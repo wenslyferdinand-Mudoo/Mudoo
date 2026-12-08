@@ -1,7 +1,7 @@
 /// Identifies WhatsApp voice-note filenames without changing source files.
 ///
 /// WhatsApp voice notes commonly use names such as
-/// \`AUD-20231206-WA0022.opus\`. Keep this classifier deliberately strict:
+/// `AUD-20231206-WA0022.opus`. Keep this classifier deliberately strict:
 /// regular music files and arbitrary files beginning with "AUD-" must not be
 /// silently moved into the WhatsApp voice-note collection.
 class WhatsAppVoiceNoteClassifier {
