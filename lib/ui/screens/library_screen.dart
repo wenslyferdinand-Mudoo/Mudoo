@@ -11,6 +11,7 @@ import '../../providers/library_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../widgets/common/track_artwork.dart';
 import 'futurist_now_playing_screen.dart';
 
 /// ============================================
@@ -1333,19 +1334,11 @@ class _LibraryTrackTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Cover
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(
-                gradient: MudooTheme.accentGradient,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-              ),
-              child: Icon(
-                Icons.music_note_rounded,
-                color: context.adaptiveText,
-                size: 24,
-              ),
+            // Pochette du morceau ou logo Mudoo par défaut.
+            TrackArtwork(
+              artworkPath: track.albumArtPath,
+              size: 50,
+              borderRadius: MudooTheme.radiusMd,
             ),
             const SizedBox(width: MudooTheme.spaceSm),
             // Info
