@@ -44,7 +44,7 @@ class ScanReconciliationPolicy {
   }
 
   static String _normalize(String path) {
-    var normalized = path.replaceAll('\\\\', '/');
+    var normalized = path.replaceAll('\\', '/');
     while (normalized.length > 1 && normalized.endsWith('/')) {
       normalized = normalized.substring(0, normalized.length - 1);
     }
