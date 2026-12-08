@@ -37,7 +37,8 @@ class TrackArtwork extends StatelessWidget {
                 fit: BoxFit.cover,
                 cacheWidth: (size * MediaQuery.devicePixelRatioOf(context))
                     .round()
-                    .clamp(1, 2048),
+                    .clamp(1, 2048)
+                    .toInt(),
                 errorBuilder: (_, _, _) => _buildFallback(),
               ),
       ),
