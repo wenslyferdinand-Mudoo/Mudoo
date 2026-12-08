@@ -327,6 +327,9 @@ class UnifiedAudioService extends BaseAudioHandler
 
   @override
   Future<void> play() async {
+    // Do not let UI/widget commands restart audio while a call or other
+    // audio-focus interruption is still active.
+    if (_interruptionCoordinator.isInterrupted) return;
     try {
       await player.play();
       HapticService().tap();
@@ -356,6 +359,8 @@ class UnifiedAudioService extends BaseAudioHandler
 
   @override
   Future<void> stop() async {
+    // A deliberate stop must cancel any pending automatic resume.
+    _interruptionCoordinator.onUserPause();
     try {
       await player.stop();
       await player.seek(Duration.zero);
