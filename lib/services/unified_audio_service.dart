@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
+import 'audio_interruption_coordinator.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -88,6 +89,10 @@ class UnifiedAudioService extends BaseAudioHandler
   /// ==================== AUDIO SESSION ====================
   AudioSession? _session;
   bool _audioSessionInitialized = false;
+  final AudioInterruptionCoordinator _interruptionCoordinator =
+      AudioInterruptionCoordinator();
+  StreamSubscription? _interruptionSub;
+  StreamSubscription? _becomingNoisySub;
 
   /// ==================== PLAYBACK STATE (ValueNotifiers) ====================
   /// Ces ValueNotifiers sont observés par Riverpod pour synchronisation temps réel
@@ -176,26 +181,30 @@ class UnifiedAudioService extends BaseAudioHandler
       _session = await AudioSession.instance;
       await _session!.configure(const AudioSessionConfiguration.music());
 
-      // Handle interruptions (appels, notifications)
-      _session!.interruptionEventStream.listen((event) {
+      // Pause during focus interruptions and resume only if Mudoo was
+      // playing before the first interruption began.
+      _interruptionSub = _session!.interruptionEventStream.listen((event) async {
         if (event.begin) {
-          switch (event.type) {
-            case AudioInterruptionType.pause:
-            case AudioInterruptionType.duck:
-            case AudioInterruptionType.unknown:
-              pause();
-              break;
+          final shouldPause = _interruptionCoordinator.onInterruptionBegin(
+            wasPlaying: isPlaying.value,
+          );
+          if (shouldPause) {
+            try {
+              await player.pause();
+            } catch (e) {
+              error.value = 'Interruption pause error: $e';
+            }
           }
-        } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
-            play();
-          }
+          return;
+        }
+
+        if (_interruptionCoordinator.onInterruptionEnd()) {
+          await play();
         }
       });
 
-      // Handle becoming noisy (débranchement casque)
-      _session!.becomingNoisyEventStream.listen((_) {
+      // Unplugging headphones is a user safety action, not a resumable call.
+      _becomingNoisySub = _session!.becomingNoisyEventStream.listen((_) {
         pause();
       });
 
@@ -321,6 +330,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
   @override
   Future<void> pause() async {
+    _interruptionCoordinator.onUserPause();
     try {
       await player.pause();
       HapticService().tap();
@@ -881,6 +891,9 @@ class UnifiedAudioService extends BaseAudioHandler
     await _positionSub?.cancel();
     await _durationSub?.cancel();
     await _processingStateSub?.cancel();
+    await _interruptionSub?.cancel();
+    await _becomingNoisySub?.cancel();
+    _interruptionCoordinator.reset();
 
     await player.dispose();
     _player = null;
