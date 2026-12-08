@@ -900,6 +900,7 @@ class UnifiedAudioService extends BaseAudioHandler
     await _processingStateSub?.cancel();
     await _interruptionSub?.cancel();
     await _becomingNoisySub?.cancel();
+    await _interruptionEventQueue;
     _interruptionCoordinator.reset();
 
     await player.dispose();
