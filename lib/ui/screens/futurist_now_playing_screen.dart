@@ -2,6 +2,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -714,12 +715,20 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                       widget.song?['title']
                                                           as String? ??
                                                       l10n.noMusic;
-                                                  final artist =
-                                                      currentTrack
-                                                          ?.displayArtist ??
+                                                  final artistSource =
+                                                      currentTrack?.artist ??
                                                       widget.song?['artist']
                                                           as String? ??
-                                                      '—';
+                                                      '';
+                                                  final normalizedArtist =
+                                                      artistSource.trim();
+                                                  final artist =
+                                                      normalizedArtist.isEmpty ||
+                                                          normalizedArtist
+                                                                  .toLowerCase() ==
+                                                              'unknown artist'
+                                                      ? l10n.unknownArtist
+                                                      : normalizedArtist;
                                                   final album =
                                                       currentTrack
                                                           ?.displayAlbum ??
@@ -774,6 +783,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                           child:
                                                               _buildAudioReactiveVisualizer(
                                                                 isPlaying,
+                                                                currentTrack,
                                                               ),
                                                         ),
 
@@ -848,13 +858,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             // Queue overlay
             if (_showQueue) _buildQueueOverlay(),
 
-            // Smart contextual menu overlay - Synchronisé avec état lecture
-            ValueListenableBuilder<bool>(
-              valueListenable: audioService.isPlaying,
-              builder: (context, isPlaying, child) {
-                return _buildSmartMenuButton(isPlaying);
-              },
-            ),
           ],
         ),
       ),
@@ -945,7 +948,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
           // Settings/more options with glassmorphism
           _buildGlassmorphicButton(
-            onTap: () => _showAccessibilityOptions(),
+            onTap: () => _showSmartContextualMenu(),
             icon: Icons.more_vert_rounded,
             size: 48,
           ),
@@ -1057,7 +1060,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   // Audio-reactive circular visualizer
-  Widget _buildAudioReactiveVisualizer(bool isPlaying) {
+  Widget _buildAudioReactiveVisualizer(
+    bool isPlaying,
+    TrackEntity? currentTrack,
+  ) {
     return Center(
       child: AnimatedBuilder(
         animation: Listenable.merge([
@@ -1142,10 +1148,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   ],
                 ),
                 child: ClipOval(
-                  child: Transform.rotate(
-                    angle: _rotationController.value * 2 * math.pi * 0.5,
-                    child: _buildAlbumArtOrVisualizer(isPlaying),
-                  ),
+                  child: _buildAlbumArtOrVisualizer(isPlaying, currentTrack),
                 ),
               ),
 
@@ -1184,20 +1187,62 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  Widget _buildAlbumArtOrVisualizer(bool isPlaying) {
-    // For now, show a dynamic visualizer instead of static album art
-    return Container(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          colors: [_moodColors[1].withAlpha(100), const Color(0xFF1A1A2E)],
+  Widget _buildAlbumArtOrVisualizer(
+    bool isPlaying,
+    TrackEntity? currentTrack,
+  ) {
+    final artworkLocation =
+        currentTrack?.coverPath ?? currentTrack?.coverUrl;
+    final location = artworkLocation?.trim();
+
+    if (location != null && location.isNotEmpty) {
+      final uri = Uri.tryParse(location);
+
+      if (uri != null && uri.scheme == 'https') {
+        return Image.network(
+          location,
+          width: 220,
+          height: 220,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, _, _) => _buildVisualizerFallback(isPlaying),
+        );
+      }
+
+      final localPath = uri?.scheme == 'file'
+          ? uri!.toFilePath()
+          : location;
+      if (uri == null || uri.scheme.isEmpty || uri.scheme == 'file') {
+        return Image.file(
+          File(localPath),
+          width: 220,
+          height: 220,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, _, _) => _buildVisualizerFallback(isPlaying),
+        );
+      }
+    }
+
+    return _buildVisualizerFallback(isPlaying);
+  }
+
+  Widget _buildVisualizerFallback(bool isPlaying) {
+    return Transform.rotate(
+      angle: _rotationController.value * 2 * math.pi * 0.5,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            colors: [_moodColors[1].withAlpha(100), const Color(0xFF1A1A2E)],
+          ),
         ),
-      ),
-      child: CustomPaint(
-        size: const Size(220, 220),
-        painter: _InternalVisualizerPainter(
-          frequencyBands: _frequencyBands,
-          moodColors: _moodColors,
-          isPlaying: isPlaying,
+        child: CustomPaint(
+          size: const Size(220, 220),
+          painter: _InternalVisualizerPainter(
+            frequencyBands: _frequencyBands,
+            moodColors: _moodColors,
+            isPlaying: isPlaying,
+          ),
         ),
       ),
     );
@@ -2304,37 +2349,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  // Smart contextual menu button
-  Widget _buildSmartMenuButton(bool isPlaying) {
-    return Positioned(
-      top: MediaQuery.of(context).padding.top + 80,
-      right: 20,
-      child: GestureDetector(
-        onTap: () => _showSmartContextualMenu(isPlaying),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.white.withAlpha(30), Colors.white.withAlpha(10)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withAlpha(40), width: 1),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 10),
-            ],
-          ),
-          child: const Icon(
-            Icons.more_vert_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showSmartContextualMenu(bool isPlaying) {
+  void _showSmartContextualMenu() {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -2389,14 +2404,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 },
               ),
               _buildMenuItem(
-                icon: Icons.playlist_add_rounded,
-                title: 'Add to Playlist',
-                subtitle: 'Save to your collection',
-                onTap: () {
-                  Navigator.pop(context);
-                },
-              ),
-              _buildMenuItem(
                 icon: Icons.timer_rounded,
                 title: 'Sleep Timer',
                 subtitle: _sleepTimer == SleepTimerOption.off
@@ -2418,7 +2425,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               ),
               _buildMenuItem(
                 icon: Icons.accessibility_rounded,
-                title: 'Accessibility',
+                title: 'Reduce Motion',
                 subtitle: _motionReduced
                     ? 'Motion reduced: ON'
                     : 'Motion reduced: OFF',
@@ -2629,60 +2636,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  void _showAccessibilityOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 24),
-              SwitchListTile(
-                title: Text(
-                  'Reduce Motion',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge?.copyWith(color: Colors.white),
-                ),
-                subtitle: Text(
-                  'Minimize animations for accessibility',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.adaptiveMutedText,
-                  ),
-                ),
-                value: _motionReduced,
-                activeColor: _moodColors[0],
-                onChanged: (value) {
-                  setState(() => _motionReduced = value);
-                  Navigator.pop(context);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+
 }
 
 // Particle field background painter

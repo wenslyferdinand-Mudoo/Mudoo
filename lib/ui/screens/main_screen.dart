@@ -12,6 +12,7 @@ import 'home_screen.dart';
 import 'library_screen.dart';
 import 'futurist_now_playing_screen.dart';
 import 'profile_screen.dart';
+import '../widgets/common/track_artwork.dart';
 
 /// ============================================
 /// MAIN SCREEN - NAVIGATION MUDOO
@@ -55,16 +56,18 @@ class _MainScreenState extends ConsumerState<MainScreen> {
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.adaptiveBackground,
-        body: Stack(
+        body: Column(
           children: [
-            // Écran actif
-            IndexedStack(index: _currentIndex, children: _screens),
+            // Écran actif : le mini-player ne recouvre plus son contenu.
+            Expanded(
+              child: IndexedStack(index: _currentIndex, children: _screens),
+            ),
 
-            // Mini Player (visible uniquement si une chanson est en cours)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 64,
+            // Le mini-player occupe sa propre zone au-dessus de la navigation.
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomCenter,
               child: _buildMiniPlayer(),
             ),
           ],
@@ -161,19 +164,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  // Cover miniature
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      gradient: MudooTheme.accentGradient,
-                      borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-                    ),
-                    child: Icon(
-                      Icons.music_note_rounded,
-                      color: context.adaptiveText,
-                      size: 24,
-                    ),
+                  // Pochette du morceau ou logo Mudoo par défaut.
+                  TrackArtwork(
+                    artworkPath: currentTrack.coverPath,
+                    size: 48,
+                    borderRadius: MudooTheme.radiusSm,
                   ),
                   const SizedBox(width: 12),
                   // Info
@@ -183,7 +178,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          currentTrack.title,
+                          currentTrack.displayTitle,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w600,
@@ -194,7 +189,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          currentTrack.artist,
+                          currentTrack.displayArtistOr(
+                            AppLocalizations.of(context).unknownArtist,
+                          ),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,

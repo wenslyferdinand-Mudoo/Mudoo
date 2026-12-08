@@ -15,10 +15,19 @@ import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'equalizer_screen.dart';
 import 'futurist_now_playing_screen.dart';
+import '../widgets/common/track_artwork.dart';
 
 /// ============================================
 /// HOME SCREEN - MUDOO
 /// ============================================
+
+String _localizedDisplayArtist(BuildContext context, String artist) {
+  final value = artist.trim();
+  if (value.isEmpty || value.toLowerCase() == 'unknown artist') {
+    return AppLocalizations.of(context).unknownArtist;
+  }
+  return value;
+}
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -213,7 +222,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
 
               // Bottom Spacing
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ],
         ),
@@ -853,7 +862,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     },
                     style: TextStyle(color: context.adaptiveText, fontSize: 15),
                     decoration: InputDecoration(
-                      hintText: 'Rechercher des morceaux, artistes...',
+                      hintText: l10n.searchHint,
                       hintStyle: TextStyle(
                         color: context.adaptiveMutedText,
                         fontSize: 15,
@@ -902,7 +911,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       0,
       (sum, t) => sum + t.durationMs,
     );
-    final hours = (totalDuration / 3600000).toStringAsFixed(1);
+    final durationValue = totalDuration <= 0
+        ? '—'
+        : totalDuration < 3600000
+        ? '${(totalDuration / 60000).round()} min'
+        : '${(totalDuration / 3600000).toStringAsFixed(1)} h';
     final playCount = PlayHistoryService().totalPlayCount;
 
     return Container(
@@ -919,8 +932,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
           const SizedBox(width: 8),
           _StatCard(
-            value: '${hours}h',
-            label: AppLocalizations.of(context).musicListening,
+            value: durationValue,
+            label: AppLocalizations.of(context).libraryDuration,
             icon: Icons.schedule_rounded,
           ),
           const SizedBox(width: 8),
@@ -1100,22 +1113,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
             child: Row(
               children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        MudooTheme.accent.withValues(alpha: 0.8),
-                        MudooTheme.secondaryAccent,
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                  ),
-                  child: const Icon(
-                    Icons.music_note_rounded,
-                    color: Colors.white,
-                  ),
+                TrackArtwork(
+                  artworkPath: track.albumArtPath,
+                  size: 60,
+                  borderRadius: MudooTheme.radiusMd,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1133,7 +1134,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text(
-                        track.artist,
+                        _localizedDisplayArtist(context, track.artist),
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: context.adaptiveMutedText,
                         ),
@@ -1356,18 +1357,10 @@ class _TrackCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              height: 80,
-              decoration: BoxDecoration(
-                gradient: MudooTheme.accentGradient,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-              ),
-              child: Icon(
-                Icons.music_note_rounded,
-                color: context.adaptiveText,
-                size: 32,
-              ),
+            TrackArtwork(
+              artworkPath: track.albumArtPath,
+              size: 114,
+              borderRadius: MudooTheme.radiusSm,
             ),
             const SizedBox(height: MudooTheme.spaceSm),
             Text(
@@ -1381,7 +1374,7 @@ class _TrackCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              track.artist,
+              _localizedDisplayArtist(context, track.artist),
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: context.adaptiveMutedText,
               ),
@@ -1468,7 +1461,7 @@ class _TrackListTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    track.artist,
+                    _localizedDisplayArtist(context, track.artist),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: context.adaptiveMutedText,
                     ),
@@ -1623,7 +1616,7 @@ class _QuickActionBtn extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
           gradient: isPrimary ? MudooTheme.accentGradient : null,
           color: isPrimary ? null : context.adaptiveSurface,
@@ -1649,9 +1642,9 @@ class _QuickActionBtn extends StatelessWidget {
               color: isPrimary
                   ? context.adaptiveText
                   : context.adaptiveTextOnSurface,
-              size: 18,
+              size: 16,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 4),
             Flexible(
               child: Text(
                 label,
@@ -1722,7 +1715,7 @@ class _FavCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                   Text(
-                    track.artist,
+                    _localizedDisplayArtist(context, track.artist),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: context.adaptiveMutedText,
                     ),

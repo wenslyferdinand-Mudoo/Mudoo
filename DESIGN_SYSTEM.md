@@ -18,113 +18,130 @@ Mudoo est un lecteur audio intelligent avec une interface **semi-futuriste** qui
 
 ## 2. Color Palette
 
-### Couleurs de Fond (Sombres)
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `backgroundDark` | #0A0A0F | Fond principal |
-| `backgroundDarker` | #050508 | Fond profond |
-| `backgroundCard` | #141419 | Cartes, containers |
-| `backgroundElevated` | #1E1E26 | Éléments surélevés |
+**Source de vérité Flutter :** `lib/ui/theme/app_theme.dart` (`MudooTheme`). Les valeurs ci-dessous documentent les tokens réellement implémentés ; ne pas créer de palette parallèle dans les widgets.
 
-### Gris
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `grey900` | #1A1A23 | Cards secondaires |
-| `grey800` | #252532 | Inputs, boutons |
-| `grey700` | #323240 | Bordures, dividers |
-| `grey600` | #4A4A5A | Éléments désactivés |
-| `grey500` | #6B6B7B | Texte tertiaire |
-| `grey400` | #8A8A9A | Texte secondaire |
-| `grey300` | #B4B4C0 | Labels |
+### Thème sombre
 
-### Néons (Accents)
 | Token | Hex | Usage |
-|-------|-----|-------|
-| `neonBlue` | #00D4FF | Primaire, actions |
-| `neonPurple` | #9D4EDD | Secondaire, IA |
-| `neonTurquoise` | #00F5D4 | Tertiaire, succès |
-| `neonPink` | #FF006E | Favoris, alertes |
+|---|---|---|
+| `background` | #0B0B0F | Fond principal |
+| `backgroundDark` | #08080A | Fond profond |
+| `surface` | #15151C | Cartes et surfaces |
+| `surfaceElevated` | #1E1E28 | Surfaces élevées |
+| `surfaceVariant` | #252530 | Surfaces secondaires |
+| `accent` | #6C5CE7 | Accent principal violet |
+| `accentLight` | #8B7EF0 | Variante claire du violet |
+| `secondaryAccent` | #00D1FF | Accent secondaire cyan |
+| `tertiaryAccent` | #00F5C4 | Accent tertiaire turquoise |
+| `success` | #00C897 | Succès |
+| `warning` | #FFB800 | Avertissement |
+| `error` | #FF4757 | Erreur |
+| `info` | #00D1FF | Information |
+| `onBackground` | #FFFFFF | Texte sur fond |
+| `onSurface` | #E8E8ED | Texte principal sur surface |
+| `onSurfaceVariant` | #B4B4BE | Texte secondaire |
+| `onSurfaceMuted` | #8A8A96 | Texte atténué |
+| `outline` | #3A3A48 | Bordure |
+| `outlineVariant` | #2A2A36 | Bordure secondaire |
 
-### Sémantique
-| Token | Hex | Usage |
-|-------|-----|-------|
-| `success` | #00C897 | Succès, validation |
-| `warning` | #FFB703 | Attention |
-| `error` | #FF4757 | Erreur, danger |
-| `info` | #00D4FF | Information |
+### Thème clair
 
----
+| Token | Hex |
+|---|---|
+| `lightBackground` | #F5F5FA |
+| `lightBackgroundDark` | #ECECF4 |
+| `lightSurface` | #FFFFFF |
+| `lightSurfaceElevated` | #F0F0F8 |
+| `lightSurfaceVariant` | #E8E8F0 |
+| `lightOnBackground` | #0B0B1A |
+| `lightOnSurface` | #1A1A2E |
+| `lightOnSurfaceVariant` | #4A4A6A |
+| `lightOnSurfaceMuted` | #7A7A9A |
+| `lightOutline` | #D0D0E0 |
+| `lightOutlineVariant` | #E0E0EE |
+
+### Dégradés canoniques
+
+- `accentGradient` : `accent` vers #8B5CF6.
+- `surfaceGradient` : `surface` vers `background`.
+- `backgroundGradient` : `backgroundDark`, `background`, #0F0F18.
+- `secondaryGradient` : `secondaryAccent` vers `tertiaryAccent`.
+
+Les couleurs d'ambiance (Énergie, Focus, Chill, Sport, Soirée) restent des couleurs sémantiques locales ; elles ne remplacent pas les tokens de marque.
 
 ## 3. Typography
 
-### Police
-- **Font Family** : Inter (système)
-- **Fallback** : -apple-system, BlinkMacSystemFont, sans-serif
+**Source de vérité :** `_buildTextTheme()` dans `lib/ui/theme/app_theme.dart`. Les tailles sont exprimées en logical pixels Flutter (sp à l'affichage Android), et non en pixels physiques.
 
-### Échelle Typographique
+| Style | Taille | Poids | Letter spacing |
+|---|---:|---:|---:|
+| `displayLarge` | 57 | 400 | -0.25 |
+| `displayMedium` | 45 | 400 | 0 |
+| `displaySmall` | 36 | 400 | 0 |
+| `headlineLarge` | 32 | 700 | -0.5 |
+| `headlineMedium` | 28 | 700 | 0 |
+| `headlineSmall` | 24 | 700 | 0 |
+| `titleLarge` | 22 | 600 | 0 |
+| `titleMedium` | 16 | 600 | 0.15 |
+| `titleSmall` | 14 | 600 | 0.1 |
+| `bodyLarge` | 16 | 400 | 0.5 |
+| `bodyMedium` | 14 | 400 | 0.25 |
+| `bodySmall` | 12 | 400 | 0.4 |
+| `labelLarge` | 14 | 600 | 0.1 |
+| `labelMedium` | 12 | 500 | 0.5 |
+| `labelSmall` | 11 | 500 | 0.5 |
 
-| Style | Taille | Poids | Lettrage | Usage |
-|-------|--------|-------|----------|-------|
-| `displayLarge` | 48px | 800 | -1.5 | Hero text |
-| `displayMedium` | 36px | 700 | -1 | Grand titres |
-| `displaySmall` | 28px | 700 | -0.5 | Titres section |
-| `headlineLarge` | 24px | 700 | -0.5 | Headers |
-| `headlineMedium` | 20px | 600 | -0.25 | Sous-titres |
-| `headlineSmall` | 18px | 600 | 0 | Card titles |
-| `titleLarge` | 16px | 600 | 0.15 | List items |
-| `titleMedium` | 14px | 600 | 0.1 | Labels actifs |
-| `titleSmall` | 12px | 600 | 0.1 | Badges |
-| `bodyLarge` | 16px | 400 | 0.5 | Paragraphes |
-| `bodyMedium` | 14px | 400 | 0.25 | Texte général |
-| `bodySmall` | 12px | 400 | 0.4 | Captions |
-| `labelLarge` | 14px | 500 | 0.1 | Boutons |
-| `labelMedium` | 12px | 500 | 0.5 | Navigation |
-| `labelSmall` | 10px | 500 | 0.5 | Micro labels |
-
----
+Les écrans peuvent ajuster localement un style pour une hiérarchie spécifique, mais les composants partagés doivent privilégier ces styles plutôt que multiplier les tailles arbitraires.
 
 ## 4. Spacing & Dimensions
 
 ### Border Radius
-```dart
-radiusXs = 4   // Tags, chips
-radiusSm = 8   // Boutons, inputs
-radiusMd = 12  // Cards principales
-radiusLg = 16  // Modals, sheets
-radiusXl = 24  // Dialogs
-radiusFull = 9999  // Pills, badges
-```
+
+| Token | Valeur | Usage |
+|---|---:|---|
+| `radiusXs` | 6 | Petits éléments |
+| `radiusSm` | 10 | Boutons et inputs |
+| `radiusMd` | 14 | Cartes et contrôles |
+| `radiusLg` | 18 | Surfaces principales |
+| `radiusXl` | 24 | Modals et grandes surfaces |
+| `radiusFull` | 9999 | Pills et badges |
 
 ### Spacing Scale
-```dart
-spacingXs = 4    // Micro espacements
-spacingSm = 8    // Éléments rapprochés
-spacingMd = 16   // Standard
-spacingLg = 24   // Sections
-spacingXl = 32   // Grands blocs
-spacing2xl = 48  // Sections majeures
-spacing3xl = 64  // Hero sections
-```
 
----
+La grille de base utilise des incréments de 4 dp, avec une progression principale en 8 dp.
+
+| Token | Valeur |
+|---|---:|
+| `spaceXs` | 4 |
+| `spaceSm` | 8 |
+| `spaceMd` | 16 |
+| `spaceLg` | 24 |
+| `spaceXl` | 32 |
+| `space2xl` | 48 |
+
+Les composants doivent réutiliser ces tokens. Toute nouvelle valeur hors échelle doit répondre à une contrainte de layout documentée.
 
 ## 5. Shadows & Effects
 
 ### Ombres
-```dart
-shadowSm: Blur 4, Offset 0:2, Opacity 0.2
-shadowMd: Blur 8, Offset 0:4, Opacity 0.3
-shadowLg: Blur 16, Offset 0:8, Opacity 0.4
-```
+
+| Token | Opacité | Blur | Offset |
+|---|---:|---:|---|
+| `shadowSm` | 0.30 | 6 | (0, 2) |
+| `shadowMd` | 0.40 | 12 | (0, 4) |
+| `shadowLg` | 0.50 | 24 | (0, 8) |
 
 ### Glow Néon
-```dart
-shadowNeonBlue: Couleur #6600D4FF, Blur 20, Spread 2
-shadowNeonPurple: Couleur #669D4EDD, Blur 20, Spread 2
-shadowNeonTurquoise: Couleur #6600F5D4, Blur 20, Spread 2
-```
 
----
+Les glows sont réservés aux actions ou états qui doivent ressortir ; ils ne doivent pas être appliqués à toutes les cartes simultanément.
+
+| Token | Couleur | Opacité | Blur | Spread |
+|---|---|---:|---:|---:|
+| `glowAccent` | `accent` | 0.40 | 20 | 2 |
+| `glowSecondary` | `secondaryAccent` | 0.40 | 20 | 2 |
+| `glowTertiary` | `tertiaryAccent` | 0.40 | 20 | 2 |
+| `glowSuccess` | `success` | 0.40 | 20 | 2 |
+| `glowError` | `error` | 0.40 | 20 | 2 |
 
 ## 6. Components
 

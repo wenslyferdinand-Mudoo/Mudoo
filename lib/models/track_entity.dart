@@ -6,6 +6,25 @@
 
 import 'audio_track.dart';
 
+/// Converts filename-like separators into readable spacing without changing
+/// the persisted metadata. Ordinary metadata titles are preserved.
+String _normalizeDisplayTitle(String value) {
+  var normalized = value.trim();
+  const extensions = [
+    '.mp3', '.m4a', '.aac', '.flac', '.wav', '.ogg', '.opus', '.wma',
+  ];
+  for (final extension in extensions) {
+    if (normalized.toLowerCase().endsWith(extension)) {
+      normalized = normalized.substring(0, normalized.length - extension.length);
+      break;
+    }
+  }
+  if ('_'.allMatches(normalized).length >= 2) {
+    normalized = normalized.replaceAll('_', ' ');
+  }
+  return normalized.split(' ').where((part) => part.isNotEmpty).join(' ').trim();
+}
+
 /// Rich metadata model supporting:
 /// - Basic identification (title, artist, album)
 /// - Technical specs (bitrate, sample rate, format)
@@ -158,18 +177,27 @@ class TrackEntity {
 
   /// ---------------- COMPUTED PROPERTIES ----------------
 
-  /// Display title (falls back to filename if empty)
+  /// Display title (falls back to a readable filename if metadata is empty).
+  ///
+  /// This is presentation-only: the original [title] and [path] remain intact.
   String get displayTitle {
-    if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
-    }
-    final fileName = path.split('/').last.split('\\').last;
-    final dotIndex = fileName.lastIndexOf('.');
-    return dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
+    final sourceTitle = title.isNotEmpty && title != 'Unknown Title'
+        ? title
+        : path.split('/').last.split('\\').last;
+    return _normalizeDisplayTitle(sourceTitle);
   }
 
-  /// Display artist (never empty)
+  /// Display artist (legacy English fallback retained for non-UI callers).
   String get displayArtist => artist.isNotEmpty ? artist : 'Unknown Artist';
+
+  /// Returns a localized fallback when artist metadata is absent or a placeholder.
+  String displayArtistOr(String fallback) {
+    final value = artist.trim();
+    if (value.isEmpty || value.toLowerCase() == 'unknown artist') {
+      return fallback;
+    }
+    return value;
+  }
 
   /// Display album (never empty)
   String get displayAlbum => album.isNotEmpty ? album : 'Unknown Album';
