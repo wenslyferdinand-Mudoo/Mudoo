@@ -93,6 +93,7 @@ class UnifiedAudioService extends BaseAudioHandler
       AudioInterruptionCoordinator();
   StreamSubscription? _interruptionSub;
   StreamSubscription? _becomingNoisySub;
+  Future<void> _interruptionEventQueue = Future<void>.value();
 
   /// ==================== PLAYBACK STATE (ValueNotifiers) ====================
   /// Ces ValueNotifiers sont observés par Riverpod pour synchronisation temps réel
@@ -183,24 +184,14 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // Pause during focus interruptions and resume only if Mudoo was
       // playing before the first interruption began.
-      _interruptionSub = _session!.interruptionEventStream.listen((event) async {
-        if (event.begin) {
-          final shouldPause = _interruptionCoordinator.onInterruptionBegin(
-            wasPlaying: isPlaying.value,
-          );
-          if (shouldPause) {
-            try {
-              await player.pause();
-            } catch (e) {
-              error.value = 'Interruption pause error: $e';
-            }
-          }
-          return;
-        }
-
-        if (_interruptionCoordinator.onInterruptionEnd()) {
-          await play();
-        }
+      _interruptionSub = _session!.interruptionEventStream.listen((event) {
+        // Serialize begin/end handling so a fast call transition cannot race
+        // the asynchronous player.pause() operation.
+        _interruptionEventQueue = _interruptionEventQueue
+            .then((_) => _handleAudioInterruption(event))
+            .catchError((Object e) {
+              error.value = 'Audio interruption handling error: $e';
+            });
       });
 
       // Unplugging headphones is a user safety action, not a resumable call.
@@ -211,6 +202,22 @@ class UnifiedAudioService extends BaseAudioHandler
       _audioSessionInitialized = true;
     } catch (e) {
       // Continue sans audio session si erreur
+    }
+  }
+
+  Future<void> _handleAudioInterruption(AudioInterruptionEvent event) async {
+    if (event.begin) {
+      final shouldPause = _interruptionCoordinator.onInterruptionBegin(
+        wasPlaying: isPlaying.value,
+      );
+      if (shouldPause) {
+        await player.pause();
+      }
+      return;
+    }
+
+    if (_interruptionCoordinator.onInterruptionEnd()) {
+      await play();
     }
   }
 
