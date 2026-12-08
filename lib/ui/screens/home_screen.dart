@@ -15,6 +15,7 @@ import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'equalizer_screen.dart';
 import 'futurist_now_playing_screen.dart';
+import '../widgets/common/track_artwork.dart';
 
 /// ============================================
 /// HOME SCREEN - MUDOO
@@ -1112,22 +1113,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
             child: Row(
               children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        MudooTheme.accent.withValues(alpha: 0.8),
-                        MudooTheme.secondaryAccent,
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                  ),
-                  child: const Icon(
-                    Icons.music_note_rounded,
-                    color: Colors.white,
-                  ),
+                TrackArtwork(
+                  artworkPath: track.albumArtPath,
+                  size: 60,
+                  borderRadius: MudooTheme.radiusMd,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1368,18 +1357,10 @@ class _TrackCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              height: 80,
-              decoration: BoxDecoration(
-                gradient: MudooTheme.accentGradient,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-              ),
-              child: Icon(
-                Icons.music_note_rounded,
-                color: context.adaptiveText,
-                size: 32,
-              ),
+            TrackArtwork(
+              artworkPath: track.albumArtPath,
+              size: 114,
+              borderRadius: MudooTheme.radiusSm,
             ),
             const SizedBox(height: MudooTheme.spaceSm),
             Text(
