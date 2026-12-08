@@ -21,7 +21,6 @@ jobs:
       - name: Reject forbidden agent artifact directories
         run: |
           FORBIDDEN=(
-            ".agents"
             ".devin/skills"
             ".devin/memory"
             ".devin/artifacts"
@@ -37,10 +36,11 @@ jobs:
               FOUND=1
             fi
           done
-          # Also check for nested forbidden patterns via git ls-files
-          if git ls-files | grep -qE '^\.agents/|^\.devin/skills/|^\.devin/memory/|cyber-security/'; then
-            echo "::error::SECURITY: Agent artifact files detected in tracked files."
-            git ls-files | grep -E '^\.agents/|^\.devin/skills/|^\.devin/memory/|cyber-security/' | head -20
+          # Check tracked files for forbidden agent/artifact paths.
+          FORBIDDEN_FILES=$(git ls-files | grep -E '^\.agents/|^\.devin/(skills|memory|artifacts)/|^cyber-security/|^Anthropic-Cybersecurity-Skills/|^skills/' || true)
+          if [ -n "$FORBIDDEN_FILES" ]; then
+            echo "::error::SECURITY: Agent artifact files detected in tracked files:"
+            echo "$FORBIDDEN_FILES" | head -20
             FOUND=1
           fi
           if [ "$FOUND" -eq 1 ]; then
@@ -104,12 +104,12 @@ jobs:
             "LOCALIZATION_STATUS.md" "MANUAL_BUILD.md" "MUDOO_GEMMA_AI_VISION.md"
             "PROJECT_COMPLETE.md" "README.md" "REFACTORING_PLAN.md" "RULES.md"
             "analysis_options.yaml" "android" "assets" "build_clean.ps1"
-            "build_errors.txt" "build_simple.bat" "cspell.json" "devtools_options.yaml"
+            "build_simple.bat" "cspell.json" "devtools_options.yaml"
             "docs" "firebase.json" "ios" "l10n.yaml" "lib" "linux" "macos"
             "pubspec.lock" "pubspec.yaml" "test" "tools" "web" "windows"
           )
           UNKNOWN=0
-          for item in $(ls -A); do
+          while IFS= read -r -d '' item; do
             FOUND=0
             for auth in "${AUTHORIZED[@]}"; do
               if [ "$item" = "$auth" ]; then
@@ -121,7 +121,7 @@ jobs:
               echo "::warning::Unknown top-level item: '$item' — not in authorized list."
               UNKNOWN=1
             fi
-          done
+          done < <(find . -mindepth 1 -maxdepth 1 -printf '%f\0' | sort -z)
           if [ "$UNKNOWN" -eq 1 ]; then
             echo "::warning::Review unknown items above. If legitimate, add to the authorized list in repo_guard.yml."
           else
