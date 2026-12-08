@@ -1,14 +1,14 @@
 /// Identifies WhatsApp voice-note filenames without changing source files.
 ///
 /// WhatsApp voice notes commonly use names such as
-/// `AUD-20231206-WA0022.opus`. Keep this classifier deliberately strict:
+/// \`AUD-20231206-WA0022.opus\`. Keep this classifier deliberately strict:
 /// regular music files and arbitrary files beginning with "AUD-" must not be
 /// silently moved into the WhatsApp voice-note collection.
 class WhatsAppVoiceNoteClassifier {
   WhatsAppVoiceNoteClassifier._();
 
   static final RegExp _voiceNoteName = RegExp(
-    r'^AUD-[A-Z0-9]+-WA[0-9]+(?:\\.[A-Z0-9]+)?$',
+    r'^AUD-[A-Z0-9]+-WA[0-9]+(?:\.[A-Z0-9]+)?$',
     caseSensitive: false,
   );
 
@@ -29,7 +29,7 @@ class WhatsAppVoiceNoteClassifier {
   /// is the primary signal; a supported audio extension is enforced whenever
   /// an extension is present.
   static bool isVoiceNotePath(String path) {
-    final normalizedPath = path.replaceAll('\\\\', '/');
+    final normalizedPath = path.replaceAll('\\', '/');
     final fileName = normalizedPath.split('/').last.trim();
     if (fileName.isEmpty || !_voiceNoteName.hasMatch(fileName)) {
       return false;
