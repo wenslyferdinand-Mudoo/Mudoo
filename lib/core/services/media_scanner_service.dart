@@ -4,8 +4,10 @@ import 'dart:io';
 import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:id3tag/id3tag.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
+import 'scan_reconciliation_policy.dart';
 import '../logger.dart';
 import '../../features/fingerprint/services/audio_processor.dart';
 
@@ -83,6 +85,20 @@ class ScanResult {
   });
 }
 
+class _AudioDiscoveryResult {
+  const _AudioDiscoveryResult({
+    required this.files,
+    required this.scannedRoots,
+    required this.isComplete,
+    required this.errors,
+  });
+
+  final List<File> files;
+  final List<String> scannedRoots;
+  final bool isComplete;
+  final List<String> errors;
+}
+
 /// =====================================================
 /// BACKGROUND MEDIA SCANNER SERVICE
 /// =====================================================
@@ -111,6 +127,7 @@ class MediaScannerService {
   Future<ScanResult> fullScan({
     List<String>? customPaths,
     bool incremental = false,
+    bool reconcileMissingTracks = false,
     void Function(ScanProgress)? onProgress,
   }) async {
     if (_isScanning) {
@@ -134,7 +151,9 @@ class MediaScannerService {
     try {
       // Discover all audio files
       _reportProgress(status: 'Discovering files...', processed: 0, total: 0);
-      final musicFiles = await _discoverAudioFiles(customPaths);
+      final discovery = await _discoverAudioFiles(customPaths);
+      final musicFiles = discovery.files;
+      errors.addAll(discovery.errors);
 
       if (_shouldCancel) {
         return _createCancelledResult(stopwatch);
@@ -176,14 +195,29 @@ class MediaScannerService {
         }
       }
 
-      // Find removed tracks (if not incremental)
-      if (!incremental && !_shouldCancel) {
+      // Missing-track reconciliation is deliberately opt-in. It is only
+      // safe after a complete, error-free scan of the complete default roots.
+      // A scoped scan, cancellation, skipped subtree, or any file error must
+      // never be interpreted as evidence that other tracks were deleted.
+      final mayReconcile = ScanReconciliationPolicy.canReconcileMissingTracks(
+        requested: reconcileMissingTracks,
+        incremental: incremental,
+        customPathsProvided: customPaths != null,
+        discoveryComplete: discovery.isComplete,
+        cancelled: _shouldCancel,
+        hasErrors: errors.isNotEmpty,
+      );
+
+      if (mayReconcile) {
         _reportProgress(
           status: 'Checking for removed tracks...',
           processed: musicFiles.length,
           total: musicFiles.length,
         );
-        removedTracks = await _removeDeletedTracks(foundPaths);
+        removedTracks = await _removeDeletedTracks(
+          foundPaths,
+          discovery.scannedRoots,
+        );
       }
 
       stopwatch.stop();
@@ -229,79 +263,124 @@ class MediaScannerService {
 
   /// Scan specific directory
   Future<ScanResult> scanDirectory(String path) async {
-    return fullScan(customPaths: [path]);
+    // A directory scan is always scoped and must never delete tracks from
+    // outside that directory (or infer deletion from an incomplete subtree).
+    return fullScan(customPaths: [path], incremental: true);
   }
 
   /// =====================================================
   /// FILE DISCOVERY
   /// =====================================================
 
-  Future<List<File>> _discoverAudioFiles(List<String>? customPaths) async {
+  Future<_AudioDiscoveryResult> _discoverAudioFiles(
+    List<String>? customPaths,
+  ) async {
     final files = <File>[];
-    final Set<String> scannedDirs = {};
+    final scannedRoots = <String>[];
+    final errors = <String>[];
+    final Set<String> visitedDirectories = {};
+    bool isComplete = true;
 
-    // Get storage directories
     final List<Directory> searchDirs = [];
 
     if (customPaths != null && customPaths.isNotEmpty) {
       for (final path in customPaths) {
         final dir = Directory(path);
-        if (await dir.exists()) {
-          searchDirs.add(dir);
+        try {
+          if (await dir.exists()) {
+            searchDirs.add(dir);
+          } else {
+            isComplete = false;
+            errors.add('Requested scan directory is unavailable: $path');
+          }
+        } catch (e) {
+          isComplete = false;
+          errors.add('Cannot inspect requested scan directory $path: $e');
         }
       }
     } else {
-      // Default music directories
       final appDir = await getApplicationDocumentsDirectory();
       final externalDir = await getExternalStorageDirectory();
 
-      // Add common music directories
       for (final dirName in defaultMusicDirectories) {
-        // Internal storage
         final internalPath =
             '${appDir.parent.parent.parent.parent.path}/$dirName';
         final internalDir = Directory(internalPath);
         if (await internalDir.exists()) {
           searchDirs.add(internalDir);
+        } else {
+          // A missing configured root means the scan cannot prove global
+          // completeness (for example, a storage volume may be unavailable).
+          isComplete = false;
         }
 
-        // External storage (SD card)
         if (externalDir != null) {
           final externalPath =
               '${externalDir.parent.parent.parent.parent.path}/$dirName';
-          final externalDir2 = Directory(externalPath);
-          if (await externalDir2.exists() &&
-              !scannedDirs.contains(externalPath)) {
-            searchDirs.add(externalDir2);
-            scannedDirs.add(externalPath);
+          final externalRoot = Directory(externalPath);
+          if (await externalRoot.exists()) {
+            searchDirs.add(externalRoot);
+          } else {
+            isComplete = false;
           }
+        } else {
+          isComplete = false;
         }
       }
     }
 
-    // Recursively scan directories
+    // De-duplicate roots before traversing them.
+    final uniqueRoots = <String, Directory>{};
     for (final dir in searchDirs) {
-      if (_shouldCancel) break;
-      await _scanDirectoryRecursive(dir, files, scannedDirs);
+      uniqueRoots[p.normalize(p.absolute(dir.path))] = dir;
     }
 
-    return files;
+    if (uniqueRoots.isEmpty) {
+      isComplete = false;
+    }
+
+    for (final entry in uniqueRoots.entries) {
+      if (_shouldCancel) {
+        isComplete = false;
+        break;
+      }
+      scannedRoots.add(entry.key);
+      final subtreeComplete = await _scanDirectoryRecursive(
+        entry.value,
+        files,
+        visitedDirectories,
+        errors,
+      );
+      if (!subtreeComplete) isComplete = false;
+    }
+
+    return _AudioDiscoveryResult(
+      files: files,
+      scannedRoots: scannedRoots,
+      isComplete: isComplete,
+      errors: errors,
+    );
   }
 
-  Future<void> _scanDirectoryRecursive(
+  /// Returns false if any part of this subtree could not be enumerated.
+  /// A partial listing is useful for discovery, but never safe for deletion.
+  Future<bool> _scanDirectoryRecursive(
     Directory dir,
     List<File> files,
     Set<String> scannedDirs,
+    List<String> errors,
   ) async {
-    if (scannedDirs.contains(dir.path)) return;
-    scannedDirs.add(dir.path);
+    final normalizedPath = p.normalize(p.absolute(dir.path));
+    if (scannedDirs.contains(normalizedPath)) return true;
+    scannedDirs.add(normalizedPath);
 
+    bool isComplete = true;
     try {
       await for (final entity in dir.list(
         recursive: false,
         followLinks: false,
       )) {
-        if (_shouldCancel) return;
+        if (_shouldCancel) return false;
 
         if (entity is File) {
           final ext = entity.path.toLowerCase();
@@ -309,20 +388,34 @@ class MediaScannerService {
             files.add(entity);
           }
         } else if (entity is Directory) {
-          // Skip hidden and system directories
           final name = entity.path.split(Platform.pathSeparator).last;
           if (!name.startsWith('.') &&
               !name.startsWith('_') &&
               name != 'Android' &&
               name != 'System') {
-            await _scanDirectoryRecursive(entity, files, scannedDirs);
+            final childComplete = await _scanDirectoryRecursive(
+              entity,
+              files,
+              scannedDirs,
+              errors,
+            );
+            if (!childComplete) isComplete = false;
+          } else {
+            // Excluded folders may contain previously indexed tracks.
+            isComplete = false;
           }
+        } else if (entity is Link) {
+          // Links are intentionally not followed; their targets are unknown.
+          isComplete = false;
         }
       }
     } catch (e) {
-      // Permission denied or other error - skip this directory
+      isComplete = false;
+      errors.add('Error scanning ${dir.path}: $e');
       Logger.debug('Error scanning ${dir.path}: $e', 'MediaScanner');
     }
+
+    return isComplete;
   }
 
   /// =====================================================
@@ -545,12 +638,23 @@ class MediaScannerService {
     };
   }
 
-  Future<int> _removeDeletedTracks(Set<String> foundPaths) async {
+  Future<int> _removeDeletedTracks(
+    Set<String> foundPaths,
+    List<String> scannedRoots,
+  ) async {
     int removed = 0;
     final existing = await _getExistingTrackMetadata();
 
     for (final path in existing.keys) {
-      if (!foundPaths.contains(path)) {
+      // Never reconcile records owned by another directory or storage flow.
+      if (!ScanReconciliationPolicy.isWithinScannedRoots(
+        candidatePath: path,
+        roots: scannedRoots,
+      )) {
+        continue;
+      }
+
+      if (!foundPaths.contains(p.normalize(p.absolute(path)))) {
         final id = existing[path]!['id'] as String;
         await _database.deleteTrack(id);
         removed++;
