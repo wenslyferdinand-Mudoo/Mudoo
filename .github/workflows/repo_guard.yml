@@ -21,6 +21,7 @@ jobs:
       - name: Reject forbidden agent artifact directories
         run: |
           FORBIDDEN=(
+            ".agents"
             ".devin/skills"
             ".devin/memory"
             ".devin/artifacts"
@@ -94,7 +95,7 @@ jobs:
       - name: Validate top-level directory structure
         run: |
           AUTHORIZED=(
-            ".agents" ".devin" ".github" ".gitattributes" ".gitignore"
+            ".devin" ".github" ".gitattributes" ".gitignore"
             ".guardian_state.json" ".jules" ".metadata" ".mudoo_dictionary.json"
             ".vscode" ".windsurf" "AI_COMPATIBILITY.md"
             "ARCHITECTURE_AUDIT_REPORT.md" "BUILD.bat" "CHECKLIST_PLAYSTORE.md"
