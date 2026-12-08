@@ -67,12 +67,35 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
 
+  # ── Détection des tests Maestro ───────────────────────────
+  detect-maestro:
+    name: Detect Maestro UI Tests
+    runs-on: ubuntu-latest
+    outputs:
+      has_tests: ${{ steps.detect.outputs.has_tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Detect smoke test configuration
+        id: detect
+        shell: bash
+        run: |
+          if [[ -f "maestro/smoke_test.yaml" ]]; then
+            echo "has_tests=true" >> "$GITHUB_OUTPUT"
+            echo "Maestro smoke test found; UI test job will be enabled."
+          else
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No Maestro smoke test found; UI test job will be skipped."
+          fi
+
   # ── Tests Maestro (UI) ───────────────────────────────────
   maestro-tests:
     name: Maestro UI Tests
     runs-on: macos-latest
-    needs: build
-    if: hashFiles('maestro/smoke_test.yaml') != ''
+    needs: [build, detect-maestro]
+    if: needs.detect-maestro.outputs.has_tests == 'true'
     steps:
       - uses: actions/checkout@v4
         with:
