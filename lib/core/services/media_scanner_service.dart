@@ -644,6 +644,9 @@ class MediaScannerService {
   ) async {
     int removed = 0;
     final existing = await _getExistingTrackMetadata();
+    final normalizedFoundPaths = foundPaths
+        .map((path) => p.normalize(p.absolute(path)))
+        .toSet();
 
     for (final path in existing.keys) {
       // Never reconcile records owned by another directory or storage flow.
@@ -654,7 +657,7 @@ class MediaScannerService {
         continue;
       }
 
-      if (!foundPaths.contains(p.normalize(p.absolute(path)))) {
+      if (!normalizedFoundPaths.contains(p.normalize(p.absolute(path)))) {
         final id = existing[path]!['id'] as String;
         await _database.deleteTrack(id);
         removed++;
