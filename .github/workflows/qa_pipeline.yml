@@ -37,7 +37,7 @@ jobs:
   test:
     name: Flutter Unit & Widget Tests
     runs-on: ubuntu-latest
-    needs: [analyze, test]
+    needs: analyze
     steps:
       - uses: actions/checkout@v4
         with:
@@ -63,7 +63,7 @@ jobs:
   build:
     name: Build Release APK
     runs-on: ubuntu-latest
-    needs: analyze
+    needs: [analyze, test]
     steps:
       - uses: actions/checkout@v4
         with:
