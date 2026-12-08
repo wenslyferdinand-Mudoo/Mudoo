@@ -87,7 +87,7 @@ void main() {
         ScanReconciliationPolicy.stalePaths(
           existingPaths: const [r'C:\Music\old.mp3'],
           foundPaths: const {},
-          scannedRoots: const [r'C:\Music\'],
+          scannedRoots: const [r'C:\Music'],
         ),
         equals({r'C:\Music\old.mp3'}),
       );
