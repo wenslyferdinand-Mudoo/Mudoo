@@ -43,11 +43,11 @@ jobs:
 
           # Count by category
           echo "total=$(wc -l < /tmp/changed_files.txt)" >> $GITHUB_OUTPUT
-          echo "lib_count=$(grep -c '^lib/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "test_count=$(grep -c '^test/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "android_count=$(grep -c '^android/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "ci_count=$(grep -c '^\.github/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "pubspec_changed=$(grep -c 'pubspec\.yaml' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "lib_count=$(grep -c '^lib/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "test_count=$(grep -c '^test/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "android_count=$(grep -c '^android/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "ci_count=$(grep -c '^\.github/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "pubspec_changed=$(grep -c 'pubspec\.yaml' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
 
       # ── Detect critical architecture patterns ─────────────────────────────
       - name: Detect architecture risk patterns
@@ -127,17 +127,15 @@ jobs:
           git diff "$BASE"..."${{ github.sha }}" > /tmp/full_diff.txt 2>/dev/null || true
 
           # Anti-patterns from Mudoo checklist
-          AP_ADDLISTENER=$(grep -c 'addListener.*build\|build.*addListener\|\.addListener()' /tmp/full_diff.txt || echo 0)
-          AP_AUDIOSERVICE_INITSTATE=$(grep -c 'AudioService\.init.*initState\|initState.*AudioService\.init' /tmp/full_diff.txt || echo 0)
-          AP_DISPOSE_WIDGET=$(grep -c 'audioService\.dispose\(\)' /tmp/full_diff.txt || echo 0)
-          AP_URI_PARSE=$(grep -c 'Uri\.parse.*localPath\|Uri\.parse.*filePath' /tmp/full_diff.txt || echo 0)
-          AP_HARDCODED_STRING=$(grep -cP '^\+\s+[A-Z][a-z].*["'"'"'][A-Z][a-z ]{5,}["'"'"']' /tmp/full_diff.txt || echo 0)
+          AP_ADDLISTENER=$(grep -c 'addListener.*build\|build.*addListener\|\.addListener()' /tmp/full_diff.txt || true)
+          AP_AUDIOSERVICE_INITSTATE=$(grep -c 'AudioService\.init.*initState\|initState.*AudioService\.init' /tmp/full_diff.txt || true)
+          AP_DISPOSE_WIDGET=$(grep -c 'audioService\.dispose\(\)' /tmp/full_diff.txt || true)
+          AP_URI_PARSE=$(grep -c 'Uri\.parse.*localPath\|Uri\.parse.*filePath' /tmp/full_diff.txt || true)
 
           echo "ap_addlistener=$AP_ADDLISTENER" >> $GITHUB_OUTPUT
           echo "ap_audioservice=$AP_AUDIOSERVICE_INITSTATE" >> $GITHUB_OUTPUT
           echo "ap_dispose=$AP_DISPOSE_WIDGET" >> $GITHUB_OUTPUT
           echo "ap_uri_parse=$AP_URI_PARSE" >> $GITHUB_OUTPUT
-          echo "ap_hardcoded=$AP_HARDCODED_STRING" >> $GITHUB_OUTPUT
 
           TOTAL_ANTI=$(( AP_ADDLISTENER + AP_AUDIOSERVICE_INITSTATE + AP_DISPOSE_WIDGET + AP_URI_PARSE ))
           echo "total_antipatterns=$TOTAL_ANTI" >> $GITHUB_OUTPUT
