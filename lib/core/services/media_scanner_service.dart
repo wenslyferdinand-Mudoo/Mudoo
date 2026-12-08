@@ -7,6 +7,7 @@ import 'package:id3tag/id3tag.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 import '../logger.dart';
+import 'scan_reconciliation_policy.dart';
 import '../../features/fingerprint/services/audio_processor.dart';
 
 /// =====================================================
@@ -96,6 +97,8 @@ class MediaScannerService {
   StreamController<ScanProgress>? _progressController;
   bool _isScanning = false;
   bool _shouldCancel = false;
+  bool _discoveryComplete = true;
+  List<String> _lastScannedRoots = <String>[];
 
   /// Stream of scan progress updates
   Stream<ScanProgress>? get progressStream => _progressController?.stream;
@@ -130,6 +133,9 @@ class MediaScannerService {
     int newTracks = 0;
     int updatedTracks = 0;
     int removedTracks = 0;
+
+    _discoveryComplete = true;
+    _lastScannedRoots = <String>[];
 
     try {
       // Discover all audio files
@@ -176,14 +182,25 @@ class MediaScannerService {
         }
       }
 
-      // Find removed tracks (if not incremental)
-      if (!incremental && !_shouldCancel) {
+      // Reconcile only after a complete scan, and only inside roots that were
+      // actually traversed. Partial, failed, or cancelled scans are non-destructive.
+      final canReconcile = ScanReconciliationPolicy.canReconcile(
+        incremental: incremental,
+        cancelled: _shouldCancel,
+        discoveryComplete: _discoveryComplete,
+        processingComplete: errors.isEmpty,
+        rootCount: _lastScannedRoots.length,
+      );
+      if (canReconcile) {
         _reportProgress(
           status: 'Checking for removed tracks...',
           processed: musicFiles.length,
           total: musicFiles.length,
         );
-        removedTracks = await _removeDeletedTracks(foundPaths);
+        removedTracks = await _removeDeletedTracks(
+          foundPaths,
+          scannedRoots: _lastScannedRoots,
+        );
       }
 
       stopwatch.stop();
@@ -248,6 +265,8 @@ class MediaScannerService {
         final dir = Directory(path);
         if (await dir.exists()) {
           searchDirs.add(dir);
+        } else {
+          _discoveryComplete = false;
         }
       }
     } else {
@@ -278,6 +297,8 @@ class MediaScannerService {
         }
       }
     }
+
+    _lastScannedRoots = searchDirs.map((dir) => dir.path).toList();
 
     // Recursively scan directories
     for (final dir in searchDirs) {
@@ -320,7 +341,9 @@ class MediaScannerService {
         }
       }
     } catch (e) {
-      // Permission denied or other error - skip this directory
+      // A partially traversed tree must never be used as evidence that files
+      // were deleted. Keep all existing database entries in this case.
+      _discoveryComplete = false;
       Logger.debug('Error scanning ${dir.path}: $e', 'MediaScanner');
     }
   }
@@ -545,16 +568,22 @@ class MediaScannerService {
     };
   }
 
-  Future<int> _removeDeletedTracks(Set<String> foundPaths) async {
+  Future<int> _removeDeletedTracks(
+    Set<String> foundPaths, {
+    required List<String> scannedRoots,
+  }) async {
     int removed = 0;
     final existing = await _getExistingTrackMetadata();
+    final stalePaths = ScanReconciliationPolicy.stalePaths(
+      existingPaths: existing.keys,
+      foundPaths: foundPaths,
+      scannedRoots: scannedRoots,
+    );
 
-    for (final path in existing.keys) {
-      if (!foundPaths.contains(path)) {
-        final id = existing[path]!['id'] as String;
-        await _database.deleteTrack(id);
-        removed++;
-      }
+    for (final path in stalePaths) {
+      final id = existing[path]!['id'] as String;
+      await _database.deleteTrack(id);
+      removed++;
     }
 
     return removed;
