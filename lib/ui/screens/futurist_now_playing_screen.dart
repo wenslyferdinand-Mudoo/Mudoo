@@ -948,9 +948,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
           // Settings/more options with glassmorphism
           _buildGlassmorphicButton(
-            onTap: () => _showSmartContextualMenu(
-              UnifiedAudioService.instance.isPlaying.value,
-            ),
+            onTap: () => _showSmartContextualMenu(),
             icon: Icons.more_vert_rounded,
             size: 48,
           ),
@@ -2351,7 +2349,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  void _showSmartContextualMenu(bool isPlaying) {
+  void _showSmartContextualMenu() {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
