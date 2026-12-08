@@ -12,6 +12,7 @@ import 'home_screen.dart';
 import 'library_screen.dart';
 import 'futurist_now_playing_screen.dart';
 import 'profile_screen.dart';
+import '../widgets/common/track_artwork.dart';
 
 /// ============================================
 /// MAIN SCREEN - NAVIGATION MUDOO
@@ -163,19 +164,11 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  // Cover miniature
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      gradient: MudooTheme.accentGradient,
-                      borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-                    ),
-                    child: Icon(
-                      Icons.music_note_rounded,
-                      color: context.adaptiveText,
-                      size: 24,
-                    ),
+                  // Pochette du morceau ou logo Mudoo par défaut.
+                  TrackArtwork(
+                    artworkPath: currentTrack.coverPath,
+                    size: 48,
+                    borderRadius: MudooTheme.radiusSm,
                   ),
                   const SizedBox(width: 12),
                   // Info
