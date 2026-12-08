@@ -2,6 +2,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' hide RepeatMode;
@@ -782,6 +783,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                           child:
                                                               _buildAudioReactiveVisualizer(
                                                                 isPlaying,
+                                                                currentTrack,
                                                               ),
                                                         ),
 
@@ -1065,7 +1067,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   // Audio-reactive circular visualizer
-  Widget _buildAudioReactiveVisualizer(bool isPlaying) {
+  Widget _buildAudioReactiveVisualizer(
+    bool isPlaying,
+    TrackEntity? currentTrack,
+  ) {
     return Center(
       child: AnimatedBuilder(
         animation: Listenable.merge([
@@ -1150,10 +1155,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   ],
                 ),
                 child: ClipOval(
-                  child: Transform.rotate(
-                    angle: _rotationController.value * 2 * math.pi * 0.5,
-                    child: _buildAlbumArtOrVisualizer(isPlaying),
-                  ),
+                  child: _buildAlbumArtOrVisualizer(isPlaying, currentTrack),
                 ),
               ),
 
@@ -1192,20 +1194,62 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     );
   }
 
-  Widget _buildAlbumArtOrVisualizer(bool isPlaying) {
-    // For now, show a dynamic visualizer instead of static album art
-    return Container(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          colors: [_moodColors[1].withAlpha(100), const Color(0xFF1A1A2E)],
+  Widget _buildAlbumArtOrVisualizer(
+    bool isPlaying,
+    TrackEntity? currentTrack,
+  ) {
+    final artworkLocation =
+        currentTrack?.coverPath ?? currentTrack?.coverUrl;
+    final location = artworkLocation?.trim();
+
+    if (location != null && location.isNotEmpty) {
+      final uri = Uri.tryParse(location);
+
+      if (uri != null && uri.scheme == 'https') {
+        return Image.network(
+          location,
+          width: 220,
+          height: 220,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, _, _) => _buildVisualizerFallback(isPlaying),
+        );
+      }
+
+      final localPath = uri?.scheme == 'file'
+          ? uri!.toFilePath()
+          : location;
+      if (uri == null || uri.scheme.isEmpty || uri.scheme == 'file') {
+        return Image.file(
+          File(localPath),
+          width: 220,
+          height: 220,
+          fit: BoxFit.cover,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, _, _) => _buildVisualizerFallback(isPlaying),
+        );
+      }
+    }
+
+    return _buildVisualizerFallback(isPlaying);
+  }
+
+  Widget _buildVisualizerFallback(bool isPlaying) {
+    return Transform.rotate(
+      angle: _rotationController.value * 2 * math.pi * 0.5,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            colors: [_moodColors[1].withAlpha(100), const Color(0xFF1A1A2E)],
+          ),
         ),
-      ),
-      child: CustomPaint(
-        size: const Size(220, 220),
-        painter: _InternalVisualizerPainter(
-          frequencyBands: _frequencyBands,
-          moodColors: _moodColors,
-          isPlaying: isPlaying,
+        child: CustomPaint(
+          size: const Size(220, 220),
+          painter: _InternalVisualizerPainter(
+            frequencyBands: _frequencyBands,
+            moodColors: _moodColors,
+            isPlaying: isPlaying,
+          ),
         ),
       ),
     );
