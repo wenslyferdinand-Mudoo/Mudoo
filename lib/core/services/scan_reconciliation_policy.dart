@@ -35,10 +35,11 @@ class ScanReconciliationPolicy {
         .toList(growable: false);
 
     if (roots.isEmpty) return <String>{};
+    final normalizedFoundPaths = foundPaths.map(_normalize).toSet();
 
     return existingPaths.where((path) {
-      if (foundPaths.contains(path)) return false;
       final normalizedPath = _normalize(path);
+      if (normalizedFoundPaths.contains(normalizedPath)) return false;
       return roots.any((root) => _isWithinRoot(normalizedPath, root));
     }).toSet();
   }
