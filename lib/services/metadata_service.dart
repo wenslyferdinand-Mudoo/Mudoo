@@ -70,19 +70,9 @@ class MetadataService {
           if (durationFrame != null) {
             durationMs = int.tryParse(durationFrame.value.trim()) ?? 0;
           }
-          // If no TLEN, try to estimate from bitrate and file size
-          if (durationMs == 0) {
-            final bitrateFrame = tag.frameWithTypeAndName<TextInformation>(
-              'TBPM',
-            );
-            final bitrate = bitrateFrame != null
-                ? int.tryParse(bitrateFrame.value.trim())
-                : null;
-            if (bitrate != null && bitrate > 0) {
-              // Estimate: (fileSize in bits) / (bitrate in bits/sec) = seconds
-              durationMs = ((fileSize * 8) / (bitrate * 1000) * 1000).round();
-            }
-          }
+          // TBPM is tempo (beats per minute), not bitrate.
+          // Never derive track duration from this frame. When TLEN is absent,
+          // duration remains unknown until the audio engine reports it.
           if (tag.pictures.isNotEmpty) {
             albumArtPath = await _saveArtwork(
               filePath,
@@ -171,19 +161,9 @@ class MetadataService {
           if (durationFrame != null) {
             durationMs = int.tryParse(durationFrame.value.trim()) ?? 0;
           }
-          // If no TLEN, try to estimate from bitrate and file size
-          if (durationMs == 0) {
-            final bitrateFrame = tag.frameWithTypeAndName<TextInformation>(
-              'TBPM',
-            );
-            final bitrate = bitrateFrame != null
-                ? int.tryParse(bitrateFrame.value.trim())
-                : null;
-            if (bitrate != null && bitrate > 0) {
-              // Estimate: (fileSize in bits) / (bitrate in bits/sec) = seconds
-              durationMs = ((fileSize * 8) / (bitrate * 1000) * 1000).round();
-            }
-          }
+          // TBPM is tempo (beats per minute), not bitrate.
+          // Never derive track duration from this frame. When TLEN is absent,
+          // duration remains unknown until the audio engine reports it.
         } catch (_) {}
       }
 
