@@ -380,7 +380,7 @@ jobs:
             `}
 
             ---
-            <sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
+            <sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`.replace(/^ {12}/gm, '');
 
             // Find and update existing bot comment, or create new one
             const { data: comments } = await github.rest.issues.listComments({
