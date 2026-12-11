@@ -1,0 +1,426 @@
+# MUDOO — Mémoire technique centrale du projet
+
+> **Document vivant de référence.** Mis à jour le 11 décembre 2026.  
+> **Dépôt principal :** [wenslyferdinand-Mudoo/Mudoo](https://github.com/wenslyferdinand-Mudoo/Mudoo)  
+> **Statut de cette initialisation :** préparé sur une branche documentaire dédiée ; PR Draft à relire ; aucun changement sur `main`.
+
+## 0. Règles d'utilisation de cette mémoire
+
+Cette mémoire est la référence documentaire persistante du projet. Elle doit être consultée avant chaque audit, correction, revue de PR, analyse CI, changement d'architecture ou préparation de release. Elle ne remplace jamais la vérification du dépôt à son état courant.
+
+### Hiérarchie des preuves
+
+1. **Preuve actuelle** : code et configuration lus sur un SHA identifié, exécution CI liée à ce SHA, logs, tests, build, artefact vérifié ou test physique documenté.
+2. **Métadonnée GitHub actuelle** : état PR/issue/branche, SHA, checks, revue et commentaires lus directement sur GitHub.
+3. **Décision du propriétaire** : autorisation explicite, périmètre, limites et date.
+4. **Document historique** : audit, dossier ou rapport antérieur. À revalider avant de le présenter comme état actuel.
+5. **Déclaration utilisateur ou agent** : à attribuer explicitement et à distinguer d'une preuve indépendante.
+6. **Hypothèse** : toujours marquée comme telle, jamais présentée comme un défaut confirmé.
+
+Un fichier ou une classe existante ne prouve pas qu'une fonctionnalité fonctionne. Un test unitaire ne prouve pas le comportement sur appareil. Un ancien run vert ne valide pas un SHA plus récent. Une PR « mergeable » n'est pas une autorisation de merge.
+
+### Cycle obligatoire de mise à jour
+
+Avant une intervention :
+- lire cette mémoire et le dernier journal ;
+- relire l'issue maîtresse #121 et l'issue fonctionnelle concernée ;
+- récupérer les SHA actuels de `main`, de la branche et de la PR ;
+- relire le diff complet et les checks attachés au SHA exact ;
+- vérifier les autorisations et le périmètre autorisé.
+
+Après chaque audit ou amélioration :
+- mettre à jour cette mémoire si un fait durable, une décision ou un statut a changé ;
+- ajouter une entrée datée et append-only dans [MUDOO_AUDIT_LOG.md](MUDOO_AUDIT_LOG.md) ;
+- ajouter un commentaire de synthèse dans l'issue maîtresse [#121](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/121) ;
+- ajouter un commentaire dans la PR ou l'issue technique concernée si des constats lui sont spécifiques ;
+- citer les liens vers les commits, checks, logs et rapports ;
+- consigner les tests non exécutés et les preuves manquantes.
+
+Ne jamais écraser l'historique pour faire disparaître un échec. Corriger une entrée factuellement erronée avec une note de rectification datée.
+
+### Statuts normalisés
+
+| Statut | Signification |
+|---|---|
+| CONFIRMÉ / PASS | preuve positive sur le SHA et l'environnement indiqués |
+| ÉCHEC / FAIL | exécution réelle échouée, avec preuve |
+| PARTIEL | certains critères passent, d'autres échouent ou manquent |
+| BLOQUÉ | une dépendance, permission ou cause externe empêche la validation |
+| NON VÉRIFIÉ | pas de preuve suffisante ou accès/logs indisponibles |
+| HISTORIQUE | observation datée, non garantie actuelle |
+| SUSPENDU | chantier volontairement arrêté par décision de gouvernance |
+| À DÉCIDER | choix technique ou produit en attente du propriétaire |
+
+**Attribution obligatoire :** chaque entrée indique l'acteur ou l'auteur tel qu'il apparaît dans GitHub, l'agent/outillage ayant assisté, le validateur humain et le statut d'approbation. Ne jamais attribuer au propriétaire une modification effectuée par un agent, ni présenter une analyse automatisée comme une revue humaine.
+
+---
+
+## 1. Identité et vision produit
+
+- **Produit :** MUDOO, lecteur musical intelligent, privé et personnalisable.
+- **Porteur / propriétaire du projet :** Wensly Ferdinand.
+- **Dépôt application :** [wenslyferdinand-Mudoo/Mudoo](https://github.com/wenslyferdinand-Mudoo/Mudoo) (privé).
+- **Landing page :** [site Mudoo](https://landing-page-mudoo-media-player-wensly-s-projects.vercel.app/).
+- **Dépôt landing page :** [landing-page-Mudoo-media-player](https://github.com/wenslyferdinand-Mudoo/landing-page-Mudoo-media-player).
+
+### Promesse produit et principes
+
+- La lecture locale/hors ligne doit fonctionner sans Internet et sans IA.
+- Le moteur audio et les données locales sont des fondations, pas des dépendances secondaires.
+- Le modèle Gemma doit rester local/on-device ; ne pas le remplacer arbitrairement par une API cloud.
+- Le streaming sécurisé et les recommandations IA sont des fonctions de la vision, mais ne doivent être annoncés comme disponibles qu'après validation réelle.
+- Confidentialité, isolation des données utilisateur, stabilité, maintenabilité et expérience fluide priment sur l'ajout de fonctions.
+- Les fonctionnalités marketing doivent être séparées en « disponible et vérifié », « partiel », « en développement », « non vérifié » ou « absent ».
+
+### Périmètre de priorité
+
+- **P0 :** sécurité, stabilité, intégrité et persistance des données, builds reproductibles.
+- **P1 :** moteur audio, bibliothèque, playlists, favoris, recherche et performances.
+- **P2 :** UI/UX, accessibilité, traductions, tests et finition.
+- **P3 :** IA locale avancée, recommandations et fonctions nouvelles.
+
+---
+
+## 2. Architecture et technologies documentées
+
+Les éléments ci-dessous sont tirés du README consulté sur `main` le 11 décembre 2026 et des dossiers/audits fournis. La présence déclarée dans la documentation doit être confrontée au code avant toute modification.
+
+| Domaine | Technologie / contrat documenté | Règle |
+|---|---|---|
+| Application | Flutter / Dart | vérifier les versions et dépendances sur le SHA courant |
+| Android natif | Kotlin, Gradle | préserver la compatibilité et les canaux natifs |
+| Audio | `UnifiedAudioService`, singleton, `BaseAudioHandler`, MediaSession (README) | ne pas créer un second moteur ; tester lifecycle et interruptions |
+| État UI | Riverpod + `ValueListenableBuilder` (README) | respecter les contrats et éviter les mutations en build |
+| Persistance locale | SQLite via sqflite, migrations versionnées (README) | SQLite reste la source de vérité logique visée, sauf décision validée |
+| IA | Gemma on-device via MediaPipe, `GemmaInferenceService` (README) | local, optionnel, fallback sans modèle ; pas de remplacement cloud |
+| Backend | Firebase / Firestore / Firebase Auth dans le périmètre documenté | règles serveur et isolation utilisateur à vérifier |
+| Localisation | ht, fr, en, es (README) | vérifier les quatre ARB et le comportement par défaut |
+| CI | GitHub Actions | un run vert doit être lié au SHA validé |
+
+### Environnement déclaré dans README
+
+- Flutter `>=3.41.0 <4.0.0`
+- Java 17
+- Android SDK 34+
+- Firebase configuré via le guide du dépôt
+- Hooks Git requis : `git config core.hooksPath .githooks`
+- Vérification documentée : `flutter analyze --no-fatal-infos`
+
+Ces prérequis sont documentaires ; ils ne prouvent pas que les runners CI sont correctement configurés.
+
+### Architecture audio
+
+Le README désigne `UnifiedAudioService` comme singleton SSOT, basé sur `BaseAudioHandler` et MediaSession. L'audit complet du 6 décembre signalait néanmoins des risques de services audio multiples et de cycle de vie. Il faut donc vérifier le chemin réellement actif, les appelants et les tests avant de conclure à l'unicité effective.
+
+### IA locale Gemma
+
+- Conserver l'inférence sur l'appareil.
+- Vérifier Kotlin, Gradle, MediaPipe, compatibilité mémoire, chargement/déchargement, OOM et synchronisation Dart/Kotlin.
+- Le mode sans modèle doit rester pleinement fonctionnel.
+- Ne pas télécharger/charger un modèle si le rapport de compatibilité indique `NONE`.
+- Les états UI doivent refléter l'état réel du modèle, pas une progression simulée.
+
+---
+
+## 3. Données et persistance — contraintes critiques
+
+SQLite est la source de vérité locale visée. **La consolidation n'est pas réputée terminée.** Les documents historiques ont relevé plusieurs stockages et chemins potentiellement concurrents :
+
+- `MudooDatabase` / `mudoo_library.db` ;
+- un `DatabaseService` legacy avec `mudoo.db` ;
+- `SQLiteHelper` avec un autre chemin/répertoire `mudoo.db` ;
+- Hive : boxes `favorites`, `history`, `preferences`, `stats`, `cache` ;
+- SharedPreferences, notamment `mudoo_play_stats`, `mudoo_recent_tracks` ;
+- caches mémoire et table `settings` pour profil/préférences.
+
+Cet inventaire vient des audits et de l'issue #121 ; il doit être confirmé par lecture du code actuel et des chemins réels. Deux fichiers portant le même nom ne sont pas nécessairement la même base.
+
+### Risques de persistance historiques à revalider
+
+- doubles écritures entre SharedPreferences et SQLite pour historique/favoris ;
+- plusieurs abstractions d'accès SQLite ;
+- exceptions absorbées et succès UI publié avant confirmation de persistance ;
+- `PersistenceEngine.initialize()` et `flush()` susceptibles de masquer un échec ou une initialisation incomplète ;
+- migration et divergence de schéma (v2, v6 et bases legacy mentionnées) ;
+- cohérence playlists, relations, ordre, statistiques, FTS5, lyrics et artwork.
+
+### Règles non négociables
+
+1. Pas de migration, suppression, renommage ou reset de base sans sauvegarde vérifiée, tests, rollback et approbation explicite.
+2. Pas de fallback silencieux qui recrée une base vide en cas d'erreur d'ouverture.
+3. Pas de double écriture non coordonnée ni de succès UI avant commit durable.
+4. Les erreurs de persistance doivent être observables et testées.
+5. Préserver les données historiques, y compris celles qui résident potentiellement dans Hive ou SharedPreferences.
+6. L'issue #13 reste un chantier séparé ; son statut actuel est ouvert et le plan maître la marque suspendue.
+
+### Issue #13
+
+[Issue #13 — Supprimer les services DB dupliqués / Database SSOT](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/13) — relue le 11 décembre 2026 : **ouverte**, labels P0 / phase 1 / refactor, mise à jour GitHub le 23 novembre 2026. Son texte décrit une cible `DatabaseService` unique et SQLite v2/`mudoo.db`. Le dossier de référence et l'issue #121 contiennent aussi une proposition `MudooDatabase`/`mudoo_library.db`. Cette divergence de nom et de cible est un point de décision/architecture à résoudre sur preuves ; ne choisir aucune cible par intuition.
+
+---
+
+## 4. Sécurité et confidentialité
+
+Périmètre d'audit permanent :
+- Firebase Auth réel vs mode local/simulé ;
+- règles Firestore déployées, ownership et isolation entre deux comptes ;
+- privilèges Premium/roles décidés côté serveur ;
+- secrets, clés, fichiers suivis, rotation et provenance ;
+- HTTPS, timeouts, redirections, validation des entrées et téléchargements ;
+- AES-GCM, nonce unique, gestion/rotation de clés, absence de fallback en clair en release ;
+- permissions Android et stockage ;
+- caches cloud, logout, changement de compte, rétention et suppression ;
+- logs sans secrets, tokens, chemins sensibles ou contenu personnel ;
+- dépendances, CI et supply chain.
+
+### Règles Firebase
+
+Séquence attendue : inspection read-only des règles et collections → définition owner-only → Firebase Emulator Suite → tests avec deux comptes distincts → tests de non-régression → revue → autorisation distincte avant tout déploiement.
+
+**Interdiction permanente :** ne pas déployer les règles Firebase de production sans autorisation explicite.
+
+### PR #129 — photographie actuelle GitHub au 11 décembre 2026
+
+[PR #129 — Firestore ownership and authorization](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/129)
+
+- ouverte, Draft, non fusionnée ;
+- branche `security/mudoo-hardening-audit` ;
+- HEAD actuellement observé : `ba7e5ccd319412d83c5547700bfb487b41398c26` ;
+- 118 commits, 29 fichiers modifiés ;
+- `mergeable: true` au moment de la lecture, ce qui n'est pas une validation.
+- CI associée à ce SHA : workflow de tests de règles Firestore en succès ; QA et régression en échec. Le job de diagnostic Android a échoué sur l'environnement avec `./gradlew: No such file or directory` et `flutter: command not found` dans les logs consultés. Cela ne prouve pas que le code applicatif est la cause ; les logs doivent être récupérés à nouveau pour chaque nouveau run.
+- Aucun déploiement Firebase ni merge n'est autorisé par cette mémoire.
+
+---
+
+## 5. GitHub — dépôt, gouvernance et état observé
+
+### Dépôt
+
+- Dépôt : [wenslyferdinand-Mudoo/Mudoo](https://github.com/wenslyferdinand-Mudoo/Mudoo)
+- Visibilité : privée.
+- Branche par défaut : `main`.
+- Les PR ouvertes consultées rapportent toutes comme base le SHA `844487ef8e9de981b1d03a7ab37f37fb329ec25a`. Le SHA doit être relu directement avant chaque intervention.
+- Le README consulté sur `main` a le blob SHA `5d41be37aa6de176d44e4e5b47aa8afe0d5281ce`.
+
+### Gouvernance issue #121
+
+[Issue #121 — Plan séquentiel de stabilisation MUDOO](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/121) est le plan maître existant. Sa règle explicite est **une seule priorité active à la fois pour tout le dépôt**. Le texte désigne #127 comme priorité de stabilisation et #13 comme suspendue. Il interdit merge, approbation, fermeture d'issue, release ou modification de secrets au nom du propriétaire.
+
+**Divergence à résoudre :** au 11 décembre, les PR #126, #127, #129, #148, #149 et #150 sont toutes ouvertes et Draft. Cela ne respecte pas littéralement l'idée d'un seul chantier actif si toutes sont considérées actives. Les PR #148–#150 ont été ouvertes comme corrections CI documentaires/techniques séparées dans l'historique de conversation. Il faut demander au propriétaire de confirmer l'ordre et la priorité effective avant d'élargir les travaux. Ne pas modifier #121 sans autorisation.
+
+### PR ouvertes vérifiées le 11 décembre 2026
+
+| PR | Branche | HEAD observé | État | Portée connue |
+|---|---|---|---|---|
+| [#126](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/126) | `fix/p0-origin-main-compilation` | `5ecf70bb1c69cc9eba5c9580de5353bce4cf6e4c` | Open, Draft, 7 commits, 7 fichiers, mergeable true | contrats de compilation / restauration origin main |
+| [#127](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/127) | `fix/p0-persistence-contracts` | `996056ffe9773a6c6654d2694fec13ea095b8992` | Open, Draft, 64 commits, 30 fichiers, mergeable true | profil et événements sur MudooDatabase |
+| [#129](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/129) | `security/mudoo-hardening-audit` | `ba7e5ccd319412d83c5547700bfb487b41398c26` | Open, Draft, 118 commits, 29 fichiers, mergeable true | Firestore, ownership, autorisation, sécurité |
+| [#148](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/148) | `fix/ci-workflow-consistency-2026-12-08` | `d9b512d6fa980e8edc43733c1c65823dfe1a814a` | Open, Draft, 3 commits, 2 fichiers, mergeable true | Repository Guard et PR Intelligence |
+| [#149](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/149) | `fix/qa-maestro-job-condition-2026-12-08` | `38cdfefdba229df1639965826892048681c3a664` | Open, Draft, 1 commit, 1 fichier, mergeable true | détection du smoke test Maestro dans QA |
+| [#150](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/150) | `fix/pr-intelligence-template-yaml-indent-2026-12-08` | `497ec8653e98612d35105a6926d21aabe07c0396` | Open, Draft, 2 commits, 1 fichier, mergeable true | indentation YAML et rendu Markdown PR Intelligence |
+
+Les métadonnées peuvent évoluer immédiatement après cette lecture. Aucun de ces états n'autorise un merge.
+
+### CI : photographie lue le 11 décembre
+
+Les runs associés aux SHA listés ci-dessus, récupérés par événement `pull_request` et `push`, contiennent plusieurs conclusions failure :
+
+- **#126** : Repository Guard en succès sur le run PR consulté ; plusieurs runs push QA et PR Intelligence en échec.
+- **#127** : QA Pipeline en échec, Repository Guard en échec ; Flutter Analyze échoue et les tests/build/UI sont indiqués skipped sur le run consulté ; PR Intelligence push en échec.
+- **#129** : tests Firestore Rules en succès ; QA et régression en échec. Le job de diagnostic a rencontré un défaut d'environnement (`./gradlew` absent, `flutter` non trouvé). La cause des autres échecs n'est pas déduite sans logs.
+- **#148** : Repository Guard PR en échec ; runs push QA et PR Intelligence en échec.
+- **#149** : QA Pipeline et Repository Guard PR en échec ; PR Intelligence push en échec.
+- **#150** : Repository Guard et PR Intelligence PR en échec ; QA push en échec.
+
+Les logs de jobs #126, #127, #148, #149 et #150 interrogés ont retourné `BlobNotFound` / 404 pour plusieurs jobs. **Cause exacte non vérifiée** pour ces échecs. Il faut récupérer de nouveaux logs ou reproduire localement avant d'attribuer une cause et de corriger. Ne pas contourner une gate, ajouter `continue-on-error`, désactiver des tests ou masquer un échec.
+
+### Workflows documentés dans README
+
+- `.github/workflows/qa_pipeline.yml` : push main/develop, analyse → build → Maestro → distribution.
+- `.github/workflows/release.yml` : tag `v*`, build APK → GitHub Release → Firebase Hosting.
+- `.github/workflows/repo_guard.yml` : PR + push, bloque artefacts agents, gitlinks, fichiers sensibles.
+- `.github/workflows/pr_intelligence.yml` : PR, analyse/classification/commentaire non bloquant.
+
+Les déclencheurs et jobs réels doivent être relus dans les fichiers YAML actuels, pas déduits du README.
+
+### Paramètres GitHub Actions déclarés par le propriétaire
+
+Historique de configuration transmis par l'utilisateur : toutes les actions autorisées ; pinning SHA complet temporairement désactivé ; rétention 90 jours ; workflows de fork désactivés ; write tokens/secrets de fork désactivés ; permissions de workflow Read and write ; création/approbation de PR par Actions décochée ; access `Not accessible`. L'interface avait confirmé l'enregistrement.
+
+**Ces paramètres sont déclaratifs et historiques** : ne pas supposer qu'ils sont toujours identiques sans relecture. Ne jamais changer les settings ou secrets sans autorisation distincte.
+
+### Branches locales et état du poste de développement
+
+Un compte rendu Devin fourni par le propriétaire a indiqué :
+- `origin/main` à `844487e` ;
+- `main` local en avance de 5 commits et avec des modifications non commitées, notamment `GemmaModelManager.kt` et `audio_player_service.dart` ;
+- environ 100 branches distantes suivies localement, inventaire incomplet ;
+- aucune fusion massive déclarée par Devin.
+
+Cette information n'a pas été vérifiée directement dans le poste local par cette session. Avant toute opération locale, préserver le worktree, relever `git status`, les commits et sauvegarder les modifications. Ne pas checkout/reset/stash/clean/rebase/cherry-pick sans inspection et autorisation appropriée.
+
+---
+
+## 6. Résultats de l'audit technique complet du 6 décembre 2026
+
+Source : document fourni `MUDOO_Audit_Complet_2026-12-06.md`. Il s'agit d'un instantané daté, pas d'une certification actuelle.
+
+### Verdict de l'audit
+
+**NO-GO pour une déclaration production-ready** au 6 décembre. Les risques structurants identifiés :
+1. persistance fragmentée et source de vérité unique non démontrée ;
+2. build Android en échec à cette date, avec erreur Kotlin `setTopK` non résolue dans `GemmaInferenceService.kt` ;
+3. parcours Firebase Auth non démontré de bout en bout, malgré la présence des composants ;
+4. règles Firestore de production non comparées aux règles candidates ;
+5. validation terrain insuffisante pour audio, permissions, reprise, Gemma, mémoire et batterie ;
+6. signature des artefacts contradictoire : un APK Release historique était signé debug ;
+7. services audio concurrents, queue/position après kill, fingerprint, Gemma lifecycle, clés AES-GCM, caches cloud et suppression multi-stores à revalider ;
+8. CI pas assez bloquante sur `main` et dossier Play Store incomplet.
+
+### Risques identifiés dans l'audit
+
+| ID | Priorité | Risque | Critère de sortie |
+|---|---|---|---|
+| R-01 | P0 | Build Android / `setTopK` | Debug et Release réussis sur même SHA |
+| R-02 | P0 | Fragmentation SQLite | inventaire, migration non destructive et rollback validés |
+| R-03 | P0 | Firebase Auth non intégré au parcours observé | flux actif prouvé si Cloud requis |
+| R-04 | P0 | règles Firestore déployées non comparées | export read-only et tests deux utilisateurs |
+| R-05 | P0 | signature Release contradictoire | certificat de l'artefact actuel vérifié |
+| R-06 | P1 | services audio multiples | moteur canonique et tests lifecycle physiques |
+| R-07 | P1 | queue/position après kill | reprise après kill/reboot testée |
+| R-08 | P1 | fingerprint non unifié | format compatible et corpus mesuré |
+| R-09 | P1 | cycle Gemma incomplet | download/checksum/OOM/compatibilité testés |
+| R-10 | P1 | gestion clé AES-GCM | provenance, entropie, stockage vérifiés |
+| R-11 | P1 | cache cloud/account | politique et tests offline/logout/switch |
+| R-12 | P1 | suppression multi-stores | tests par magasin |
+| R-13 | P1 | QA CI insuffisamment bloquante | tests intégrés et gates vérifiées |
+| R-14 | P1 | tests physiques absents | matrice appareils exécutée |
+| R-15 | P2 | localisation partielle | aucun texte critique non localisé |
+| R-16 | P2 | accessibilité non démontrée | audit TalkBack/contraste/tailles |
+| R-17 | P2 | dossier Play Store incomplet | privacy/Data Safety/assets/signature validés |
+| R-18 | P2 | roadmap désynchronisée | issue #121 réconciliée après décision propriétaire |
+
+### Nuance sur les corrections positives historiques
+
+L'audit du 6 décembre a relevé plusieurs correctifs déjà intégrés dans des PR précédentes (préservation SQLite, durcissement FTS, protection artwork, AcoustID POST, AES-GCM, détection de doublons et suppression utilisateur plus honnête). Cela ne valide pas l'ensemble du produit ni les risques résiduels. Chaque correction doit être rattachée à son PR/SHA et revérifiée avant d'être déclarée active sur `main`.
+
+---
+
+## 7. Issues et chantiers fonctionnels connus
+
+- [#121 — plan maître](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/121) : gouvernance et séquence release readiness.
+- [#13 — SQLite SSOT](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/13) : ouverte, chantier séparé/suspendu selon le plan maître ; conflit documentaire sur la base cible à réconcilier.
+- [#18 — intégration Gemma](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/18) : ouverte, P1 ; UI de téléchargement, progression EventChannel, compatibilité, pause/reprise, suppression du modèle, OOM et tests appareil à finaliser.
+
+Autres PR historiques de référence listées dans l'audit du 6 décembre : #123 (préservation SQLite), #115 (artwork), #117 (AcoustID POST), #82 (AES-GCM), #85 (détection doublons), #89 (suppression données), #93 (FTS), #120 (SmartPlaylistEngine). Vérifier leurs états/commits avant toute affirmation actuelle.
+
+---
+
+## 8. Appareils, APK et distribution
+
+- Appareil physique de référence prévu : Samsung Galaxy S9+ `SM-G965U`, Android 10/API 29, selon le plan de production.
+- Le propriétaire a indiqué en décembre 2026 ne pas disposer d'un APK original distribué aux utilisateurs ; il dispose d'APK générés localement et par GitHub Actions, et d'une application installée sur son S9+. L'APK exact installé n'a pas été identifié par cette information.
+- Des empreintes APK 1.0.3/1.0.4 figurent dans le dossier historique du 6 décembre, mais ne doivent pas être réutilisées comme preuve de l'artefact courant.
+- Un audit plus ancien a signalé une signature debug sur un artefact Release ; le certificat de l'APK/AAB candidat doit être vérifié avec preuve cryptographique.
+
+**Interdictions :** aucun APK distribué, release publiée, keystore modifié, version publiée ou Firebase App Distribution lancé sans approbation explicite du propriétaire.
+
+---
+
+## 9. Méthode technique obligatoire
+
+Ordre de travail :
+**ANALYSER → DIAGNOSTIQUER → PLANIFIER → MODIFIER → TESTER → VÉRIFIER → DOCUMENTER.**
+
+Avant toute modification :
+- dépôt, branche, SHA, diff, état local, dépendances, PR concurrentes ;
+- identifier les fichiers et effets de bord ;
+- définir le risque et le rollback ;
+- obtenir l'autorisation nécessaire.
+
+Après toute modification :
+- relire le diff exact ;
+- exécuter `flutter analyze`, tests ciblés, `flutter test`, builds Android Debug/Release selon le périmètre ;
+- vérifier CI sur le même SHA ;
+- documenter les résultats réels et les limites ;
+- ne pas déclarer une validation physique sans appareil et protocole observés.
+
+### Format obligatoire de chaque rapport
+
+1. CONTEXTE
+2. ÉTAT INITIAL
+3. DIAGNOSTIC
+4. ACTIONS
+5. SÉCURITÉ ET RISQUES
+6. TESTS ET VALIDATION
+7. RÉSULTAT : RÉUSSI / ÉCHEC / PARTIEL / BLOQUÉ / NON VÉRIFIÉ
+8. RISQUES RÉSIDUELS
+9. ACTIONS SUIVANTES
+10. AUTORISATION
+
+### Opérations nécessitant une autorisation explicite distincte
+
+- merge ou approbation de PR ;
+- modification directe de `main` ;
+- rebase, cherry-pick, force-push ou mise à jour destructive de branche ;
+- migration, suppression, reset ou renommage de données ;
+- déploiement Firebase/Firestore ou modification de règles de production ;
+- modification de secrets, permissions ou settings du dépôt ;
+- création de release, publication, distribution ou envoi d'APK ;
+- activation runtime d'une migration ou nettoyage de données legacy.
+
+---
+
+## 10. Informations encore inconnues / à confirmer
+
+- SHA exact actuel de `main` à chaque intervention.
+- Liste complète des branches distantes et leur relation (pas de cartographie exhaustive validée dans cette session).
+- Cause précise des échecs CI pour #126, #127, #148, #149 et #150 lorsque les logs sont indisponibles.
+- Statut de la compilation Android actuelle et disparition éventuelle de `setTopK`.
+- Flux Firebase Auth réellement actif dans l'application et état des règles déployées.
+- Source de vérité réellement utilisée sur les appareils et profils de bases installés.
+- État effectif de la signature production et certificat de l'artefact distribué.
+- Version exacte installée sur le Samsung S9+.
+- Validation réelle des fonctions Gemma, streaming, recommandations, playlists intelligentes, égaliseur et visualiseur.
+- Paramètres GitHub Actions actuels ; ceux communiqués sont historiques.
+
+---
+
+## 11. Index et journal
+
+- **Journal append-only :** [MUDOO_AUDIT_LOG.md](MUDOO_AUDIT_LOG.md).
+- **Plan maître :** [Issue #121](https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/121).
+- **Règle :** chaque audit ou amélioration doit mettre à jour le journal et publier un commentaire de synthèse dans #121. Les constats propres à une PR doivent également être commentés dans cette PR. Les commentaires sont des pointeurs et résumés ; les preuves détaillées restent dans les commits, runs et rapports.
+
+**État initial de cette mémoire :** document créé sur branche documentaire dédiée le 11 décembre 2026. Il ne constitue ni une approbation de code, ni une validation QA, ni une autorisation de merge.
+
+
+---
+
+## 12. Mise à jour après création de la PR documentaire #151 — 11 décembre 2026
+
+- PR : [#151 — mémoire centrale et journal](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/151).
+- Branche : `docs/mudoo-project-memory-2026-12-11`.
+- HEAD : `b2d64f457b79f33a28920afa5eb68a34d8afdd78`.
+- Base : `main`, SHA `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+- État : ouverte, Draft, non fusionnée ; GitHub indique `mergeable: true` après la première lecture de la PR.
+- Fichiers : exactement deux fichiers documentaires ajoutés.
+- CI : run [48733572141](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733572141) — Repository Structure Guard : **FAILURE**.
+- Job : `Repository Structure Guard`, job ID `149808430195`.
+- Les logs du job renvoient 404 `BlobNotFound` ; étapes détaillées absentes de la réponse disponible. **Cause exacte inconnue / NON VÉRIFIÉE.**
+- Aucun test Flutter, build Android, test Firebase ou test physique n'a été lancé pour cette PR documentaire.
+
+**Action requise :** récupérer les logs GitHub Actions si disponibles ou reproduire le guard en environnement contrôlé avant toute correction. Ne pas modifier le workflow, la allowlist ou les fichiers documentaires sur la base d'une supposition. La PR reste Draft et ne doit pas être fusionnée avant revue documentaire et résolution/qualification du check.
+
+
+### Contrôle CI additionnel — SHA `e2b3ac2ac1c7e578e8c2e7dfe5a78d1382d86fb9`
+
+Après l'enregistrement de MUDOO-LOG-0002, GitHub a exécuté de nouveaux workflows sur le HEAD alors courant `e2b3ac2ac1c7e578e8c2e7dfe5a78d1382d86fb9` :
+- [Repository Guard PR run 48733672923](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733672923) : FAILURE ; job `Repository Structure Guard` ID `149808770097`.
+- [QA push run 48733671354](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733671354) : FAILURE.
+- [PR Intelligence push run 48733669719](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733669719) : FAILURE.
+- Le log du job Repository Structure Guard retourne encore 404 `BlobNotFound`. Les deux runs push n'exposent aucun job dans la réponse récupérée.
+- **Cause exacte des trois échecs : NON VÉRIFIÉE.** Ne pas conclure que les fichiers documentaires sont la cause sans logs ou reproduction.
+
+La mise à jour documentaire qui enregistre ces résultats déclenchera potentiellement de nouveaux workflows. Le statut des checks du nouveau HEAD devra être relu après ce commit ; il n'est pas présumé.
