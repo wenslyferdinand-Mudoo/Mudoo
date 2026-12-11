@@ -61,14 +61,21 @@ class TrackDao {
   }
 
   Future<List<AudioTrack>> search(String query) async {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return [];
     try {
       final db = await _db.database;
-      final like = '%${query.toLowerCase()}%';
-      final rows = await db.query(
-        _table,
-        where: 'LOWER(title) LIKE ? OR LOWER(artist) LIKE ? OR LOWER(album) LIKE ?',
-        whereArgs: [like, like, like],
-        orderBy: 'title ASC',
+      final escaped = normalized
+          .replaceAll(r'\\', r'\\\\')
+          .replaceAll('%', r'\\%')
+          .replaceAll('_', r'\\_');
+      final like = '%$escaped%';
+      final rows = await db.rawQuery(
+        r"SELECT * FROM tracks "
+        r"WHERE LOWER(title) LIKE ? ESCAPE '\\' "
+        r"OR LOWER(artist) LIKE ? ESCAPE '\\' "
+        r"OR LOWER(album) LIKE ? ESCAPE '\\' ORDER BY title ASC",
+        [like, like, like],
       );
       return rows.map(_fromRow).toList();
     } catch (e) {
