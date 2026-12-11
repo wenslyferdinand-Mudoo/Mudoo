@@ -242,4 +242,45 @@ void main() {
       await legacy.close();
     }
   });
+  test('playlist insertion and statistics update are atomic and consistent', () async {
+    await mudooDatabase.insertTrack(
+      trackRow(id: 'playlist-track-uuid', path: '/music/playlist.mp3'),
+    );
+    final playlistId = await mudooDatabase.createPlaylist(
+      name: 'Atomic playlist',
+    );
+
+    await mudooDatabase.addTrackToPlaylist(
+      playlistId,
+      'playlist-track-uuid',
+    );
+
+    final playlist = (await db.query(
+      'playlists',
+      where: 'id = ?',
+      whereArgs: [playlistId],
+    )).single;
+    expect(playlist['track_count'], 1);
+    expect(playlist['duration_ms'], 0);
+    expect(await db.rawQuery(
+      'SELECT * FROM playlist_tracks WHERE playlist_id = ?',
+      [playlistId],
+    ), hasLength(1));
+  });
+
+  test('FTS query syntax is treated as user text', () async {
+    await mudooDatabase.insertTrack(
+      trackRow(
+        id: 'fts-safe-uuid',
+        path: '/music/fts-safe.mp3',
+        title: 'alpha beta song',
+      ),
+    );
+
+    await expectLater(
+      mudooDatabase.searchTracks('alpha" OR *'),
+      completes,
+    );
+  });
+
 }
