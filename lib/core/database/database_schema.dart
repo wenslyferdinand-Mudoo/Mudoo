@@ -333,22 +333,22 @@ const List<String> CREATE_TRIGGERS_FTS = [
 /// =====================================================
 /// INDEXES for performance
 /// =====================================================
-const String CREATE_INDEXES = '''
-CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
-CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album);
-CREATE INDEX IF NOT EXISTS idx_tracks_genre ON tracks(genre);
-CREATE INDEX IF NOT EXISTS idx_tracks_media_type ON tracks(media_type);
-CREATE INDEX IF NOT EXISTS idx_tracks_status ON tracks(index_status);
-CREATE INDEX IF NOT EXISTS idx_tracks_date_added ON tracks(date_added);
-CREATE INDEX IF NOT EXISTS idx_tracks_last_played ON tracks(last_played);
-CREATE INDEX IF NOT EXISTS idx_tracks_play_count ON tracks(play_count);
-CREATE INDEX IF NOT EXISTS idx_tracks_is_favorite ON tracks(is_favorite);
-CREATE INDEX IF NOT EXISTS idx_tracks_file_hash ON tracks(file_hash);
-CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(fingerprint);
-CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);
-CREATE INDEX IF NOT EXISTS idx_listening_history_track ON listening_history(track_id);
-CREATE INDEX IF NOT EXISTS idx_listening_history_played_at ON listening_history(played_at);
-''';
+const List<String> CREATE_INDEXES = [
+  'CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_genre ON tracks(genre);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_media_type ON tracks(media_type);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_status ON tracks(index_status);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_date_added ON tracks(date_added);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_last_played ON tracks(last_played);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_play_count ON tracks(play_count);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_is_favorite ON tracks(is_favorite);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_file_hash ON tracks(file_hash);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(fingerprint);',
+  'CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);',
+  'CREATE INDEX IF NOT EXISTS idx_listening_history_track ON listening_history(track_id);',
+  'CREATE INDEX IF NOT EXISTS idx_listening_history_played_at ON listening_history(played_at);',
+];
 
 /// All table creation statements
 const List<String> ALL_CREATE_TABLES = [
