@@ -456,7 +456,7 @@ class MudooDatabase {
     String? filterCriteria,
   }) async {
     final db = await database;
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final id = const Uuid().v4();
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await db.insert('playlists', {
@@ -467,7 +467,7 @@ class MudooDatabase {
       'filter_criteria': filterCriteria,
       'date_created': now,
       'date_modified': now,
-    });
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
 
     return id;
   }
@@ -480,46 +480,53 @@ class MudooDatabase {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    // Get max position if not specified
-    if (position == null) {
-      final result = await db.rawQuery(
-        '''
-        SELECT MAX(position) as max_pos FROM playlist_tracks WHERE playlist_id = ?
-      ''',
-        [playlistId],
+    await db.transaction((txn) async {
+      var resolvedPosition = position;
+      if (resolvedPosition == null) {
+        final result = await txn.rawQuery(
+          'SELECT MAX(position) AS max_pos FROM playlist_tracks '
+          'WHERE playlist_id = ?',
+          [playlistId],
+        );
+        resolvedPosition = (result.first['max_pos'] as int? ?? -1) + 1;
+      }
+
+      await txn.insert(
+        'playlist_tracks',
+        {
+          'playlist_id': playlistId,
+          'track_id': trackId,
+          'position': resolvedPosition,
+          'date_added': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
       );
-      position = (result.first['max_pos'] as int? ?? -1) + 1;
-    }
 
-    await db.insert('playlist_tracks', {
-      'playlist_id': playlistId,
-      'track_id': trackId,
-      'position': position,
-      'date_added': now,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
-
-    // Update playlist stats
-    await _updatePlaylistStats(playlistId);
+      await _updatePlaylistStats(txn, playlistId, now);
+    });
   }
 
-  Future<void> _updatePlaylistStats(String playlistId) async {
-    final db = await database;
-    await db.rawQuery(
+  Future<void> _updatePlaylistStats(
+    DatabaseExecutor executor,
+    String playlistId,
+    int modifiedAt,
+  ) async {
+    await executor.rawUpdate(
       '''
-      UPDATE playlists 
-      SET track_count = (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?),
-          duration_ms = (SELECT SUM(t.duration_ms) FROM playlist_tracks pt 
-                         JOIN tracks t ON pt.track_id = t.id 
-                         WHERE pt.playlist_id = ?),
+      UPDATE playlists
+      SET track_count = (
+            SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?
+          ),
+          duration_ms = (
+            SELECT COALESCE(SUM(t.duration_ms), 0)
+            FROM playlist_tracks pt
+            JOIN tracks t ON pt.track_id = t.id
+            WHERE pt.playlist_id = ?
+          ),
           date_modified = ?
       WHERE id = ?
-    ''',
-      [
-        playlistId,
-        playlistId,
-        DateTime.now().millisecondsSinceEpoch,
-        playlistId,
-      ],
+      ''',
+      [playlistId, playlistId, modifiedAt, playlistId],
     );
   }
 
