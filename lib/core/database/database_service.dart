@@ -490,26 +490,36 @@ class MudooDatabase {
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await db.transaction((txn) async {
-      var resolvedPosition = position;
-      if (resolvedPosition == null) {
-        final result = await txn.rawQuery(
-          'SELECT MAX(position) AS max_pos FROM playlist_tracks '
-          'WHERE playlist_id = ?',
-          [playlistId],
-        );
-        resolvedPosition = (result.first['max_pos'] as int? ?? -1) + 1;
-      }
-
-      await txn.insert(
+      final existingLink = await txn.query(
         'playlist_tracks',
-        {
-          'playlist_id': playlistId,
-          'track_id': trackId,
-          'position': resolvedPosition,
-          'date_added': now,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
+        columns: ['id'],
+        where: 'playlist_id = ? AND track_id = ?',
+        whereArgs: [playlistId, trackId],
+        limit: 1,
       );
+
+      if (existingLink.isEmpty) {
+        var resolvedPosition = position;
+        if (resolvedPosition == null) {
+          final result = await txn.rawQuery(
+            'SELECT MAX(position) AS max_pos FROM playlist_tracks '
+            'WHERE playlist_id = ?',
+            [playlistId],
+          );
+          resolvedPosition = (result.first['max_pos'] as int? ?? -1) + 1;
+        }
+
+        await txn.insert(
+          'playlist_tracks',
+          {
+            'playlist_id': playlistId,
+            'track_id': trackId,
+            'position': resolvedPosition,
+            'date_added': now,
+          },
+          conflictAlgorithm: ConflictAlgorithm.abort,
+        );
+      }
 
       await _updatePlaylistStats(txn, playlistId, now);
     });
