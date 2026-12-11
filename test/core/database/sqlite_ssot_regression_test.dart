@@ -68,7 +68,7 @@ void main() {
       'SELECT t.id FROM tracks t '
       'JOIN tracks_fts fts ON t.rowid = fts.rowid '
       'WHERE tracks_fts MATCH ?',
-      ['uuid*'],
+      ['Initial*'],
     );
     final lyricMatches = await db.rawQuery(
       'SELECT l.track_id FROM lyrics l '
