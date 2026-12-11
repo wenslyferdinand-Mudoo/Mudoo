@@ -69,7 +69,7 @@ class TrackDao {
       final escaped = normalized
           .replaceAll(escape, '$escape$escape')
           .replaceAll('%', '$escape%')
-          .replaceAll('_', '$escape_');
+          .replaceAll('_', '${escape}_');
       final like = '%$escaped%';
       final rows = await db.rawQuery(
         r"SELECT * FROM tracks "
