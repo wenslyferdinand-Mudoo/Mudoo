@@ -66,15 +66,15 @@ class TrackDao {
     try {
       final db = await _db.database;
       final escaped = normalized
-          .replaceAll(r'\\', r'\\\\')
+          .replaceAll(r'\', r'\\')
           .replaceAll('%', r'\\%')
           .replaceAll('_', r'\\_');
       final like = '%$escaped%';
       final rows = await db.rawQuery(
         r"SELECT * FROM tracks "
-        r"WHERE LOWER(title) LIKE ? ESCAPE '\\' "
-        r"OR LOWER(artist) LIKE ? ESCAPE '\\' "
-        r"OR LOWER(album) LIKE ? ESCAPE '\\' ORDER BY title ASC",
+        r"WHERE LOWER(title) LIKE ? ESCAPE '\' "
+        r"OR LOWER(artist) LIKE ? ESCAPE '\' "
+        r"OR LOWER(album) LIKE ? ESCAPE '\' ORDER BY title ASC",
         [like, like, like],
       );
       return rows.map(_fromRow).toList();
