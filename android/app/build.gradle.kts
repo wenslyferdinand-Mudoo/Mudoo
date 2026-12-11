@@ -55,16 +55,10 @@ android {
     signingConfigs {
         create("release") {
             if (releaseKeyPropertiesFile.isFile) {
-                storeFile = file(
-                    releaseKeyProperties.getProperty("storeFile")
-                        ?: throw GradleException("key.properties is missing storeFile")
-                )
+                storeFile = releaseKeyProperties.getProperty("storeFile")?.let { file(it) }
                 storePassword = releaseKeyProperties.getProperty("storePassword")
-                    ?: throw GradleException("key.properties is missing storePassword")
                 keyAlias = releaseKeyProperties.getProperty("keyAlias")
-                    ?: throw GradleException("key.properties is missing keyAlias")
                 keyPassword = releaseKeyProperties.getProperty("keyPassword")
-                    ?: throw GradleException("key.properties is missing keyPassword")
             }
         }
     }
