@@ -178,9 +178,17 @@ class MudooDatabase {
       );
 
       if (existingById.isNotEmpty) {
+        final updateValues = Map<String, dynamic>.from(track)
+          ..remove('date_added')
+          ..removeWhere((key, value) => value == null);
+        // TrackDao uses an empty sentinel when it has no content digest.
+        // Preserve a previously computed digest rather than erasing it.
+        if (updateValues['file_hash'] == '') {
+          updateValues.remove('file_hash');
+        }
         return txn.update(
           'tracks',
-          track,
+          updateValues,
           where: 'id = ?',
           whereArgs: [id],
         );
