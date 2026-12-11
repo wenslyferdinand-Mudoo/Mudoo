@@ -54,7 +54,7 @@ class PlaylistDao {
   Future<List<Map<String, dynamic>>> getAllRaw() async {
     try {
       final db = await _db.database;
-      return await db.query(_table, orderBy: 'created_at DESC');
+      return await db.query(_table, orderBy: 'date_created DESC');
     } catch (e) {
       Logger.error('PlaylistDao.getAllRaw error: $e');
       return [];
@@ -95,6 +95,7 @@ class PlaylistDao {
           'playlist_id': playlistId,
           'track_id': track.id,
           'position': position,
+          'date_added': DateTime.now().millisecondsSinceEpoch,
         },
         conflictAlgorithm: ConflictAlgorithm.ignore,
       );
@@ -118,13 +119,5 @@ class PlaylistDao {
 
   // ── Serialization ─────────────────────────────────────────
 
-  Map<String, dynamic> _toRow(Playlist p) => {
-    'id': p.id,
-    'name': p.name,
-    'description': p.description,
-    'cover_url': p.coverUrl,
-    'is_system': p.isSystemPlaylist ? 1 : 0,
-    'created_at': p.createdAt.millisecondsSinceEpoch,
-    'updated_at': p.updatedAt.millisecondsSinceEpoch,
-  };
+  Map<String, dynamic> _toRow(Playlist p) => p.toMap();
 }
