@@ -1,5 +1,4 @@
 // cspell:disable
-import 'package:sqflite/sqflite.dart';
 import '../../../../core/database/database_service.dart';
 import '../../../../models/audio_track.dart';
 import '../../../../core/logger.dart';
@@ -17,12 +16,7 @@ class TrackDao {
 
   Future<void> insertTrack(AudioTrack track) async {
     try {
-      final db = await _db.database;
-      await db.insert(
-        _table,
-        _toRow(track),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await _db.insertTrack(_toRow(track));
     } catch (e) {
       Logger.error('TrackDao.insertTrack error: $e');
     }
@@ -30,12 +24,12 @@ class TrackDao {
 
   Future<void> insertAll(List<AudioTrack> tracks) async {
     try {
-      final db = await _db.database;
-      final batch = db.batch();
-      for (final t in tracks) {
-        batch.insert(_table, _toRow(t), conflictAlgorithm: ConflictAlgorithm.replace);
+      // Route each item through the non-destructive canonical upsert.
+      // Do not use batch.insert(REPLACE): it can delete parent rows and
+      // cascade into playlist links, lyrics, and listening history.
+      for (final track in tracks) {
+        await _db.insertTrack(_toRow(track));
       }
-      await batch.commit(noResult: true);
     } catch (e) {
       Logger.error('TrackDao.insertAll error: $e');
     }
@@ -67,14 +61,22 @@ class TrackDao {
   }
 
   Future<List<AudioTrack>> search(String query) async {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return [];
     try {
       final db = await _db.database;
-      final like = '%${query.toLowerCase()}%';
-      final rows = await db.query(
-        _table,
-        where: 'LOWER(title) LIKE ? OR LOWER(artist) LIKE ? OR LOWER(album) LIKE ?',
-        whereArgs: [like, like, like],
-        orderBy: 'title ASC',
+      final escape = String.fromCharCode(92);
+      final escaped = normalized
+          .replaceAll(escape, '$escape$escape')
+          .replaceAll('%', '$escape%')
+          .replaceAll('_', '${escape}_');
+      final like = '%$escaped%';
+      final rows = await db.rawQuery(
+        r"SELECT * FROM tracks "
+        r"WHERE LOWER(title) LIKE ? ESCAPE char(92) "
+        r"OR LOWER(artist) LIKE ? ESCAPE char(92) "
+        r"OR LOWER(album) LIKE ? ESCAPE char(92) ORDER BY title ASC",
+        [like, like, like],
       );
       return rows.map(_fromRow).toList();
     } catch (e) {
@@ -116,17 +118,34 @@ class TrackDao {
 
   // ── Serialization ─────────────────────────────────────────
 
-  Map<String, dynamic> _toRow(AudioTrack t) => {
-    'id': t.id,
-    'path': t.path,
-    'title': t.title,
-    'artist': t.artist,
-    'album': t.album,
-    'duration_ms': t.durationMs,
-    'genre': t.genre,
-    'album_art_path': t.albumArtPath,
-    'last_modified': t.lastModified?.millisecondsSinceEpoch,
-  };
+  Map<String, dynamic> _toRow(AudioTrack t) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return {
+      'id': t.id,
+      'path': t.path,
+      'title': t.title,
+      'artist': t.artist,
+      'album': t.album,
+      'album_artist': t.albumArtist,
+      'duration_ms': t.durationMs,
+      'track_number': t.trackNumber,
+      'year': t.year,
+      'genre': t.genre,
+      'composer': t.composer,
+      'bitrate': t.bitrate,
+      'sample_rate': t.sampleRate,
+      'file_size': t.fileSize,
+      // AudioTrack does not currently expose a content digest. Empty means
+      // "unknown"; duplicate detection must ignore this sentinel.
+      'file_hash': '',
+      'cover_art_path': t.albumArtPath,
+      'has_embedded_art': t.hasEmbeddedArt ? 1 : 0,
+      'language': t.language,
+      'language_confidence': t.languageConfidence,
+      'date_added': now,
+      'date_modified': t.lastModified?.millisecondsSinceEpoch ?? now,
+    };
+  }
 
   AudioTrack _fromRow(Map<String, dynamic> row) => AudioTrack(
     id: row['id'] as String,
@@ -134,11 +153,21 @@ class TrackDao {
     title: row['title'] as String? ?? 'Unknown',
     artist: row['artist'] as String? ?? 'Unknown',
     album: row['album'] as String? ?? 'Unknown',
+    albumArtist: row['album_artist'] as String?,
     durationMs: (row['duration_ms'] as int?) ?? 0,
+    trackNumber: row['track_number'] as int?,
+    year: row['year'] as int?,
     genre: row['genre'] as String?,
-    albumArtPath: row['album_art_path'] as String?,
-    lastModified: row['last_modified'] != null
-        ? DateTime.fromMillisecondsSinceEpoch(row['last_modified'] as int)
+    composer: row['composer'] as String?,
+    bitrate: row['bitrate'] as int?,
+    sampleRate: row['sample_rate'] as int?,
+    fileSize: row['file_size'] as int?,
+    albumArtPath: row['cover_art_path'] as String?,
+    language: row['language'] as String?,
+    languageConfidence: (row['language_confidence'] as num?)?.toDouble(),
+    hasEmbeddedArt: (row['has_embedded_art'] as int? ?? 0) == 1,
+    lastModified: row['date_modified'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(row['date_modified'] as int)
         : null,
   );
 }

@@ -1,3 +1,12 @@
+import java.util.Properties
+
+val releaseKeyPropertiesFile = rootProject.file("key.properties")
+val releaseKeyProperties = Properties().apply {
+    if (releaseKeyPropertiesFile.isFile) {
+        releaseKeyPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android") version "2.1.0"
@@ -43,6 +52,17 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseKeyPropertiesFile.isFile) {
+                storeFile = releaseKeyProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = releaseKeyProperties.getProperty("storePassword")
+                keyAlias = releaseKeyProperties.getProperty("keyAlias")
+                keyPassword = releaseKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -51,7 +71,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
             isMinifyEnabled = false
@@ -80,6 +100,32 @@ android {
         disable += listOf("InvalidPackage")
         abortOnError = false
         checkReleaseBuilds = false
+    }
+}
+
+// A release artifact must never silently fall back to the Android debug key.
+tasks.configureEach {
+    if (name.contains("Release", ignoreCase = true)) {
+        doFirst {
+            if (!releaseKeyPropertiesFile.isFile) {
+                throw GradleException(
+                    "Release signing is not configured. Create android/key.properties " +
+                        "locally; never commit the file or keystore."
+                )
+            }
+            val requiredKeys = listOf(
+                "storeFile", "storePassword", "keyAlias", "keyPassword"
+            )
+            val missingKeys = requiredKeys.filter {
+                releaseKeyProperties.getProperty(it).isNullOrBlank()
+            }
+            if (missingKeys.isNotEmpty()) {
+                throw GradleException(
+                    "Release signing configuration is incomplete: " +
+                        missingKeys.joinToString(", ")
+                )
+            }
+        }
     }
 }
 

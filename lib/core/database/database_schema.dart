@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 2;
+const int MEDIA_LIBRARY_DB_VERSION = 3;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -287,7 +287,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS tracks_fts USING fts5(
   genre,
   composer,
   content=tracks,
-  content_rowid=id
+  content_rowid=rowid
 );
 ''';
 
@@ -296,7 +296,7 @@ const String CREATE_FTS_INDEX_LYRICS = '''
 CREATE VIRTUAL TABLE IF NOT EXISTS lyrics_fts USING fts5(
   plain_text,
   content=lyrics,
-  content_rowid=track_id
+  content_rowid=id
 );
 ''';
 
@@ -306,7 +306,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS playlists_fts USING fts5(
   name,
   description,
   content=playlists,
-  content_rowid=id
+  content_rowid=rowid
 );
 ''';
 
@@ -315,40 +315,40 @@ CREATE VIRTUAL TABLE IF NOT EXISTS playlists_fts USING fts5(
 /// =====================================================
 const List<String> CREATE_TRIGGERS_FTS = [
   // Tracks Sync
-  'CREATE TRIGGER IF NOT EXISTS tracks_ai AFTER INSERT ON tracks BEGIN INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;',
-  "CREATE TRIGGER IF NOT EXISTS tracks_ad AFTER DELETE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.id, old.title, old.artist, old.album, old.genre, old.composer); END;",
-  "CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.id, old.title, old.artist, old.album, old.genre, old.composer); INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;",
+  'CREATE TRIGGER IF NOT EXISTS tracks_ai AFTER INSERT ON tracks BEGIN INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.rowid, new.title, new.artist, new.album, new.genre, new.composer); END;',
+  "CREATE TRIGGER IF NOT EXISTS tracks_ad AFTER DELETE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.rowid, old.title, old.artist, old.album, old.genre, old.composer); END;",
+  "CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.rowid, old.title, old.artist, old.album, old.genre, old.composer); INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.rowid, new.title, new.artist, new.album, new.genre, new.composer); END;",
 
   // Lyrics Sync
-  'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.track_id, new.plain_text); END;',
-  "CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); END;",
-  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.track_id, new.plain_text); END;",
+  'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.id, new.plain_text); END;',
+  "CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.id, old.plain_text); END;",
+  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.id, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.id, new.plain_text); END;",
 
   // Playlists Sync
-  'CREATE TRIGGER IF NOT EXISTS playlists_ai AFTER INSERT ON playlists BEGIN INSERT INTO playlists_fts(rowid, name, description) VALUES (new.id, new.name, new.description); END;',
-  "CREATE TRIGGER IF NOT EXISTS playlists_ad AFTER DELETE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.id, old.name, old.description); END;",
-  "CREATE TRIGGER IF NOT EXISTS playlists_au AFTER UPDATE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.id, old.name, old.description); INSERT INTO playlists_fts(rowid, name, description) VALUES (new.id, new.name, new.description); END;",
+  'CREATE TRIGGER IF NOT EXISTS playlists_ai AFTER INSERT ON playlists BEGIN INSERT INTO playlists_fts(rowid, name, description) VALUES (new.rowid, new.name, new.description); END;',
+  "CREATE TRIGGER IF NOT EXISTS playlists_ad AFTER DELETE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.rowid, old.name, old.description); END;",
+  "CREATE TRIGGER IF NOT EXISTS playlists_au AFTER UPDATE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.rowid, old.name, old.description); INSERT INTO playlists_fts(rowid, name, description) VALUES (new.rowid, new.name, new.description); END;",
 ];
 
 /// =====================================================
 /// INDEXES for performance
 /// =====================================================
-const String CREATE_INDEXES = '''
-CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);
-CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album);
-CREATE INDEX IF NOT EXISTS idx_tracks_genre ON tracks(genre);
-CREATE INDEX IF NOT EXISTS idx_tracks_media_type ON tracks(media_type);
-CREATE INDEX IF NOT EXISTS idx_tracks_status ON tracks(index_status);
-CREATE INDEX IF NOT EXISTS idx_tracks_date_added ON tracks(date_added);
-CREATE INDEX IF NOT EXISTS idx_tracks_last_played ON tracks(last_played);
-CREATE INDEX IF NOT EXISTS idx_tracks_play_count ON tracks(play_count);
-CREATE INDEX IF NOT EXISTS idx_tracks_is_favorite ON tracks(is_favorite);
-CREATE INDEX IF NOT EXISTS idx_tracks_file_hash ON tracks(file_hash);
-CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(fingerprint);
-CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);
-CREATE INDEX IF NOT EXISTS idx_listening_history_track ON listening_history(track_id);
-CREATE INDEX IF NOT EXISTS idx_listening_history_played_at ON listening_history(played_at);
-''';
+const List<String> CREATE_INDEXES = [
+  'CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_album ON tracks(album);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_genre ON tracks(genre);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_media_type ON tracks(media_type);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_status ON tracks(index_status);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_date_added ON tracks(date_added);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_last_played ON tracks(last_played);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_play_count ON tracks(play_count);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_is_favorite ON tracks(is_favorite);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_file_hash ON tracks(file_hash);',
+  'CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(fingerprint);',
+  'CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);',
+  'CREATE INDEX IF NOT EXISTS idx_listening_history_track ON listening_history(track_id);',
+  'CREATE INDEX IF NOT EXISTS idx_listening_history_played_at ON listening_history(played_at);',
+];
 
 /// All table creation statements
 const List<String> ALL_CREATE_TABLES = [
@@ -369,5 +369,4 @@ const List<String> ALL_CREATE_TABLES = [
   CREATE_FTS_INDEX_LYRICS,
   CREATE_FTS_INDEX_PLAYLISTS,
   ...CREATE_TRIGGERS_FTS,
-  CREATE_INDEXES,
 ];

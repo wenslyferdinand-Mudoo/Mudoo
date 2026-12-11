@@ -6,14 +6,26 @@ on:
     paths:
       - "lib/services/database_service.dart"
       - "lib/core/services/initialization_manager.dart"
+      - "lib/core/database/**"
+      - "lib/core_engine/storage/**"
+      - "lib/features/media_library/services/media_index.dart"
+      - "lib/data/local/db/**"
       - "test/services/database_service_recovery_test.dart"
+      - "test/core/database/**"
+      - "pubspec.yaml"
       - ".github/workflows/sqlite-regression.yml"
   push:
     branches: [main]
     paths:
       - "lib/services/database_service.dart"
       - "lib/core/services/initialization_manager.dart"
+      - "lib/core/database/**"
+      - "lib/core_engine/storage/**"
+      - "lib/features/media_library/services/media_index.dart"
+      - "lib/data/local/db/**"
       - "test/services/database_service_recovery_test.dart"
+      - "test/core/database/**"
+      - "pubspec.yaml"
       - ".github/workflows/sqlite-regression.yml"
 
 permissions:
@@ -32,4 +44,4 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
       - name: Verify failed opens preserve existing database bytes
-        run: flutter test test/services/database_service_recovery_test.dart
+        run: flutter test test/services/database_service_recovery_test.dart test/core/database/sqlite_ssot_regression_test.dart
