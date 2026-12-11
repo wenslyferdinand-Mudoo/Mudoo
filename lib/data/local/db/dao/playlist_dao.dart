@@ -89,16 +89,27 @@ class PlaylistDao {
   Future<void> addTrackLink(String playlistId, AudioTrack track, int position) async {
     try {
       final db = await _db.database;
-      await db.insert(
-        _pivotTable,
-        {
-          'playlist_id': playlistId,
-          'track_id': track.id,
-          'position': position,
-          'date_added': DateTime.now().millisecondsSinceEpoch,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.transaction((txn) async {
+        final existing = await txn.query(
+          _pivotTable,
+          columns: ['id'],
+          where: 'playlist_id = ? AND track_id = ?',
+          whereArgs: [playlistId, track.id],
+          limit: 1,
+        );
+        if (existing.isEmpty) {
+          await txn.insert(
+            _pivotTable,
+            {
+              'playlist_id': playlistId,
+              'track_id': track.id,
+              'position': position,
+              'date_added': DateTime.now().millisecondsSinceEpoch,
+            },
+            conflictAlgorithm: ConflictAlgorithm.abort,
+          );
+        }
+      });
     } catch (e) {
       Logger.error('PlaylistDao.addTrackLink error: $e');
     }
