@@ -15,15 +15,29 @@ class MudooDatabase {
   MudooDatabase.internal();
 
   Database? _database;
+  Future<Database>? _databaseOpening;
 
-  /// Inject custom database for unit testing
+  /// Inject custom database for unit testing.
   void setDatabaseForTesting(Database? db) {
     _database = db;
+    _databaseOpening = null;
   }
 
   Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
+    final current = _database;
+    if (current != null) return current;
+
+    final opening = _databaseOpening ??= _initDatabase();
+    try {
+      final opened = await opening;
+      _database ??= opened;
+      return _database!;
+    } catch (_) {
+      if (identical(_databaseOpening, opening)) {
+        _databaseOpening = null;
+      }
+      rethrow;
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -40,7 +54,7 @@ class MudooDatabase {
   }
 
   Future<void> _onConfigure(Database db) async {
-    await db.execute('PRAGMA journal_mode = WAL');
+    await db.rawQuery('PRAGMA journal_mode = WAL');
     await db.execute('PRAGMA synchronous = NORMAL');
     await db.execute('PRAGMA cache_size = -2000'); // 2MB cache
     await db.execute('PRAGMA foreign_keys = ON');
@@ -108,8 +122,17 @@ class MudooDatabase {
 
   /// Close database connection
   Future<void> close() async {
+    final opening = _databaseOpening;
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        // Preserve close semantics when an in-flight open failed.
+      }
+    }
     await _database?.close();
     _database = null;
+    _databaseOpening = null;
   }
 
   /// =====================================================
