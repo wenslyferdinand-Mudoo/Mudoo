@@ -1,5 +1,6 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:async';
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/audio_track.dart';
 import '../logger.dart';
 
@@ -61,6 +62,16 @@ class PlayHistoryService {
   List<String> _recentTrackIds = [];
 
   bool _isInitialized = false;
+
+  final StreamController<void> _changesCtrl =
+      StreamController<void>.broadcast();
+
+  /// Stream that emits whenever play history or favorites change.
+  Stream<void> get changes => _changesCtrl.stream;
+
+  void _notifyChange() {
+    if (!_changesCtrl.isClosed) _changesCtrl.add(null);
+  }
 
   /// Initialize — loads cache from SharedPreferences
   Future<void> initialize() async {
@@ -127,6 +138,7 @@ class PlayHistoryService {
       }
 
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('recordPlay error: $e');
     }
@@ -143,6 +155,27 @@ class PlayHistoryService {
       await _persist();
     } catch (e) {
       Logger.error('toggleFavorite error: $e');
+    }
+  }
+
+  /// Record a play event using only the track ID (no full AudioTrack required).
+  Future<void> recordPlayById(String trackId) async {
+    try {
+      final existing =
+          _statsCache[trackId] ?? TrackStats(trackId: trackId, playCount: 0);
+      _statsCache[trackId] = existing.copyWith(
+        playCount: existing.playCount + 1,
+        lastPlayed: DateTime.now(),
+      );
+      _recentTrackIds.remove(trackId);
+      _recentTrackIds.insert(0, trackId);
+      if (_recentTrackIds.length > _maxRecentTracks) {
+        _recentTrackIds = _recentTrackIds.take(_maxRecentTracks).toList();
+      }
+      await _persist();
+      _notifyChange();
+    } catch (e) {
+      Logger.error('recordPlayById error: $e');
     }
   }
 
@@ -179,6 +212,7 @@ class PlayHistoryService {
       if (existing.isFavorite == favorite) return;
       _statsCache[trackId] = existing.copyWith(isFavorite: favorite);
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('setFavorite error: $e');
     }
@@ -221,6 +255,7 @@ class PlayHistoryService {
       _statsCache.clear();
       _recentTrackIds.clear();
       await _persist();
+      _notifyChange();
     } catch (e) {
       Logger.error('clearHistory error: $e');
     }

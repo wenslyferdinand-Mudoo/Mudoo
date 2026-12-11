@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:mudoo/core/database/database_service.dart';
 import 'package:mudoo/features/lyrics/lyrics_repository.dart';
 import 'package:mudoo/features/media_library/services/media_index.dart';
-import 'package:mudoo/core_engine/storage/sqlite_helper.dart';
 
 // Fake database class to intercept queries and simulate errors
 class FakeDatabase extends Fake implements Database {
@@ -36,20 +36,20 @@ class FakeDatabase extends Fake implements Database {
             'is_metadata_complete': 0,
           }
         ];
-      } else if (sql.contains('lyrics_fts')) {
+      } else if (sql.contains('lyrics')) {
         return [
           {
-            'song_id': 'lyrics_song_1',
+            'track_id': 'lyrics_song_1',
           }
         ];
       }
     }
 
     if (sql.contains('MATCH')) {
-      if (sql.contains('lyrics_fts')) {
+      if (sql.contains('lyrics')) {
         return [
           {
-            'song_id': 'lyrics_song_match_1',
+            'track_id': 'lyrics_song_match_1',
           }
         ];
       } else {
@@ -113,26 +113,17 @@ class FakeDatabase extends Fake implements Database {
   }
 }
 
-class FakeSQLiteHelper extends Fake implements SQLiteHelper {
-  final Database db;
-
-  FakeSQLiteHelper(this.db);
-
-  @override
-  Future<Database> get database async => db;
-}
-
 void main() {
   group('FTS MATCH Query Hardening Tests', () {
     late FakeDatabase fakeDb;
-    late FakeSQLiteHelper fakeHelper;
+    late MudooDatabase mudb;
     late LyricsRepository lyricsRepo;
     late MediaIndex mediaIndex;
 
     setUp(() {
       fakeDb = FakeDatabase();
-      fakeHelper = FakeSQLiteHelper(fakeDb);
-      lyricsRepo = LyricsRepository(db: fakeHelper);
+      mudb = MudooDatabase.internal()..setDatabaseForTesting(fakeDb);
+      lyricsRepo = LyricsRepository(db: mudb);
       mediaIndex = MediaIndex.instance;
       mediaIndex.setDatabaseForTesting(fakeDb);
     });

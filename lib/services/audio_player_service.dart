@@ -34,6 +34,8 @@ class AudioPlayerService {
 
   /// ---------------- AUDIO SESSION ----------------
   AudioSession? _session;
+  bool _interruptionActive = false;
+  bool _wasPlayingBeforeInterruption = false;
 
   /// ---------------- PLAYBACK STATE ----------------
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
@@ -99,13 +101,23 @@ class AudioPlayerService {
       // Handle audio interruptions
       _session!.interruptionEventStream.listen((event) {
         if (event.begin) {
+          if (!_interruptionActive) {
+            _wasPlayingBeforeInterruption = isPlaying.value;
+            _interruptionActive = true;
+          }
           if (event.type == AudioInterruptionType.pause ||
+              event.type == AudioInterruptionType.duck ||
               event.type == AudioInterruptionType.unknown) {
             pause();
           }
         } else {
-          // Interruption ended - resume if appropriate
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
+          // Interruption ended - resume only if playback was active
+          // before it started (isPlaying is already false after pause()).
+          _interruptionActive = false;
+          if (_wasPlayingBeforeInterruption &&
+              (event.type == AudioInterruptionType.pause ||
+                  event.type == AudioInterruptionType.duck)) {
+            _wasPlayingBeforeInterruption = false;
             play();
           }
         }

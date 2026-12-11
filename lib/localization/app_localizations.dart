@@ -237,6 +237,19 @@ class AppLocalizations {
       'level': 'Level',
       'compactMode': 'Compact mode',
 
+      // Multi-select & playlist actions
+      'removeFromPlaylist': 'Remove from playlist',
+      'playAll': 'Play All',
+      'deleteFromDevice': 'Delete from device',
+      'deleteFromDeviceDesc': 'This will permanently delete the file from your storage.',
+      'selectionMode': 'Selection mode',
+      'selectedCount': '{count} selected',
+      'deselectAll': 'Deselect all',
+      'selectAll': 'Select all',
+      'favoriteSelected': 'Add to favorites',
+      'addSelectedToPlaylist': 'Add to playlist',
+      'deleteSelected': 'Delete',
+
       // Audio Language Detection System
       'languageLibrary': 'Language Library',
       'languageDetection': 'Language Detection',
@@ -492,6 +505,19 @@ class AppLocalizations {
       'level': 'Niveau',
       'compactMode': 'Mode compact',
 
+      // Multi-select & playlist actions
+      'removeFromPlaylist': 'Retirer de la playlist',
+      'playAll': 'Tout jouer',
+      'deleteFromDevice': 'Supprimer du périphérique',
+      'deleteFromDeviceDesc': 'Cela supprimera définitivement le fichier de votre stockage.',
+      'selectionMode': 'Mode sélection',
+      'selectedCount': '{count} sélectionné(s)',
+      'deselectAll': 'Tout désélectionner',
+      'selectAll': 'Tout sélectionner',
+      'favoriteSelected': 'Ajouter aux favoris',
+      'addSelectedToPlaylist': 'Ajouter à la playlist',
+      'deleteSelected': 'Supprimer',
+
       // Audio Language Detection System
       'languageLibrary': 'Bibliothèque de Langues',
       'languageDetection': 'Détection de Langue',
@@ -746,6 +772,19 @@ class AppLocalizations {
       'level': 'Nivo',
       'compactMode': 'Mòd konpak',
 
+      // Multi-select & playlist actions
+      'removeFromPlaylist': 'Wete nan playlist la',
+      'playAll': 'Jwe tout',
+      'deleteFromDevice': 'Efase nan aparèy',
+      'deleteFromDeviceDesc': 'Sa ap efase fichye a pèmanan nan stokaj ou.',
+      'selectionMode': 'Mòd seleksyon',
+      'selectedCount': '{count} seleksyone',
+      'deselectAll': 'Dezseleksyone tout',
+      'selectAll': 'Seleksyone tout',
+      'favoriteSelected': 'Ajoute nan favori',
+      'addSelectedToPlaylist': 'Ajoute nan playlist',
+      'deleteSelected': 'Efase',
+
       // Audio Language Detection System
       'languageLibrary': 'Bibliyotèk Lang',
       'languageDetection': 'Deteksyon Lang',
@@ -997,6 +1036,19 @@ class AppLocalizations {
       'newFeatures': 'Novedades',
       'level': 'Nivel',
       'compactMode': 'Modo compacto',
+
+      // Multi-select & playlist actions
+      'removeFromPlaylist': 'Eliminar de la lista',
+      'playAll': 'Reproducir todo',
+      'deleteFromDevice': 'Eliminar del dispositivo',
+      'deleteFromDeviceDesc': 'Esto eliminará permanentemente el archivo de tu almacenamiento.',
+      'selectionMode': 'Modo selección',
+      'selectedCount': '{count} seleccionado(s)',
+      'deselectAll': 'Deseleccionar todo',
+      'selectAll': 'Seleccionar todo',
+      'favoriteSelected': 'Añadir a favoritos',
+      'addSelectedToPlaylist': 'Añadir a la lista',
+      'deleteSelected': 'Eliminar',
 
       // Audio Language Detection System
       'languageLibrary': 'Biblioteca de Idiomas',
@@ -1331,6 +1383,20 @@ class AppLocalizations {
   String get newFeatures => _t('newFeatures');
   String get level => _t('level');
   String get compactMode => _t('compactMode');
+
+  // ─── Multi-select & playlist actions ────────────────────────
+  String get removeFromPlaylist => _t('removeFromPlaylist');
+  String get playAll => _t('playAll');
+  String get deleteFromDevice => _t('deleteFromDevice');
+  String get deleteFromDeviceDesc => _t('deleteFromDeviceDesc');
+  String get selectionMode => _t('selectionMode');
+  String selectedCount(int count) =>
+      _tp('selectedCount', {'count': '$count'});
+  String get deselectAll => _t('deselectAll');
+  String get selectAll => _t('selectAll');
+  String get favoriteSelected => _t('favoriteSelected');
+  String get addSelectedToPlaylist => _t('addSelectedToPlaylist');
+  String get deleteSelected => _t('deleteSelected');
 }
 
 /// Custom localization delegate for AppLocalizations

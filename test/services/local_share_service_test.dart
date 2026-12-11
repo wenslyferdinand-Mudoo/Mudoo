@@ -14,19 +14,19 @@ void main() {
     test('should encrypt and decrypt using AES-256-GCM correctly', () async {
       const plaintext = '{"playlist": "my_rock_playlist", "tracks": ["t1", "t2"]}';
 
-      final encrypted = await shareService.encryptDataForTesting(plaintext);
+      final encrypted = await shareService.encryptForTesting(plaintext);
       expect(encrypted, isNot(equals(utf8.encode(plaintext))));
       expect(encrypted.length, greaterThan(16)); // IV base64 is 16 chars, so much greater than 16 bytes
 
-      final decrypted = await shareService.decryptDataForTesting(encrypted);
+      final decrypted = await shareService.decryptForTesting(encrypted);
       expect(decrypted, equals(plaintext));
     });
 
     test('should produce different ciphertexts for the same plaintext due to random IVs', () async {
       const plaintext = 'sensitive_data_to_encrypt';
 
-      final encrypted1 = await shareService.encryptDataForTesting(plaintext);
-      final encrypted2 = await shareService.encryptDataForTesting(plaintext);
+      final encrypted1 = await shareService.encryptForTesting(plaintext);
+      final encrypted2 = await shareService.encryptForTesting(plaintext);
 
       expect(encrypted1, isNot(equals(encrypted2)));
     });
@@ -36,7 +36,7 @@ void main() {
 
       // When the data is corrupt or invalid, AES-256-GCM decryption must throw an exception
       expect(
-        () => shareService.decryptDataForTesting(shortData),
+        () => shareService.decryptForTesting(shortData),
         throwsA(isA<Exception>()),
       );
     });

@@ -1,17 +1,17 @@
 import 'package:http/http.dart' as http;
 import '../../../core/logger.dart';
-import '../repositories/artwork_repository.dart';
+import '../repositories/artwork_file_store.dart';
 import 'metadata_enrichment_service.dart';
 
 /// Service responsible for fetching cover art from multiple online providers with fallback logic.
 class CoverArtFetchService {
-  final ArtworkRepository _artworkRepo;
+  final ArtworkFileStore _artworkRepo;
   final List<MetadataProvider> _providers;
 
   CoverArtFetchService({
-    ArtworkRepository? artworkRepo,
+    ArtworkFileStore? artworkRepo,
     List<MetadataProvider>? providers,
-  })  : _artworkRepo = artworkRepo ?? ArtworkRepository(),
+  })  : _artworkRepo = artworkRepo ?? ArtworkFileStore(),
         _providers = providers ?? [];
 
   /// Fetches and caches cover art for a track.
@@ -59,7 +59,7 @@ class CoverArtFetchService {
   static const _downloadTimeout = Duration(seconds: 10);
   static const _maxImageSizeBytes = 10 * 1024 * 1024; // 10MB safety threshold
 
-  /// Downloads an image from [url] and saves it via [ArtworkRepository].
+  /// Downloads an image from [url] and saves it via [ArtworkFileStore].
   Future<String?> _downloadAndCache(String url) async {
     try {
       final uri = Uri.tryParse(url);
@@ -77,7 +77,7 @@ class CoverArtFetchService {
           );
           return null;
         }
-        // The ArtworkRepository handles deduplication
+        // The ArtworkFileStore handles deduplication
         return await _artworkRepo.saveArtwork(bytes);
       }
       Logger.warning('CoverArtFetchService: failed to download image from $url (status: ${response.statusCode})');
