@@ -306,7 +306,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS playlists_fts USING fts5(
   name,
   description,
   content=playlists,
-  content_rowid=id
+  content_rowid=rowid
 );
 ''';
 
