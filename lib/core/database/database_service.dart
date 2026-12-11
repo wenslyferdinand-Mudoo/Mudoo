@@ -268,7 +268,7 @@ class MudooDatabase {
     final escaped = query
         .replaceAll(r'\', r'\\')
         .replaceAll('%', r'\%')
-        .replaceAll('_', r'\_')
+        .replaceAll('_', r'\_');
     return '%$escaped%';
   }
 
