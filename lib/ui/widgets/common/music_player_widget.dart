@@ -53,12 +53,27 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
     );
     final isPlaying = UnifiedAudioService.instance.isPlaying.value;
     if (isPlaying) _rotationController.repeat();
+    UnifiedAudioService.instance.isPlaying.addListener(_onIsPlayingChanged);
   }
 
   @override
   void dispose() {
+    UnifiedAudioService.instance.isPlaying.removeListener(
+      _onIsPlayingChanged,
+    );
     _rotationController.dispose();
     super.dispose();
+  }
+
+  void _onIsPlayingChanged() {
+    if (mounted) {
+      final playing = UnifiedAudioService.instance.isPlaying.value;
+      if (playing) {
+        if (!_rotationController.isAnimating) _rotationController.repeat();
+      } else {
+        _rotationController.stop();
+      }
+    }
   }
 
   // ─── Helpers ─────────────────────────────────────────────────────────────
@@ -198,18 +213,6 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
     final duration = UnifiedAudioService.instance.duration.value;
     final playbackMode = UnifiedAudioService.instance.playbackMode.value;
     final audioController = UnifiedAudioService.instance;
-
-    // Listen to playing state changes for animation
-    UnifiedAudioService.instance.isPlaying.addListener(() {
-      if (mounted) {
-        final playing = UnifiedAudioService.instance.isPlaying.value;
-        if (playing) {
-          if (!_rotationController.isAnimating) _rotationController.repeat();
-        } else {
-          _rotationController.stop();
-        }
-      }
-    });
 
     if (widget.variant == PlayerWidgetVariant.mini) {
       return _buildMini(

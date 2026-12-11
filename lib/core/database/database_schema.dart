@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 2;
+const int MEDIA_LIBRARY_DB_VERSION = 6;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -203,9 +203,53 @@ CREATE TABLE IF NOT EXISTS lyrics (
   plain_text TEXT,
   synced_data TEXT,
   language TEXT,
+  format TEXT DEFAULT 'plain',
+  is_user_edited INTEGER DEFAULT 0,
   date_fetched INTEGER,
   last_modified INTEGER,
   FOREIGN KEY (track_id) REFERENCES tracks(id) ON DELETE CASCADE
+);
+''';
+
+/// =====================================================
+/// TABLE: lyric_lines - Individual timestamped lyric lines (LRC/SRT)
+/// =====================================================
+const String CREATE_TABLE_LYRIC_LINES = '''
+CREATE TABLE IF NOT EXISTS lyric_lines (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  lyrics_id INTEGER NOT NULL,
+  timestamp_ms INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  FOREIGN KEY (lyrics_id) REFERENCES lyrics(id) ON DELETE CASCADE
+);
+''';
+
+/// =====================================================
+/// TABLE: smart_playlists - Saved smart playlist rule definitions
+/// =====================================================
+const String CREATE_TABLE_SMART_PLAYLISTS = '''
+CREATE TABLE IF NOT EXISTS smart_playlists (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  rule_type TEXT NOT NULL,
+  params_json TEXT,
+  is_auto_refresh INTEGER DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+''';
+
+/// =====================================================
+/// TABLE: artwork_covers - User-chosen custom covers (resolver cache)
+/// =====================================================
+const String CREATE_TABLE_ARTWORK_COVERS = '''
+CREATE TABLE IF NOT EXISTS artwork_covers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  track_id TEXT NOT NULL UNIQUE,
+  track_uri TEXT,
+  cover_path TEXT NOT NULL,
+  duration_ms INTEGER,
+  updated_at INTEGER NOT NULL
 );
 ''';
 
@@ -277,6 +321,20 @@ CREATE TABLE IF NOT EXISTS settings (
 ''';
 
 /// =====================================================
+/// TABLE: migration_checkpoints - Migration state tracking
+/// =====================================================
+const String CREATE_TABLE_MIGRATION_CHECKPOINTS = '''
+CREATE TABLE IF NOT EXISTS migration_checkpoints (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  phase_index INTEGER NOT NULL,
+  label TEXT NOT NULL,
+  timestamp INTEGER NOT NULL,
+  sources_json TEXT NOT NULL,
+  migration_state_json TEXT
+);
+''';
+
+/// =====================================================
 /// FULL-TEXT SEARCH INDEX for tracks
 /// =====================================================
 const String CREATE_FTS_INDEX_TRACKS = '''
@@ -296,7 +354,7 @@ const String CREATE_FTS_INDEX_LYRICS = '''
 CREATE VIRTUAL TABLE IF NOT EXISTS lyrics_fts USING fts5(
   plain_text,
   content=lyrics,
-  content_rowid=track_id
+  content_rowid=id
 );
 ''';
 
@@ -320,9 +378,9 @@ const List<String> CREATE_TRIGGERS_FTS = [
   "CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.id, old.title, old.artist, old.album, old.genre, old.composer); INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;",
 
   // Lyrics Sync
-  'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.track_id, new.plain_text); END;',
-  "CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); END;",
-  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.track_id, new.plain_text); END;",
+  'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.id, new.plain_text); END;',
+  "CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.id, old.plain_text); END;",
+  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.id, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.id, new.plain_text); END;",
 
   // Playlists Sync
   'CREATE TRIGGER IF NOT EXISTS playlists_ai AFTER INSERT ON playlists BEGIN INSERT INTO playlists_fts(rowid, name, description) VALUES (new.id, new.name, new.description); END;',
@@ -348,6 +406,7 @@ CREATE INDEX IF NOT EXISTS idx_tracks_fingerprint ON tracks(fingerprint);
 CREATE INDEX IF NOT EXISTS idx_playlist_tracks_playlist ON playlist_tracks(playlist_id);
 CREATE INDEX IF NOT EXISTS idx_listening_history_track ON listening_history(track_id);
 CREATE INDEX IF NOT EXISTS idx_listening_history_played_at ON listening_history(played_at);
+CREATE INDEX IF NOT EXISTS idx_lyric_lines_lyrics_id ON lyric_lines(lyrics_id);
 ''';
 
 /// All table creation statements
@@ -361,10 +420,14 @@ const List<String> ALL_CREATE_TABLES = [
   CREATE_TABLE_LISTENING_HISTORY,
   CREATE_TABLE_LISTENING_ANALYTICS,
   CREATE_TABLE_LYRICS,
+  CREATE_TABLE_LYRIC_LINES,
+  CREATE_TABLE_SMART_PLAYLISTS,
+  CREATE_TABLE_ARTWORK_COVERS,
   CREATE_TABLE_METADATA_CACHE,
   CREATE_TABLE_AUDIO_FINGERPRINTS,
   CREATE_TABLE_SCAN_JOBS,
   CREATE_TABLE_SETTINGS,
+  CREATE_TABLE_MIGRATION_CHECKPOINTS,
   CREATE_FTS_INDEX_TRACKS,
   CREATE_FTS_INDEX_LYRICS,
   CREATE_FTS_INDEX_PLAYLISTS,

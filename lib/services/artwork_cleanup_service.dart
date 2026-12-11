@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/logger.dart';
-import '../core_engine/storage/sqlite_helper.dart';
+import '../core/database/database_service.dart';
 import 'database_service.dart';
 
 /// ================================================================
@@ -15,7 +15,7 @@ import 'database_service.dart';
 ///
 /// Scanne le répertoire `covers/` et supprime les fichiers JPEG/PNG
 /// qui ne sont référencés ni par :
-///   - `artwork_covers.cover_path`  (SQLiteHelper — covers custom)
+///   - `artwork_covers.cover_path`  (MudooDatabase — covers custom)
 ///   - `tracks.album_art_path`      (DatabaseService — art embarqué)
 ///
 /// Exécution hebdomadaire max (SharedPreferences timestamp).
@@ -37,7 +37,7 @@ class ArtworkCleanupService {
   static const Duration _minInterval  = Duration(days: 7);
   static const Duration _trashRetention = Duration(days: 30);
 
-  final _sqLite = SQLiteHelper();
+  final _mudooDb = MudooDatabase();
 
   // ── API publique ──────────────────────────────────────────
 
@@ -151,9 +151,10 @@ class ArtworkCleanupService {
   Future<Set<String>> _collectReferencedPaths() async {
     final paths = <String>{};
 
-    // Source 1 — user custom covers (SQLiteHelper / artwork_covers)
+    // Source 1 — user custom covers (MudooDatabase / artwork_covers)
     try {
-      final rows = await _sqLite.query('artwork_covers');
+      final db = await _mudooDb.database;
+      final rows = await db.query('artwork_covers');
       for (final row in rows) {
         final p = row['cover_path'] as String?;
         if (p != null && p.isNotEmpty) paths.add(p);

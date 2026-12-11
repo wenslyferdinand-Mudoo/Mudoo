@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/audio_track.dart';
@@ -947,6 +949,91 @@ class DatabaseService {
       Logger.error('Failed to get database stats: $e');
       return {};
     }
+  }
+
+  // ========== USER PROFILE ==========
+
+  Future<Map<String, dynamic>?> getCurrentUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final json = prefs.getString('db_user_profile');
+      if (json == null) return null;
+      return jsonDecode(json) as Map<String, dynamic>;
+    } catch (e) {
+      Logger.error('DatabaseService.getCurrentUser: $e');
+      return null;
+    }
+  }
+
+  Future<void> upsertUser(Map<String, dynamic> data) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('db_user_profile', jsonEncode(data));
+    } catch (e) {
+      Logger.error('DatabaseService.upsertUser: $e');
+    }
+  }
+
+  Future<void> deleteUser(String id) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('db_user_profile');
+    } catch (e) {
+      Logger.error('DatabaseService.deleteUser: $e');
+    }
+  }
+
+  // ========== PREFERENCES ==========
+
+  Future<void> setDbPreference(String key, dynamic value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('db_pref_$key', value.toString());
+    } catch (e) {
+      Logger.error('DatabaseService.setDbPreference: $e');
+    }
+  }
+
+  Future<T?> getDbPreference<T>(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final val = prefs.getString('db_pref_$key');
+      if (val == null) return null;
+      if (T == String) return val as T;
+      if (T == int) return int.tryParse(val) as T?;
+      if (T == double) return double.tryParse(val) as T?;
+      if (T == bool) return (val == 'true') as T;
+      return val as T?;
+    } catch (e) {
+      Logger.error('DatabaseService.getDbPreference: $e');
+      return null;
+    }
+  }
+
+  Future<void> deleteDbPreference(String key) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('db_pref_$key');
+    } catch (e) {
+      Logger.error('DatabaseService.deleteDbPreference: $e');
+    }
+  }
+
+  // ========== PLAYBACK EVENTS ==========
+
+  Future<void> recordPlaybackEvent({
+    required String trackId,
+    int durationPlayedMs = 0,
+  }) async {
+    await incrementPlayCount(trackId);
+  }
+
+  Future<void> addFavorite(String trackId) async {
+    await setDbPreference('fav_$trackId', 'true');
+  }
+
+  Future<void> removeFavorite(String trackId) async {
+    await deleteDbPreference('fav_$trackId');
   }
 }
 

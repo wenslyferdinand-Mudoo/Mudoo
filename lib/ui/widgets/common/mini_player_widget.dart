@@ -36,22 +36,27 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
     if (isPlaying) _waveController.repeat();
 
     // Listen to playing state changes
-    UnifiedAudioService.instance.isPlaying.addListener(() {
-      if (mounted) {
-        final playing = UnifiedAudioService.instance.isPlaying.value;
-        if (playing) {
-          if (!_waveController.isAnimating) _waveController.repeat();
-        } else {
-          _waveController.stop();
-        }
-      }
-    });
+    UnifiedAudioService.instance.isPlaying.addListener(_onIsPlayingChanged);
   }
 
   @override
   void dispose() {
+    UnifiedAudioService.instance.isPlaying.removeListener(
+      _onIsPlayingChanged,
+    );
     _waveController.dispose();
     super.dispose();
+  }
+
+  void _onIsPlayingChanged() {
+    if (mounted) {
+      final playing = UnifiedAudioService.instance.isPlaying.value;
+      if (playing) {
+        if (!_waveController.isAnimating) _waveController.repeat();
+      } else {
+        _waveController.stop();
+      }
+    }
   }
 
   @override

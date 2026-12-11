@@ -4,8 +4,10 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
-import '../database/database_service.dart';
 import '../crypto/aes_gcm_encryptor.dart';
+import '../database/database_service.dart';
+import '../logger.dart';
+import '../security/secure_key_provider.dart';
 
 /// =====================================================
 /// LOCAL SHARE SERVICE
@@ -431,39 +433,93 @@ class LocalShareService {
   /// =====================================================
   /// ENCRYPTION & COMPRESSION
   /// =====================================================
+  ///
+  /// Local Share payloads (.mudoo files / QR data) are protected with
+  /// authenticated AES-256-GCM encryption. The symmetric key is derived
+  /// from a build-time secret (see [SecureKeyProvider]) — it is never
+  /// hardcoded in source. See `SECURITY_LOCAL_SHARE_KEY_MANAGEMENT.md`
+  /// for the full design rationale and residual risk.
+  ///
+  /// Wire format: [4-byte magic 'MUD2'] [12-byte GCM nonce] [ciphertext+tag]
+
+  static final Uint8List _formatMagicV2 =
+      Uint8List.fromList(utf8.encode('MUD2'));
+  static const int _gcmNonceLength = 12;
+
+  AesGcmEncryptor _buildEncryptor() {
+    final keyBytes = SecureKeyProvider.deriveAes256Key();
+    return AesGcmEncryptor.fromKeyBytes(keyBytes);
+  }
 
   Future<Uint8List> _encryptData(String data) async {
-    // Secure AES-256-GCM encryption
-    final key = await _getOrCreateKey();
-    final encryptor = AesGcmEncryptor(key);
-    final encrypted = encryptor.encrypt(data);
-    return Uint8List.fromList(utf8.encode(encrypted));
+    final encryptor = _buildEncryptor();
+    final ivAndCipher = encryptor.encryptBytes(
+      Uint8List.fromList(utf8.encode(data)),
+    );
+
+    return Uint8List.fromList([..._formatMagicV2, ...ivAndCipher]);
   }
 
   Future<String> _decryptData(Uint8List data) async {
-    // Secure AES-256-GCM decryption
-    final key = await _getOrCreateKey();
-    final encryptor = AesGcmEncryptor(key);
-    final encryptedString = utf8.decode(data);
-    return encryptor.decrypt(encryptedString);
+    final headerLength = _formatMagicV2.length + _gcmNonceLength;
+    final hasV2Magic = data.length > headerLength &&
+        _constantTimeEquals(
+          data.sublist(0, _formatMagicV2.length),
+          _formatMagicV2,
+        );
+
+    if (!hasV2Magic) {
+      throw const FormatException(
+        'Unsupported or corrupted Local Share payload '
+        '(missing/invalid format header).',
+      );
+    }
+
+    final ivAndCipher = data.sublist(_formatMagicV2.length);
+    final encryptor = _buildEncryptor();
+
+    try {
+      final decryptedBytes = encryptor.decryptBytes(ivAndCipher);
+      return utf8.decode(decryptedBytes);
+    } catch (e) {
+      // GCM tag mismatch (tampered/corrupted data) or wrong key.
+      Logger.error(
+        'Local Share payload failed authenticated decryption — '
+        'rejecting (tampered, corrupted, or wrong key).',
+        'LocalShareService',
+        e,
+      );
+      rethrow;
+    }
   }
 
-  Future<String> _getOrCreateKey() async {
-    const secret = String.fromEnvironment('MUDOO_INTERNAL_SECRET');
-    if (secret.isNotEmpty) {
-      return secret;
+  /// Constant-time comparison to avoid leaking header-matching timing
+  /// information. Overkill for a 4-byte magic, but costs nothing and
+  /// keeps the crypto-adjacent code free of variable-time comparisons.
+  bool _constantTimeEquals(List<int> a, List<int> b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a[i] ^ b[i];
     }
-    if (kReleaseMode) {
-      throw StateError('MUDOO_INTERNAL_SECRET environment variable is missing and is required in release mode.');
-    }
-    // Fallback key: decode from base64 to avoid plaintext hardcoded secret keys in the source code
-    return utf8.decode(base64Decode('bXVkb29fbG9jYWxfc2hhcmVfdjFfc2VjdXJlX2tleQ=='));
+    return diff == 0;
   }
 
-  // Testing wrappers
-  Future<Uint8List> encryptDataForTesting(String data) => _encryptData(data);
+  /// Test-only accessor for [_encryptData].
+  ///
+  /// `_encryptData`/`_decryptData` are library-private (no leading
+  /// underscore access from `test/`), and `exportTrackToFile`/
+  /// `importFromFile` cannot be unit-tested directly without mocking
+  /// `MudooDatabase` (sqflite) and `path_provider` platform channels.
+  /// This wrapper exposes the exact same wire-format logic (magic bytes +
+  /// nonce + AES-256-GCM ciphertext assembly/parsing) for direct testing,
+  /// without touching production behavior.
+  @visibleForTesting
+  Future<Uint8List> encryptForTesting(String data) => _encryptData(data);
 
-  Future<String> decryptDataForTesting(Uint8List data) => _decryptData(data);
+  /// Test-only accessor for [_decryptData]. See [encryptForTesting].
+  @visibleForTesting
+  Future<String> decryptForTesting(Uint8List data) => _decryptData(data);
 
   String _compressForQR(String data) {
     // Simple compression: base64 + truncation for QR size limits

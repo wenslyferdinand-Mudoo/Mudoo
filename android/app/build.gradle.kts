@@ -90,8 +90,11 @@ flutter {
 dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    
+
     // Firebase Authentication
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-auth")
+
+    // MediaPipe GenAI — Gemma on-device LLM inference
+    implementation("com.google.mediapipe:tasks-genai:0.10.14")
 }

@@ -6,11 +6,11 @@ import '../../../core/database/database_service.dart';
 import '../../../core/logger.dart';
 
 /// Repository for managing artwork (album covers, artist images) storage and metadata.
-class ArtworkRepository {
+class ArtworkFileStore {
   final MudooDatabase _db;
   static const String _artDirName = 'mudoo_art';
 
-  ArtworkRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
+  ArtworkFileStore({MudooDatabase? db}) : _db = db ?? MudooDatabase();
 
   /// Gets the directory where artwork is stored.
   Future<Directory> get _artDir async {
@@ -38,7 +38,7 @@ class ArtworkRepository {
           extension.contains('/') ||
           extension.contains('\\')) {
         Logger.warning(
-          'ArtworkRepository: blocked saving artwork with invalid extension: $extension',
+          'ArtworkFileStore: blocked saving artwork with invalid extension: $extension',
         );
         return null;
       }
@@ -50,15 +50,15 @@ class ArtworkRepository {
 
       // Hash-based deduplication: if file exists, it's the same content
       if (await file.exists()) {
-        Logger.debug('ArtworkRepository: duplicate found, using existing file: $fileName');
+        Logger.debug('ArtworkFileStore: duplicate found, using existing file: $fileName');
         return file.path;
       }
 
       await file.writeAsBytes(bytes);
-      Logger.info('ArtworkRepository: saved new artwork: $fileName');
+      Logger.info('ArtworkFileStore: saved new artwork: $fileName');
       return file.path;
     } catch (e, st) {
-      Logger.error('ArtworkRepository: failed to save artwork', 'artwork_repository', e, st);
+      Logger.error('ArtworkFileStore: failed to save artwork', 'artwork_file_store', e, st);
       return null;
     }
   }
@@ -70,7 +70,7 @@ class ArtworkRepository {
       // Security check: ensure path is within the designated artwork directory
       if (!p.isWithin(dir.path, path)) {
         Logger.warning(
-          'ArtworkRepository: blocked deletion of file outside artwork directory: $path',
+          'ArtworkFileStore: blocked deletion of file outside artwork directory: $path',
         );
         return false;
       }
@@ -78,14 +78,14 @@ class ArtworkRepository {
       final file = File(path);
       if (await file.exists()) {
         await file.delete();
-        Logger.info('ArtworkRepository: deleted artwork: $path');
+        Logger.info('ArtworkFileStore: deleted artwork: $path');
         return true;
       }
       return false;
     } catch (e, st) {
       Logger.error(
-        'ArtworkRepository: failed to delete artwork: $path',
-        'artwork_repository',
+        'ArtworkFileStore: failed to delete artwork: $path',
+        'artwork_file_store',
         e,
         st,
       );
@@ -144,10 +144,10 @@ class ArtworkRepository {
         }
       }
 
-      Logger.info('ArtworkRepository: cleanup complete. Deleted $deletedCount unused artwork files.');
+      Logger.info('ArtworkFileStore: cleanup complete. Deleted $deletedCount unused artwork files.');
       return deletedCount;
     } catch (e, st) {
-      Logger.error('ArtworkRepository: cleanup failed', 'artwork_repository', e, st);
+      Logger.error('ArtworkFileStore: cleanup failed', 'artwork_file_store', e, st);
       return 0;
     }
   }

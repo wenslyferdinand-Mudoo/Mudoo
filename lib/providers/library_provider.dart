@@ -235,8 +235,10 @@ String normalizeGenreToken(String token) {
     'hip hop': 'Hip Hop',
     'rnb': 'R&B',
     'r&b': 'R&B',
+    'r and b': 'R&B',
     'edm': 'EDM',
     'afro beat': 'Afrobeat',
+    'afrobeats': 'Afrobeat',
   };
 
   final aliasValue = aliases[lower];
