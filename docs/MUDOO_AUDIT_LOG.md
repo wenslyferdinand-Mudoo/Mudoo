@@ -221,3 +221,35 @@ La PR ne doit pas être considérée comme validée. Une cause de guard inconnue
 
 ## 10. Autorisation
 Aucune autorisation de merge, modification du workflow, changement de règles du dépôt ou modification de `main` n'est accordée par cette entrée.
+
+
+---
+
+# Entrée MUDOO-LOG-0003 — Runs CI supplémentaires de la PR #151
+
+**Date :** 2026-12-11  
+**Type :** CI / suivi de PR documentaire  
+**Auteur/acteur :** assistant ChatGPT via connecteur GitHub ; métadonnées GitHub faisant foi.  
+**Dépôt :** `wenslyferdinand-Mudoo/Mudoo`  
+**Branche :** `docs/mudoo-project-memory-2026-12-11`  
+**SHA testé :** `e2b3ac2ac1c7e578e8c2e7dfe5a78d1382d86fb9`  
+**PR :** [#151](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/151)
+
+## Résultats observés
+- [Repository Guard PR run 48733672923](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733672923) : FAILURE.
+- [QA push run 48733671354](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733671354) : FAILURE.
+- [PR Intelligence push run 48733669719](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733669719) : FAILURE.
+- Job Repository Structure Guard ID `149808770097` : log 404 `BlobNotFound`.
+- Les runs push ne renvoient aucun job détaillé dans l'API consultée.
+
+## Diagnostic
+**FAIL confirmé pour les trois runs ; cause exacte NON VÉRIFIÉE.** Aucun lien causal n'est établi entre le contenu documentaire et ces échecs. Aucun changement de workflow, de règle ou de allowlist n'est tenté.
+
+## Actions
+Mise à jour du présent journal et de la mémoire pour conserver les nouveaux identifiants de runs. Cette mise à jour documentaire peut déclencher de nouveaux workflows ; les checks du nouveau HEAD restent à examiner.
+
+## Résultat
+**PARTIEL / BLOQUÉ** — documentation présente, validation CI encore en échec sans logs exploitables. PR maintenue Draft.
+
+## Autorisation
+Aucune autorisation de merge, de modification de workflows, de changement des paramètres Actions ou de modification de `main`.
