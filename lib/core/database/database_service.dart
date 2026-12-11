@@ -3,6 +3,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'database_schema.dart';
+import 'package:uuid/uuid.dart';
 
 /// =====================================================
 /// MUDOO DATABASE SERVICE
@@ -254,9 +255,28 @@ class MudooDatabase {
     );
   }
 
+  String _ftsQuery(String query) {
+    return query
+        .trim()
+        .split(RegExp(r'\\s+'))
+        .where((term) => term.isNotEmpty)
+        .map((term) => '"${term.replaceAll('"', '""')}"*')
+        .join(' AND ');
+  }
+
+  String _likePattern(String query) {
+    final escaped = query
+        .replaceAll(r'\\', r'\\\\')
+        .replaceAll('%', r'\\%')
+        .replaceAll('_', r'\\_');
+    return '%$escaped%';
+  }
+
   Future<List<Map<String, dynamic>>> searchTracks(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return [];
     final db = await database;
-    // Use FTS if available, fallback to LIKE
+    final ftsQuery = _ftsQuery(normalized);
     try {
       return await db.rawQuery(
         '''
@@ -265,22 +285,24 @@ class MudooDatabase {
         WHERE tracks_fts MATCH ?
         ORDER BY rank
       ''',
-        ['$query*'],
+        [ftsQuery],
       );
-    } catch (e) {
-      // Fallback to LIKE search
-      final searchTerm = '%$query%';
-      return await db.query(
-        'tracks',
-        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ?',
-        whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
-        orderBy: 'title',
+    } on DatabaseException {
+      final searchTerm = _likePattern(normalized);
+      return db.rawQuery(
+        r"SELECT * FROM tracks WHERE title LIKE ? ESCAPE '\\' "
+        r"OR artist LIKE ? ESCAPE '\\' OR album LIKE ? ESCAPE '\\' "
+        r"OR genre LIKE ? ESCAPE '\\' ORDER BY title",
+        [searchTerm, searchTerm, searchTerm, searchTerm],
       );
     }
   }
 
   Future<List<Map<String, dynamic>>> searchPlaylists(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return [];
     final db = await database;
+    final ftsQuery = _ftsQuery(normalized);
     try {
       return await db.rawQuery(
         '''
@@ -289,21 +311,23 @@ class MudooDatabase {
         WHERE playlists_fts MATCH ?
         ORDER BY rank
       ''',
-        ['$query*'],
+        [ftsQuery],
       );
-    } catch (e) {
-      final searchTerm = '%$query%';
-      return await db.query(
-        'playlists',
-        where: 'name LIKE ? OR description LIKE ?',
-        whereArgs: [searchTerm, searchTerm],
-        orderBy: 'name',
+    } on DatabaseException {
+      final searchTerm = _likePattern(normalized);
+      return db.rawQuery(
+        r"SELECT * FROM playlists WHERE name LIKE ? ESCAPE '\\' "
+        r"OR description LIKE ? ESCAPE '\\' ORDER BY name",
+        [searchTerm, searchTerm],
       );
     }
   }
 
   Future<List<Map<String, dynamic>>> searchLyrics(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return [];
     final db = await database;
+    final ftsQuery = _ftsQuery(normalized);
     try {
       return await db.rawQuery(
         '''
@@ -313,15 +337,15 @@ class MudooDatabase {
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',
-        ['$query*'],
+        [ftsQuery],
       );
-    } catch (e) {
-      final searchTerm = '%$query%';
-      return await db.rawQuery(
-        '''
+    } on DatabaseException {
+      final searchTerm = _likePattern(normalized);
+      return db.rawQuery(
+        r'''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        WHERE l.plain_text LIKE ?
+        WHERE l.plain_text LIKE ? ESCAPE '\\'
         ''',
         [searchTerm],
       );
