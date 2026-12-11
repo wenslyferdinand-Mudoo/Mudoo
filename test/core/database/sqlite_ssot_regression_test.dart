@@ -157,7 +157,10 @@ void main() {
   });
 
   test('v1 to current migration preserves data and rebuilds FTS5', () async {
-    final legacy = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+    final legacy = await databaseFactoryFfi.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(singleInstance: false),
+    );
     await legacy.execute('''
       CREATE TABLE tracks (
         id TEXT PRIMARY KEY,
