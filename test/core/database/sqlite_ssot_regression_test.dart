@@ -90,9 +90,11 @@ void main() {
 
   test('updating a track preserves dependent rows and foreign-key links', () async {
     const trackId = 'track-uuid-preserve';
-    await mudooDatabase.insertTrack(
-      trackRow(id: trackId, path: '/music/preserve.mp3'),
-    );
+    final originalTrack = trackRow(
+      id: trackId,
+      path: '/music/preserve.mp3',
+    )..['file_hash'] = 'actual-content-digest';
+    await mudooDatabase.insertTrack(originalTrack);
     await db.insert('playlists', {
       'id': 'playlist-preserve',
       'name': 'Preserved playlist',
@@ -117,14 +119,21 @@ void main() {
     });
 
     await mudooDatabase.insertTrack(
-      trackRow(
-        id: trackId,
-        path: '/music/preserve.mp3',
-        title: 'Updated title',
-      ),
+      {
+        ...trackRow(
+          id: trackId,
+          path: '/music/preserve.mp3',
+          title: 'Updated title',
+        ),
+        'file_hash': '',
+        'date_added': 200,
+      },
     );
 
-    expect((await db.query('tracks')).single['title'], 'Updated title');
+    final updatedTrack = (await db.query('tracks')).single;
+    expect(updatedTrack['title'], 'Updated title');
+    expect(updatedTrack['file_hash'], 'actual-content-digest');
+    expect(updatedTrack['date_added'], 100);
     expect(await db.rawQuery('SELECT * FROM playlist_tracks'), hasLength(1));
     expect(await db.rawQuery('SELECT * FROM lyrics'), hasLength(1));
     expect(await db.rawQuery('SELECT * FROM listening_history'), hasLength(1));
