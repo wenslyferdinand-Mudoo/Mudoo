@@ -20,11 +20,30 @@ class PlaylistDao {
   Future<void> upsertPlaylist(Playlist playlist) async {
     try {
       final db = await _db.database;
-      await db.insert(
-        _table,
-        _toRow(playlist),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      final row = _toRow(playlist);
+      await db.transaction((txn) async {
+        final existing = await txn.query(
+          _table,
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [playlist.id],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          await txn.update(
+            _table,
+            row,
+            where: 'id = ?',
+            whereArgs: [playlist.id],
+          );
+        } else {
+          await txn.insert(
+            _table,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.abort,
+          );
+        }
+      });
     } catch (e) {
       Logger.error('PlaylistDao.upsertPlaylist error: $e');
     }
@@ -77,7 +96,7 @@ class PlaylistDao {
           'track_id': track.id,
           'position': position,
         },
-        conflictAlgorithm: ConflictAlgorithm.replace,
+        conflictAlgorithm: ConflictAlgorithm.ignore,
       );
     } catch (e) {
       Logger.error('PlaylistDao.addTrackLink error: $e');
