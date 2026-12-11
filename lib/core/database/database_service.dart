@@ -378,16 +378,11 @@ class MudooDatabase {
   /// =====================================================
 
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
-    final db = await database;
-    final batch = db.batch();
+    // Keep every track write on the non-destructive upsert path. A batch of
+    // REPLACE statements could cascade-delete dependent records.
     for (final track in tracks) {
-      batch.insert(
-        'tracks',
-        track,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await insertTrack(track);
     }
-    await batch.commit(noResult: true);
   }
 
   /// =====================================================
