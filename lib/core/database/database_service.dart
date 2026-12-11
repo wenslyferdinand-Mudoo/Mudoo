@@ -12,7 +12,6 @@ class MudooDatabase {
   static final MudooDatabase _instance = MudooDatabase._internal();
   factory MudooDatabase() => _instance;
   MudooDatabase._internal();
-  MudooDatabase.internal();
 
   Database? _database;
   Future<Database>? _databaseOpening;
@@ -62,6 +61,9 @@ class MudooDatabase {
 
   Future<void> _onCreate(Database db, int version) async {
     for (final sql in ALL_CREATE_TABLES) {
+      await db.execute(sql);
+    }
+    for (final sql in CREATE_INDEXES) {
       await db.execute(sql);
     }
   }
