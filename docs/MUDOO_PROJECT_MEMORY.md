@@ -412,3 +412,15 @@ Après toute modification :
 - Aucun test Flutter, build Android, test Firebase ou test physique n'a été lancé pour cette PR documentaire.
 
 **Action requise :** récupérer les logs GitHub Actions si disponibles ou reproduire le guard en environnement contrôlé avant toute correction. Ne pas modifier le workflow, la allowlist ou les fichiers documentaires sur la base d'une supposition. La PR reste Draft et ne doit pas être fusionnée avant revue documentaire et résolution/qualification du check.
+
+
+### Contrôle CI additionnel — SHA `e2b3ac2ac1c7e578e8c2e7dfe5a78d1382d86fb9`
+
+Après l'enregistrement de MUDOO-LOG-0002, GitHub a exécuté de nouveaux workflows sur le HEAD alors courant `e2b3ac2ac1c7e578e8c2e7dfe5a78d1382d86fb9` :
+- [Repository Guard PR run 48733672923](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733672923) : FAILURE ; job `Repository Structure Guard` ID `149808770097`.
+- [QA push run 48733671354](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733671354) : FAILURE.
+- [PR Intelligence push run 48733669719](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733669719) : FAILURE.
+- Le log du job Repository Structure Guard retourne encore 404 `BlobNotFound`. Les deux runs push n'exposent aucun job dans la réponse récupérée.
+- **Cause exacte des trois échecs : NON VÉRIFIÉE.** Ne pas conclure que les fichiers documentaires sont la cause sans logs ou reproduction.
+
+La mise à jour documentaire qui enregistre ces résultats déclenchera potentiellement de nouveaux workflows. Le statut des checks du nouveau HEAD devra être relu après ce commit ; il n'est pas présumé.
