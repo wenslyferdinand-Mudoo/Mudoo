@@ -435,7 +435,7 @@ class MudooDatabase {
     final db = await database;
     return await db.rawQuery('''
       SELECT * FROM tracks
-      WHERE file_hash IN (
+      WHERE file_hash IS NOT NULL AND file_hash <> '' AND file_hash IN (
         SELECT file_hash FROM tracks
         WHERE file_hash IS NOT NULL
         GROUP BY file_hash
