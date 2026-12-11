@@ -110,17 +110,34 @@ class TrackDao {
 
   // ── Serialization ─────────────────────────────────────────
 
-  Map<String, dynamic> _toRow(AudioTrack t) => {
-    'id': t.id,
-    'path': t.path,
-    'title': t.title,
-    'artist': t.artist,
-    'album': t.album,
-    'duration_ms': t.durationMs,
-    'genre': t.genre,
-    'album_art_path': t.albumArtPath,
-    'last_modified': t.lastModified?.millisecondsSinceEpoch,
-  };
+  Map<String, dynamic> _toRow(AudioTrack t) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return {
+      'id': t.id,
+      'path': t.path,
+      'title': t.title,
+      'artist': t.artist,
+      'album': t.album,
+      'album_artist': t.albumArtist,
+      'duration_ms': t.durationMs,
+      'track_number': t.trackNumber,
+      'year': t.year,
+      'genre': t.genre,
+      'composer': t.composer,
+      'bitrate': t.bitrate,
+      'sample_rate': t.sampleRate,
+      'file_size': t.fileSize,
+      // AudioTrack does not currently expose a content digest. Empty means
+      // "unknown"; duplicate detection must ignore this sentinel.
+      'file_hash': '',
+      'cover_art_path': t.albumArtPath,
+      'has_embedded_art': t.hasEmbeddedArt ? 1 : 0,
+      'language': t.language,
+      'language_confidence': t.languageConfidence,
+      'date_added': now,
+      'date_modified': t.lastModified?.millisecondsSinceEpoch ?? now,
+    };
+  }
 
   AudioTrack _fromRow(Map<String, dynamic> row) => AudioTrack(
     id: row['id'] as String,
@@ -128,11 +145,21 @@ class TrackDao {
     title: row['title'] as String? ?? 'Unknown',
     artist: row['artist'] as String? ?? 'Unknown',
     album: row['album'] as String? ?? 'Unknown',
+    albumArtist: row['album_artist'] as String?,
     durationMs: (row['duration_ms'] as int?) ?? 0,
+    trackNumber: row['track_number'] as int?,
+    year: row['year'] as int?,
     genre: row['genre'] as String?,
-    albumArtPath: row['album_art_path'] as String?,
-    lastModified: row['last_modified'] != null
-        ? DateTime.fromMillisecondsSinceEpoch(row['last_modified'] as int)
+    composer: row['composer'] as String?,
+    bitrate: row['bitrate'] as int?,
+    sampleRate: row['sample_rate'] as int?,
+    fileSize: row['file_size'] as int?,
+    albumArtPath: row['cover_art_path'] as String?,
+    language: row['language'] as String?,
+    languageConfidence: (row['language_confidence'] as num?)?.toDouble(),
+    hasEmbeddedArt: (row['has_embedded_art'] as int? ?? 0) == 1,
+    lastModified: row['date_modified'] != null
+        ? DateTime.fromMillisecondsSinceEpoch(row['date_modified'] as int)
         : null,
   );
 }
