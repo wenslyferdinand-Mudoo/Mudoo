@@ -267,8 +267,8 @@ class MudooDatabase {
   String _likePattern(String query) {
     final escaped = query
         .replaceAll(r'\', r'\\')
-        .replaceAll('%', r'\\%')
-        .replaceAll('_', r'\\_');
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_')
     return '%$escaped%';
   }
 
