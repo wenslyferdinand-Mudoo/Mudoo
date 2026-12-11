@@ -263,6 +263,11 @@ void main() {
       playlistId,
       'playlist-track-uuid',
     );
+    await mudooDatabase.addTrackToPlaylist(
+      playlistId,
+      'playlist-track-uuid',
+      position: 5,
+    );
 
     final playlist = (await db.query(
       'playlists',
