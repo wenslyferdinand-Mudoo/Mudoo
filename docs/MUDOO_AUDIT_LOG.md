@@ -163,3 +163,61 @@ Opérations autorisées, interdites et décisions attendues.
 
 ### Commentaire GitHub requis
 Après l'entrée, publier un résumé dans l'issue #121 avec les liens vers le journal, la PR, les commits et les runs. Publier aussi dans la PR concernée lorsque l'entrée contient une revue spécifique à cette PR.
+
+
+---
+
+# Entrée MUDOO-LOG-0002 — Résultat CI initial de la PR documentaire #151
+
+**Date :** 2026-12-11  
+**Type :** CI / validation documentaire  
+**Auteur/acteur :** assistant ChatGPT via le connecteur GitHub ; l'auteur de commit/commentaire affiché par GitHub fait foi.  
+**Validateur humain :** en attente.  
+**Dépôt :** `wenslyferdinand-Mudoo/Mudoo`  
+**Branche :** `docs/mudoo-project-memory-2026-12-11`  
+**Base SHA :** `844487ef8e9de981b1d03a7ab37f37fb329ec25a`  
+**HEAD SHA :** `b2d64f457b79f33a28920afa5eb68a34d8afdd78`  
+**PR :** [#151](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/151)  
+**Fichiers :** `docs/MUDOO_PROJECT_MEMORY.md`, `docs/MUDOO_AUDIT_LOG.md`.
+
+## 1. Contexte
+Vérifier la PR documentaire après création des deux fichiers de mémoire centrale et journal.
+
+## 2. État initial
+PR #151 ouverte, Draft, non fusionnée ; deux fichiers ajoutés ; HEAD ci-dessus.
+
+## 3. Diagnostic
+- **Correct :** la PR est isolée sur une branche documentaire, `main` n'a pas été modifiée.
+- **Défaut confirmé :** le check GitHub Actions Repository Structure Guard termine en échec.
+- **Non vérifié :** cause de l'échec, car les logs du job ne sont pas accessibles (404 `BlobNotFound`) et les étapes détaillées ne sont pas disponibles.
+- **Aucune hypothèse n'est présentée comme cause.**
+
+## 4. Actions
+Aucune correction du workflow ou des documents après le résultat CI. L'anomalie est enregistrée pour diagnostic.
+
+## 5. Sécurité et risques
+Aucun changement de permissions, de secret, de code applicatif, de données ou de configuration Firebase. Ne pas modifier la guard ou sa allowlist sans preuve de la cause.
+
+## 6. Tests et validation
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| Relecture PR et HEAD | PASS | PR #151 |
+| Lecture des deux fichiers sur la branche | PASS | fetch GitHub après création |
+| Repository Structure Guard | FAIL | [run 48733572141](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733572141) |
+| Logs du job | NON VÉRIFIÉ | job 149808430195, 404 BlobNotFound |
+| Flutter Analyze / tests / build Android | NON EXÉCUTÉS | PR documentaire |
+| Test physique | NON EXÉCUTÉ | hors périmètre |
+
+## 7. Résultat
+**PARTIEL / BLOQUÉ** — la mémoire et le journal existent sur la branche et la PR est ouverte, mais le check obligatoire échoue sans cause récupérable.
+
+## 8. Risques résiduels
+La PR ne doit pas être considérée comme validée. Une cause de guard inconnue ne doit pas être contournée.
+
+## 9. Actions suivantes
+1. Récupérer les logs complets ou reproduire le Repository Structure Guard.
+2. Si une correction est justifiée, la limiter à la cause démontrée et la tracer dans une nouvelle entrée.
+3. Faire relire la mémoire par le propriétaire.
+
+## 10. Autorisation
+Aucune autorisation de merge, modification du workflow, changement de règles du dépôt ou modification de `main` n'est accordée par cette entrée.
