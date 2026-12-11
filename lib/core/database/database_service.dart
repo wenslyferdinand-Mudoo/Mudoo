@@ -116,13 +116,56 @@ class MudooDatabase {
   /// CRUD OPERATIONS FOR TRACKS
   /// =====================================================
 
+  /// Inserts a track or updates the existing row with the same id.
+  ///
+  /// Deliberately avoids SQLite REPLACE: REPLACE deletes the conflicting row
+  /// before inserting, which can activate ON DELETE CASCADE on dependent data.
+  /// A path collision owned by a different id is rejected rather than
+  /// destructively replacing that track.
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
-    return await db.insert(
-      'tracks',
-      track,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return db.transaction((txn) async {
+      final id = track['id'];
+      final path = track['path'];
+
+      final existingById = await txn.query(
+        'tracks',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+
+      if (existingById.isNotEmpty) {
+        return txn.update(
+          'tracks',
+          track,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+
+      final existingByPath = await txn.query(
+        'tracks',
+        columns: ['id'],
+        where: 'path = ?',
+        whereArgs: [path],
+        limit: 1,
+      );
+
+      if (existingByPath.isNotEmpty) {
+        throw StateError(
+          'Track path is already assigned to a different track id; '
+          'refusing a destructive replacement.',
+        );
+      }
+
+      return txn.insert(
+        'tracks',
+        track,
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+    });
   }
 
   Future<int> updateTrack(String id, Map<String, dynamic> track) async {
