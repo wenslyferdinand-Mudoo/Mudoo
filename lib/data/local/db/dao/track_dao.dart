@@ -17,12 +17,7 @@ class TrackDao {
 
   Future<void> insertTrack(AudioTrack track) async {
     try {
-      final db = await _db.database;
-      await db.insert(
-        _table,
-        _toRow(track),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await _db.insertTrack(_toRow(track));
     } catch (e) {
       Logger.error('TrackDao.insertTrack error: $e');
     }
@@ -30,12 +25,12 @@ class TrackDao {
 
   Future<void> insertAll(List<AudioTrack> tracks) async {
     try {
-      final db = await _db.database;
-      final batch = db.batch();
-      for (final t in tracks) {
-        batch.insert(_table, _toRow(t), conflictAlgorithm: ConflictAlgorithm.replace);
+      // Route each item through the non-destructive canonical upsert.
+      // Do not use batch.insert(REPLACE): it can delete parent rows and
+      // cascade into playlist links, lyrics, and listening history.
+      for (final track in tracks) {
+        await _db.insertTrack(_toRow(track));
       }
-      await batch.commit(noResult: true);
     } catch (e) {
       Logger.error('TrackDao.insertAll error: $e');
     }
