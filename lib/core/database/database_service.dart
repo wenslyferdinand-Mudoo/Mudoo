@@ -68,6 +68,10 @@ class MudooDatabase {
     }
   }
 
+  /// Exposes the production migration path to SQLite integration tests.
+  Future<void> migrateForTesting(Database db, int oldVersion) =>
+      _onUpgrade(db, oldVersion, MEDIA_LIBRARY_DB_VERSION);
+
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       // Migration for Version 2: Add new columns to tracks table if they don't exist
