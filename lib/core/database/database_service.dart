@@ -95,30 +95,41 @@ class MudooDatabase {
         }
       }
 
-      // Migration for Version 2: Add FTS indexes and Triggers
+
+    }
+
+    if (oldVersion < 3) {
+      // FTS5 external-content tables require integer rowids. Earlier versions
+      // incorrectly used TEXT business identifiers as rowids. Rebuild only the
+      // derived search indexes; source tables and user data remain untouched.
+      const triggerNames = [
+        'tracks_ai', 'tracks_ad', 'tracks_au',
+        'lyrics_ai', 'lyrics_ad', 'lyrics_au',
+        'playlists_ai', 'playlists_ad', 'playlists_au',
+      ];
+      for (final name in triggerNames) {
+        await db.execute('DROP TRIGGER IF EXISTS $name');
+      }
+
+      await db.execute('DROP TABLE IF EXISTS tracks_fts');
+      await db.execute('DROP TABLE IF EXISTS lyrics_fts');
+      await db.execute('DROP TABLE IF EXISTS playlists_fts');
+
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
       await db.execute(CREATE_FTS_INDEX_LYRICS);
       await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
-
-      // Recreate tracks_fts with genre and composer
-      await db.execute('DROP TABLE IF EXISTS tracks_fts');
-      await db.execute(CREATE_FTS_INDEX_TRACKS);
 
       for (final trigger in CREATE_TRIGGERS_FTS) {
         await db.execute(trigger);
       }
 
-      // Populate new FTS tables with existing data
-      await db.execute(
-        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
-      );
-      await db.execute(
-        'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
-      );
+      await db.execute("INSERT INTO tracks_fts(tracks_fts) VALUES('rebuild')");
+      await db.execute("INSERT INTO lyrics_fts(lyrics_fts) VALUES('rebuild')");
+      await db.execute("INSERT INTO playlists_fts(playlists_fts) VALUES('rebuild')");
 
-      // Populate tracks_fts
-      await db.execute(
-        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
-      );
+      for (final sql in CREATE_INDEXES) {
+        await db.execute(sql);
+      }
     }
   }
 
@@ -246,7 +257,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT t.* FROM tracks t
-        JOIN tracks_fts fts ON t.id = fts.rowid
+        JOIN tracks_fts fts ON t.rowid = fts.rowid
         WHERE tracks_fts MATCH ?
         ORDER BY rank
       ''',
@@ -270,7 +281,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT p.* FROM playlists p
-        JOIN playlists_fts fts ON p.id = fts.rowid
+        JOIN playlists_fts fts ON p.rowid = fts.rowid
         WHERE playlists_fts MATCH ?
         ORDER BY rank
       ''',
@@ -294,7 +305,7 @@ class MudooDatabase {
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        JOIN lyrics_fts fts ON l.id = fts.rowid
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',
