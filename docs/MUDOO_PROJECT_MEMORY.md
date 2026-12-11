@@ -394,3 +394,21 @@ Après toute modification :
 - **Règle :** chaque audit ou amélioration doit mettre à jour le journal et publier un commentaire de synthèse dans #121. Les constats propres à une PR doivent également être commentés dans cette PR. Les commentaires sont des pointeurs et résumés ; les preuves détaillées restent dans les commits, runs et rapports.
 
 **État initial de cette mémoire :** document créé sur branche documentaire dédiée le 11 décembre 2026. Il ne constitue ni une approbation de code, ni une validation QA, ni une autorisation de merge.
+
+
+---
+
+## 12. Mise à jour après création de la PR documentaire #151 — 11 décembre 2026
+
+- PR : [#151 — mémoire centrale et journal](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/151).
+- Branche : `docs/mudoo-project-memory-2026-12-11`.
+- HEAD : `b2d64f457b79f33a28920afa5eb68a34d8afdd78`.
+- Base : `main`, SHA `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+- État : ouverte, Draft, non fusionnée ; GitHub indique `mergeable: true` après la première lecture de la PR.
+- Fichiers : exactement deux fichiers documentaires ajoutés.
+- CI : run [48733572141](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733572141) — Repository Structure Guard : **FAILURE**.
+- Job : `Repository Structure Guard`, job ID `149808430195`.
+- Les logs du job renvoient 404 `BlobNotFound` ; étapes détaillées absentes de la réponse disponible. **Cause exacte inconnue / NON VÉRIFIÉE.**
+- Aucun test Flutter, build Android, test Firebase ou test physique n'a été lancé pour cette PR documentaire.
+
+**Action requise :** récupérer les logs GitHub Actions si disponibles ou reproduire le guard en environnement contrôlé avant toute correction. Ne pas modifier le workflow, la allowlist ou les fichiers documentaires sur la base d'une supposition. La PR reste Draft et ne doit pas être fusionnée avant revue documentaire et résolution/qualification du check.
