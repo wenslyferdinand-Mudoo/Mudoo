@@ -265,10 +265,11 @@ class MudooDatabase {
   }
 
   String _likePattern(String query) {
+    final escape = String.fromCharCode(92);
     final escaped = query
-        .replaceAll(r'\', r'\\')
-        .replaceAll('%', r'\%')
-        .replaceAll('_', r'\_');
+        .replaceAll(escape, '$escape$escape')
+        .replaceAll('%', '$escape%')
+        .replaceAll('_', '$escape_');
     return '%$escaped%';
   }
 
@@ -290,9 +291,9 @@ class MudooDatabase {
     } on DatabaseException {
       final searchTerm = _likePattern(normalized);
       return db.rawQuery(
-        r"SELECT * FROM tracks WHERE title LIKE ? ESCAPE '\' "
-        r"OR artist LIKE ? ESCAPE '\' OR album LIKE ? ESCAPE '\' "
-        r"OR genre LIKE ? ESCAPE '\' ORDER BY title",
+        r"SELECT * FROM tracks WHERE title LIKE ? ESCAPE char(92) "
+        r"OR artist LIKE ? ESCAPE char(92) OR album LIKE ? ESCAPE char(92) "
+        r"OR genre LIKE ? ESCAPE char(92) ORDER BY title",
         [searchTerm, searchTerm, searchTerm, searchTerm],
       );
     }
@@ -316,8 +317,8 @@ class MudooDatabase {
     } on DatabaseException {
       final searchTerm = _likePattern(normalized);
       return db.rawQuery(
-        r"SELECT * FROM playlists WHERE name LIKE ? ESCAPE '\' "
-        r"OR description LIKE ? ESCAPE '\' ORDER BY name",
+        r"SELECT * FROM playlists WHERE name LIKE ? ESCAPE char(92) "
+        r"OR description LIKE ? ESCAPE char(92) ORDER BY name",
         [searchTerm, searchTerm],
       );
     }
@@ -345,7 +346,7 @@ class MudooDatabase {
         r'''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        WHERE l.plain_text LIKE ? ESCAPE '\'
+        WHERE l.plain_text LIKE ? ESCAPE char(92)
         ''',
         [searchTerm],
       );
