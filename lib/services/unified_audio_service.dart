@@ -88,6 +88,8 @@ class UnifiedAudioService extends BaseAudioHandler
   /// ==================== AUDIO SESSION ====================
   AudioSession? _session;
   bool _audioSessionInitialized = false;
+  bool _interruptionActive = false;
+  bool _wasPlayingBeforeInterruption = false;
 
   /// ==================== PLAYBACK STATE (ValueNotifiers) ====================
   /// Ces ValueNotifiers sont observés par Riverpod pour synchronisation temps réel
@@ -179,6 +181,12 @@ class UnifiedAudioService extends BaseAudioHandler
       // Handle interruptions (appels, notifications)
       _session!.interruptionEventStream.listen((event) {
         if (event.begin) {
+          // Snapshot "was playing" only on the first begin so nested or
+          // overlapping interruptions don't erase the previous state.
+          if (!_interruptionActive) {
+            _wasPlayingBeforeInterruption = isPlaying.value;
+            _interruptionActive = true;
+          }
           switch (event.type) {
             case AudioInterruptionType.pause:
             case AudioInterruptionType.duck:
@@ -187,8 +195,14 @@ class UnifiedAudioService extends BaseAudioHandler
               break;
           }
         } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
+          // Interruption ended — resume only if playback was active
+          // before it started. isPlaying.value is already false here
+          // because pause() ran on begin, so it cannot be used.
+          _interruptionActive = false;
+          if (_wasPlayingBeforeInterruption &&
+              (event.type == AudioInterruptionType.pause ||
+                  event.type == AudioInterruptionType.duck)) {
+            _wasPlayingBeforeInterruption = false;
             play();
           }
         }
@@ -834,6 +848,13 @@ class UnifiedAudioService extends BaseAudioHandler
   List<TrackEntity> get trackQueue => List.unmodifiable(_queue);
   int get currentQueueIndex => _currentIndex;
   int get queueLength => _queue.length;
+
+  /// Returns tracks that come after the current index in the queue.
+  Iterable<TrackEntity> get upcomingQueue {
+    final next = _currentIndex + 1;
+    if (next >= _queue.length) return const [];
+    return _queue.sublist(next);
+  }
   bool get hasNext =>
       _currentIndex < _queue.length - 1 ||
       playbackMode.value != PlaybackMode.normal;

@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import '../logger.dart';
-import '../../features/metadata/repositories/artwork_repository.dart';
+import '../../features/metadata/repositories/artwork_file_store.dart';
 
 /// Service for managing media cache (artwork, temporary files).
 /// Handles disk space monitoring and cleanup of old/unused files.
@@ -10,7 +10,7 @@ class MediaCacheManager {
   factory MediaCacheManager() => _instance;
   MediaCacheManager._internal();
 
-  final ArtworkRepository _artworkRepo = ArtworkRepository();
+  final ArtworkFileStore _artworkRepo = ArtworkFileStore();
 
   /// Maximum cache size in bytes (e.g., 500 MB).
   static const int maxCacheSizeBytes = 500 * 1024 * 1024;

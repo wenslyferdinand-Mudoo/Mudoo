@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/search_result.dart';
 import '../models/playlist_model.dart';
 import '../services/search_engine.dart';
-import '../core/services/playlist_service.dart';
+import '../features/playlist/repositories/playlist_repository.dart';
 import 'library_provider.dart';
 
 // ── State ─────────────────────────────────────────────────────
@@ -116,7 +116,7 @@ class SearchNotifier extends StateNotifier<SearchState> {
   static List<Playlist> _loadedPlaylists = [];
 
   static Future<void> preloadPlaylists() async {
-    _loadedPlaylists = await PlaylistService.loadAll();
+    _loadedPlaylists = await PlaylistRepository().getAll();
   }
 
   @override

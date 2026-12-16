@@ -2,8 +2,9 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:sqflite/sqflite.dart';
 
-import '../../core_engine/storage/sqlite_helper.dart';
+import '../../core/database/database_service.dart';
 import '../../services/metadata_service.dart';
 
 /// Minimal identity snapshot of a live track after a library rescan.
@@ -26,13 +27,13 @@ class TrackIdentity {
 /// ============================================================
 ///
 /// Priorité de résolution :
-///   1. Cover personnalisée persistée (SQLite artwork_covers)
+///   1. Cover personnalisée persistée (MudooDatabase artwork_covers)
 ///   2. Cover personnalisée en cache mémoire (UserEditableMetadata)
 ///   3. Artwork embarqué / récupéré (AudioTrack.albumArtPath)
 ///   4. null → widget affiche placeholder Mudoo par défaut
 ///
 /// Fonctionnalités :
-///   - Persistance SQLite (table artwork_covers)
+///   - Persistance SQLite (table artwork_covers, MudooDatabase)
 ///   - Cache mémoire Map<trackId, path>
 ///   - ValueNotifier par morceau → aucun rebuild global
 ///   - Clé primaire : track_id / Clé secondaire : track_uri
@@ -59,7 +60,7 @@ class ArtworkRepository {
 
   bool _initialized = false;
 
-  final _db   = SQLiteHelper();
+  final MudooDatabase _db   = MudooDatabase();
   final _meta = MetadataService();
 
   // ── Initialisation ────────────────────────────────────────
@@ -70,7 +71,8 @@ class ArtworkRepository {
     if (_initialized) return;
     _initialized = true;
 
-    final rows = await _db.query(_table);
+    final db = await _db.database;
+    final rows = await db.query(_table);
     for (final row in rows) {
       final id   = row['track_id'] as String?;
       final path = row['cover_path'] as String?;
@@ -93,7 +95,7 @@ class ArtworkRepository {
   Future<String?> resolve(String trackId, {String? albumArtPath}) async {
     if (_resolved.containsKey(trackId)) return _resolved[trackId];
 
-    // Priority 1 — SQLite-persisted custom cover
+    // Priority 1 — MudooDatabase-persisted custom cover
     final persisted = _customCovers[trackId];
     if (persisted != null && persisted.isNotEmpty) {
       if (await File(persisted).exists()) return _commit(trackId, persisted);
@@ -133,12 +135,13 @@ class ArtworkRepository {
   }) async {
     _customCovers[trackId] = coverPath;
 
-    await _db.insert(_table, {
+    final db = await _db.database;
+    await db.insert(_table, {
       'track_id'  : trackId,
       'track_uri' : trackUri,
       'cover_path': coverPath,
       'updated_at': DateTime.now().millisecondsSinceEpoch,
-    });
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
 
     // Force re-resolve with new cover taking priority
     _resolved.remove(trackId);
@@ -152,7 +155,8 @@ class ArtworkRepository {
   /// [albumArtPath] — embedded/fetched art path to fall back to if available.
   Future<void> removeCustomArtwork(String trackId, {String? albumArtPath}) async {
     _customCovers.remove(trackId);
-    await _db.delete(_table, where: 'track_id = ?', whereArgs: [trackId]);
+    final db = await _db.database;
+    await db.delete(_table, where: 'track_id = ?', whereArgs: [trackId]);
     _resolved.remove(trackId);
     // Re-resolve so the widget shows embedded art (or nothing) immediately
     await resolve(trackId, albumArtPath: albumArtPath);
@@ -173,7 +177,8 @@ class ArtworkRepository {
     };
 
     final liveIds = liveIdentities.keys.toSet();
-    final rows    = await _db.query(_table);
+    final db      = await _db.database;
+    final rows    = await db.query(_table);
     int migrated  = 0;
 
     for (final row in rows) {
@@ -197,13 +202,13 @@ class ArtworkRepository {
       final newId = candidate.id;
 
       // Migrate: remove old, insert new
-      await _db.delete(_table, where: 'track_id = ?', whereArgs: [oldId]);
-      await _db.insert(_table, {
+      await db.delete(_table, where: 'track_id = ?', whereArgs: [oldId]);
+      await db.insert(_table, {
         'track_id'   : newId,
         'track_uri'  : uri,
         'cover_path' : path,
         'updated_at' : DateTime.now().millisecondsSinceEpoch,
-      });
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
 
       // Update memory cache
       _customCovers.remove(oldId);

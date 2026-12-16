@@ -102,6 +102,13 @@ dependencies:
   
   # Work manager pour tâches périodiques (stats, sync)
   workmanager: ^0.9.0
+
+  # Android home-screen AppWidget integration
+  home_widget: ^0.6.0
+
+  # Microphone recording for audio fingerprinting
+  record: ^5.0.0
+
   # Audio fingerprinting for offline identification (Shazam-like)
   # chromaprint: ^1.0.0  # Placeholder - would need native implementation
   
@@ -285,6 +292,10 @@ flutter_native_splash:
     image_dark: assets/splash/splash_logo.png
     icon_background_color_dark: "#0A0A0A"
   fullscreen: true
+
+dependency_overrides:
+  record_linux:
+    path: third_party/record_linux
 
 # === NOTES DE VERSION & COMPATIBILITÉ ===
 # 

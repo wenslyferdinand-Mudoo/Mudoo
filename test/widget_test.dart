@@ -452,13 +452,18 @@ void main() {
     });
 
     testWidgets('Onglet Statistiques actif par défaut — stat "247" visible', (
-      tester,
-    ) async {
-      await tester.pumpWidget(profileApp());
-      await tester.pumpAndSettle();
-      // '247' = valeur de listeningDays dans _buildQuickStatsRow
-      expect(find.text('247'), findsOneWidget);
-    });
+  tester,
+) async {
+  await tester.pumpWidget(profileApp());
+
+  // Avance le délai initial avant le lancement des animations.
+  await tester.pump(const Duration(milliseconds: 300));
+
+  // Termine les animations finies sans attendre l'arrêt du glow permanent.
+  await tester.pump(const Duration(milliseconds: 1400));
+
+  expect(find.text('247'), findsOneWidget);
+});
 
     testWidgets('Onglet Historique affiche des items (Zenglen)', (
       tester,

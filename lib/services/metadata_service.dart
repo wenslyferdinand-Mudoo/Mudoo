@@ -368,9 +368,11 @@ class MetadataService {
     await _prefs!.setStringList('user_metadata_track_ids', ids);
   }
 
-  /// Get cached custom cover path if present in memory
-  String? getCachedCustomCoverPath(String trackId) =>
-      _metadataCache[trackId]?.customCoverPath;
+  /// Synchronously return a custom cover path from the in-memory cache.
+  /// Returns null if the track is not cached or has no custom cover.
+  String? getCachedCustomCoverPath(String trackId) {
+    return _metadataCache[trackId]?.customCoverPath;
+  }
 
   /// Clear memory cache
   void clearMetadataCache() {

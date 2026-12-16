@@ -1,0 +1,23 @@
+name: record_linux
+version: 0.7.2+mudoo
+publish_to: none
+
+description: >-
+  Patched Linux implementation for the record plugin used by Mudoo.
+  Provides stub implementations compatible with record_platform_interface ^1.6.0.
+
+environment:
+  sdk: ^3.3.0
+  flutter: ">=3.16.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  record_platform_interface: ^1.6.0
+
+flutter:
+  plugin:
+    implements: record
+    platforms:
+      linux:
+        dartPluginClass: RecordLinux

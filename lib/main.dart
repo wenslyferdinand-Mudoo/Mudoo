@@ -21,6 +21,10 @@ import 'ui/screens/splash_screen.dart';
 import 'localization/app_localizations.dart';
 import 'core_engine/workflows/duplicate_workflow.dart';
 
+/// Global navigator key used by IntentHandlerService to push routes.
+final GlobalKey<NavigatorState> rootNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'rootNavigatorKey');
+
 /// Point d'entrée principal de l'application Mudoo
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

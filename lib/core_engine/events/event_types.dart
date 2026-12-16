@@ -282,4 +282,46 @@ class EventTypes {
 
   /// Emitted when session transfer to/from remote device completes.
   static const sessionTransferCompleted = 'SESSION_TRANSFER_COMPLETED';
+
+  // ── Player command events ─────────────────────────────────
+
+  /// Emitted when a track starts playing (UI command).
+  static const playTrack = 'PLAY_TRACK';
+
+  /// Emitted when playback is paused (UI command).
+  static const pauseTrack = 'PAUSE_TRACK';
+
+  /// Emitted when the user skips to the next track.
+  static const nextTrack = 'NEXT_TRACK';
+
+  /// Emitted when the user goes back to the previous track.
+  static const previousTrack = 'PREVIOUS_TRACK';
+
+  // ── Data mutation events ──────────────────────────────────
+
+  /// Emitted after a track is inserted into the database.
+  static const trackAdded = 'TRACK_ADDED';
+
+  /// Emitted after a track is removed from the database.
+  static const trackDeleted = 'TRACK_DELETED';
+
+  /// Emitted after any playlist change (create / rename / reorder / delete).
+  static const playlistUpdated = 'PLAYLIST_UPDATED';
+
+  /// Emitted after user profile data changes.
+  static const profileUpdated = 'PROFILE_UPDATED';
+
+  /// Emitted after any app setting is persisted.
+  static const settingsChanged = 'SETTINGS_CHANGED';
+
+  // ── System sync events ────────────────────────────────────
+
+  /// Emitted to request a MediaSession metadata refresh (lock screen / notification).
+  static const mediaSessionSync = 'MEDIA_SESSION_SYNC';
+
+  /// Emitted when the persistent playback notification needs to refresh.
+  static const notificationUpdated = 'NOTIFICATION_UPDATED';
+
+  /// Emitted to trigger the Android home-screen AppWidget update.
+  static const widgetRefresh = 'WIDGET_REFRESH';
 }

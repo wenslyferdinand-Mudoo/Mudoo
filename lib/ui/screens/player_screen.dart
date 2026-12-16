@@ -692,7 +692,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                             ),
                         error:
-                            (e, _) => Center(
+                            (e, _) => const Center(
                               child: Text(
                                 'Erreur lors du chargement des paroles',
                                 style: TextStyle(color: MudooTheme.error),

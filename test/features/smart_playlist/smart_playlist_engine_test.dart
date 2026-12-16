@@ -1,27 +1,56 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mudoo/core_engine/storage/sqlite_helper.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:mudoo/core/database/database_service.dart';
 import 'package:mudoo/features/smart_playlist/smart_playlist_engine.dart';
 import 'package:mudoo/models/audio_track.dart';
 
-class MockSQLiteHelper extends Fake implements SQLiteHelper {
+/// In-memory fake of the sqflite [Database] surface used by
+/// [SmartPlaylistEngine] (query/insert on canned table data).
+class FakeDatabase extends Fake implements Database {
   final Map<String, List<Map<String, dynamic>>> tableData;
 
-  MockSQLiteHelper(this.tableData);
+  FakeDatabase(this.tableData);
 
   @override
-  Future<List<Map<String, dynamic>>> query(
+  Future<List<Map<String, Object?>>> query(
     String table, {
+    bool? distinct,
+    List<String>? columns,
     String? where,
-    List<dynamic>? whereArgs,
+    List<Object?>? whereArgs,
+    String? groupBy,
+    String? having,
     String? orderBy,
     int? limit,
+    int? offset,
   }) async {
-    var rows = List<Map<String, dynamic>>.from(tableData[table] ?? []);
+    var rows = List<Map<String, Object?>>.from(
+      (tableData[table] ?? []).map((r) => Map<String, Object?>.from(r)),
+    );
     if (limit != null && rows.length > limit) {
       rows = rows.sublist(0, limit);
     }
     return rows;
   }
+
+  @override
+  Future<int> insert(
+    String table,
+    Map<String, Object?> values, {
+    String? nullColumnHack,
+    ConflictAlgorithm? conflictAlgorithm,
+  }) async {
+    tableData.putIfAbsent(table, () => []).add(Map<String, Object?>.from(values));
+    return 1;
+  }
+}
+
+/// Builds a [SmartPlaylistEngine] backed by a [MudooDatabase] whose
+/// underlying sqflite [Database] is replaced by [fakeDb] for testing.
+SmartPlaylistEngine _engineWithData(Map<String, List<Map<String, dynamic>>> data) {
+  final fakeDb = FakeDatabase(data);
+  final mudb = MudooDatabase.internal()..setDatabaseForTesting(fakeDb);
+  return SmartPlaylistEngine(db: mudb);
 }
 
 void main() {
@@ -29,14 +58,13 @@ void main() {
     test('Discover Weekly correctly scores tracks based on listening history using O(1) map', () async {
       final mockData = {
         'listening_history': [
-          {'song_id': 'song_1', 'timestamp': 1000},
-          {'song_id': 'song_1', 'timestamp': 900},
-          {'song_id': 'song_2', 'timestamp': 800},
+          {'track_id': 'song_1', 'played_at': 1000},
+          {'track_id': 'song_1', 'played_at': 900},
+          {'track_id': 'song_2', 'played_at': 800},
         ],
       };
 
-      final mockDb = MockSQLiteHelper(mockData);
-      final engine = SmartPlaylistEngine(db: mockDb);
+      final engine = _engineWithData(mockData);
 
       final library = [
         AudioTrack(id: 'song_1', path: '/music/1.mp3', title: 'Song 1', genre: 'Rock', durationMs: 180000),
@@ -64,14 +92,13 @@ void main() {
     test('Daily Mix correctly filters out most played tracks and blends genres using O(1) set', () async {
       final mockData = {
         'listening_history': [
-          {'song_id': 'song_1', 'timestamp': 1000},
-          {'song_id': 'song_1', 'timestamp': 900},
-          {'song_id': 'song_1', 'timestamp': 800},
+          {'track_id': 'song_1', 'played_at': 1000},
+          {'track_id': 'song_1', 'played_at': 900},
+          {'track_id': 'song_1', 'played_at': 800},
         ],
       };
 
-      final mockDb = MockSQLiteHelper(mockData);
-      final engine = SmartPlaylistEngine(db: mockDb);
+      final engine = _engineWithData(mockData);
 
       final library = [
         AudioTrack(id: 'song_1', path: '/music/1.mp3', title: 'Song 1', genre: 'Rock', durationMs: 180000),
@@ -116,13 +143,12 @@ void main() {
       final historyRows = List.generate(
         200,
         (i) => {
-          'song_id': 'track_${i % 50}',
-          'timestamp': 1000000 - i,
+          'track_id': 'track_${i % 50}',
+          'played_at': 1000000 - i,
         },
       );
 
-      final mockDb = MockSQLiteHelper({'listening_history': historyRows});
-      final engine = SmartPlaylistEngine(db: mockDb);
+      final engine = _engineWithData({'listening_history': historyRows});
 
       final stopwatch = Stopwatch()..start();
 
