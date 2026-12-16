@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
+import '../core/services/audio_interruption_controller.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -88,6 +89,8 @@ class UnifiedAudioService extends BaseAudioHandler
   /// ==================== AUDIO SESSION ====================
   AudioSession? _session;
   bool _audioSessionInitialized = false;
+  final AudioInterruptionController _interruptionController =
+      AudioInterruptionController();
 
   /// ==================== PLAYBACK STATE (ValueNotifiers) ====================
   /// Ces ValueNotifiers sont observés par Riverpod pour synchronisation temps réel
@@ -176,20 +179,22 @@ class UnifiedAudioService extends BaseAudioHandler
       _session = await AudioSession.instance;
       await _session!.configure(const AudioSessionConfiguration.music());
 
-      // Handle interruptions (appels, notifications)
+      // Handle interruptions (appels, notifications) without losing user intent.
       _session!.interruptionEventStream.listen((event) {
         if (event.begin) {
+          _interruptionController.onInterruptionBegin(
+            wasPlaying: isPlaying.value,
+          );
           switch (event.type) {
             case AudioInterruptionType.pause:
             case AudioInterruptionType.duck:
             case AudioInterruptionType.unknown:
-              pause();
+              unawaited(_pauseForInterruption());
               break;
           }
         } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
-            play();
+          if (_interruptionController.onInterruptionEnd()) {
+            unawaited(play());
           }
         }
       });
@@ -321,11 +326,20 @@ class UnifiedAudioService extends BaseAudioHandler
 
   @override
   Future<void> pause() async {
+    _interruptionController.onUserPauseOrStop();
     try {
       await player.pause();
       HapticService().tap();
     } catch (e) {
       error.value = 'Pause error: $e';
+    }
+  }
+
+  Future<void> _pauseForInterruption() async {
+    try {
+      await player.pause();
+    } catch (e) {
+      error.value = 'Interruption pause error: $e';
     }
   }
 
@@ -339,6 +353,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
   @override
   Future<void> stop() async {
+    _interruptionController.onUserPauseOrStop();
     try {
       await player.stop();
       await player.seek(Duration.zero);
