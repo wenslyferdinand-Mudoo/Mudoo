@@ -194,7 +194,7 @@ class UnifiedAudioService extends BaseAudioHandler
           }
         } else {
           if (_interruptionController.onInterruptionEnd()) {
-            unawaited(play());
+            unawaited(_resumeAfterInterruption());
           }
         }
       });
@@ -340,6 +340,14 @@ class UnifiedAudioService extends BaseAudioHandler
       await player.pause();
     } catch (e) {
       error.value = 'Interruption pause error: $e';
+    }
+  }
+
+  Future<void> _resumeAfterInterruption() async {
+    try {
+      await player.play();
+    } catch (e) {
+      error.value = 'Interruption resume error: $e';
     }
   }
 
