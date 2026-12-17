@@ -123,8 +123,12 @@ class GemmaChannel(private val context: Context) {
                     if (url.isBlank()) {
                         result.error("INVALID_URL", "Download URL is required", null); return@setMethodCallHandler
                     }
-                    modelManager.resumeDownload(type, url)
-                    result.success(true)
+                    try {
+                        modelManager.resumeDownload(type, url)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("RESUME_DOWNLOAD_ERROR", e.message, null)
+                    }
                 }
 
                 "deleteModel" -> {
@@ -231,7 +235,7 @@ class GemmaChannel(private val context: Context) {
 
     private fun registerDownloadEventChannel(binaryMessenger: BinaryMessenger) {
         EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
+            binaryMessenger,
             DOWNLOAD_EVENT_CHANNEL,
         ).setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
