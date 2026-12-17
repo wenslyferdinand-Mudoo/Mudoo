@@ -10,12 +10,12 @@ La dépendance `sqflite_common_ffi` est déjà déclarée dans `dev_dependencies
 
 - [x] Base neuve : création des tables, index, FTS5 et triggers (test ajouté).
 - [x] FTS5 : identifiants applicatifs TEXT non numériques, insertion, recherche, mise à jour et suppression.
-- [x] Upsert : mise à jour d'une piste existante sans stratégie SQLite REPLACE, avec conservation des relations `playlist_tracks`, `listening_history` et `lyrics`.
+- [x] Upsert : mise à jour d'une piste existante sans stratégie SQLite REPLACE, avec conservation des relations `playlist_tracks`, `listening_history` et `lyrics`, ainsi que l'upsert de playlist sans suppression de ses liens.
 - [x] Migration v2 → v3 : reconstruction transactionnelle des trois index FTS (pistes, paroles, playlists) sans réécrire ni supprimer les lignes source.
 - [ ] Migration v1 → version courante, interruption/reprise, rollback, corruption et fixtures de schémas historiques réellement rencontrés.
 - [ ] Exécution sur SQLite Android/sqflite et recette sur appareil physique ; FFI ne remplace pas ces validations.
 
-Les cases cochées indiquent la couverture ajoutée au code de test, pas une exécution réussie. Les commandes CI et résultats doivent être renseignés après exécution sur le SHA final. Le DAO historique `TrackDao` utilise encore `ConflictAlgorithm.replace` et sérialise des colonnes qui ne correspondent pas au schéma (`album_art_path`, `last_modified`, absence de `file_hash` obligatoire) : il n'est pas encore raccordé au nouvel upsert sûr et reste un point bloquant de l'issue #13.
+Les cases cochées indiquent la couverture ajoutée au code de test, pas une exécution réussie. Les commandes CI et résultats doivent être renseignés après exécution sur le SHA final. Les DAO historiques `TrackDao` et `PlaylistDao` utilisent encore directement `ConflictAlgorithm.replace` et des mappings incompatibles avec le schéma (`album_art_path`/`last_modified`/absence de `file_hash` obligatoire pour les pistes ; `cover_url`/`is_system`/`created_at`/`updated_at` pour les playlists). Ils ne sont pas encore raccordés aux upserts sûrs et restent des points bloquants de l'issue #13.
 
 ## 3. Inventaire des stockages à vérifier pour #13
 
