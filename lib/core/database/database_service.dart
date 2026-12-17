@@ -159,6 +159,43 @@ class MudooDatabase {
     return txn.update('tracks', updates, where: 'id = ?', whereArgs: [id]);
   }
 
+  Future<void> upsertPlaylist(Map<String, dynamic> playlist) async {
+    final id = playlist['id'];
+    if (id is! String || id.isEmpty) {
+      throw ArgumentError.value(
+        id,
+        'playlist[id]',
+        'A non-empty TEXT id is required.',
+      );
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      final existing = await txn.query(
+        'playlists',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+
+      if (existing.isEmpty) {
+        await txn.insert('playlists', playlist);
+        return;
+      }
+
+      final updates = Map<String, dynamic>.from(playlist)..remove('id');
+      if (updates.isNotEmpty) {
+        await txn.update(
+          'playlists',
+          updates,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    });
+  }
+
   /// Close database connection
   Future<void> close() async {
     await _database?.close();
