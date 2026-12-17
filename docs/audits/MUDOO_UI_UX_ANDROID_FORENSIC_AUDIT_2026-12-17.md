@@ -438,10 +438,13 @@ Pendant l'audit :
 
 PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/161
 
-- La PR #161 est ouverte en Draft, base `main`, tête `4ae5894c48f18ac3882bb7a7389f347e2f022d61`.
+- La PR #161 est ouverte en Draft, base `main`. La tête évolue au fil des commits de correction ; vérifier le SHA courant dans GitHub avant validation.
 - Le Repository Structure Guard a terminé avec succès : https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50172077325
 - Le workflow QA Pipeline possède une exécution signalée en échec mais l'API GitHub retourne zéro job pour ce run. Il ne s'agit donc pas d'un échec Flutter/Gradle diagnostiqué ; aucune commande de validation n'a été exécutée dans ce run : https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50172053087
 - PR Intelligence apparaît également avec des exécutions push sans job exploitable.
 - La PR est indiquée mergeable par GitHub au dernier contrôle, mais elle reste Draft et ne doit pas être fusionnée.
 
 La validation applicative reste **NON VÉRIFIÉE** jusqu'à ce qu'un environnement Flutter/Android exécute effectivement les commandes de test et de build sur le SHA courant.
+
+
+Note de licence : Google publie Gemma 4 sous Apache 2.0 ; les générations Gemma antérieures relèvent de conditions différentes. Références officielles : https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ et https://developers.googleblog.com/bring-state-of-the-art-agentic-skills-to-the-edge-with-gemma-4/.
