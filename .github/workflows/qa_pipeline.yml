@@ -115,7 +115,9 @@ jobs:
           grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
           android/gradlew --version
 
-      - name: Build APK (CI validation only)
+      - name: Build APK (CI validation only; debug signing explicitly allowed)
+        env:
+          MUDOO_ALLOW_DEBUG_RELEASE_SIGNING: "true"
         run: flutter build apk --release --no-tree-shake-icons
 
       - name: Upload CI-only APK artifact
