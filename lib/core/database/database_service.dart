@@ -83,9 +83,6 @@ class MudooDatabase {
 
       // FTS indexes are rebuilt by the v3 migration below.
     }
-  }
-
-    }
 
     if (oldVersion < 3) {
       // Rebuild only derived FTS indexes. Source tables and user rows are untouched.
