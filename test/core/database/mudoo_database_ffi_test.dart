@@ -18,6 +18,7 @@ void main() {
       db = await databaseFactoryFfi.openDatabase(
         inMemoryDatabasePath,
         options: OpenDatabaseOptions(
+          version: MEDIA_LIBRARY_DB_VERSION,
           onConfigure: (database) async {
             await database.execute('PRAGMA foreign_keys = ON');
           },
@@ -38,6 +39,12 @@ void main() {
     test('FTS5 indexes and searches TEXT ids without numeric coercion', () async {
       const trackId = 'track:uuid:9f6a2c';
       await db.insert('tracks', _track(trackId, title: 'Aurora Signals'));
+
+      final indexed = await db.rawQuery(
+        'SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?',
+        ['Aurora*'],
+      );
+      expect(indexed.single['track_id'], trackId);
 
       final found = await service.searchTracks('Aurora');
       expect(found, hasLength(1));
