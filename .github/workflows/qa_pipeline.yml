@@ -48,7 +48,6 @@ jobs:
   test:
     name: Flutter Unit & Widget Tests
     runs-on: ubuntu-latest
-    needs: analyze
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -102,33 +101,14 @@ jobs:
       - name: Install dependencies (lockfile enforced)
         run: flutter pub get --enforce-lockfile
 
-      # The repository currently lacks the Gradle wrapper scripts and JAR.
-      # Bootstrap the exact distribution declared in gradle-wrapper.properties.
-      - name: Setup Gradle bootstrap
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "8.11.1"
-
-      - name: Prepare Flutter and Android SDK paths
-        shell: bash
-        run: |
-          test -n "$FLUTTER_ROOT" || { echo "::error::FLUTTER_ROOT is not set"; exit 1; }
-          test -n "$ANDROID_HOME" || { echo "::error::ANDROID_HOME is not set"; exit 1; }
-          {
-            echo "flutter.sdk=$FLUTTER_ROOT"
-            echo "sdk.dir=$ANDROID_HOME"
-          } > android/local.properties
-
-      - name: Generate missing Gradle Wrapper
-        working-directory: android
-        run: gradle wrapper --gradle-version 8.11.1 --distribution-type bin
-
-      - name: Verify Android Gradle Wrapper
+      - name: Verify canonical Gradle Wrapper
         shell: bash
         run: |
           test -x android/gradlew || { echo "::error::android/gradlew is missing or not executable"; exit 1; }
+          test -f android/gradlew.bat || { echo "::error::android/gradlew.bat is missing"; exit 1; }
           test -f android/gradle/wrapper/gradle-wrapper.jar || { echo "::error::Gradle wrapper JAR is missing"; exit 1; }
           test -f android/gradle/wrapper/gradle-wrapper.properties || { echo "::error::Gradle wrapper properties are missing"; exit 1; }
+          grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
           android/gradlew --version
 
       - name: Build APK
