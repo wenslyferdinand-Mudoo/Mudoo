@@ -181,6 +181,14 @@ class GemmaChannel(private val context: Context) {
                                 result.error("MODEL_NOT_FOUND", "Model not downloaded. Call startDownload first.", null)
                                 return@launch
                             }
+                            if (!modelManager.verifyChecksum(type)) {
+                                result.error(
+                                    "MODEL_CHECKSUM_INVALID",
+                                    "Model integrity could not be verified. Configure the trusted SHA-256 before loading.",
+                                    null,
+                                )
+                                return@launch
+                            }
                             inferenceService.loadModel(modelPath, maxTokens)
                             result.success(true)
                         } catch (e: OutOfMemoryError) {
