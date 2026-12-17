@@ -19,9 +19,13 @@ val releaseSigningValues = listOf(
 )
 val hasAnyReleaseSigningValue = releaseSigningValues.any { !it.isNullOrBlank() }
 val hasCompleteReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
+val allowDebugReleaseSigning = System.getenv("MUDOO_ALLOW_DEBUG_RELEASE_SIGNING") == "true"
 
 require(!hasAnyReleaseSigningValue || hasCompleteReleaseSigning) {
     "Incomplete Android release signing environment. Provide all signing values through protected CI secrets."
+}
+require(hasCompleteReleaseSigning || allowDebugReleaseSigning) {
+    "Release signing secrets are required. Set MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true only for non-distribution CI validation."
 }
 
 android {
