@@ -1,0 +1,12 @@
+# Animations Directory
+
+This directory contains Lottie animations for the Mudoo app.
+
+## Usage
+- Loading animations
+- Transition effects
+- Interactive elements
+
+## File Format
+- Use `.json` files for Lottie animations
+- Keep files optimized for mobile performance

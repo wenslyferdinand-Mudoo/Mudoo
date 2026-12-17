@@ -1,0 +1,14 @@
+# Icons Directory
+
+This directory contains icon assets for the Mudoo app.
+
+## Contents
+- App icons
+- Navigation icons
+- Button icons
+- Status icons
+
+## File Format
+- Use `.png` for icons with transparency
+- Use vector formats when possible
+- Follow Material Design guidelines

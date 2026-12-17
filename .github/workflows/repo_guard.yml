@@ -1,0 +1,129 @@
+name: Mudoo Repository Guard
+
+# Runs on every PR and push to main/develop.
+# Blocks merges that introduce unauthorized directories or agent artifacts.
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  structure-guard:
+    name: Repository Structure Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      # ── 1. Block forbidden directories ──────────────────────────
+      - name: Reject forbidden agent artifact directories
+        run: |
+          FORBIDDEN=(
+            ".agents"
+            ".devin/skills"
+            ".devin/memory"
+            ".devin/artifacts"
+            "cyber-security"
+            "Anthropic-Cybersecurity-Skills"
+            "skills"
+          )
+          FOUND=0
+          for dir in "${FORBIDDEN[@]}"; do
+            if [ -d "$dir" ]; then
+              echo "::error::SECURITY: Forbidden directory '$dir' found in repository."
+              echo "::error::This directory is an agent artifact and must not be committed."
+              FOUND=1
+            fi
+          done
+          # Also check for nested forbidden patterns via git ls-files
+          if git ls-files | grep -qE '^\.agents/|^\.devin/skills/|^\.devin/memory/|cyber-security/'; then
+            echo "::error::SECURITY: Agent artifact files detected in tracked files."
+            git ls-files | grep -E '^\.agents/|^\.devin/skills/|^\.devin/memory/|cyber-security/' | head -20
+            FOUND=1
+          fi
+          if [ "$FOUND" -eq 1 ]; then
+            echo ""
+            echo "::error::Repository guard failed. Remove agent artifacts before merging."
+            echo "::error::Run: git rm -r --cached .agents/ .devin/skills/"
+            exit 1
+          fi
+          echo "✅ No forbidden agent directories found."
+
+      # ── 2. Block gitlinks / accidental submodules ────────────────
+      - name: Reject accidental gitlinks (mode 160000)
+        run: |
+          GITLINKS=$(git ls-tree -r HEAD | grep '^160000' || true)
+          if [ -n "$GITLINKS" ]; then
+            echo "::error::SECURITY: Gitlink (submodule pointer) detected:"
+            echo "$GITLINKS"
+            echo "::error::Remove with: git rm --cached <path>"
+            exit 1
+          fi
+          echo "✅ No gitlinks detected."
+
+      # ── 3. Block sensitive files ─────────────────────────────────
+      - name: Reject sensitive files
+        run: |
+          SENSITIVE=$(git ls-files | grep -E \
+            'key\.properties$|\.jks$|\.keystore$|\.p12$|\.pem$|signing_report\.txt$|^tatus$' \
+            || true)
+          if [ -n "$SENSITIVE" ]; then
+            echo "::error::SECURITY: Sensitive file(s) tracked in repository:"
+            echo "$SENSITIVE"
+            exit 1
+          fi
+          echo "✅ No sensitive files tracked."
+
+      # ── 4. Block garbage/generated files ─────────────────────────
+      - name: Reject generated artifact files
+        run: |
+          GARBAGE=$(git ls-files | grep -E \
+            '^analyze_.*\.(txt|log)$|^signing_report\.|^tatus$|^build_errors\.' \
+            || true)
+          if [ -n "$GARBAGE" ]; then
+            echo "::error::CLEANUP: Generated artifact file(s) tracked in repository:"
+            echo "$GARBAGE"
+            echo "::error::Add to .gitignore and run: git rm --cached <file>"
+            exit 1
+          fi
+          echo "✅ No generated artifact files tracked."
+
+      # ── 5. Validate authorized top-level structure ───────────────
+      - name: Validate top-level directory structure
+        run: |
+          AUTHORIZED=(
+            ".agents" ".devin" ".github" ".gitattributes" ".gitignore"
+            ".guardian_state.json" ".jules" ".metadata" ".mudoo_dictionary.json"
+            ".vscode" ".windsurf" "AI_COMPATIBILITY.md"
+            "ARCHITECTURE_AUDIT_REPORT.md" "BUILD.bat" "CHECKLIST_PLAYSTORE.md"
+            "DESIGN_SYSTEM.md" "FIREBASE_SETUP.md" "GEMMA.md"
+            "LOCALIZATION_AUDIT.md" "LOCALIZATION_CHECK_REPORT.md"
+            "LOCALIZATION_COMPLETION_REPORT.md" "LOCALIZATION_IMPLEMENTATION_REPORT.md"
+            "LOCALIZATION_STATUS.md" "MANUAL_BUILD.md" "MUDOO_GEMMA_AI_VISION.md"
+            "PROJECT_COMPLETE.md" "README.md" "REFACTORING_PLAN.md" "RULES.md"
+            "analysis_options.yaml" "android" "assets" "build_clean.ps1"
+            "build_errors.txt" "build_simple.bat" "cspell.json" "devtools_options.yaml"
+            "docs" "firebase.json" "ios" "l10n.yaml" "lib" "linux" "macos"
+            "pubspec.lock" "pubspec.yaml" "test" "tools" "web" "windows"
+          )
+          UNKNOWN=0
+          for item in $(ls -A); do
+            FOUND=0
+            for auth in "${AUTHORIZED[@]}"; do
+              if [ "$item" = "$auth" ]; then
+                FOUND=1
+                break
+              fi
+            done
+            if [ "$FOUND" -eq 0 ]; then
+              echo "::warning::Unknown top-level item: '$item' — not in authorized list."
+              UNKNOWN=1
+            fi
+          done
+          if [ "$UNKNOWN" -eq 1 ]; then
+            echo "::warning::Review unknown items above. If legitimate, add to the authorized list in repo_guard.yml."
+          else
+            echo "✅ Top-level structure matches authorized list."
+          fi

@@ -1,0 +1,182 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# AGENT ARTIFACT HARDENING — DO NOT REMOVE
+# Prevents external AI agents from injecting skills, templates, or tool
+# artifacts into the Mudoo source tree.
+# Authorized agent config dirs (explicitly tracked): .jules/ .windsurf/ .devin/workflows/
+# ═══════════════════════════════════════════════════════════════════════════
+
+# Windsurf/Cursor IDE — skill packs (auto-populated by IDE, not source code)
+.agents/
+.agents/**
+
+# Devin — skills injection (only .devin/workflows/ is allowed, tracked explicitly)
+.devin/skills/
+.devin/skills/**
+.devin/memory/
+.devin/memory/**
+.devin/artifacts/
+.devin/artifacts/**
+.devin/tmp/
+.devin/tmp/**
+
+# Generic agent skill/template directories
+skills/
+**/skills/*.md
+cyber-security/
+cyber-security/**
+*-security/
+
+# External repo artifacts (nested git repos injected as submodules or plain dirs)
+Anthropic-Cybersecurity-Skills/
+Anthropic*/
+*-Skills/
+
+# Agent runtime state files (not source code)
+.guardian_state.json
+.agent_state.json
+.agent_memory.json
+agent_memory.json
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# ─── SECURITY — NEVER COMMIT ────────────────────────────────────────────────
+# Signing credentials (contain real passwords)
+android/key.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+*.cer
+
+# ─── BUILD ARTIFACTS / GENERATED ────────────────────────────────────────────
+# Flutter build outputs
+build/
+debug-info/
+*.symbols
+app.*.symbols
+app.*.map.json
+
+# Gradle
+.gradle/
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/local.properties
+
+# iOS CocoaPods
+ios/Pods/
+ios/.symlinks/
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+
+# macOS
+macos/Flutter/ephemeral/
+
+# Windows
+windows/flutter/generated_plugin_registrant.cc
+windows/flutter/generated_plugins.cmake
+
+# Linux
+linux/flutter/generated_plugin_registrant.cc
+linux/flutter/generated_plugins.cmake
+
+# ─── GARBAGE / TEMP FILES ────────────────────────────────────────────────────
+# Mistyped git commands saved as files
+tatus
+status
+tatus.txt
+
+# Flutter analyze output files (generated, not source)
+analyze_*.txt
+analyze_*.log
+build_errors.txt
+build_output.log
+
+# Signing reports (Gradle output)
+signing_report.txt
+
+# Local debug/trace
+*.trace
+*.heapsnapshot
+
+# ─── ENVIRONMENT / LOCAL CONFIG ──────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.env
+local.properties
+
+# ─── NESTED GIT REPOS (prevent accidental gitlink) ───────────────────────────
+Anthropic-Cybersecurity-Skills/
+
+# ─── IDE SPECIFIC ────────────────────────────────────────────────────────────
+# VS Code — keep .vscode/settings.json if needed, ignore launch/tasks
+# .vscode/
+
+# Android Studio
+*.iml
+*.ipr
+*.iws
+.idea/
+.gradle/
+
+# ─── macOS ───────────────────────────────────────────────────────────────────
+.DS_Store
+**/.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# ─── Windows ─────────────────────────────────────────────────────────────────
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/

@@ -1,0 +1,137 @@
+/// Format of lyrics content.
+enum LyricsFormat { plain, lrc, srt }
+
+/// Source of lyrics (for conflict resolution).
+enum LyricsSource { embedded, local, enriched, userEdited }
+
+/// A single time-stamped lyric line (LRC / SRT format).
+class LyricLine {
+  final int id;
+  final int lyricsId;
+  final int timestampMs;
+  final String text;
+
+  const LyricLine({
+    required this.id,
+    required this.lyricsId,
+    required this.timestampMs,
+    required this.text,
+  });
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'lyrics_id': lyricsId,
+    'timestamp_ms': timestampMs,
+    'text': text,
+  };
+
+  factory LyricLine.fromMap(Map<String, dynamic> m) => LyricLine(
+    id: m['id'] as int? ?? 0,
+    lyricsId: m['lyrics_id'] as int? ?? 0,
+    timestampMs: m['timestamp_ms'] as int,
+    text: m['text'] as String,
+  );
+}
+
+/// Complete lyrics for one track.
+class Lyrics {
+  final int? id;
+  final String songId;
+  final String content;      // Raw full lyrics text
+  final LyricsFormat format;
+  final bool isSynced;       // Has timestamps
+  final LyricsSource source;
+  final DateTime createdAt;
+  final bool isUserEdited;   // Never auto-overwrite user edits
+  final List<LyricLine> lines;   // Parsed lines (populated by engine)
+
+  const Lyrics({
+    this.id,
+    required this.songId,
+    required this.content,
+    this.format = LyricsFormat.plain,
+    this.isSynced = false,
+    this.source = LyricsSource.local,
+    required this.createdAt,
+    this.isUserEdited = false,
+    this.lines = const [],
+  });
+
+  bool get hasTimestamps => isSynced && lines.isNotEmpty;
+
+  /// Returns the active lyric line for [positionMs] during playback.
+  LyricLine? activeLineAt(int positionMs) {
+    if (lines.isEmpty) return null;
+    LyricLine? active;
+    for (final line in lines) {
+      if (line.timestampMs <= positionMs) {
+        active = line;
+      } else {
+        break;
+      }
+    }
+    return active;
+  }
+
+  /// Index of the active line in [lines] at [positionMs].
+  int activeIndexAt(int positionMs) {
+    if (lines.isEmpty) return -1;
+    int idx = -1;
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i].timestampMs <= positionMs) {
+        idx = i;
+      } else {
+        break;
+      }
+    }
+    return idx;
+  }
+
+  Map<String, dynamic> toMap() => {
+    'song_id': songId,
+    'content': content,
+    'format': format.name,
+    'is_synced': isSynced ? 1 : 0,
+    'source': source.name,
+    'created_at': createdAt.millisecondsSinceEpoch,
+    'is_user_edited': isUserEdited ? 1 : 0,
+  };
+
+  factory Lyrics.fromMap(Map<String, dynamic> m, {List<LyricLine> lines = const []}) =>
+      Lyrics(
+        id: m['id'] as int?,
+        songId: m['song_id'] as String,
+        content: m['content'] as String,
+        format: LyricsFormat.values.firstWhere(
+          (f) => f.name == m['format'],
+          orElse: () => LyricsFormat.plain,
+        ),
+        isSynced: (m['is_synced'] as int? ?? 0) == 1,
+        source: LyricsSource.values.firstWhere(
+          (s) => s.name == m['source'],
+          orElse: () => LyricsSource.local,
+        ),
+        createdAt: DateTime.fromMillisecondsSinceEpoch(m['created_at'] as int),
+        isUserEdited: (m['is_user_edited'] as int? ?? 0) == 1,
+        lines: lines,
+      );
+
+  Lyrics copyWith({
+    String? content,
+    LyricsFormat? format,
+    bool? isSynced,
+    LyricsSource? source,
+    bool? isUserEdited,
+    List<LyricLine>? lines,
+  }) => Lyrics(
+    id: id,
+    songId: songId,
+    content: content ?? this.content,
+    format: format ?? this.format,
+    isSynced: isSynced ?? this.isSynced,
+    source: source ?? this.source,
+    createdAt: createdAt,
+    isUserEdited: isUserEdited ?? this.isUserEdited,
+    lines: lines ?? this.lines,
+  );
+}

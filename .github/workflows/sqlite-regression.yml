@@ -1,0 +1,35 @@
+name: SQLite data preservation regression
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/services/database_service.dart"
+      - "lib/core/services/initialization_manager.dart"
+      - "test/services/database_service_recovery_test.dart"
+      - ".github/workflows/sqlite-regression.yml"
+  push:
+    branches: [main]
+    paths:
+      - "lib/services/database_service.dart"
+      - "lib/core/services/initialization_manager.dart"
+      - "test/services/database_service_recovery_test.dart"
+      - ".github/workflows/sqlite-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-open-failure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.0"
+          cache: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Verify failed opens preserve existing database bytes
+        run: flutter test test/services/database_service_recovery_test.dart

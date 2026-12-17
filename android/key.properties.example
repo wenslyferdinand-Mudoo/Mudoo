@@ -1,0 +1,13 @@
+# Copy this file to key.properties and fill in your values
+# NEVER commit key.properties — it is in .gitignore
+#
+# For CI/CD, set these as GitHub Actions secrets:
+#   KEYSTORE_BASE64   (base64-encoded .jks file)
+#   KEY_STORE_PASSWORD
+#   KEY_PASSWORD
+#   KEY_ALIAS
+
+storeFile=path/to/your/keystore.jks
+storePassword=your_store_password
+keyAlias=your_key_alias
+keyPassword=your_key_password

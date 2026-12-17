@@ -1,0 +1,76 @@
+#!/bin/sh
+# Mudoo Pre-Commit Guard — Agent Artifact Protection
+# Blocks local commits that contain forbidden agent artifacts BEFORE they reach CI.
+#
+# Install once per clone:
+#   git config core.hooksPath .githooks
+#
+# This hook runs automatically on every `git commit`.
+
+STAGED=$(git diff --cached --name-only)
+
+# ── 1. Block forbidden agent artifact directories ──────────────────────────
+FORBIDDEN_PATTERN='(^|/)\.agents/|(^|/)\.devin/skills/|(^|/)\.devin/memory/|(^|/)\.devin/artifacts/|(^|/)cyber-security/|(^|/)Anthropic-|.*-Skills/'
+
+AGENT_FILES=$(echo "$STAGED" | grep -E "$FORBIDDEN_PATTERN" || true)
+
+if [ -n "$AGENT_FILES" ]; then
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════╗"
+  echo "║  ❌  MUDOO PRE-COMMIT GUARD — COMMIT BLOCKED             ║"
+  echo "╚══════════════════════════════════════════════════════════╝"
+  echo ""
+  echo "  Forbidden agent artifact files detected in staged changes:"
+  echo ""
+  echo "$AGENT_FILES" | sed 's/^/    /'
+  echo ""
+  echo "  These patterns are prohibited:"
+  echo "    .agents/          → Windsurf IDE skill packs (IDE-internal)"
+  echo "    .devin/skills/    → Devin agent skills injection"
+  echo "    .devin/memory/    → Devin runtime memory"
+  echo "    cyber-security/   → External security pack"
+  echo "    *-Skills/         → External repository artifacts"
+  echo ""
+  echo "  Run: git restore --staged <file>  to unstage these files."
+  echo "  Or:  git rm --cached <file>       to remove from tracking."
+  echo ""
+  exit 1
+fi
+
+# ── 2. Block accidental gitlinks (mode 160000) ─────────────────────────────
+GITLINKS=$(git diff --cached --raw | grep '^:...... 160000' | awk '{print $6}' || true)
+
+if [ -n "$GITLINKS" ]; then
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════╗"
+  echo "║  ❌  MUDOO PRE-COMMIT GUARD — GITLINK BLOCKED            ║"
+  echo "╚══════════════════════════════════════════════════════════╝"
+  echo ""
+  echo "  Gitlink (submodule pointer) detected:"
+  echo "$GITLINKS" | sed 's/^/    /'
+  echo ""
+  echo "  Fix: git rm --cached <path>"
+  echo ""
+  exit 1
+fi
+
+# ── 3. Block sensitive credential files ────────────────────────────────────
+SENSITIVE=$(echo "$STAGED" | grep -E '(^|/)key\.properties$|\.jks$|\.keystore$|signing_report\.txt$|(^|/)tatus$' || true)
+
+if [ -n "$SENSITIVE" ]; then
+  echo ""
+  echo "╔══════════════════════════════════════════════════════════╗"
+  echo "║  ❌  MUDOO PRE-COMMIT GUARD — SENSITIVE FILE BLOCKED     ║"
+  echo "╚══════════════════════════════════════════════════════════╝"
+  echo ""
+  echo "  Sensitive file(s) detected in staged changes:"
+  echo "$SENSITIVE" | sed 's/^/    /'
+  echo ""
+  echo "  These files contain credentials and MUST NOT be committed."
+  echo "  Fix: git restore --staged <file>"
+  echo ""
+  exit 1
+fi
+
+# ── All checks passed ───────────────────────────────────────────────────────
+exit 0

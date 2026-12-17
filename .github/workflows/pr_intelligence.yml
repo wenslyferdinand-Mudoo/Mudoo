@@ -1,0 +1,410 @@
+name: Mudoo PR Intelligence Gate
+
+# Analyzes every Pull Request and posts a structured risk report.
+# NEVER blocks merges — human decision only.
+# Classification: SAFE ✅ | NEEDS REVIEW ⚠️ | HIGH RISK ❌ | ARCHITECTURE BREAKING 🔴
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main, develop]
+
+permissions:
+  pull-requests: write
+  issues: write
+  contents: read
+
+jobs:
+  analyze:
+    name: PR Intelligence Analysis
+    runs-on: ubuntu-latest
+    # Never block — always succeed regardless of findings
+    if: always()
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+          fetch-depth: 0
+
+      - name: Fetch base branch for diff
+        run: git fetch origin ${{ github.base_ref }} --depth=50
+
+      # ── Collect changed files ──────────────────────────────────────────────
+      - name: Collect changed files
+        id: files
+        run: |
+          BASE="origin/${{ github.base_ref }}"
+          HEAD="${{ github.sha }}"
+
+          git diff --name-only "$BASE"..."$HEAD" > /tmp/changed_files.txt
+          echo "Changed files:"
+          cat /tmp/changed_files.txt
+
+          # Count by category
+          echo "total=$(wc -l < /tmp/changed_files.txt)" >> $GITHUB_OUTPUT
+          echo "lib_count=$(grep -c '^lib/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "test_count=$(grep -c '^test/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "android_count=$(grep -c '^android/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "ci_count=$(grep -c '^\.github/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "pubspec_changed=$(grep -c 'pubspec\.yaml' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+
+      # ── Detect critical architecture patterns ─────────────────────────────
+      - name: Detect architecture risk patterns
+        id: arch
+        run: |
+          BASE="origin/${{ github.base_ref }}"
+          HEAD="${{ github.sha }}"
+
+          # Audio architecture risk
+          AUDIO_FILES=$(grep -E 'unified_audio_service|audio_handler|audio_provider|AudioService|BaseAudioHandler' /tmp/changed_files.txt || true)
+          echo "audio_risk=$([ -n "$AUDIO_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+          echo "audio_files<<EOF" >> $GITHUB_OUTPUT
+          echo "$AUDIO_FILES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+          # State management risk
+          STATE_FILES=$(grep -E 'provider|riverpod|ValueNotifier|ValueListenableBuilder|StateNotifier|ChangeNotifier' /tmp/changed_files.txt || true)
+          echo "state_risk=$([ -n "$STATE_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+          # Repository layer risk
+          REPO_FILES=$(grep -E 'repository|_repository\.dart|Repository\.dart' /tmp/changed_files.txt || true)
+          echo "repo_risk=$([ -n "$REPO_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+          # Initialization order risk
+          INIT_FILES=$(grep -E 'initialization_manager|main\.dart' /tmp/changed_files.txt || true)
+          echo "init_risk=$([ -n "$INIT_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+          # Database schema risk
+          DB_FILES=$(grep -E 'database_schema|sqlite_helper|database_service' /tmp/changed_files.txt || true)
+          echo "db_risk=$([ -n "$DB_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+          # i18n risk
+          I18N_FILES=$(grep -E '\.arb$|app_localizations|l10n' /tmp/changed_files.txt || true)
+          echo "i18n_risk=$([ -n "$I18N_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+          # CI/CD risk
+          CI_FILES=$(grep -E '^\.github/' /tmp/changed_files.txt || true)
+          echo "ci_risk=$([ -n "$CI_FILES" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+          # pubspec risk
+          PUBSPEC=$(grep 'pubspec\.yaml' /tmp/changed_files.txt || true)
+          echo "pubspec_risk=$([ -n "$PUBSPEC" ] && echo 'true' || echo 'false')" >> $GITHUB_OUTPUT
+
+      # ── Detect agent contamination ─────────────────────────────────────────
+      - name: Detect agent contamination
+        id: contamination
+        run: |
+          AGENT_FILES=$(grep -E '^\.agents/|^\.devin/skills/|^\.devin/memory/|cyber-security/|Anthropic-' \
+            /tmp/changed_files.txt || true)
+          SENSITIVE_FILES=$(grep -E 'key\.properties$|\.jks$|\.keystore$|signing_report|^tatus$' \
+            /tmp/changed_files.txt || true)
+          GITLINKS=$(git ls-tree -r ${{ github.sha }} 2>/dev/null | grep '^160000' || true)
+          GARBAGE=$(grep -E '^analyze_.*\.(txt|log)$|^build_errors\.' /tmp/changed_files.txt || true)
+
+          HAS_AGENT=$([ -n "$AGENT_FILES" ] && echo 'true' || echo 'false')
+          HAS_SENSITIVE=$([ -n "$SENSITIVE_FILES" ] && echo 'true' || echo 'false')
+          HAS_GITLINK=$([ -n "$GITLINKS" ] && echo 'true' || echo 'false')
+          HAS_GARBAGE=$([ -n "$GARBAGE" ] && echo 'true' || echo 'false')
+
+          echo "has_agent=$HAS_AGENT" >> $GITHUB_OUTPUT
+          echo "has_sensitive=$HAS_SENSITIVE" >> $GITHUB_OUTPUT
+          echo "has_gitlink=$HAS_GITLINK" >> $GITHUB_OUTPUT
+          echo "has_garbage=$HAS_GARBAGE" >> $GITHUB_OUTPUT
+
+          echo "agent_files<<EOF" >> $GITHUB_OUTPUT
+          echo "$AGENT_FILES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          echo "sensitive_files<<EOF" >> $GITHUB_OUTPUT
+          echo "$SENSITIVE_FILES" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+      # ── Detect content patterns in diffs ──────────────────────────────────
+      - name: Detect risky code patterns in diff
+        id: patterns
+        run: |
+          BASE="origin/${{ github.base_ref }}"
+          git diff "$BASE"..."${{ github.sha }}" > /tmp/full_diff.txt 2>/dev/null || true
+
+          # Anti-patterns from Mudoo checklist
+          AP_ADDLISTENER=$(grep -c 'addListener.*build\|build.*addListener\|\.addListener()' /tmp/full_diff.txt || echo 0)
+          AP_AUDIOSERVICE_INITSTATE=$(grep -c 'AudioService\.init.*initState\|initState.*AudioService\.init' /tmp/full_diff.txt || echo 0)
+          AP_DISPOSE_WIDGET=$(grep -c 'audioService\.dispose\(\)' /tmp/full_diff.txt || echo 0)
+          AP_URI_PARSE=$(grep -c 'Uri\.parse.*localPath\|Uri\.parse.*filePath' /tmp/full_diff.txt || echo 0)
+          AP_HARDCODED_STRING=$(grep -cP '^\+\s+[A-Z][a-z].*["'"'"'][A-Z][a-z ]{5,}["'"'"']' /tmp/full_diff.txt || echo 0)
+
+          echo "ap_addlistener=$AP_ADDLISTENER" >> $GITHUB_OUTPUT
+          echo "ap_audioservice=$AP_AUDIOSERVICE_INITSTATE" >> $GITHUB_OUTPUT
+          echo "ap_dispose=$AP_DISPOSE_WIDGET" >> $GITHUB_OUTPUT
+          echo "ap_uri_parse=$AP_URI_PARSE" >> $GITHUB_OUTPUT
+          echo "ap_hardcoded=$AP_HARDCODED_STRING" >> $GITHUB_OUTPUT
+
+          TOTAL_ANTI=$(( AP_ADDLISTENER + AP_AUDIOSERVICE_INITSTATE + AP_DISPOSE_WIDGET + AP_URI_PARSE ))
+          echo "total_antipatterns=$TOTAL_ANTI" >> $GITHUB_OUTPUT
+
+      # ── Compute classification ─────────────────────────────────────────────
+      - name: Compute PR classification
+        id: classification
+        run: |
+          # Default
+          LABEL="SAFE TO MERGE"
+          EMOJI="✅"
+          COLOR="0075ca"
+
+          # NEEDS REVIEW conditions
+          if [ "${{ steps.arch.outputs.audio_risk }}" = "true" ] || \
+             [ "${{ steps.arch.outputs.init_risk }}" = "true" ] || \
+             [ "${{ steps.arch.outputs.db_risk }}" = "true" ] || \
+             [ "${{ steps.arch.outputs.pubspec_risk }}" = "true" ] || \
+             [ "${{ steps.arch.outputs.ci_risk }}" = "true" ] || \
+             [ "${{ steps.patterns.outputs.total_antipatterns }}" -gt 0 ]; then
+            LABEL="NEEDS REVIEW"
+            EMOJI="⚠️"
+            COLOR="e4e669"
+          fi
+
+          # HIGH RISK conditions
+          if [ "${{ steps.arch.outputs.audio_risk }}" = "true" ] && \
+             [ "${{ steps.arch.outputs.state_risk }}" = "true" ]; then
+            LABEL="HIGH RISK"
+            EMOJI="❌"
+            COLOR="d93f0b"
+          fi
+
+          if [ "${{ steps.contamination.outputs.has_garbage }}" = "true" ] || \
+             [ "${{ steps.contamination.outputs.has_sensitive }}" = "true" ]; then
+            LABEL="HIGH RISK"
+            EMOJI="❌"
+            COLOR="d93f0b"
+          fi
+
+          # ARCHITECTURE BREAKING conditions
+          if [ "${{ steps.contamination.outputs.has_agent }}" = "true" ] || \
+             [ "${{ steps.contamination.outputs.has_gitlink }}" = "true" ]; then
+            LABEL="ARCHITECTURE BREAKING"
+            EMOJI="🔴"
+            COLOR="b60205"
+          fi
+
+          if [ "${{ steps.arch.outputs.init_risk }}" = "true" ] && \
+             [ "${{ steps.arch.outputs.audio_risk }}" = "true" ]; then
+            LABEL="ARCHITECTURE BREAKING"
+            EMOJI="🔴"
+            COLOR="b60205"
+          fi
+
+          echo "label=$LABEL" >> $GITHUB_OUTPUT
+          echo "emoji=$EMOJI" >> $GITHUB_OUTPUT
+          echo "color=$COLOR" >> $GITHUB_OUTPUT
+
+          # Create label on GitHub (ignore if exists)
+          gh label create "$LABEL" --color "$COLOR" --force 2>/dev/null || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── Apply label to PR ─────────────────────────────────────────────────
+      - name: Apply PR label
+        run: |
+          # Remove all classification labels first
+          for lbl in "SAFE TO MERGE" "NEEDS REVIEW" "HIGH RISK" "ARCHITECTURE BREAKING"; do
+            gh pr edit ${{ github.event.pull_request.number }} --remove-label "$lbl" 2>/dev/null || true
+          done
+          # Apply new label
+          gh pr edit ${{ github.event.pull_request.number }} \
+            --add-label "${{ steps.classification.outputs.label }}" 2>/dev/null || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── Post smart comment ────────────────────────────────────────────────
+      - name: Post PR Intelligence Report
+        uses: actions/github-script@v7
+        env:
+          LABEL: ${{ steps.classification.outputs.label }}
+          EMOJI: ${{ steps.classification.outputs.emoji }}
+          TOTAL_FILES: ${{ steps.files.outputs.total }}
+          LIB_COUNT: ${{ steps.files.outputs.lib_count }}
+          TEST_COUNT: ${{ steps.files.outputs.test_count }}
+          ANDROID_COUNT: ${{ steps.files.outputs.android_count }}
+          CI_COUNT: ${{ steps.files.outputs.ci_count }}
+          AUDIO_RISK: ${{ steps.arch.outputs.audio_risk }}
+          AUDIO_FILES: ${{ steps.arch.outputs.audio_files }}
+          STATE_RISK: ${{ steps.arch.outputs.state_risk }}
+          REPO_RISK: ${{ steps.arch.outputs.repo_risk }}
+          INIT_RISK: ${{ steps.arch.outputs.init_risk }}
+          DB_RISK: ${{ steps.arch.outputs.db_risk }}
+          I18N_RISK: ${{ steps.arch.outputs.i18n_risk }}
+          CI_RISK: ${{ steps.arch.outputs.ci_risk }}
+          PUBSPEC_RISK: ${{ steps.arch.outputs.pubspec_risk }}
+          HAS_AGENT: ${{ steps.contamination.outputs.has_agent }}
+          HAS_SENSITIVE: ${{ steps.contamination.outputs.has_sensitive }}
+          HAS_GITLINK: ${{ steps.contamination.outputs.has_gitlink }}
+          HAS_GARBAGE: ${{ steps.contamination.outputs.has_garbage }}
+          AGENT_FILES: ${{ steps.contamination.outputs.agent_files }}
+          SENSITIVE_FILES: ${{ steps.contamination.outputs.sensitive_files }}
+          AP_ADDLISTENER: ${{ steps.patterns.outputs.ap_addlistener }}
+          AP_AUDIOSERVICE: ${{ steps.patterns.outputs.ap_audioservice }}
+          AP_DISPOSE: ${{ steps.patterns.outputs.ap_dispose }}
+          AP_URI_PARSE: ${{ steps.patterns.outputs.ap_uri_parse }}
+          TOTAL_ANTIPATTERNS: ${{ steps.patterns.outputs.total_antipatterns }}
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const label = process.env.LABEL;
+            const emoji = process.env.EMOJI;
+            const totalFiles = parseInt(process.env.TOTAL_FILES) || 0;
+            const libCount = parseInt(process.env.LIB_COUNT) || 0;
+            const testCount = parseInt(process.env.TEST_COUNT) || 0;
+            const androidCount = parseInt(process.env.ANDROID_COUNT) || 0;
+            const ciCount = parseInt(process.env.CI_COUNT) || 0;
+
+            const audioRisk = process.env.AUDIO_RISK === 'true';
+            const stateRisk = process.env.STATE_RISK === 'true';
+            const repoRisk = process.env.REPO_RISK === 'true';
+            const initRisk = process.env.INIT_RISK === 'true';
+            const dbRisk = process.env.DB_RISK === 'true';
+            const i18nRisk = process.env.I18N_RISK === 'true';
+            const ciRisk = process.env.CI_RISK === 'true';
+            const pubspecRisk = process.env.PUBSPEC_RISK === 'true';
+
+            const hasAgent = process.env.HAS_AGENT === 'true';
+            const hasSensitive = process.env.HAS_SENSITIVE === 'true';
+            const hasGitlink = process.env.HAS_GITLINK === 'true';
+            const hasGarbage = process.env.HAS_GARBAGE === 'true';
+            const agentFiles = process.env.AGENT_FILES || '';
+            const sensitiveFiles = process.env.SENSITIVE_FILES || '';
+
+            const apAddlistener = parseInt(process.env.AP_ADDLISTENER) || 0;
+            const apAudioservice = parseInt(process.env.AP_AUDIOSERVICE) || 0;
+            const apDispose = parseInt(process.env.AP_DISPOSE) || 0;
+            const apUriParse = parseInt(process.env.AP_URI_PARSE) || 0;
+            const totalAntipatterns = parseInt(process.env.TOTAL_ANTIPATTERNS) || 0;
+
+            // Build risk analysis section
+            let risks = [];
+            if (audioRisk) risks.push('🔊 **Audio architecture** — changes to `UnifiedAudioService` or audio pipeline detected. Verify SSOT pattern is preserved.');
+            if (initRisk && audioRisk) risks.push('🔴 **Initialization order** — `main.dart` or `initialization_manager.dart` + audio changed together. Verify 10-step init order is intact.');
+            if (stateRisk) risks.push('⚡ **State management** — Riverpod providers or ValueNotifier changes. Verify no `addListener()` in `build()`, no `.value` direct access.');
+            if (repoRisk) risks.push('🗄️ **Repository layer** — Repository classes modified. Verify no business logic migration across layers.');
+            if (dbRisk) risks.push('💾 **Database schema** — SQLite schema changes detected. Verify migration version is incremented.');
+            if (i18nRisk) risks.push('🌐 **i18n/ARB files** — Localization changes. Verify all 4 ARBs (ht/fr/en/es) updated. No Dart reserved words as keys.');
+            if (ciRisk) risks.push('⚙️ **CI/CD modified** — GitHub Actions workflows changed. Verify Flutter version coherence with `pubspec.yaml`.');
+            if (pubspecRisk) risks.push('📦 **Dependencies changed** — `pubspec.yaml` modified. Verify no breaking SDK constraint changes. Run `flutter pub get` and `flutter analyze`.');
+
+            // Anti-patterns
+            let antipatterns = [];
+            if (apAddlistener > 0) antipatterns.push(`⛔ \`addListener()\` detected in suspicious context (${apAddlistener} occurrence(s)) — may cause memory leaks if inside \`build()\``);
+            if (apAudioservice > 0) antipatterns.push(`⛔ \`AudioService.init()\` near \`initState\` detected — must be called BEFORE \`runApp()\``);
+            if (apDispose > 0) antipatterns.push(`⛔ \`audioService.dispose()\` from widget detected — this kills the singleton`);
+            if (apUriParse > 0) antipatterns.push(`⛔ \`Uri.parse(localPath)\` detected — use \`Uri.file(localPath)\` for local files`);
+
+            // Contamination section
+            let contamination = [];
+            if (hasAgent) contamination.push(`🚫 **Agent artifacts detected**:\n\`\`\`\n${agentFiles}\n\`\`\`\n→ Must be removed before merge. Run: \`git rm --cached <path>\``);
+            if (hasSensitive) contamination.push(`🔑 **Sensitive files detected**:\n\`\`\`\n${sensitiveFiles}\n\`\`\`\n→ NEVER commit credentials. Remove immediately.`);
+            if (hasGitlink) contamination.push(`🔗 **Gitlink (submodule pointer) detected** — breaks Jules/Docker. Run: \`git rm --cached <path>\``);
+            if (hasGarbage) contamination.push(`🗑️ **Generated artifact files tracked** — add to \`.gitignore\` and run \`git rm --cached\``);
+
+            // Merge recommendation
+            let recommendation, recEmoji;
+            if (label === 'SAFE TO MERGE') {
+              recommendation = 'No significant risks detected. This PR can be merged safely.';
+              recEmoji = '✅';
+            } else if (label === 'NEEDS REVIEW') {
+              recommendation = 'Review the flagged risks above before merging. One or more architecture-sensitive areas are affected.';
+              recEmoji = '⚠️';
+            } else if (label === 'HIGH RISK') {
+              recommendation = 'Careful review required. Multiple risk factors detected. Consider requesting a second review.';
+              recEmoji = '❌';
+            } else {
+              recommendation = 'Do NOT merge without thorough manual review. Critical architecture or security issues detected.';
+              recEmoji = '🔴';
+            }
+
+            // Build the full comment
+            const riskSection = risks.length > 0
+              ? risks.map(r => `- ${r}`).join('\n')
+              : '- ✅ No architecture risks detected';
+
+            const antiSection = antipatterns.length > 0
+              ? antipatterns.map(a => `- ${a}`).join('\n')
+              : '- ✅ No forbidden patterns detected';
+
+            const contamSection = contamination.length > 0
+              ? contamination.map(c => `- ${c}`).join('\n')
+              : '- ✅ No agent artifacts or sensitive files detected';
+
+            const comment = `## ${emoji} PR Intelligence Report — \`${label}\`
+
+> 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*
+
+---
+
+## 📊 Summary
+
+| Category | Files |
+|---|---|
+| **Total changed** | ${totalFiles} |
+| **Flutter/Dart** (\`lib/\`) | ${libCount} |
+| **Tests** (\`test/\`) | ${testCount} |
+| **Android native** (\`android/\`) | ${androidCount} |
+| **CI/CD** (\`\.github/\`) | ${ciCount} |
+
+---
+
+## 🏷️ Classification
+
+**\`${label}\` ${emoji}**
+
+---
+
+## ⚠️ Risk Analysis
+
+### Architecture Risks
+${riskSection}
+
+### Code Anti-Patterns (Mudoo Forbidden Patterns)
+${antiSection}
+
+### Agent Contamination & Security
+${contamSection}
+
+---
+
+## 🔀 Merge Recommendation
+
+${recEmoji} **${recommendation}**
+
+${label === 'SAFE TO MERGE' ? '' : `
+### Suggested actions before merge
+${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}${pubspecRisk ? '- Run `flutter pub get` && `flutter analyze --no-fatal-infos`\n' : ''}${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}
+`}
+
+---
+<sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
+
+            // Find and update existing bot comment, or create new one
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const botComment = comments.find(c =>
+              c.user.type === 'Bot' && c.body.includes('PR Intelligence Report')
+            );
+
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body: comment,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: comment,
+              });
+            }
