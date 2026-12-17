@@ -1,4 +1,5 @@
 // cspell:disable
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,7 +17,8 @@ class MudooDatabase {
 
   Database? _database;
 
-  /// Inject custom database for unit testing
+  /// Inject custom database for isolated SQLite tests.
+  @visibleForTesting
   void setDatabaseForTesting(Database? db) {
     _database = db;
   }
@@ -77,12 +79,18 @@ class MudooDatabase {
     }
   }
 
-  Future<void> _rebuildFtsIndexes(Database db) async {
+  Future<void> _rebuildFtsIndexes(DatabaseExecutor db) async {
     try {
       for (final name in [
-        'tracks_ai', 'tracks_ad', 'tracks_au',
-        'lyrics_ai', 'lyrics_ad', 'lyrics_au',
-        'playlists_ai', 'playlists_ad', 'playlists_au',
+        'tracks_ai',
+        'tracks_ad',
+        'tracks_au',
+        'lyrics_ai',
+        'lyrics_ad',
+        'lyrics_au',
+        'playlists_ai',
+        'playlists_ad',
+        'playlists_au',
       ]) {
         await db.execute('DROP TRIGGER IF EXISTS $name');
       }
@@ -117,7 +125,11 @@ class MudooDatabase {
     }
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  Future<void> _onUpgrade(
+    DatabaseExecutor db,
+    int oldVersion,
+    int newVersion,
+  ) async {
     if (oldVersion < 2) {
       // Migration for Version 2: Add new columns to tracks table if they don't exist
       final columns = await db.rawQuery('PRAGMA table_info(tracks)');
@@ -143,7 +155,6 @@ class MudooDatabase {
           );
         }
       }
-
     }
 
     if (oldVersion < 3) {
@@ -151,6 +162,85 @@ class MudooDatabase {
       // The application data tables (tracks, playlists, lyrics) are untouched.
       await _rebuildFtsIndexes(db);
     }
+  }
+
+  /// Invoke the real upgrade path against an isolated database in tests.
+  @visibleForTesting
+  Future<void> upgradeForTesting(
+    DatabaseExecutor db, {
+    required int oldVersion,
+    required int newVersion,
+  }) => _onUpgrade(db, oldVersion, newVersion);
+
+  /// Insert-or-update a track inside [txn] without SQLite REPLACE semantics.
+  /// REPLACE deletes the conflicting parent row before inserting it, which
+  /// would cascade-delete playlist_tracks, history and lyrics relations.
+  Future<int> _upsertTrackInTransaction(
+    Transaction txn,
+    Map<String, dynamic> track,
+  ) async {
+    final id = track['id'];
+    if (id is! String || id.isEmpty) {
+      throw ArgumentError.value(
+        id,
+        'track[id]',
+        'A non-empty TEXT id is required.',
+      );
+    }
+
+    final existing = await txn.query(
+      'tracks',
+      columns: ['id'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (existing.isEmpty) {
+      return txn.insert('tracks', track);
+    }
+
+    final updates = Map<String, dynamic>.from(track)..remove('id');
+    if (updates.isEmpty) return 0;
+    return txn.update('tracks', updates, where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Insert or update a playlist without REPLACE semantics so existing
+  /// playlist_tracks relations are preserved.
+  Future<void> upsertPlaylist(Map<String, dynamic> playlist) async {
+    final id = playlist['id'];
+    if (id is! String || id.isEmpty) {
+      throw ArgumentError.value(
+        id,
+        'playlist[id]',
+        'A non-empty TEXT id is required.',
+      );
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      final existing = await txn.query(
+        'playlists',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+
+      if (existing.isEmpty) {
+        await txn.insert('playlists', playlist);
+        return;
+      }
+
+      final updates = Map<String, dynamic>.from(playlist)..remove('id');
+      if (updates.isNotEmpty) {
+        await txn.update(
+          'playlists',
+          updates,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    });
   }
 
   /// Close database connection
@@ -163,13 +253,15 @@ class MudooDatabase {
   /// CRUD OPERATIONS FOR TRACKS
   /// =====================================================
 
+  /// Insert a track or update its existing row without REPLACE semantics.
+  /// Child relations (playlist_tracks, listening_history, lyrics) survive.
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
-    return await db.insert(
-      'tracks',
-      track,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return db.transaction((txn) => _upsertTrackInTransaction(txn, track));
+  }
+
+  Future<void> upsertTrack(Map<String, dynamic> track) async {
+    await insertTrack(track);
   }
 
   Future<int> updateTrack(String id, Map<String, dynamic> track) async {
@@ -347,15 +439,11 @@ class MudooDatabase {
 
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
     final db = await database;
-    final batch = db.batch();
-    for (final track in tracks) {
-      batch.insert(
-        'tracks',
-        track,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+    await db.transaction((txn) async {
+      for (final track in tracks) {
+        await _upsertTrackInTransaction(txn, track);
+      }
+    });
   }
 
   /// =====================================================
@@ -512,26 +600,28 @@ class MudooDatabase {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    await db.insert('listening_history', {
-      'track_id': trackId,
-      'played_at': now,
-      'duration_listened_ms': durationListenedMs,
-      'completion_percentage': completionPercentage,
-      'context': context,
-      'shuffle_enabled': shuffleEnabled ? 1 : 0,
-      'repeat_mode': repeatMode,
-    });
+    await db.transaction((txn) async {
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
 
-    // Update track stats
-    await db.rawQuery(
-      '''
-      UPDATE tracks 
-      SET play_count = play_count + 1,
-          last_played = ?
-      WHERE id = ?
-    ''',
-      [now, trackId],
-    );
+      // Keep the history row and aggregate counters atomic.
+      await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+        ''',
+        [now, trackId],
+      );
+    });
   }
 
   Future<void> recordSkipEvent(String trackId) async {
@@ -797,10 +887,11 @@ class MudooDatabase {
     await db.transaction((txn) async {
       await txn.delete('listening_history');
       await txn.delete('listening_analytics');
-      await txn.update(
-        'tracks',
-        {'play_count': 0, 'skip_count': 0, 'last_played': null},
-      );
+      await txn.update('tracks', {
+        'play_count': 0,
+        'skip_count': 0,
+        'last_played': null,
+      });
     });
   }
 }
