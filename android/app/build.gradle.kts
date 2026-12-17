@@ -89,6 +89,8 @@ flutter {
 
 dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
+    // Local Gemma inference via MediaPipe Tasks GenAI (pinned; no cloud inference).
+    implementation("com.google.mediapipe:tasks-genai:0.10.35")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     
     // Firebase Authentication
