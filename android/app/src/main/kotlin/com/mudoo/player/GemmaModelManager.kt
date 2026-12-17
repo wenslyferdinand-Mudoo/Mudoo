@@ -92,7 +92,7 @@ class GemmaModelManager(private val context: Context) {
     // ── Download lifecycle ───────────────────────────────────
 
     fun startDownload(type: GemmaModelType, downloadUrl: String) {
-        validateHttpsUrl(URL(downloadUrl))
+        GemmaDownloadProtocol.validateHttpsUrl(URL(downloadUrl))
         require(hasValidExpectedChecksum(type)) {
             "A valid SHA-256 checksum must be configured before downloading this Gemma model."
         }
@@ -144,7 +144,7 @@ class GemmaModelManager(private val context: Context) {
     }
 
     private fun hasValidExpectedChecksum(type: GemmaModelType): Boolean =
-        type.expectedSha256.matches(Regex("(?i)^[a-f0-9]{64}$"))
+        GemmaDownloadProtocol.isValidSha256(type.expectedSha256)
 
     private fun verifyChecksumFile(type: GemmaModelType, file: File): Boolean {
         if (!hasValidExpectedChecksum(type) || !file.isFile) return false
@@ -294,7 +294,7 @@ class GemmaModelManager(private val context: Context) {
     }
 
     private fun openHttpsConnection(url: URL, resumeFrom: Long): HttpURLConnection {
-        var currentUrl = validateHttpsUrl(url)
+        var currentUrl = GemmaDownloadProtocol.validateHttpsUrl(url)
         var redirectCount = 0
 
         while (true) {
@@ -311,23 +311,44 @@ class GemmaModelManager(private val context: Context) {
             }
 
             val responseCode = connection.responseCode
-            if (responseCode !in REDIRECT_CODES) return connection
+            if (!GemmaDownloadProtocol.isRedirectCode(responseCode)) return connection
 
             val location = connection.getHeaderField("Location")
             connection.disconnect()
             if (location.isNullOrBlank()) {
                 throw java.io.IOException("HTTPS redirect did not include a Location header.")
             }
-            if (++redirectCount > MAX_REDIRECTS) {
+            if (++redirectCount > GemmaDownloadProtocol.MAX_REDIRECTS) {
                 throw java.io.IOException("Gemma download exceeded the maximum redirect count.")
             }
 
             // Resolve relative redirects, then re-validate the scheme on every hop.
-            currentUrl = validateHttpsUrl(URL(currentUrl, location))
+            currentUrl = GemmaDownloadProtocol.resolveRedirect(currentUrl, location)
         }
     }
 
-    private fun validateHttpsUrl(url: URL): URL {
+    private fun parseContentRangeStart(value: String?): Long? =
+        GemmaDownloadProtocol.parseContentRangeStart(value)
+
+    private fun parseContentRangeTotal(value: String?): Long? =
+        GemmaDownloadProtocol.parseContentRangeTotal(value)
+
+
+    fun dispose() {
+        scope.cancel()
+    }
+}
+
+
+/** Pure validation rules shared by the downloader and JVM unit tests. */
+internal object GemmaDownloadProtocol {
+    const val MAX_REDIRECTS = 5
+    private val redirectCodes = setOf(301, 302, 303, 307, 308)
+
+    fun isValidSha256(value: String): Boolean =
+        value.matches(Regex("(?i)^[a-f0-9]{64}$"))
+
+    fun validateHttpsUrl(url: URL): URL {
         require(
             url.protocol.equals("https", ignoreCase = true) &&
                 url.host.isNotBlank() &&
@@ -338,31 +359,24 @@ class GemmaModelManager(private val context: Context) {
         return url
     }
 
-    private fun parseContentRangeStart(value: String?): Long? {
+    fun resolveRedirect(currentUrl: URL, location: String): URL {
+        require(location.isNotBlank()) { "HTTPS redirect did not include a Location header." }
+        return validateHttpsUrl(URL(currentUrl, location))
+    }
+
+    fun isRedirectCode(code: Int): Boolean = code in redirectCodes
+
+    fun parseContentRangeStart(value: String?): Long? {
         val match = value?.let {
-            Regex("^bytes\\s+(\\d+)-\\d+/(?:\\d+|\\*)$", RegexOption.IGNORE_CASE).matchEntire(it.trim())
+            Regex("^bytes\\s+(\\d+)-\\d+/(?:\\d+|\\*)$", RegexOption.IGNORE_CASE)
+                .matchEntire(it.trim())
         } ?: return null
         return match.groupValues[1].toLongOrNull()
     }
 
-    private fun parseContentRangeTotal(value: String?): Long? {
+    fun parseContentRangeTotal(value: String?): Long? {
         val total = value?.substringAfterLast('/', missingDelimiterValue = "") ?: return null
         if (total.isBlank() || total == "*") return null
         return total.toLongOrNull()
-    }
-
-    private companion object {
-        const val MAX_REDIRECTS = 5
-        val REDIRECT_CODES = setOf(
-            HttpURLConnection.HTTP_MOVED_PERM,
-            HttpURLConnection.HTTP_MOVED_TEMP,
-            HttpURLConnection.HTTP_SEE_OTHER,
-            307,
-            308,
-        )
-    }
-
-    fun dispose() {
-        scope.cancel()
     }
 }
