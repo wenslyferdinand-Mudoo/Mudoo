@@ -11,7 +11,7 @@ La dépendance `sqflite_common_ffi` est déjà déclarée dans `dev_dependencies
 - [x] Base neuve : création des tables, index, FTS5 et triggers (test ajouté).
 - [x] FTS5 : identifiants applicatifs TEXT non numériques, insertion, recherche, mise à jour et suppression.
 - [x] Upsert : mise à jour d'une piste existante sans stratégie SQLite REPLACE, avec conservation des relations `playlist_tracks`, `listening_history` et `lyrics`.
-- [x] Migration v2 → v3 : reconstruction des index FTS dérivés sans réécrire ni supprimer les lignes source.
+- [x] Migration v2 → v3 : reconstruction transactionnelle des trois index FTS (pistes, paroles, playlists) sans réécrire ni supprimer les lignes source.
 - [ ] Migration v1 → version courante, interruption/reprise, rollback, corruption et fixtures de schémas historiques réellement rencontrés.
 - [ ] Exécution sur SQLite Android/sqflite et recette sur appareil physique ; FFI ne remplace pas ces validations.
 
