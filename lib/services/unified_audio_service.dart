@@ -569,11 +569,16 @@ class UnifiedAudioService extends BaseAudioHandler
     error.value = null;
 
     try {
-      // 2. Prepare audio source with metadata tag
-      final audioSource = ja.AudioSource.uri(
-        Uri.parse(track.path),
-        tag: _createMediaItem(track),
-      );
+      // 2. Prepare audio source with metadata tag.
+      // Local filesystem paths may contain '#', '?' or spaces which break
+      // Uri.parse(); AudioSource.file() uses Uri.file() which encodes them.
+      // content:// and http(s):// values are already URIs.
+      final audioSource = track.path.contains('://')
+          ? ja.AudioSource.uri(
+              Uri.parse(track.path),
+              tag: _createMediaItem(track),
+            )
+          : ja.AudioSource.file(track.path, tag: _createMediaItem(track));
 
       // 3. Load audio source - wait for completion to avoid race conditions
       // with playback state and position streams
@@ -587,7 +592,6 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // 6. Async supplementary data loading (doesn't block playback)
       _onTrackLoaded(track);
-
     } catch (e) {
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
@@ -715,7 +719,9 @@ class UnifiedAudioService extends BaseAudioHandler
   void _startVisualizerSimulation() {
     _visualizerTimer?.cancel();
     _visualizerTimer = Timer.periodic(
-      const Duration(milliseconds: 33), // ~30fps; sufficient for a decorative visualizer
+      const Duration(
+        milliseconds: 33,
+      ), // ~30fps; sufficient for a decorative visualizer
       (timer) {
         if (!isPlaying.value) {
           _decayWaveform();
@@ -825,6 +831,14 @@ class UnifiedAudioService extends BaseAudioHandler
   /// HELPERS
   /// ============================================================
 
+  /// Resolves a media reference that may be a URL (http/content scheme) or a
+  /// raw filesystem path (cached cover art) into a proper [Uri].
+  static Uri? _mediaUri(String? value) {
+    if (value == null || value.isEmpty) return null;
+    if (value.contains('://')) return Uri.tryParse(value);
+    return Uri.file(value);
+  }
+
   MediaItem _createMediaItem(TrackEntity track, [Duration? dur]) {
     return MediaItem(
       id: track.id,
@@ -832,7 +846,7 @@ class UnifiedAudioService extends BaseAudioHandler
       artist: track.artist,
       album: track.album,
       duration: dur ?? track.duration,
-      artUri: track.coverUrl != null ? Uri.parse(track.coverUrl!) : null,
+      artUri: _mediaUri(track.coverUrl),
     );
   }
 
