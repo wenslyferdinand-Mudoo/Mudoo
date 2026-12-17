@@ -44,7 +44,7 @@ class MudooDatabase {
   Future<void> _onConfigure(Database db) async {
     await db.execute('PRAGMA journal_mode = WAL');
     await db.execute('PRAGMA synchronous = NORMAL');
-    await db.execute('PRAGMA cache_size = -2000');
+    await db.execute('PRAGMA cache_size = -2000'); // 2MB cache
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
@@ -56,6 +56,7 @@ class MudooDatabase {
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
+      // Migration for Version 2: Add new columns to tracks table if they don't exist
       final columns = await db.rawQuery('PRAGMA table_info(tracks)');
       final columnNames = columns.map((c) => c['name'] as String).toSet();
 
@@ -80,8 +81,11 @@ class MudooDatabase {
         }
       }
 
-      // The v2 FTS definitions used application TEXT ids as FTS rowids.
-      // They are rebuilt by the v3 migration below.
+      // FTS indexes are rebuilt by the v3 migration below. Keep this
+      // schema migration limited to additive columns on the source table.
+    }
+  }
+
     }
 
     if (oldVersion < 3) {
@@ -135,7 +139,11 @@ class MudooDatabase {
   Future<void> upsertTrack(Map<String, dynamic> track) async {
     final id = track['id'];
     if (id is! String || id.isEmpty) {
-      throw ArgumentError.value(id, 'track[id]', 'A non-empty TEXT id is required.');
+      throw ArgumentError.value(
+        id,
+        'track[id]',
+        'A non-empty TEXT id is required.',
+      );
     }
 
     final db = await database;
@@ -160,14 +168,19 @@ class MudooDatabase {
     });
   }
 
+  /// Close database connection
   Future<void> close() async {
     await _database?.close();
     _database = null;
   }
 
+  /// =====================================================
+  /// CRUD OPERATIONS FOR TRACKS
+  /// =====================================================
+
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
-    return db.insert(
+    return await db.insert(
       'tracks',
       track,
       conflictAlgorithm: ConflictAlgorithm.replace,
@@ -176,12 +189,12 @@ class MudooDatabase {
 
   Future<int> updateTrack(String id, Map<String, dynamic> track) async {
     final db = await database;
-    return db.update('tracks', track, where: 'id = ?', whereArgs: [id]);
+    return await db.update('tracks', track, where: 'id = ?', whereArgs: [id]);
   }
 
   Future<int> deleteTrack(String id) async {
     final db = await database;
-    return db.delete('tracks', where: 'id = ?', whereArgs: [id]);
+    return await db.delete('tracks', where: 'id = ?', whereArgs: [id]);
   }
 
   Future<Map<String, dynamic>?> getTrack(String id) async {
@@ -212,7 +225,7 @@ class MudooDatabase {
     int? offset,
   }) async {
     final db = await database;
-    return db.query(
+    return await db.query(
       'tracks',
       orderBy: orderBy ?? 'date_added DESC',
       limit: limit,
@@ -222,6 +235,7 @@ class MudooDatabase {
 
   Future<List<Map<String, dynamic>>> searchTracks(String query) async {
     final db = await database;
+    // Use FTS if available, fallback to LIKE
     try {
       return await db.rawQuery(
         '''
@@ -233,8 +247,9 @@ class MudooDatabase {
         ['$query*'],
       );
     } catch (e) {
+      // Fallback to LIKE search
       final searchTerm = '%$query%';
-      return db.query(
+      return await db.query(
         'tracks',
         where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ?',
         whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
@@ -257,7 +272,7 @@ class MudooDatabase {
       );
     } catch (e) {
       final searchTerm = '%$query%';
-      return db.query(
+      return await db.query(
         'playlists',
         where: 'name LIKE ? OR description LIKE ?',
         whereArgs: [searchTerm, searchTerm],
@@ -281,7 +296,7 @@ class MudooDatabase {
       );
     } catch (e) {
       final searchTerm = '%$query%';
-      return db.rawQuery(
+      return await db.rawQuery(
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
@@ -292,6 +307,7 @@ class MudooDatabase {
     }
   }
 
+  /// Categorized search across tracks, artists, albums, playlists, and lyrics
   Future<Map<String, List<Map<String, dynamic>>>> searchAll(
     String query,
   ) async {
@@ -305,6 +321,7 @@ class MudooDatabase {
     final playlists = results[1];
     final lyrics = results[2];
 
+    // Extract unique albums and artists from tracks results
     final albums = <String, Map<String, dynamic>>{};
     final artists = <String, Map<String, dynamic>>{};
 
@@ -339,6 +356,10 @@ class MudooDatabase {
     };
   }
 
+  /// =====================================================
+  /// BATCH OPERATIONS
+  /// =====================================================
+
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
     final db = await database;
     final batch = db.batch();
@@ -352,6 +373,10 @@ class MudooDatabase {
     await batch.commit(noResult: true);
   }
 
+  /// =====================================================
+  /// STATISTICS & ANALYTICS
+  /// =====================================================
+
   Future<int> getTrackCount() async {
     final db = await database;
     final result = await db.rawQuery('SELECT COUNT(*) as count FROM tracks');
@@ -360,7 +385,441 @@ class MudooDatabase {
 
   Future<int> getTotalDuration() async {
     final db = await database;
-    final result = await db.rawQuery('SELECT SUM(duration_ms) as total FROM tracks');
+    final result = await db.rawQuery(
+      'SELECT SUM(duration_ms) as total FROM tracks',
+    );
     return result.first['total'] as int? ?? 0;
+  }
+
+  Future<List<Map<String, dynamic>>> getDuplicateTracks() async {
+    final db = await database;
+    return await db.rawQuery('''
+      SELECT * FROM tracks
+      WHERE file_hash IN (
+        SELECT file_hash FROM tracks
+        WHERE file_hash IS NOT NULL
+        GROUP BY file_hash
+        HAVING COUNT(*) > 1
+      )
+      ORDER BY file_hash, date_added
+    ''');
+  }
+
+  /// =====================================================
+  /// PLAYLIST OPERATIONS
+  /// =====================================================
+
+  Future<String> createPlaylist({
+    required String name,
+    String? description,
+    String type = 'manual',
+    String? filterCriteria,
+  }) async {
+    final db = await database;
+    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    await db.insert('playlists', {
+      'id': id,
+      'name': name,
+      'description': description,
+      'type': type,
+      'filter_criteria': filterCriteria,
+      'date_created': now,
+      'date_modified': now,
+    });
+
+    return id;
+  }
+
+  Future<void> addTrackToPlaylist(
+    String playlistId,
+    String trackId, {
+    int? position,
+  }) async {
+    final db = await database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    // Get max position if not specified
+    if (position == null) {
+      final result = await db.rawQuery(
+        '''
+        SELECT MAX(position) as max_pos FROM playlist_tracks WHERE playlist_id = ?
+      ''',
+        [playlistId],
+      );
+      position = (result.first['max_pos'] as int? ?? -1) + 1;
+    }
+
+    await db.insert('playlist_tracks', {
+      'playlist_id': playlistId,
+      'track_id': trackId,
+      'position': position,
+      'date_added': now,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+
+    // Update playlist stats
+    await _updatePlaylistStats(playlistId);
+  }
+
+  Future<void> _updatePlaylistStats(String playlistId) async {
+    final db = await database;
+    await db.rawQuery(
+      '''
+      UPDATE playlists 
+      SET track_count = (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?),
+          duration_ms = (SELECT SUM(t.duration_ms) FROM playlist_tracks pt 
+                         JOIN tracks t ON pt.track_id = t.id 
+                         WHERE pt.playlist_id = ?),
+          date_modified = ?
+      WHERE id = ?
+    ''',
+      [
+        playlistId,
+        playlistId,
+        DateTime.now().millisecondsSinceEpoch,
+        playlistId,
+      ],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getPlaylists({String? type}) async {
+    final db = await database;
+    if (type != null) {
+      return await db.query(
+        'playlists',
+        where: 'type = ?',
+        whereArgs: [type],
+        orderBy: 'date_modified DESC',
+      );
+    }
+    return await db.query('playlists', orderBy: 'date_modified DESC');
+  }
+
+  Future<List<Map<String, dynamic>>> getPlaylistTracks(
+    String playlistId,
+  ) async {
+    final db = await database;
+    return await db.rawQuery(
+      '''
+      SELECT t.*, pt.position, pt.date_added as added_to_playlist_at
+      FROM tracks t
+      JOIN playlist_tracks pt ON t.id = pt.track_id
+      WHERE pt.playlist_id = ?
+      ORDER BY pt.position
+    ''',
+      [playlistId],
+    );
+  }
+
+  /// =====================================================
+  /// LISTENING HISTORY
+  /// =====================================================
+
+  Future<void> recordPlayEvent({
+    required String trackId,
+    required int durationListenedMs,
+    double? completionPercentage,
+    String? context,
+    bool shuffleEnabled = false,
+    String? repeatMode,
+  }) async {
+    final db = await database;
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    await db.transaction((txn) async {
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
+
+      // Keep the history row and aggregate counters atomic.
+      await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+        ''',
+        [now, trackId],
+      );
+    });
+  }
+
+  Future<void> recordSkipEvent(String trackId) async {
+    final db = await database;
+    await db.rawQuery(
+      '''
+      UPDATE tracks SET skip_count = skip_count + 1 WHERE id = ?
+    ''',
+      [trackId],
+    );
+  }
+
+  Future<void> toggleFavorite(String trackId) async {
+    final db = await database;
+    await db.rawQuery(
+      '''
+      UPDATE tracks SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END
+      WHERE id = ?
+    ''',
+      [trackId],
+    );
+  }
+
+  /// Set favorite state explicitly; unlike toggleFavorite this is idempotent.
+  Future<int> setFavorite(
+    String trackId, {
+    required bool isFavorite,
+  }) async {
+    final db = await database;
+    return db.update(
+      'tracks',
+      {'is_favorite': isFavorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [trackId],
+    );
+  }
+
+  /// =====================================================
+  /// SMART PLAYLIST GENERATION
+  /// =====================================================
+
+  Future<List<Map<String, dynamic>>> getMostPlayedTracks({
+    int limit = 50,
+  }) async {
+    final db = await database;
+    return await db.query(
+      'tracks',
+      orderBy: 'play_count DESC, last_played DESC',
+      limit: limit,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getRecentlyPlayedTracks({
+    int limit = 50,
+  }) async {
+    final db = await database;
+    return await db.query(
+      'tracks',
+      where: 'last_played IS NOT NULL',
+      orderBy: 'last_played DESC',
+      limit: limit,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getRecentlyAddedTracks({
+    int limit = 50,
+  }) async {
+    final db = await database;
+    return await db.query('tracks', orderBy: 'date_added DESC', limit: limit);
+  }
+
+  Future<List<Map<String, dynamic>>> getFavoriteTracks({
+    int limit = 100,
+  }) async {
+    final db = await database;
+    return await db.query(
+      'tracks',
+      where: 'is_favorite = 1',
+      orderBy: 'last_played DESC',
+      limit: limit,
+    );
+  }
+
+  /// =====================================================
+  /// ANALYTICS QUERIES
+  /// =====================================================
+
+  Future<Map<String, dynamic>> getListeningStats({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    final db = await database;
+    final start = startDate.millisecondsSinceEpoch;
+    final end = endDate.millisecondsSinceEpoch;
+
+    // Total plays and duration
+    final playStats = await db.rawQuery(
+      '''
+      SELECT 
+        COUNT(*) as total_plays,
+        SUM(duration_listened_ms) as total_duration,
+        COUNT(DISTINCT track_id) as unique_tracks
+      FROM listening_history
+      WHERE played_at BETWEEN ? AND ?
+    ''',
+      [start, end],
+    );
+
+    // Top tracks
+    final topTracks = await db.rawQuery(
+      '''
+      SELECT t.*, COUNT(*) as play_count
+      FROM listening_history lh
+      JOIN tracks t ON lh.track_id = t.id
+      WHERE lh.played_at BETWEEN ? AND ?
+      GROUP BY t.id
+      ORDER BY play_count DESC
+      LIMIT 10
+    ''',
+      [start, end],
+    );
+
+    // Top artists
+    final topArtists = await db.rawQuery(
+      '''
+      SELECT artist, COUNT(*) as play_count, SUM(duration_listened_ms) as total_duration
+      FROM listening_history lh
+      JOIN tracks t ON lh.track_id = t.id
+      WHERE lh.played_at BETWEEN ? AND ?
+      GROUP BY artist
+      ORDER BY play_count DESC
+      LIMIT 10
+    ''',
+      [start, end],
+    );
+
+    // Top genres
+    final topGenres = await db.rawQuery(
+      '''
+      SELECT genre, COUNT(*) as play_count
+      FROM listening_history lh
+      JOIN tracks t ON lh.track_id = t.id
+      WHERE lh.played_at BETWEEN ? AND ? AND t.genre IS NOT NULL
+      GROUP BY genre
+      ORDER BY play_count DESC
+      LIMIT 10
+    ''',
+      [start, end],
+    );
+
+    return {
+      'total_plays': playStats.first['total_plays'] ?? 0,
+      'total_duration_ms': playStats.first['total_duration'] ?? 0,
+      'unique_tracks': playStats.first['unique_tracks'] ?? 0,
+      'top_tracks': topTracks,
+      'top_artists': topArtists,
+      'top_genres': topGenres,
+    };
+  }
+
+  /// =====================================================
+  /// FINGERPRINT OPERATIONS
+  /// =====================================================
+
+  Future<int> queueFingerprint(
+    String fingerprintData,
+    String? recordingPath,
+  ) async {
+    final db = await database;
+    return await db.insert('audio_fingerprints', {
+      'fingerprint_data': fingerprintData,
+      'recording_path': recordingPath,
+      'recorded_at': DateTime.now().millisecondsSinceEpoch,
+      'is_processed': 0,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getUnprocessedFingerprints() async {
+    final db = await database;
+    return await db.query(
+      'audio_fingerprints',
+      where: 'is_processed = 0',
+      orderBy: 'recorded_at',
+    );
+  }
+
+  Future<void> updateFingerprintResult(
+    int id, {
+    required String? trackId,
+    required double? confidence,
+    required String? metadata,
+  }) async {
+    final db = await database;
+    await db.update(
+      'audio_fingerprints',
+      {
+        'is_processed': 1,
+        'result_track_id': trackId,
+        'result_confidence': confidence,
+        'result_metadata': metadata,
+        'processed_at': DateTime.now().millisecondsSinceEpoch,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  /// =====================================================
+  /// SETTINGS
+  /// =====================================================
+
+  Future<void> setSetting(String key, dynamic value) async {
+    final db = await database;
+    await db.insert('settings', {
+      'key': key,
+      'value': value.toString(),
+      'value_type': value.runtimeType.toString(),
+      'date_modified': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<String?> getSetting(String key) async {
+    final db = await database;
+    final results = await db.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
+    return results.isNotEmpty ? results.first['value'] as String? : null;
+  }
+
+  Future<int> deleteSetting(String key) async {
+    final db = await database;
+    return db.delete('settings', where: 'key = ?', whereArgs: [key]);
+  }
+
+  /// =====================================================
+  /// MAINTENANCE
+  /// =====================================================
+
+  Future<void> vacuum() async {
+    final db = await database;
+    await db.execute('VACUUM');
+  }
+
+  Future<void> clearAllData() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('playlist_tracks');
+      await txn.delete('playlists');
+      await txn.delete('tracks');
+      await txn.delete('albums');
+      await txn.delete('artists');
+      await txn.delete('genres');
+      await txn.delete('metadata_cache');
+      await txn.delete('audio_fingerprints');
+    });
+  }
+
+  /// Purges listening history, listening analytics, and resets play statistics on all tracks.
+  Future<void> clearListeningHistory() async {
+    final db = await database;
+    await db.transaction((txn) async {
+      await txn.delete('listening_history');
+      await txn.delete('listening_analytics');
+      await txn.update(
+        'tracks',
+        {'play_count': 0, 'skip_count': 0, 'last_played': null},
+      );
+    });
   }
 }
