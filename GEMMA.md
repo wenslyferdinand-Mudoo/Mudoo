@@ -64,3 +64,15 @@ Mudoo executes action internally.
 - quantized models preferred
 - optimize for latency < 3s
 - fallback if overload detected
+
+## LICENSE AND MODEL DISTRIBUTION
+
+Gemma models are governed by the **Gemma Terms of Use**, not the Apache 2.0 license.
+Before distributing model weights or derivatives with Mudoo, review the current terms and
+ensure the required use restrictions, agreement copy, and accompanying Notice are provided.
+
+Official terms: https://ai.google.dev/gemma/terms
+
+Mudoo must record the exact model artifact, source URL, model version, license terms,
+and a trusted SHA-256 digest before enabling model download or inference.
+Never infer a model checksum from its filename or from a different quantization/build.
