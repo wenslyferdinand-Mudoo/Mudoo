@@ -4,9 +4,9 @@ name: Mudoo Repository Guard
 # Blocks merges that introduce unauthorized directories or agent artifacts.
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, integration/p0-pr128-pr160-consolidation, fix/gemma-download-integrity]
   pull_request:
-    branches: [main, develop]
+    branches: [main, develop, integration/p0-pr128-pr160-consolidation]
 
 jobs:
   structure-guard:

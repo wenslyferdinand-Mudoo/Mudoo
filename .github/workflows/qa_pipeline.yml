@@ -2,9 +2,9 @@ name: Mudoo QA Pipeline
 
 on:
   push:
-    branches: [main, develop, integration/p0-pr128-pr160-consolidation]
+    branches: [main, develop, integration/p0-pr128-pr160-consolidation, fix/gemma-download-integrity]
   pull_request:
-    branches: [main]
+    branches: [main, integration/p0-pr128-pr160-consolidation]
 
 permissions:
   contents: read
@@ -112,7 +112,13 @@ jobs:
           test -f android/gradle/wrapper/gradle-wrapper.jar || { echo "::error::Gradle wrapper JAR is missing"; exit 1; }
           test -f android/gradle/wrapper/gradle-wrapper.properties || { echo "::error::Gradle wrapper properties are missing"; exit 1; }
           grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
-          android/gradlew --version
+          # Flutter's Gradle settings plugin requires android/local.properties.
+          # Generate it in the runner; never commit machine-specific SDK paths.
+          printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
+          (cd android && ./gradlew --version)
+
+      - name: Run Android JVM unit tests
+        run: (cd android && ./gradlew :app:testDebugUnitTest)
 
       - name: Build APK (CI validation only; debug signing explicitly allowed)
         env:
