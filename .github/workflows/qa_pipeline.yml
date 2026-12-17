@@ -4,7 +4,8 @@ on:
   push:
     branches: [main, develop]
   pull_request:
-    branches: [main]
+    # PR #160 is stacked on the integrated P0 candidate #127.
+    branches: [main, fix/p0-persistence-contracts]
 
 permissions:
   contents: read
@@ -269,14 +270,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          sdkmanager "build-tools;${ANDROID_BUILD_TOOLS_VERSION}"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          fi
+          [[ -x "$SDKMANAGER" ]] || { echo "::error::Android sdkmanager not found."; exit 1; }
+          "$SDKMANAGER" "build-tools;${ANDROID_BUILD_TOOLS_VERSION}"
           APK="build/app/outputs/flutter-apk/app-release.apk"
           APKSIGNER="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner-verification.txt
-          ACTUAL="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\1/p' apksigner-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          mapfile -t CERT_DIGESTS < <(sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\\1/p' apksigner-verification.txt)
+          [[ "${#CERT_DIGESTS[@]}" -eq 1 ]] || { echo "::error::Expected exactly one APK signer certificate."; exit 1; }
+          ACTUAL="$(printf '%s' "${CERT_DIGESTS[0]}" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           EXPECTED="$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
-          [[ -n "$EXPECTED" && "$ACTUAL" == "$EXPECTED" ]] || { echo "::error::APK signer does not match the configured production certificate (debug or unexpected signer rejected)."; exit 1; }
+          [[ "$ACTUAL" =~ ^[0-9a-f]{64}$ && "$ACTUAL" == "$EXPECTED" ]] || { echo "::error::APK signer does not match the configured production certificate (debug or unexpected signer rejected)."; exit 1; }
           if grep -qi 'CN=Android Debug' apksigner-verification.txt; then
             echo "::error::Android Debug certificate is forbidden for distribution."
             exit 1
