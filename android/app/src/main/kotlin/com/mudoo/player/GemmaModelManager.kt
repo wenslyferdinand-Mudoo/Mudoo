@@ -170,7 +170,7 @@ class GemmaModelManager(private val context: Context) {
         temp: File,
         dest: File,
     ) {
-        val initialUrl = validateHttpsUrl(URL(urlStr))
+        val initialUrl = GemmaDownloadProtocol.validateHttpsUrl(URL(urlStr))
         var resumeFrom = if (temp.exists()) temp.length() else 0L
         var connection = openHttpsConnection(initialUrl, resumeFrom)
 
