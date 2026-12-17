@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == "refs/heads/main" ]] || { echo "::error::Manual publication is allowed only from main."; exit 1; }
-          [[ "$RELEASE_VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || { echo "::error::Invalid SemVer version."; exit 1; }
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]] || { echo "::error::Invalid SemVer version."; exit 1; }
 
       - uses: actions/checkout@v4
         with:
@@ -104,7 +104,7 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          [[ "$RELEASE_VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]
           if git ls-remote --exit-code --tags origin "refs/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then
             echo "::error::Tag v$RELEASE_VERSION already exists; refusing to overwrite a release."
             exit 1
@@ -152,7 +152,7 @@ jobs:
           APKSIGNER="$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS_VERSION/apksigner"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner-verification.txt
-          ACTUAL="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\\1/p' apksigner-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          ACTUAL="$(sed -nE 's/.*certificate SHA-256 digest: ([0-9A-Fa-f:]+).*/\1/p' apksigner-verification.txt | head -n 1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           EXPECTED="$(printf '%s' "$ANDROID_RELEASE_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
           [[ -n "$EXPECTED" && "$ACTUAL" == "$EXPECTED" ]] || { echo "::error::APK signer does not match the configured production certificate (debug or unexpected signer rejected)."; exit 1; }
           if grep -qi 'CN=Android Debug' apksigner-verification.txt; then
