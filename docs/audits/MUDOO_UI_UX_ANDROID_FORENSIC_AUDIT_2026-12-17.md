@@ -432,3 +432,16 @@ Pendant l'audit :
 - Corriger le workflow QA pour que l'artefact Release de CI soit signé uniquement avec une clé de test dédiée ou reste non distribuable ; la distribution Firebase ne doit accepter qu'un artefact explicitement signé selon la politique de release.
 - Réactiver Lint de façon contrôlée, corriger les erreurs réelles et documenter les suppressions nécessaires.
 
+
+
+### État CI après ouverture de la PR Draft #161
+
+PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/161
+
+- La PR #161 est ouverte en Draft, base `main`, tête `4ae5894c48f18ac3882bb7a7389f347e2f022d61`.
+- Le Repository Structure Guard a terminé avec succès : https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50172077325
+- Le workflow QA Pipeline possède une exécution signalée en échec mais l'API GitHub retourne zéro job pour ce run. Il ne s'agit donc pas d'un échec Flutter/Gradle diagnostiqué ; aucune commande de validation n'a été exécutée dans ce run : https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50172053087
+- PR Intelligence apparaît également avec des exécutions push sans job exploitable.
+- La PR est indiquée mergeable par GitHub au dernier contrôle, mais elle reste Draft et ne doit pas être fusionnée.
+
+La validation applicative reste **NON VÉRIFIÉE** jusqu'à ce qu'un environnement Flutter/Android exécute effectivement les commandes de test et de build sur le SHA courant.
