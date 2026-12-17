@@ -388,3 +388,47 @@ Pendant l'audit :
 - aucune release publiée.
 
 **Prochaine autorisation requise :** après validation de ce rapport, autoriser séparément l'implémentation du Lot 0 ou demander des investigations supplémentaires. Les migrations de données, modifications de sécurité Firebase, publications et fusions nécessiteront toujours une approbation explicite dédiée.
+
+
+---
+
+## 11. Suivi d'implémentation — Lot 0 (branche de travail)
+
+**Branche :** `fix/lot0-gemma-android-stability`  
+**Base :** `audit/ui-ux-s9plus-2026-12-17`, elle-même issue de `main` au SHA `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+
+### Modifications réalisées
+
+| Fichier | Modification | État |
+|---|---|---|
+| `android/app/build.gradle.kts` | Ajout de `com.google.mediapipe:tasks-genai:0.10.35`, version explicitement épinglée | Code modifié, build non exécuté |
+| `MainActivity.kt` | Enregistrement des MethodChannel/EventChannel Gemma dans `configureFlutterEngine`, nettoyage du gestionnaire dans `cleanUpFlutterEngine` | Code modifié, test Android non exécuté |
+| `GemmaModelManager.kt` | Refus des téléchargements si URL HTTPS invalide ou SHA-256 attendu absent/invalide ; vérification du fichier temporaire avant installation ; échec fermé si empreinte incorrecte | Code modifié, tests non exécutés |
+| `GemmaChannel.kt` | Vérification SHA-256 obligatoire avant chargement ; gestion d'erreur lors de la reprise de téléchargement | Code modifié, test Android non exécuté |
+| `lib/core/services/gemma_model_manager.dart` | Documentation alignée sur le comportement fail-closed | Code modifié, analyse Dart non exécutée |
+
+### Décisions de sécurité
+
+1. **Aucune empreinte SHA-256 n'a été inventée.** Les valeurs E2B/E4B du dépôt sont toujours vides. Le code refuse désormais de télécharger ou charger un modèle tant qu'une empreinte valide de 64 caractères hexadécimaux n'est pas configurée.
+2. Conséquence fonctionnelle : l'IA locale Gemma peut rester indisponible jusqu'à l'identification des fichiers modèles exacts et à la validation de leurs empreintes. La lecture musicale locale reste indépendante de Gemma.
+3. La dépendance MediaPipe est épinglée à `0.10.35`, disponible sur Google Maven. La compatibilité avec l'API Kotlin réellement utilisée par MUDOO doit être confirmée par compilation et tests d'inférence. La version n'est pas déclarée compatible sur la seule base de sa disponibilité.
+4. La signature Release utilise encore la configuration Debug. Elle n'a pas été modifiée car le pipeline QA et le workflow de release ne montrent pas de configuration de keystore Release alimentée par secrets. Il faut d'abord définir la stratégie de signature et les secrets CI autorisés.
+5. Les contrôles Lint restent assouplis (`abortOnError=false`, `checkReleaseBuilds=false`) en attendant un état de référence et une analyse des erreurs qui seraient révélées par leur réactivation.
+
+### Validation à ce stade
+
+- Inspection des fichiers modifiés après écriture : effectuée.
+- Vérification du diff GitHub : à effectuer après création de la PR Draft.
+- `flutter pub get`, `flutter analyze`, `flutter test`, Gradle Debug/Release : non exécutés depuis cet environnement.
+- Test physique Galaxy S9+ Android 10 : non exécuté.
+- Aucun APK distribué, aucune release et aucune fusion.
+
+### Bloqueurs à lever avant clôture du Lot 0
+
+- Identifier les artefacts Gemma exacts E2B/E4B (source, format, version, licence, taille) et obtenir des SHA-256 de confiance. Si les fichiers sont déjà disponibles localement, leurs empreintes devront être calculées puis rattachées à une provenance vérifiable.
+- Exécuter une compilation Android et vérifier que MediaPipe 0.10.35 expose les signatures utilisées dans `GemmaInferenceService.kt`.
+- Valider le cycle de vie FlutterEngine et les canaux Gemma sur appareil.
+- Définir et configurer une signature Release sécurisée sans réutiliser la clé Debug.
+- Corriger le workflow QA pour que l'artefact Release de CI soit signé uniquement avec une clé de test dédiée ou reste non distribuable ; la distribution Firebase ne doit accepter qu'un artefact explicitement signé selon la politique de release.
+- Réactiver Lint de façon contrôlée, corriger les erreurs réelles et documenter les suppressions nécessaires.
+
