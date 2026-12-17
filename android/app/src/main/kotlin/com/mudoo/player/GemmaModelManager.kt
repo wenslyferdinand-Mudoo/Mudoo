@@ -15,6 +15,9 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -89,6 +92,10 @@ class GemmaModelManager(private val context: Context) {
     // ── Download lifecycle ───────────────────────────────────
 
     fun startDownload(type: GemmaModelType, downloadUrl: String) {
+        validateHttpsUrl(URL(downloadUrl))
+        require(hasValidExpectedChecksum(type)) {
+            "A valid SHA-256 checksum must be configured before downloading this Gemma model."
+        }
         if (downloadJob?.isActive == true) return
         isPaused.set(false)
         downloadJob = scope.launch {
@@ -97,13 +104,13 @@ class GemmaModelManager(private val context: Context) {
             try {
                 performDownload(type, downloadUrl, temp, dest)
             } catch (e: InterruptedException) {
-                // Paused — .part file preserved for resume
+                // Paused — .part file preserved for resume.
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 _downloadProgress.emit(
                     DownloadProgress(
                         modelType = type,
-                        bytesDownloaded = 0L,
+                        bytesDownloaded = temp.length(),
                         totalBytes = 0L,
                         percent = 0,
                         isComplete = false,
@@ -156,41 +163,80 @@ class GemmaModelManager(private val context: Context) {
         temp: File,
         dest: File,
     ) {
-        val resumeFrom = if (temp.exists()) temp.length() else 0L
-        val connection = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            if (resumeFrom > 0) setRequestProperty("Range", "bytes=$resumeFrom-")
-        }
-        connection.connect()
+        val initialUrl = validateHttpsUrl(URL(urlStr))
+        var resumeFrom = if (temp.exists()) temp.length() else 0L
+        var connection = openHttpsConnection(initialUrl, resumeFrom)
+
         try {
-            val responseCode = connection.responseCode
-            if (responseCode == 416) {
-                temp.delete()  // Stale resume offset — force clean restart
-                throw java.io.IOException("HTTP 416: resume range invalid. Partial file cleared. Retry to start fresh.")
-            }
-            val serverContentLength = connection.contentLengthLong
-            val totalBytes = if (resumeFrom > 0 && serverContentLength > 0) {
-                resumeFrom + serverContentLength
-            } else {
-                serverContentLength
+            var responseCode = connection.responseCode
+
+            if (responseCode == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+                temp.delete()
+                throw java.io.IOException(
+                    "HTTP 416: resume range invalid. Partial file cleared. Retry to start fresh."
+                )
             }
 
+            // Some servers ignore Range and return the complete object (200).
+            // Never append that response to an existing partial file.
+            if (resumeFrom > 0L && responseCode == HttpURLConnection.HTTP_OK) {
+                connection.disconnect()
+                if (temp.exists() && !temp.delete()) {
+                    throw java.io.IOException("Unable to clear the stale partial Gemma model.")
+                }
+                resumeFrom = 0L
+                connection = openHttpsConnection(initialUrl, 0L)
+                responseCode = connection.responseCode
+            }
+
+            if (resumeFrom > 0L) {
+                if (responseCode != HttpURLConnection.HTTP_PARTIAL) {
+                    throw java.io.IOException(
+                        "Server did not honor the requested byte range (HTTP $responseCode)."
+                    )
+                }
+                val actualStart = parseContentRangeStart(connection.getHeaderField("Content-Range"))
+                if (actualStart != resumeFrom) {
+                    throw java.io.IOException("Server returned an unexpected Content-Range offset.")
+                }
+            } else {
+                if (responseCode != HttpURLConnection.HTTP_OK &&
+                    responseCode != HttpURLConnection.HTTP_PARTIAL
+                ) {
+                    throw java.io.IOException("Gemma download failed with HTTP $responseCode.")
+                }
+                if (responseCode == HttpURLConnection.HTTP_PARTIAL &&
+                    parseContentRangeStart(connection.getHeaderField("Content-Range")) != 0L
+                ) {
+                    throw java.io.IOException("Server returned a partial response that does not start at byte zero.")
+                }
+            }
+
+            val contentLength = connection.contentLengthLong
+            val totalBytes = parseContentRangeTotal(connection.getHeaderField("Content-Range"))
+                ?: if (contentLength >= 0L) resumeFrom + contentLength else -1L
+
             connection.inputStream.use { input ->
-                FileOutputStream(temp, resumeFrom > 0).use { output ->
-                    val buf = ByteArray(256 * 1024)
+                FileOutputStream(temp, resumeFrom > 0L).use { output ->
+                    val buffer = ByteArray(256 * 1024)
                     var downloaded = resumeFrom
-                    var read: Int
-                    while (input.read(buf).also { read = it } != -1) {
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read == -1) break
                         if (isPaused.get()) throw InterruptedException("Download paused by user")
-                        output.write(buf, 0, read)
+
+                        output.write(buffer, 0, read)
                         downloaded += read
                         _downloadProgress.emit(
                             DownloadProgress(
                                 modelType = type,
                                 bytesDownloaded = downloaded,
                                 totalBytes = totalBytes,
-                                percent = if (totalBytes > 0) ((downloaded * 100) / totalBytes).toInt() else 0,
+                                percent = if (totalBytes > 0L) {
+                                    ((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                                } else {
+                                    0
+                                },
                                 isComplete = false,
                                 error = null,
                             )
@@ -199,12 +245,37 @@ class GemmaModelManager(private val context: Context) {
                 }
             }
 
-            temp.renameTo(dest)
+            val actualBytes = temp.length()
+            if (totalBytes > 0L && actualBytes != totalBytes) {
+                throw java.io.IOException(
+                    "Gemma download size mismatch: expected $totalBytes bytes, received $actualBytes."
+                )
+            }
+
+            if (!verifyChecksumFile(type, temp)) {
+                temp.delete()
+                throw SecurityException(
+                    "Gemma model SHA-256 verification failed. The model was not installed."
+                )
+            }
+
+            try {
+                Files.move(
+                    temp.toPath(),
+                    dest.toPath(),
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+
+            val completedBytes = dest.length()
             _downloadProgress.emit(
                 DownloadProgress(
                     modelType = type,
-                    bytesDownloaded = totalBytes,
-                    totalBytes = totalBytes,
+                    bytesDownloaded = completedBytes,
+                    totalBytes = completedBytes,
                     percent = 100,
                     isComplete = true,
                     error = null,
@@ -213,6 +284,75 @@ class GemmaModelManager(private val context: Context) {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun openHttpsConnection(url: URL, resumeFrom: Long): HttpURLConnection {
+        var currentUrl = validateHttpsUrl(url)
+        var redirectCount = 0
+
+        while (true) {
+            val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
+                instanceFollowRedirects = false
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                useCaches = false
+                requestMethod = "GET"
+                setRequestProperty("Accept-Encoding", "identity")
+                if (resumeFrom > 0L) {
+                    setRequestProperty("Range", "bytes=$resumeFrom-")
+                }
+            }
+
+            val responseCode = connection.responseCode
+            if (responseCode !in REDIRECT_CODES) return connection
+
+            val location = connection.getHeaderField("Location")
+            connection.disconnect()
+            if (location.isNullOrBlank()) {
+                throw java.io.IOException("HTTPS redirect did not include a Location header.")
+            }
+            if (++redirectCount > MAX_REDIRECTS) {
+                throw java.io.IOException("Gemma download exceeded the maximum redirect count.")
+            }
+
+            // Resolve relative redirects, then re-validate the scheme on every hop.
+            currentUrl = validateHttpsUrl(URL(currentUrl, location))
+        }
+    }
+
+    private fun validateHttpsUrl(url: URL): URL {
+        require(
+            url.protocol.equals("https", ignoreCase = true) &&
+                url.host.isNotBlank() &&
+                url.userInfo == null
+        ) {
+            "Gemma model downloads require a valid HTTPS URL without embedded credentials."
+        }
+        return url
+    }
+
+    private fun parseContentRangeStart(value: String?): Long? {
+        val match = value?.let {
+            Regex("^bytes\\s+(\\d+)-\\d+/(?:\\d+|\\*)$", RegexOption.IGNORE_CASE).matchEntire(it.trim())
+        } ?: return null
+        return match.groupValues[1].toLongOrNull()
+    }
+
+    private fun parseContentRangeTotal(value: String?): Long? {
+        val total = value?.substringAfterLast('/', missingDelimiterValue = "") ?: return null
+        if (total.isBlank() || total == "*") return null
+        return total.toLongOrNull()
+    }
+
+    private companion object {
+        const val MAX_REDIRECTS = 5
+        val REDIRECT_CODES = setOf(
+            HttpURLConnection.HTTP_MOVED_PERM,
+            HttpURLConnection.HTTP_MOVED_TEMP,
+            HttpURLConnection.HTTP_SEE_OTHER,
+            307,
+            308,
+        )
     }
 
     fun dispose() {
