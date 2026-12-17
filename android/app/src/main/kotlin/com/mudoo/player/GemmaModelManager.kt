@@ -140,19 +140,26 @@ class GemmaModelManager(private val context: Context) {
     // ── Checksum ─────────────────────────────────────────────
 
     suspend fun verifyChecksum(type: GemmaModelType): Boolean = withContext(Dispatchers.IO) {
-        val expected = type.expectedSha256
-        if (expected.isBlank()) return@withContext true  // Skip — not yet configured
-        val file = modelsDir.resolve(type.fileName)
-        if (!file.exists()) return@withContext false
+        verifyChecksumFile(type, modelsDir.resolve(type.fileName))
+    }
+
+    private fun hasValidExpectedChecksum(type: GemmaModelType): Boolean =
+        type.expectedSha256.matches(Regex("(?i)^[a-f0-9]{64}$"))
+
+    private fun verifyChecksumFile(type: GemmaModelType, file: File): Boolean {
+        if (!hasValidExpectedChecksum(type) || !file.isFile) return false
+
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input ->
-            val buf = ByteArray(8192)
-            var read: Int
-            while (input.read(buf).also { read = it } != -1) {
-                digest.update(buf, 0, read)
+            val buffer = ByteArray(8192)
+            while (true) {
+                val read = input.read(buffer)
+                if (read == -1) break
+                digest.update(buffer, 0, read)
             }
         }
-        digest.digest().joinToString("") { "%02x".format(it) } == expected
+        val actual = digest.digest().joinToString("") { "%02x".format(it) }
+        return actual.equals(type.expectedSha256, ignoreCase = true)
     }
 
     // ── Internal download ────────────────────────────────────
@@ -170,7 +177,7 @@ class GemmaModelManager(private val context: Context) {
         try {
             var responseCode = connection.responseCode
 
-            if (responseCode == HttpURLConnection.HTTP_REQUESTED_RANGE_NOT_SATISFIABLE) {
+            if (responseCode == 416) {
                 temp.delete()
                 throw java.io.IOException(
                     "HTTP 416: resume range invalid. Partial file cleared. Retry to start fresh."
