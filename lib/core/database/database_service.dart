@@ -81,8 +81,7 @@ class MudooDatabase {
         }
       }
 
-      // FTS indexes are rebuilt by the v3 migration below. Keep this
-      // schema migration limited to additive columns on the source table.
+      // FTS indexes are rebuilt by the v3 migration below.
     }
   }
 
@@ -134,9 +133,10 @@ class MudooDatabase {
     required int newVersion,
   }) => _onUpgrade(db, oldVersion, newVersion);
 
-  /// Update an existing track without DELETE/INSERT REPLACE semantics.
-  /// REPLACE can delete the parent row and cascade-delete playlist/history/lyrics.
-  Future<void> upsertTrack(Map<String, dynamic> track) async {
+  Future<int> _upsertTrackInTransaction(
+    Transaction txn,
+    Map<String, dynamic> track,
+  ) async {
     final id = track['id'];
     if (id is! String || id.isEmpty) {
       throw ArgumentError.value(
@@ -146,26 +146,20 @@ class MudooDatabase {
       );
     }
 
-    final db = await database;
-    await db.transaction((txn) async {
-      final existing = await txn.query(
-        'tracks',
-        columns: ['id'],
-        where: 'id = ?',
-        whereArgs: [id],
-        limit: 1,
-      );
+    final existing = await txn.query(
+      'tracks',
+      columns: ['id'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (existing.isEmpty) {
+      return txn.insert('tracks', track);
+    }
 
-      if (existing.isEmpty) {
-        await txn.insert('tracks', track);
-        return;
-      }
-
-      final updates = Map<String, dynamic>.from(track)..remove('id');
-      if (updates.isNotEmpty) {
-        await txn.update('tracks', updates, where: 'id = ?', whereArgs: [id]);
-      }
-    });
+    final updates = Map<String, dynamic>.from(track)..remove('id');
+    if (updates.isEmpty) return 0;
+    return txn.update('tracks', updates, where: 'id = ?', whereArgs: [id]);
   }
 
   /// Close database connection
@@ -178,13 +172,16 @@ class MudooDatabase {
   /// CRUD OPERATIONS FOR TRACKS
   /// =====================================================
 
+  /// Insert a track or update its existing row without REPLACE semantics.
+  /// SQLite REPLACE deletes the conflicting parent row before inserting it,
+  /// which can cascade-delete playlist, history, and lyrics relations.
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
-    return await db.insert(
-      'tracks',
-      track,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return db.transaction((txn) => _upsertTrackInTransaction(txn, track));
+  }
+
+  Future<void> upsertTrack(Map<String, dynamic> track) async {
+    await insertTrack(track);
   }
 
   Future<int> updateTrack(String id, Map<String, dynamic> track) async {
@@ -362,15 +359,11 @@ class MudooDatabase {
 
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
     final db = await database;
-    final batch = db.batch();
-    for (final track in tracks) {
-      batch.insert(
-        'tracks',
-        track,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+    await db.transaction((txn) async {
+      for (final track in tracks) {
+        await _upsertTrackInTransaction(txn, track);
+      }
+    });
   }
 
   /// =====================================================
