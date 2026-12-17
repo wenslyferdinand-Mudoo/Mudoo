@@ -20,12 +20,19 @@ val releaseSigningValues = listOf(
 val hasAnyReleaseSigningValue = releaseSigningValues.any { !it.isNullOrBlank() }
 val hasCompleteReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
 val allowDebugReleaseSigning = System.getenv("MUDOO_ALLOW_DEBUG_RELEASE_SIGNING") == "true"
-
-require(!hasAnyReleaseSigningValue || hasCompleteReleaseSigning) {
-    "Incomplete Android release signing environment. Provide all signing values through protected CI secrets."
+val releaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
 }
-require(hasCompleteReleaseSigning || allowDebugReleaseSigning) {
-    "Release signing secrets are required. Set MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true only for non-distribution CI validation."
+
+// Keep ordinary Debug builds usable without production signing material.
+// Fail closed only when a Release variant is actually requested.
+if (releaseTaskRequested) {
+    require(!hasAnyReleaseSigningValue || hasCompleteReleaseSigning) {
+        "Incomplete Android release signing environment. Provide all signing values through protected CI secrets."
+    }
+    require(hasCompleteReleaseSigning || allowDebugReleaseSigning) {
+        "Release signing secrets are required. Set MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true only for non-distribution CI validation."
+    }
 }
 
 android {
