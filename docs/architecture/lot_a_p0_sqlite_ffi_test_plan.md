@@ -8,14 +8,14 @@ La dépendance `sqflite_common_ffi` est déjà déclarée dans `dev_dependencies
 
 ## 2. Couverture de tests P0
 
-- [ ] Base neuve : création des tables, index, FTS5 et triggers.
+- [x] Base neuve : création des tables, index, FTS5 et triggers (test ajouté).
 - [x] FTS5 : identifiants applicatifs TEXT non numériques, insertion, recherche, mise à jour et suppression.
 - [x] Upsert : mise à jour d'une piste existante sans stratégie SQLite REPLACE, avec conservation des relations `playlist_tracks`, `listening_history` et `lyrics`.
 - [x] Migration v2 → v3 : reconstruction des index FTS dérivés sans réécrire ni supprimer les lignes source.
 - [ ] Migration v1 → version courante, interruption/reprise, rollback, corruption et fixtures de schémas historiques réellement rencontrés.
 - [ ] Exécution sur SQLite Android/sqflite et recette sur appareil physique ; FFI ne remplace pas ces validations.
 
-Les cases cochées indiquent la couverture ajoutée au code de test, pas une exécution réussie. Les commandes CI et résultats doivent être renseignés après exécution sur le SHA final.
+Les cases cochées indiquent la couverture ajoutée au code de test, pas une exécution réussie. Les commandes CI et résultats doivent être renseignés après exécution sur le SHA final. Le DAO historique `TrackDao` utilise encore `ConflictAlgorithm.replace` et sérialise des colonnes qui ne correspondent pas au schéma (`album_art_path`, `last_modified`, absence de `file_hash` obligatoire) : il n'est pas encore raccordé au nouvel upsert sûr et reste un point bloquant de l'issue #13.
 
 ## 3. Inventaire des stockages à vérifier pour #13
 
