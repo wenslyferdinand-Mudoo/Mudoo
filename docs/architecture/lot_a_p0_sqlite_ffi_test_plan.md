@@ -22,9 +22,9 @@ Les cases cochées indiquent la couverture ajoutée au code de test, pas une ex�
 | Identifiant | Fichier / stockage | Propriétaire ou chemin connu | État de preuve |
 |---|---|---|---|
 | DB-A | `mudoo.db` (première occurrence) | `lib/services/database_service.dart` : `getApplicationDocumentsDirectory()/mudoo.db` | Confirmé dans le code du candidat. Service legacy déprécié. |
-| DB-B | `mudoo.db` (seconde occurrence) | Chemin `getDatabasesPath()`, historiquement attribué à `SQLiteHelper` | Rapport d'audit antérieur ; chemin, appelants et présence sur appareils à revalider dans le code courant. Ne pas confondre avec DB-A. |
+| DB-B | `mudoo.db` (seconde occurrence) | `lib/core_engine/storage/sqlite_helper.dart` : `getDatabasesPath()/mudoo.db`, version déclarée 2 | Chemin et version confirmés dans le code du candidat. Appelants actifs et présence physique sur appareils NON VÉRIFIÉS. Ne pas confondre avec DB-A. |
 | DB-C | `mudoo_library.db` | `lib/core/database/database_service.dart` : `getApplicationDocumentsDirectory()/mudoo_library.db` | Confirmé dans le code du candidat ; schéma déclaré version 3 après ce correctif. |
-| DB-D | `mudoo_media_index.db` | Propriétaire, chemin, version et consommateurs non établis par les fichiers consultés | Nom ajouté à l'inventaire demandé ; présence physique et usage restent NON VÉRIFIÉS. |
+| DB-D | `mudoo_media_index.db` | Aucun propriétaire ni chemin trouvé dans l'arbre Git du candidat inspecté | Nom recensé à la demande ; aucun fichier/code correspondant n'a été trouvé dans l'arbre `b113971c463194d742d773ff8977721375430ddb`. Présence physique, chemin, schéma, version et usage restent NON VÉRIFIÉS. |
 
 ### Hive — boxes identifiées dans `HiveDatabaseService`
 
