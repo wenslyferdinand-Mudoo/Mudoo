@@ -123,8 +123,12 @@ class GemmaChannel(private val context: Context) {
                     if (url.isBlank()) {
                         result.error("INVALID_URL", "Download URL is required", null); return@setMethodCallHandler
                     }
-                    modelManager.resumeDownload(type, url)
-                    result.success(true)
+                    try {
+                        modelManager.resumeDownload(type, url)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("RESUME_DOWNLOAD_ERROR", e.message, null)
+                    }
                 }
 
                 "deleteModel" -> {
@@ -175,6 +179,14 @@ class GemmaChannel(private val context: Context) {
                             }
                             val modelPath = modelManager.getModelPath(type) ?: run {
                                 result.error("MODEL_NOT_FOUND", "Model not downloaded. Call startDownload first.", null)
+                                return@launch
+                            }
+                            if (!modelManager.verifyChecksum(type)) {
+                                result.error(
+                                    "MODEL_CHECKSUM_INVALID",
+                                    "Model integrity could not be verified. Configure the expected SHA-256 before loading.",
+                                    null,
+                                )
                                 return@launch
                             }
                             inferenceService.loadModel(modelPath, maxTokens)
