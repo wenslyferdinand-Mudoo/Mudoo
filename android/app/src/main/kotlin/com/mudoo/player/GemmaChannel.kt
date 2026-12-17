@@ -123,8 +123,12 @@ class GemmaChannel(private val context: Context) {
                     if (url.isBlank()) {
                         result.error("INVALID_URL", "Download URL is required", null); return@setMethodCallHandler
                     }
-                    modelManager.resumeDownload(type, url)
-                    result.success(true)
+                    try {
+                        modelManager.resumeDownload(type, url)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("RESUME_DOWNLOAD_ERROR", e.message, null)
+                    }
                 }
 
                 "deleteModel" -> {
