@@ -159,7 +159,7 @@ jobs:
           done
 
           if (( ${#missing[@]} > 0 )); then
-            printf '::error::Maestro suite is incomplete; missing: %s\\n' "${missing[*]}"
+            printf '::error::Maestro suite is incomplete; missing: %s\n' "${missing[*]}"
             exit 1
           fi
 
