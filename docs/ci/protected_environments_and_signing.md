@@ -47,6 +47,7 @@ Le workflow Release utilise le `GITHUB_TOKEN` natif avec la permission `contents
 
 - Le keystore de production doit déjà exister et être contrôlé par le propriétaire.
 - Le workflow ne génère, ne renouvelle et ne modifie aucun keystore.
+- Un build Release sans secrets de signature échoue par défaut. Seuls les jobs de validation CI non publiants définissent explicitement `MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true` pour construire un artefact de test non distribuable.
 - Le keystore est transmis uniquement par le secret `ANDROID_KEYSTORE_BASE64`, écrit dans le répertoire temporaire du runner et supprimé à la fin du job.
 - Aucun `.jks`, `.keystore`, `key.properties` ou mot de passe ne doit être commité.
 - L'empreinte `ANDROID_RELEASE_CERT_SHA256` doit correspondre exactement au certificat autorisé. Une signature debug ou un autre certificat fait échouer la gate `apksigner`.
