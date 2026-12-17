@@ -28,7 +28,7 @@ jobs:
           submodules: false
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -88,7 +88,7 @@ jobs:
           submodules: false
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -105,9 +105,19 @@ jobs:
       # The repository currently lacks the Gradle wrapper scripts and JAR.
       # Bootstrap the exact distribution declared in gradle-wrapper.properties.
       - name: Setup Gradle bootstrap
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.11.1"
+
+      - name: Prepare Flutter and Android SDK paths
+        shell: bash
+        run: |
+          test -n "$FLUTTER_ROOT" || { echo "::error::FLUTTER_ROOT is not set"; exit 1; }
+          test -n "$ANDROID_HOME" || { echo "::error::ANDROID_HOME is not set"; exit 1; }
+          {
+            echo "flutter.sdk=$FLUTTER_ROOT"
+            echo "sdk.dir=$ANDROID_HOME"
+          } > android/local.properties
 
       - name: Generate missing Gradle Wrapper
         working-directory: android
