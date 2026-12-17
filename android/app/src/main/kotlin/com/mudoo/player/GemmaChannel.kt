@@ -1,7 +1,7 @@
 package com.mudoo.player
 
 import android.content.Context
-import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -33,16 +33,16 @@ class GemmaChannel(private val context: Context) {
     private var downloadEventSink: EventChannel.EventSink? = null
     private var downloadCollectJob: Job? = null
 
-    fun register(flutterEngine: FlutterEngine) {
-        registerMethodChannel(flutterEngine)
-        registerDownloadEventChannel(flutterEngine)
+    fun register(binaryMessenger: BinaryMessenger) {
+        registerMethodChannel(binaryMessenger)
+        registerDownloadEventChannel(binaryMessenger)
     }
 
     // ── Method Channel ───────────────────────────────────────
 
-    private fun registerMethodChannel(flutterEngine: FlutterEngine) {
+    private fun registerMethodChannel(binaryMessenger: BinaryMessenger) {
         MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
+            binaryMessenger,
             METHOD_CHANNEL,
         ).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -229,7 +229,7 @@ class GemmaChannel(private val context: Context) {
 
     // ── Download Event Channel ───────────────────────────────
 
-    private fun registerDownloadEventChannel(flutterEngine: FlutterEngine) {
+    private fun registerDownloadEventChannel(binaryMessenger: BinaryMessenger) {
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             DOWNLOAD_EVENT_CHANNEL,
