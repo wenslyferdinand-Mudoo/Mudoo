@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'package:path_provider/path_provider.dart';
 import '../logger.dart';
 
 // NOTE: FFmpeg désactivé - package ffmpeg_kit_flutter discontinu
@@ -56,16 +55,12 @@ class AudioAnalyzer {
   AudioAnalyzer._();
 
   bool _initialized = false;
-  String? _tempDir;
 
   Future<void> initialize() async {
     if (_initialized) return;
-    final dir = await getTemporaryDirectory();
-    _tempDir = '${dir.path}/audio_analysis';
-    final tempDir = Directory(_tempDir!);
-    if (!await tempDir.exists()) {
-      await tempDir.create(recursive: true);
-    }
+    // Feature extraction currently operates directly on source WAV files.
+    // No temporary directory is allocated, so initialization stays pure Dart
+    // and does not require a platform path-provider plugin.
     _initialized = true;
     Logger.info('AudioAnalyzer initialized', 'AudioAnalyzer');
   }
@@ -287,12 +282,7 @@ class AudioAnalyzer {
   String _hashPath(String path) => path.hashCode.toString();
 
   Future<void> cleanup() async {
-    if (_tempDir != null) {
-      final dir = Directory(_tempDir!);
-      if (await dir.exists()) {
-        await dir.delete(recursive: true);
-      }
-    }
+    // Kept as a lifecycle hook for callers. No temporary files are created.
   }
 }
 

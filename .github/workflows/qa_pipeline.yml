@@ -6,44 +6,29 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: mudoo-qa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
-  FLUTTER_VERSION: "3.41.0"
+  FLUTTER_VERSION: "3.41.4"
   JAVA_VERSION: "17"
 
 jobs:
-  # ── Analyse statique ──────────────────────────────────────
   analyze:
     name: Flutter Analyze
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: false
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Analyze
-        run: flutter analyze --no-fatal-infos
-
-  # ── Build APK ────────────────────────────────────────────
-  build:
-    name: Build Release APK
-    runs-on: ubuntu-latest
-    needs: analyze
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: false
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
@@ -54,8 +39,77 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+  test:
+    name: Flutter Unit & Widget Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Run full Flutter test suite
+        shell: bash
+        run: flutter test --reporter expanded 2>&1 | tee flutter-test.log
+
+      - name: Upload test diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-test-diagnostics
+          path: flutter-test.log
+          retention-days: 7
+          if-no-files-found: warn
+
+  build:
+    name: Build Release APK (CI artifact only)
+    runs-on: ubuntu-latest
+    needs: [analyze, test]
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+
+      - name: Verify canonical Gradle Wrapper
+        shell: bash
+        run: |
+          test -x android/gradlew || { echo "::error::android/gradlew is missing or not executable"; exit 1; }
+          test -f android/gradlew.bat || { echo "::error::android/gradlew.bat is missing"; exit 1; }
+          test -f android/gradle/wrapper/gradle-wrapper.jar || { echo "::error::Gradle wrapper JAR is missing"; exit 1; }
+          test -f android/gradle/wrapper/gradle-wrapper.properties || { echo "::error::Gradle wrapper properties are missing"; exit 1; }
+          grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
+          android/gradlew --version
 
       - name: Build APK
         run: flutter build apk --release --no-tree-shake-icons
@@ -66,13 +120,54 @@ jobs:
           name: mudoo-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
+          if-no-files-found: error
 
-  # ── Tests Maestro (UI) ───────────────────────────────────
+  detect-maestro:
+    name: Detect Maestro UI Tests
+    runs-on: ubuntu-latest
+    outputs:
+      has_tests: ${{ steps.detect.outputs.has_tests }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Detect complete Maestro suite
+        id: detect
+        shell: bash
+        run: |
+          if [[ ! -f "maestro/smoke_test.yaml" ]]; then
+            echo "has_tests=false" >> "$GITHUB_OUTPUT"
+            echo "No Maestro smoke test configuration; UI tests are skipped."
+            exit 0
+          fi
+
+          required_files=(
+            "maestro/navigation_flow.yaml"
+            "maestro/search_flow.yaml"
+            "maestro/audio_playback.yaml"
+            "maestro/favorites_flow.yaml"
+            "maestro/regression_test.yaml"
+          )
+
+          missing=()
+          for file in "${required_files[@]}"; do
+            [[ -f "$file" ]] || missing+=("$file")
+          done
+
+          if (( ${#missing[@]} > 0 )); then
+            printf '::error::Maestro suite is incomplete; missing: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
+          echo "has_tests=true" >> "$GITHUB_OUTPUT"
+
   maestro-tests:
     name: Maestro UI Tests
-    runs-on: macos-latest
-    needs: build
-    if: hashFiles('maestro/smoke_test.yaml') != ''
+    runs-on: ubuntu-latest
+    needs: [build, detect-maestro]
+    if: needs.detect-maestro.outputs.has_tests == 'true'
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -87,7 +182,7 @@ jobs:
       - name: Install Maestro
         run: |
           curl -Ls "https://get.maestro.mobile.dev" | bash
-          echo "$HOME/.maestro/bin" >> $GITHUB_PATH
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
 
       - name: Start Android emulator
         uses: reactivecircus/android-emulator-runner@v2
@@ -104,7 +199,7 @@ jobs:
             maestro test maestro/favorites_flow.yaml
             maestro test maestro/regression_test.yaml
 
-  # ── Firebase App Distribution ────────────────────────────
+  # Existing distribution job preserved verbatim from main.
   distribute:
     name: Firebase App Distribution
     runs-on: ubuntu-latest

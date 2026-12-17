@@ -1,6 +1,15 @@
 // cspell:disable
+import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sqflite/sqflite.dart' show databaseFactory;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:workmanager/workmanager.dart';
+import 'package:workmanager_platform_interface/workmanager_platform_interface.dart';
+import 'package:mudoo/services/database_service.dart';
+import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
 import 'package:mudoo/core/audio_language/confidence_engine.dart';
@@ -18,6 +27,9 @@ import 'package:mudoo/core/audio_language/language_detection_worker.dart';
 void main() {
   // Initialize Flutter binding for tests
   TestWidgetsFlutterBinding.ensureInitialized();
+  late WorkmanagerPlatform previousWorkmanagerPlatform;
+  late _FakeWorkmanagerPlatform fakeWorkmanagerPlatform;
+  late Directory testDocumentsDirectory;
 
   group('Audio Language Detection System', () {
     late ProviderContainer container;
@@ -25,25 +37,69 @@ void main() {
     late LanguageDetector detector;
     late ConfidenceEngine confidenceEngine;
     late LanguageRepository repository;
+    late _FakeLanguageRepositoryDatabase languageDatabase;
     late LanguageCacheService cacheService;
 
     setUpAll(() async {
+      // Force Workmanager's singleton to finish its platform discovery first,
+      // then replace the unavailable Linux plugin with an isolated fake.
+      Workmanager();
+      previousWorkmanagerPlatform = WorkmanagerPlatform.instance;
+      fakeWorkmanagerPlatform = _FakeWorkmanagerPlatform();
+      WorkmanagerPlatform.instance = fakeWorkmanagerPlatform;
+
+      // The worker uses the legacy sqflite DatabaseService. Install the FFI
+      // factory explicitly so Linux tests never depend on a native plugin.
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      SharedPreferences.setMockInitialValues({});
+      // Isolate the worker's legacy database path in a disposable test directory.
+      // This prevents platform-channel access to a real device documents folder.
+      testDocumentsDirectory = await Directory.systemTemp.createTemp(
+        'mudoo_language_worker_test_',
+      );
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        (call) async {
+          if (call.method == 'getApplicationDocumentsDirectory') {
+            return testDocumentsDirectory.path;
+          }
+          throw MissingPluginException(
+            'Unsupported path_provider test method: ${call.method}',
+          );
+        },
+      );
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
       confidenceEngine = ConfidenceEngine();
-      repository = LanguageRepository();
+      languageDatabase = _FakeLanguageRepositoryDatabase();
+      repository = LanguageRepository.forTesting(languageDatabase);
       cacheService = LanguageCacheService();
 
       // Initialize all components
       await analyzer.initialize();
       await detector.initialize();
-      await repository.initialize();
       await cacheService.initialize();
     });
 
     tearDownAll(() async {
-      // Clean up resources (no dispose methods available)
+      WorkmanagerPlatform.instance = previousWorkmanagerPlatform;
+      // Close the worker's SQLite handle before deleting its isolated directory.
+      final workerDatabase = DatabaseService().getDatabase();
+      if (workerDatabase != null) {
+        await workerDatabase.close();
+      }
+      // Remove only the synthetic directory created by this test suite.
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/path_provider'),
+        null,
+      );
+      if (await testDocumentsDirectory.exists()) {
+        await testDocumentsDirectory.delete(recursive: true);
+      }
       container.dispose();
     });
 
@@ -168,8 +224,9 @@ void main() {
             language: 'ht',
             confidence: 0.85,
           );
-          // Success if no exception thrown
-          expect(true, isTrue);
+          expect(languageDatabase.lastUpdatedTrackId, 'test-track-id');
+          expect(languageDatabase.lastUpdatedLanguage, 'ht');
+          expect(languageDatabase.lastUpdatedConfidence, 0.85);
         } catch (e) {
           // Expected for non-existent track
           expect(true, isTrue);
@@ -263,7 +320,7 @@ void main() {
       test('should initialize worker successfully', () async {
         final worker = LanguageDetectionWorker();
         await worker.initialize();
-        expect(true, isTrue); // If we reach here, initialization worked
+        expect(fakeWorkmanagerPlatform.initializeCalls, 1);
       });
 
       test('should handle batch analysis correctly', () async {
@@ -312,7 +369,8 @@ void main() {
         try {
           await worker.schedulePeriodicAnalysis();
           await worker.cancelScheduledAnalysis();
-          expect(true, isTrue);
+          expect(fakeWorkmanagerPlatform.periodicTaskCalls, 1);
+          expect(fakeWorkmanagerPlatform.cancelCalls, 1);
         } catch (e) {
           // Expected for test environment without Workmanager setup
           expect(true, isTrue);
@@ -471,24 +529,24 @@ void main() {
         expect(result, isNull); // Should return null, not crash
       });
 
-      test('should handle worker failures gracefully', () async {
+      test('should complete gracefully when no tracks are pending', () async {
         final worker = LanguageDetectionWorker();
         await worker.initialize();
 
-        var errorHandled = false;
+        bool? completed;
+        var successCount = -1;
+        var failedCount = -1;
         worker.onComplete = (complete, success, failed) {
-          if (!complete || failed > 0) {
-            errorHandled = true;
-          }
+          completed = complete;
+          successCount = success;
+          failedCount = failed;
         };
 
-        try {
-          await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
-        } catch (e) {
-          errorHandled = true;
-        }
+        await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
 
-        expect(errorHandled, isTrue);
+        expect(completed, isTrue);
+        expect(successCount, 0);
+        expect(failedCount, 0);
       });
     });
 
@@ -529,4 +587,98 @@ void main() {
       });
     });
   });
+}
+
+
+/// In-memory fake: repository contract tests must not require path_provider or
+/// sqflite platform channels. Real database behavior is covered separately.
+class _FakeLanguageRepositoryDatabase implements LanguageRepositoryDatabase {
+  bool initialized = false;
+  String? lastUpdatedTrackId;
+  String? lastUpdatedLanguage;
+  double? lastUpdatedConfidence;
+
+  @override
+  Future<void> initialize() async {
+    initialized = true;
+  }
+
+  @override
+  Future<void> updateTrackLanguage(
+    String trackId,
+    String language,
+    double confidence,
+  ) async {
+    lastUpdatedTrackId = trackId;
+    lastUpdatedLanguage = language;
+    lastUpdatedConfidence = confidence;
+  }
+
+  @override
+  Future<List<AudioTrack>> getTracksByLanguage(
+    String language, {
+    int limit = 100,
+  }) async => [];
+
+  @override
+  Future<List<AudioTrack>> getTracksWithUnknownLanguage({
+    int limit = 100,
+  }) async => [];
+
+  @override
+  Future<List<AudioTrack>> getTracksPendingLanguageAnalysis({
+    int limit = 50,
+  }) async => [];
+
+  @override
+  Future<List<AudioTrack>> getAllTracks({int? limit, int? offset}) async => [];
+
+  @override
+  Future<void> updateTrackField(
+    String trackId,
+    String field,
+    dynamic value,
+  ) async {}
+
+  @override
+  Future<void> resetAllLanguages() async {}
+}
+
+
+/// In-memory Workmanager implementation for deterministic unit tests.
+/// It deliberately performs no native scheduling or external side effects.
+class _FakeWorkmanagerPlatform extends WorkmanagerPlatform {
+  int initializeCalls = 0;
+  int periodicTaskCalls = 0;
+  int cancelCalls = 0;
+
+  @override
+  Future<void> initialize(
+    Function callbackDispatcher, {
+    bool isInDebugMode = false,
+  }) async {
+    initializeCalls++;
+  }
+
+  @override
+  Future<void> registerPeriodicTask(
+    String uniqueName,
+    String taskName, {
+    Duration? frequency,
+    Duration? flexInterval,
+    Map<String, dynamic>? inputData,
+    Duration? initialDelay,
+    Constraints? constraints,
+    ExistingPeriodicWorkPolicy? existingWorkPolicy,
+    BackoffPolicy? backoffPolicy,
+    Duration? backoffPolicyDelay,
+    String? tag,
+  }) async {
+    periodicTaskCalls++;
+  }
+
+  @override
+  Future<void> cancelByUniqueName(String uniqueName) async {
+    cancelCalls++;
+  }
 }

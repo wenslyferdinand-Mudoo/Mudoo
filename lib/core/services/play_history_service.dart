@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import '../../models/audio_track.dart';
@@ -59,6 +60,11 @@ class PlayHistoryService {
   SharedPreferences? _prefs;
   Map<String, TrackStats> _statsCache = {};
   List<String> _recentTrackIds = [];
+  final StreamController<void> _changesController =
+      StreamController<void>.broadcast();
+
+  /// Emits after a persisted history or favorite mutation.
+  Stream<void> get changes => _changesController.stream;
 
   bool _isInitialized = false;
 
@@ -109,26 +115,30 @@ class PlayHistoryService {
     }
   }
 
-  /// Record a play event for a track
-  Future<void> recordPlay(AudioTrack track) async {
+  /// Record a play event for a track.
+  Future<void> recordPlay(AudioTrack track) => recordPlayById(track.id);
+
+  /// Record a play event when only the stable track ID is available.
+  Future<void> recordPlayById(String trackId) async {
+    if (trackId.isEmpty) return;
     try {
-      final existing = _statsCache[track.id];
-      _statsCache[track.id] =
-          (existing ?? TrackStats(trackId: track.id, playCount: 0)).copyWith(
+      final existing = _statsCache[trackId];
+      _statsCache[trackId] =
+          (existing ?? TrackStats(trackId: trackId, playCount: 0)).copyWith(
             playCount: (existing?.playCount ?? 0) + 1,
             lastPlayed: DateTime.now(),
           );
 
-      // Update recent list
-      _recentTrackIds.remove(track.id);
-      _recentTrackIds.insert(0, track.id);
+      _recentTrackIds.remove(trackId);
+      _recentTrackIds.insert(0, trackId);
       if (_recentTrackIds.length > _maxRecentTracks) {
         _recentTrackIds = _recentTrackIds.take(_maxRecentTracks).toList();
       }
 
       await _persist();
+      _changesController.add(null);
     } catch (e) {
-      Logger.error('recordPlay error: $e');
+      Logger.error('recordPlayById error: $e');
     }
   }
 
@@ -141,6 +151,7 @@ class PlayHistoryService {
         isFavorite: !existing.isFavorite,
       );
       await _persist();
+      _changesController.add(null);
     } catch (e) {
       Logger.error('toggleFavorite error: $e');
     }
@@ -179,6 +190,7 @@ class PlayHistoryService {
       if (existing.isFavorite == favorite) return;
       _statsCache[trackId] = existing.copyWith(isFavorite: favorite);
       await _persist();
+      _changesController.add(null);
     } catch (e) {
       Logger.error('setFavorite error: $e');
     }
@@ -194,6 +206,7 @@ class PlayHistoryService {
         }
       }
       await _persist();
+      _changesController.add(null);
     } catch (e) {
       Logger.error('clearFavorites error: $e');
     }
@@ -221,6 +234,7 @@ class PlayHistoryService {
       _statsCache.clear();
       _recentTrackIds.clear();
       await _persist();
+      _changesController.add(null);
     } catch (e) {
       Logger.error('clearHistory error: $e');
     }
