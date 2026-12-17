@@ -121,26 +121,26 @@ void main() {
 
       expect((await service.getTrack(trackId))?['title'], 'After Update');
       expect(
-        Sqflite.firstIntValue(
-          await db.rawQuery(
-            'SELECT COUNT(*) FROM playlist_tracks WHERE track_id = ?',
-            [trackId],
-          ),
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM playlist_tracks WHERE track_id = ?',
+          [trackId],
         ),
         1,
       );
       expect(
-        Sqflite.firstIntValue(
-          await db.rawQuery(
-            'SELECT COUNT(*) FROM listening_history WHERE track_id = ?',
-            [trackId],
-          ),
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM listening_history WHERE track_id = ?',
+          [trackId],
         ),
         1,
       );
       expect(
-        Sqflite.firstIntValue(
-          await db.rawQuery('SELECT COUNT(*) FROM lyrics WHERE track_id = ?', [trackId]),
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM lyrics WHERE track_id = ?',
+          [trackId],
         ),
         1,
       );
@@ -180,7 +180,7 @@ void main() {
       expect((await service.searchPlaylists('Legacy')).single['id'], playlistId);
       expect((await service.searchLyrics('Legacy')).single['track_id'], trackId);
       expect(
-        Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM tracks')),
+        await _count(db, 'SELECT COUNT(*) FROM tracks'),
         1,
       );
     });
@@ -236,4 +236,13 @@ Future<Database> _openVersionTwoDatabase() async {
   ''');
 
   return database;
+}
+
+Future<int> _count(
+  DatabaseExecutor database,
+  String sql, [
+  List<Object?>? arguments,
+]) async {
+  final rows = await database.rawQuery(sql, arguments);
+  return rows.single.values.single as int;
 }
