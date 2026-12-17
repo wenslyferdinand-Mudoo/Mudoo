@@ -118,8 +118,13 @@ void main() {
         'title': 'After Update',
         'is_favorite': 1,
       });
+      await service.upsertPlaylist({
+        'id': playlistId,
+        'name': 'Preserved Mix Updated',
+      });
 
       expect((await service.getTrack(trackId))?['title'], 'After Update');
+      expect((await service.searchPlaylists('Updated')).single['id'], playlistId);
       expect(
         await _count(
           db,
