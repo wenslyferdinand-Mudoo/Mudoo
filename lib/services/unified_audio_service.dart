@@ -87,7 +87,10 @@ class UnifiedAudioService extends BaseAudioHandler
 
   /// ==================== AUDIO SESSION ====================
   AudioSession? _session;
+  StreamSubscription<dynamic>? _interruptionSubscription;
+  StreamSubscription<dynamic>? _becomingNoisySubscription;
   bool _audioSessionInitialized = false;
+  bool _resumeAfterInterruption = false;
 
   /// ==================== PLAYBACK STATE (ValueNotifiers) ====================
   /// Ces ValueNotifiers sont observés par Riverpod pour synchronisation temps réel
@@ -134,6 +137,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
   /// ==================== STREAM SUBSCRIPTIONS ====================
   StreamSubscription? _playerStateSub;
+  StreamSubscription? _currentIndexSub;
   StreamSubscription? _positionSub;
   StreamSubscription? _durationSub;
   StreamSubscription? _processingStateSub;
@@ -156,9 +160,8 @@ class UnifiedAudioService extends BaseAudioHandler
       // 2. Setup player stream listeners (synchronisation temps réel)
       _setupPlayerListeners();
 
-      // 3. Start visualizer & beat simulation
-      _startVisualizerSimulation();
-      _startBeatTimer();
+      // 3. Run visualizer work only while playback is active.
+      _setVisualizerRunning(player.playing);
 
       // 4. Initialize MediaSession state
       _updateMediaSessionState();
@@ -176,27 +179,32 @@ class UnifiedAudioService extends BaseAudioHandler
       _session = await AudioSession.instance;
       await _session!.configure(const AudioSessionConfiguration.music());
 
-      // Handle interruptions (appels, notifications)
-      _session!.interruptionEventStream.listen((event) {
+      // Keep subscriptions so they can be cancelled during service disposal.
+      // Resume only when playback was active before a pause-causing interruption.
+      _interruptionSubscription = _session!.interruptionEventStream.listen((
+        event,
+      ) {
         if (event.begin) {
+          _resumeAfterInterruption = isPlaying.value;
           switch (event.type) {
             case AudioInterruptionType.pause:
             case AudioInterruptionType.duck:
             case AudioInterruptionType.unknown:
-              pause();
+              unawaited(pause());
               break;
           }
-        } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
-            play();
-          }
+        } else if (_resumeAfterInterruption) {
+          _resumeAfterInterruption = false;
+          unawaited(play());
         }
       });
 
-      // Handle becoming noisy (débranchement casque)
-      _session!.becomingNoisyEventStream.listen((_) {
-        pause();
+      // Unplugging headphones must pause playback and must not auto-resume.
+      _becomingNoisySubscription = _session!.becomingNoisyEventStream.listen((
+        _,
+      ) {
+        _resumeAfterInterruption = false;
+        unawaited(pause());
       });
 
       _audioSessionInitialized = true;
@@ -217,6 +225,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
       isPlaying.value = playing;
       isBuffering.value = processing == ja.ProcessingState.buffering;
+      _setVisualizerRunning(playing);
 
       // Sync to MediaSession
       _syncPlaybackStateToMediaSession();
@@ -228,7 +237,7 @@ class UnifiedAudioService extends BaseAudioHandler
     }, onError: (e) => error.value = 'Player state error: $e');
 
     // Track index changes (coordinatied with just_audio's internal sequence)
-    player.currentIndexStream.listen((index) {
+    _currentIndexSub = player.currentIndexStream.listen((index) {
       if (index != null && index < _queue.length) {
         final newTrack = _queue[index];
         if (newTrack.id != currentTrack.value?.id) {
@@ -560,11 +569,16 @@ class UnifiedAudioService extends BaseAudioHandler
     error.value = null;
 
     try {
-      // 2. Prepare audio source with metadata tag
-      final audioSource = ja.AudioSource.uri(
-        Uri.parse(track.path),
-        tag: _createMediaItem(track),
-      );
+      // 2. Prepare audio source with metadata tag.
+      // Local filesystem paths may contain '#', '?' or spaces which break
+      // Uri.parse(); AudioSource.file() uses Uri.file() which encodes them.
+      // content:// and http(s):// values are already URIs.
+      final audioSource = track.path.contains('://')
+          ? ja.AudioSource.uri(
+              Uri.parse(track.path),
+              tag: _createMediaItem(track),
+            )
+          : ja.AudioSource.file(track.path, tag: _createMediaItem(track));
 
       // 3. Load audio source - wait for completion to avoid race conditions
       // with playback state and position streams
@@ -578,7 +592,6 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // 6. Async supplementary data loading (doesn't block playback)
       _onTrackLoaded(track);
-
     } catch (e) {
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
@@ -684,10 +697,31 @@ class UnifiedAudioService extends BaseAudioHandler
   /// VISUALIZATION SIMULATION
   /// ============================================================
 
+  void _setVisualizerRunning(bool enabled) {
+    if (enabled) {
+      if (_visualizerTimer == null) _startVisualizerSimulation();
+      if (_beatTimer == null) _startBeatTimer();
+      return;
+    }
+
+    _visualizerTimer?.cancel();
+    _visualizerTimer = null;
+    _beatTimer?.cancel();
+    _beatTimer = null;
+    _fftBuffer.fillRange(0, _fftBuffer.length, 0.0);
+    waveformData.value = List<double>.filled(64, 0.0);
+    amplitude.value = 0.0;
+    bassIntensity.value = 0.0;
+    midIntensity.value = 0.0;
+    trebleIntensity.value = 0.0;
+  }
+
   void _startVisualizerSimulation() {
     _visualizerTimer?.cancel();
     _visualizerTimer = Timer.periodic(
-      const Duration(milliseconds: 16), // ~60fps
+      const Duration(
+        milliseconds: 33,
+      ), // ~30fps; sufficient for a decorative visualizer
       (timer) {
         if (!isPlaying.value) {
           _decayWaveform();
@@ -797,6 +831,14 @@ class UnifiedAudioService extends BaseAudioHandler
   /// HELPERS
   /// ============================================================
 
+  /// Resolves a media reference that may be a URL (http/content scheme) or a
+  /// raw filesystem path (cached cover art) into a proper [Uri].
+  static Uri? _mediaUri(String? value) {
+    if (value == null || value.isEmpty) return null;
+    if (value.contains('://')) return Uri.tryParse(value);
+    return Uri.file(value);
+  }
+
   MediaItem _createMediaItem(TrackEntity track, [Duration? dur]) {
     return MediaItem(
       id: track.id,
@@ -804,7 +846,7 @@ class UnifiedAudioService extends BaseAudioHandler
       artist: track.artist,
       album: track.album,
       duration: dur ?? track.duration,
-      artUri: track.coverUrl != null ? Uri.parse(track.coverUrl!) : null,
+      artUri: _mediaUri(track.coverUrl),
     );
   }
 
@@ -832,6 +874,11 @@ class UnifiedAudioService extends BaseAudioHandler
 
   // Return unmodifiable list of TrackEntity (not MediaItem)
   List<TrackEntity> get trackQueue => List.unmodifiable(_queue);
+
+  /// Tracks scheduled after the currently playing item.
+  /// Returns an immutable snapshot in the active (possibly shuffled) order.
+  List<TrackEntity> get upcomingQueue =>
+      List.unmodifiable(_queue.skip(_currentIndex + 1));
   int get currentQueueIndex => _currentIndex;
   int get queueLength => _queue.length;
   bool get hasNext =>
@@ -878,9 +925,12 @@ class UnifiedAudioService extends BaseAudioHandler
     _beatTimer?.cancel();
 
     await _playerStateSub?.cancel();
+    await _currentIndexSub?.cancel();
     await _positionSub?.cancel();
     await _durationSub?.cancel();
     await _processingStateSub?.cancel();
+    await _interruptionSubscription?.cancel();
+    await _becomingNoisySubscription?.cancel();
 
     await player.dispose();
     _player = null;

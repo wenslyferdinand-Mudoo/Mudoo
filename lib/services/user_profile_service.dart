@@ -1,13 +1,13 @@
 import 'package:flutter/foundation.dart';
 import '../models/user_profile.dart';
-import 'database_service.dart';
+import '../core/database/mudoo_persistence_store.dart';
 import '../utils/logger.dart';
 
 /// ============================================================
 /// USER PROFILE SERVICE — Auto-save, ValueNotifier, Singleton
 /// ============================================================
 /// Single source of truth for the current user profile.
-/// Every mutation is immediately persisted to SQLite.
+/// Every mutation is immediately persisted to the canonical local settings store.
 /// UI should observe [current] via ValueListenableBuilder.
 /// ============================================================
 class UserProfileService {
@@ -26,11 +26,11 @@ class UserProfileService {
 
   // ── Lifecycle ─────────────────────────────────────────────
 
-  /// Load from SQLite on startup. Call after DatabaseService.initialize().
+  /// Load from the canonical local settings store on startup. Call after DatabaseService.initialize().
   Future<void> initialize() async {
     if (_initialized) return;
     try {
-      final raw = await DatabaseService().getCurrentUser();
+      final raw = await MudooPersistenceStore.instance.getCurrentUser();
       if (raw != null) {
         current.value = UserProfile.fromMap(raw);
       }
@@ -81,9 +81,9 @@ class UserProfileService {
     final normalized = bio?.trim();
     try {
       if (normalized == null || normalized.isEmpty) {
-        await DatabaseService().deleteDbPreference(_bioPreferenceKey);
+        await MudooPersistenceStore.instance.deleteDbPreference(_bioPreferenceKey);
       } else {
-        await DatabaseService().setDbPreference(_bioPreferenceKey, normalized);
+        await MudooPersistenceStore.instance.setDbPreference(_bioPreferenceKey, normalized);
       }
     } catch (e) {
       Logger.error('UserProfileService.updateBio error: $e');
@@ -93,7 +93,7 @@ class UserProfileService {
   /// Read persisted bio text from DB preferences.
   Future<String?> getBio() async {
     try {
-      final value = await DatabaseService().getDbPreference<String>(
+      final value = await MudooPersistenceStore.instance.getDbPreference<String>(
         _bioPreferenceKey,
       );
       final normalized = value?.trim();
@@ -104,13 +104,13 @@ class UserProfileService {
     }
   }
 
-  /// Clear user data (logout). Also removes from SQLite.
+  /// Clear user data (logout). Also removes from the canonical local settings store.
   Future<void> clearProfile() async {
     final id = current.value?.id;
     current.value = null;
-    await DatabaseService().deleteDbPreference(_bioPreferenceKey);
+    await MudooPersistenceStore.instance.deleteDbPreference(_bioPreferenceKey);
     if (id != null) {
-      await DatabaseService().deleteUser(id);
+      await MudooPersistenceStore.instance.deleteUser(id);
     }
     Logger.info('UserProfileService: profile cleared');
   }
@@ -125,7 +125,7 @@ class UserProfileService {
 
   Future<void> _persist(UserProfile profile) async {
     try {
-      await DatabaseService().upsertUser(profile.toMap());
+      await MudooPersistenceStore.instance.upsertUser(profile.toMap());
       Logger.debug('UserProfile persisted: ${profile.id}');
     } catch (e) {
       Logger.error('UserProfile persist error: $e');
