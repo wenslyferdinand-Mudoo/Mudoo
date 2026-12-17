@@ -89,6 +89,10 @@ class GemmaModelManager(private val context: Context) {
     // ── Download lifecycle ───────────────────────────────────
 
     fun startDownload(type: GemmaModelType, downloadUrl: String) {
+        val parsedUrl = URL(downloadUrl)
+        require(parsedUrl.protocol.equals("https", ignoreCase = true) && parsedUrl.host.isNotBlank()) {
+            "Gemma model downloads require a valid HTTPS URL."
+        }
         require(hasValidExpectedChecksum(type)) {
             "A valid SHA-256 checksum must be configured before downloading this Gemma model."
         }
