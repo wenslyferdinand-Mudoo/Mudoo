@@ -36,15 +36,37 @@ void main() {
       await service.close();
     });
 
+    test('new database creates FTS5 tables and synchronization triggers', () async {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger')",
+      );
+      final names = tables.map((row) => row['name']).toSet();
+      expect(names, containsAll(['tracks_fts', 'lyrics_fts', 'playlists_fts', 'tracks_ai', 'lyrics_ai', 'playlists_ai']));
+    });
+
     test('FTS5 indexes and searches TEXT ids without numeric coercion', () async {
       const trackId = 'track:uuid:9f6a2c';
+      const playlistId = 'playlist:uuid:aurora-mix';
       await db.insert('tracks', _track(trackId, title: 'Aurora Signals'));
+      await db.insert('playlists', {
+        'id': playlistId,
+        'name': 'Aurora Mix',
+        'type': 'manual',
+        'date_created': 1,
+        'date_modified': 1,
+      });
+      await db.insert('lyrics', {
+        'track_id': trackId,
+        'plain_text': 'Aurora lyrics stay searchable',
+      });
 
       final indexed = await db.rawQuery(
         'SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?',
         ['Aurora*'],
       );
       expect(indexed.single['track_id'], trackId);
+      expect((await service.searchPlaylists('Aurora')).single['id'], playlistId);
+      expect((await service.searchLyrics('Aurora')).single['track_id'], trackId);
 
       final found = await service.searchTracks('Aurora');
       expect(found, hasLength(1));
