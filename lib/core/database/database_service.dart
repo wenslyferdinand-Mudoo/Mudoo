@@ -1,4 +1,5 @@
 // cspell:disable
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
@@ -16,7 +17,8 @@ class MudooDatabase {
 
   Database? _database;
 
-  /// Inject custom database for unit testing
+  /// Inject custom database for isolated SQLite tests.
+  @visibleForTesting
   void setDatabaseForTesting(Database? db) {
     _database = db;
   }
@@ -52,7 +54,7 @@ class MudooDatabase {
     }
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  Future<void> _onUpgrade(DatabaseExecutor db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       // Migration for Version 2: Add new columns to tracks table if they don't exist
       final columns = await db.rawQuery('PRAGMA table_info(tracks)');
@@ -79,31 +81,119 @@ class MudooDatabase {
         }
       }
 
-      // Migration for Version 2: Add FTS indexes and Triggers
+      // FTS indexes are rebuilt by the v3 migration below.
+    }
+
+    if (oldVersion < 3) {
+      // Rebuild only derived FTS indexes. Source tables and user rows are untouched.
+      const oldTriggers = [
+        'tracks_ai', 'tracks_ad', 'tracks_au',
+        'lyrics_ai', 'lyrics_ad', 'lyrics_au',
+        'playlists_ai', 'playlists_ad', 'playlists_au',
+      ];
+      for (final trigger in oldTriggers) {
+        await db.execute('DROP TRIGGER IF EXISTS $trigger');
+      }
+
+      await db.execute('DROP TABLE IF EXISTS tracks_fts');
+      await db.execute('DROP TABLE IF EXISTS lyrics_fts');
+      await db.execute('DROP TABLE IF EXISTS playlists_fts');
+
+      await db.execute(CREATE_FTS_INDEX_TRACKS);
       await db.execute(CREATE_FTS_INDEX_LYRICS);
       await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
-
-      // Recreate tracks_fts with genre and composer
-      await db.execute('DROP TABLE IF EXISTS tracks_fts');
-      await db.execute(CREATE_FTS_INDEX_TRACKS);
 
       for (final trigger in CREATE_TRIGGERS_FTS) {
         await db.execute(trigger);
       }
 
-      // Populate new FTS tables with existing data
       await db.execute(
-        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
+        'INSERT INTO tracks_fts(track_id, title, artist, album, genre, composer) '
+        'SELECT id, title, artist, album, genre, composer FROM tracks',
       );
       await db.execute(
-        'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
+        'INSERT INTO lyrics_fts(track_id, plain_text) '
+        'SELECT track_id, plain_text FROM lyrics',
       );
-
-      // Populate tracks_fts
       await db.execute(
-        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
+        'INSERT INTO playlists_fts(playlist_id, name, description) '
+        'SELECT id, name, description FROM playlists',
       );
     }
+  }
+
+  /// Invoke the real upgrade path against an isolated database in tests.
+  @visibleForTesting
+  Future<void> upgradeForTesting(
+    DatabaseExecutor db, {
+    required int oldVersion,
+    required int newVersion,
+  }) => _onUpgrade(db, oldVersion, newVersion);
+
+  Future<int> _upsertTrackInTransaction(
+    Transaction txn,
+    Map<String, dynamic> track,
+  ) async {
+    final id = track['id'];
+    if (id is! String || id.isEmpty) {
+      throw ArgumentError.value(
+        id,
+        'track[id]',
+        'A non-empty TEXT id is required.',
+      );
+    }
+
+    final existing = await txn.query(
+      'tracks',
+      columns: ['id'],
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (existing.isEmpty) {
+      return txn.insert('tracks', track);
+    }
+
+    final updates = Map<String, dynamic>.from(track)..remove('id');
+    if (updates.isEmpty) return 0;
+    return txn.update('tracks', updates, where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> upsertPlaylist(Map<String, dynamic> playlist) async {
+    final id = playlist['id'];
+    if (id is! String || id.isEmpty) {
+      throw ArgumentError.value(
+        id,
+        'playlist[id]',
+        'A non-empty TEXT id is required.',
+      );
+    }
+
+    final db = await database;
+    await db.transaction((txn) async {
+      final existing = await txn.query(
+        'playlists',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+
+      if (existing.isEmpty) {
+        await txn.insert('playlists', playlist);
+        return;
+      }
+
+      final updates = Map<String, dynamic>.from(playlist)..remove('id');
+      if (updates.isNotEmpty) {
+        await txn.update(
+          'playlists',
+          updates,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+    });
   }
 
   /// Close database connection
@@ -116,13 +206,16 @@ class MudooDatabase {
   /// CRUD OPERATIONS FOR TRACKS
   /// =====================================================
 
+  /// Insert a track or update its existing row without REPLACE semantics.
+  /// SQLite REPLACE deletes the conflicting parent row before inserting it,
+  /// which can cascade-delete playlist, history, and lyrics relations.
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
-    return await db.insert(
-      'tracks',
-      track,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return db.transaction((txn) => _upsertTrackInTransaction(txn, track));
+  }
+
+  Future<void> upsertTrack(Map<String, dynamic> track) async {
+    await insertTrack(track);
   }
 
   Future<int> updateTrack(String id, Map<String, dynamic> track) async {
@@ -178,7 +271,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT t.* FROM tracks t
-        JOIN tracks_fts fts ON t.id = fts.rowid
+        JOIN tracks_fts fts ON t.id = fts.track_id
         WHERE tracks_fts MATCH ?
         ORDER BY rank
       ''',
@@ -202,7 +295,7 @@ class MudooDatabase {
       return await db.rawQuery(
         '''
         SELECT p.* FROM playlists p
-        JOIN playlists_fts fts ON p.id = fts.rowid
+        JOIN playlists_fts fts ON p.id = fts.playlist_id
         WHERE playlists_fts MATCH ?
         ORDER BY rank
       ''',
@@ -226,7 +319,7 @@ class MudooDatabase {
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        JOIN lyrics_fts fts ON l.track_id = fts.track_id
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',
@@ -300,15 +393,11 @@ class MudooDatabase {
 
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
     final db = await database;
-    final batch = db.batch();
-    for (final track in tracks) {
-      batch.insert(
-        'tracks',
-        track,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
-    await batch.commit(noResult: true);
+    await db.transaction((txn) async {
+      for (final track in tracks) {
+        await _upsertTrackInTransaction(txn, track);
+      }
+    });
   }
 
   /// =====================================================

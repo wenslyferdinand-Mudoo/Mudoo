@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 2;
+const int MEDIA_LIBRARY_DB_VERSION = 3;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -277,60 +277,48 @@ CREATE TABLE IF NOT EXISTS settings (
 ''';
 
 /// =====================================================
-/// FULL-TEXT SEARCH INDEX for tracks
-/// =====================================================
+/// FTS5 tables use explicit TEXT identifiers. FTS5 rowid is always an
+/// integer and must never be overloaded with application identifiers.
 const String CREATE_FTS_INDEX_TRACKS = '''
 CREATE VIRTUAL TABLE IF NOT EXISTS tracks_fts USING fts5(
+  track_id UNINDEXED,
   title,
   artist,
   album,
   genre,
-  composer,
-  content=tracks,
-  content_rowid=id
+  composer
 );
 ''';
 
-/// FULL-TEXT SEARCH INDEX for lyrics
 const String CREATE_FTS_INDEX_LYRICS = '''
 CREATE VIRTUAL TABLE IF NOT EXISTS lyrics_fts USING fts5(
-  plain_text,
-  content=lyrics,
-  content_rowid=track_id
+  track_id UNINDEXED,
+  plain_text
 );
 ''';
 
-/// FULL-TEXT SEARCH INDEX for playlists
 const String CREATE_FTS_INDEX_PLAYLISTS = '''
 CREATE VIRTUAL TABLE IF NOT EXISTS playlists_fts USING fts5(
+  playlist_id UNINDEXED,
   name,
-  description,
-  content=playlists,
-  content_rowid=id
+  description
 );
 ''';
 
-/// =====================================================
-/// TRIGGERS for FTS synchronization
-/// =====================================================
+/// FTS synchronization. The indexed TEXT identifiers are data columns;
+/// FTS5 manages its own integer rowid independently.
 const List<String> CREATE_TRIGGERS_FTS = [
-  // Tracks Sync
-  'CREATE TRIGGER IF NOT EXISTS tracks_ai AFTER INSERT ON tracks BEGIN INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;',
-  "CREATE TRIGGER IF NOT EXISTS tracks_ad AFTER DELETE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.id, old.title, old.artist, old.album, old.genre, old.composer); END;",
-  "CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN INSERT INTO tracks_fts(tracks_fts, rowid, title, artist, album, genre, composer) VALUES('delete', old.id, old.title, old.artist, old.album, old.genre, old.composer); INSERT INTO tracks_fts(rowid, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;",
-
-  // Lyrics Sync
-  'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.track_id, new.plain_text); END;',
-  "CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); END;",
-  "CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN INSERT INTO lyrics_fts(lyrics_fts, rowid, plain_text) VALUES('delete', old.track_id, old.plain_text); INSERT INTO lyrics_fts(rowid, plain_text) VALUES (new.track_id, new.plain_text); END;",
-
-  // Playlists Sync
-  'CREATE TRIGGER IF NOT EXISTS playlists_ai AFTER INSERT ON playlists BEGIN INSERT INTO playlists_fts(rowid, name, description) VALUES (new.id, new.name, new.description); END;',
-  "CREATE TRIGGER IF NOT EXISTS playlists_ad AFTER DELETE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.id, old.name, old.description); END;",
-  "CREATE TRIGGER IF NOT EXISTS playlists_au AFTER UPDATE ON playlists BEGIN INSERT INTO playlists_fts(playlists_fts, rowid, name, description) VALUES('delete', old.id, old.name, old.description); INSERT INTO playlists_fts(rowid, name, description) VALUES (new.id, new.name, new.description); END;",
+  'CREATE TRIGGER IF NOT EXISTS tracks_ai AFTER INSERT ON tracks BEGIN INSERT INTO tracks_fts(track_id, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;',
+  'CREATE TRIGGER IF NOT EXISTS tracks_ad AFTER DELETE ON tracks BEGIN DELETE FROM tracks_fts WHERE track_id = old.id; END;',
+  'CREATE TRIGGER IF NOT EXISTS tracks_au AFTER UPDATE ON tracks BEGIN DELETE FROM tracks_fts WHERE track_id = old.id; INSERT INTO tracks_fts(track_id, title, artist, album, genre, composer) VALUES (new.id, new.title, new.artist, new.album, new.genre, new.composer); END;',
+  'CREATE TRIGGER IF NOT EXISTS lyrics_ai AFTER INSERT ON lyrics BEGIN INSERT INTO lyrics_fts(track_id, plain_text) VALUES (new.track_id, new.plain_text); END;',
+  'CREATE TRIGGER IF NOT EXISTS lyrics_ad AFTER DELETE ON lyrics BEGIN DELETE FROM lyrics_fts WHERE track_id = old.track_id; END;',
+  'CREATE TRIGGER IF NOT EXISTS lyrics_au AFTER UPDATE ON lyrics BEGIN DELETE FROM lyrics_fts WHERE track_id = old.track_id; INSERT INTO lyrics_fts(track_id, plain_text) VALUES (new.track_id, new.plain_text); END;',
+  'CREATE TRIGGER IF NOT EXISTS playlists_ai AFTER INSERT ON playlists BEGIN INSERT INTO playlists_fts(playlist_id, name, description) VALUES (new.id, new.name, new.description); END;',
+  'CREATE TRIGGER IF NOT EXISTS playlists_ad AFTER DELETE ON playlists BEGIN DELETE FROM playlists_fts WHERE playlist_id = old.id; END;',
+  'CREATE TRIGGER IF NOT EXISTS playlists_au AFTER UPDATE ON playlists BEGIN DELETE FROM playlists_fts WHERE playlist_id = old.id; INSERT INTO playlists_fts(playlist_id, name, description) VALUES (new.id, new.name, new.description); END;',
 ];
 
-/// =====================================================
 /// INDEXES for performance
 /// =====================================================
 const String CREATE_INDEXES = '''
