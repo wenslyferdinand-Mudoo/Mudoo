@@ -153,12 +153,32 @@ void main() {
 
       const trackId = 'legacy:track:not-a-number';
       await db.insert('tracks', _track(trackId, title: 'Legacy Aurora'));
-      await service.upgradeForTesting(db, oldVersion: 2, newVersion: 3);
+      const playlistId = 'legacy:playlist:not-a-number';
+      await db.insert('playlists', {
+        'id': playlistId,
+        'name': 'Legacy Aurora Mix',
+        'type': 'manual',
+        'date_created': 1,
+        'date_modified': 1,
+      });
+      await db.insert('lyrics', {
+        'track_id': trackId,
+        'plain_text': 'Legacy Aurora lyric text',
+      });
+      await db.transaction(
+        (txn) => service.upgradeForTesting(
+          txn,
+          oldVersion: 2,
+          newVersion: 3,
+        ),
+      );
 
       expect((await service.getTrack(trackId))?['title'], 'Legacy Aurora');
       final found = await service.searchTracks('Legacy');
       expect(found, hasLength(1));
       expect(found.single['id'], trackId);
+      expect((await service.searchPlaylists('Legacy')).single['id'], playlistId);
+      expect((await service.searchLyrics('Legacy')).single['track_id'], trackId);
       expect(
         Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM tracks')),
         1,
