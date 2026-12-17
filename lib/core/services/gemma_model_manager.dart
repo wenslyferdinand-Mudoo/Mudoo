@@ -106,7 +106,7 @@ class GemmaModelManager {
 
   // ── Checksum ─────────────────────────────────────────────
 
-  /// Returns true if SHA-256 matches expected hash (or if hash is not yet configured).
+  /// Returns true only when a configured SHA-256 matches the local model file.
   Future<bool> verifyChecksum(GemmaModelType type) async {
     try {
       return await _channel.invokeMethod<bool>(
