@@ -64,7 +64,9 @@ jobs:
           set -o pipefail
           flutter test --reporter expanded 2>&1 | tee flutter-test.log
 
-      - name: Validate Android Release build (CI only)
+      - name: Validate Android Release build (CI only; debug signing explicitly allowed)
+        env:
+          MUDOO_ALLOW_DEBUG_RELEASE_SIGNING: "true"
         run: flutter build apk --release --no-tree-shake-icons
 
   publish:
