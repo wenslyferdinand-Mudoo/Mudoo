@@ -54,7 +54,7 @@ class MudooDatabase {
     }
   }
 
-  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+  Future<void> _onUpgrade(DatabaseExecutor db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       // Migration for Version 2: Add new columns to tracks table if they don't exist
       final columns = await db.rawQuery('PRAGMA table_info(tracks)');
@@ -125,7 +125,7 @@ class MudooDatabase {
   /// Invoke the real upgrade path against an isolated database in tests.
   @visibleForTesting
   Future<void> upgradeForTesting(
-    Database db, {
+    DatabaseExecutor db, {
     required int oldVersion,
     required int newVersion,
   }) => _onUpgrade(db, oldVersion, newVersion);
