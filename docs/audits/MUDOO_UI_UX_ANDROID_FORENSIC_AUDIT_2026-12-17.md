@@ -106,11 +106,13 @@ Fichiers :
 - `lib/widgets/mini_player_complete.dart`
 - `lib/widgets/mini_player_final.dart`
 
-Quatre implémentations sont présentes. Le widget sous `ui/widgets/common` utilise `UnifiedAudioService`, tandis que les trois implémentations historiques utilisent `AudioService`.
+Quatre widgets autonomes sont présents. Le widget sous `ui/widgets/common` utilise `UnifiedAudioService`, tandis que les trois implémentations historiques utilisent `AudioService`. En plus, `MainScreen` construit son propre mini-player inline dans `_buildMiniPlayerContent()` : il s'agit du composant effectivement rendu par le conteneur principal inspecté. Le nombre de variantes est donc au moins cinq.
 
-Dans `mini_player_widget.dart`, un listener anonyme est ajouté à `isPlaying` sans référence conservée pour son retrait dans `dispose()`. Les anciens widgets souscrivent à `stateStream`; leurs souscriptions doivent être inspectées et annulées proprement.
+Dans la version actuelle de `main_screen.dart`, le mini-player inline affiche `currentTrack.title` et `currentTrack.artist` directement. La PR #137 remplace ces valeurs par `displayTitle` et `displayArtistOr()`, et ajoute une pochette partagée. Ce correctif est pertinent mais ne résout pas à lui seul la duplication de composants.
 
-**Correction proposée :** rechercher les références de chaque classe, identifier le composant réellement utilisé, conserver un seul composant de production et retirer les anciens uniquement après preuve d'absence d'usage et tests de non-régression. Gérer systématiquement les listeners et StreamSubscriptions.
+Dans `mini_player_widget.dart`, un listener anonyme est ajouté à `isPlaying` sans référence conservée pour son retrait dans `dispose()`. Les anciens widgets souscrivent à `stateStream`; leurs souscriptions doivent être inspectées et annulées proprement. La cartographie exhaustive des références des trois widgets historiques reste à terminer.
+
+**Correction proposée :** conserver un seul composant de production, idéalement partagé et piloté par `UnifiedAudioService`, après cartographie des usages ; retirer les anciens uniquement après preuve d'absence d'usage et tests de non-régression. Gérer systématiquement les listeners et StreamSubscriptions.
 
 ### UI-006 — Visualiseur synthétique et timers permanents
 
