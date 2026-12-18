@@ -491,3 +491,67 @@ Corrections autorisées par le mandat D1+D2 et poussées sur la branche consolid
 - Commits : `8074bf6` (consolidation), `7a5b475` (cœur rouge), `cddf138` (D1+D2)
 - Runs CI : 50329959838, 50329967322 — SUCCESS
 - Sauvegarde WIP : `fix/sqlite-ssot-audit` → `881ad39d33a9587ee4dcf4e7d65f41f83221825f`
+
+---
+
+# MUDOO-LOG-0006 — 2026-12-18 — Durcissement P0 complet : Gemma fail-closed + DAO schéma réel (branche fix/p0-162-d1-d2-hardening)
+
+## 1. CONTEXTE
+Mandat technique P0 : traiter en profondeur D1 (DAO SQLite vs schéma réel) et D2 (chaîne Gemma fail-closed) sur une **branche corrective dédiée** créée depuis `cddf138`, sans toucher `main` ni fusionner la PR #162.
+
+## 2. ÉTAT INITIAL ET SHA
+- Base : `cddf138` (HEAD PR #162, CI verte).
+- **Nouveau SHA : `2f710a8`** sur `fix/p0-162-d1-d2-hardening` — poussé, CI verte complète (run `50380381102`).
+- Environnement local changé : Flutter **3.47.9** (exige Gradle ≥ 8.14) vs wrapper projet 8.11.1 / CI 3.41.4 → builds locaux passés avec `-PskipDependencyChecks` / `--android-skip-build-dependency-validation` ; lockfile/analysis_options/gradle.properties restaurés (bruit env, non commités).
+
+## 3. DIAGNOSTIC
+- **D2a** : `performDownload` promouvait le modèle avec un simple `Log.w` quand `expectedSha256` vide — promotion possible sans intégrité.
+- **D2b** : `GemmaChannel.loadModel` passait le chemin à `LlmInference` sans aucune vérification SHA-256.
+- **D1a** : `TrackDao._toRow`/`PlaylistDao._toRow` écrivaient des colonnes inexistantes (`album_art_path`, `cover_url`, `is_system`, `created_at`) et omettaient les NOT NULL (`file_hash`, `type`, `date_added`) → **chaque écriture DAO échouait et était absorbée par try/catch**.
+- **D1b** : `refreshSmartPlaylist` écrivait `type.name` (`dailyMix`, `recentlyPlayed`…) en violation du CHECK `type IN ('manual','smart','favorites','recently_played','recently_added','most_played','discover')` → toutes les régénérations sauf favorites/manual échouaient.
+- **D1c** : `upsertTrack`/`upsertPlaylist` réécrivaient `date_added`/`date_created` à chaque update.
+
+## 4. MODIFICATIONS (11 fichiers, +632/−67)
+- `GemmaModelManager.kt` : refus de téléchargement sans empreinte valide (`SecurityException`, `.part` conservé) ; mismatch → `.part` supprimé ; `promoteModelFile(temp,dest,sha)` transactionnelle (vérif payload → `.bak` → move → **re-vérif in-place** → backup retiré uniquement si modèle vérifié) ; `recoverInterruptedPromotion` pour crash entre renames ; `deleteModel` nettoie `.bak` ; `verifyFileChecksum` rejette illisible/inhachable.
+- `GemmaChannel.kt` : gate d'intégrité avant `LlmInference` → `INTEGRITY_CHECK_FAILED`.
+- `database_service.dart` : upserts préservent `date_added`/`date_created`.
+- `playlist_service.dart` : mapping `SmartPlaylistType` → valeurs CHECK.
+- `track_dao.dart`/`playlist_dao.dart` : réécriture alignée schéma (file_hash via règle MD5 du scanner : bytes sinon path:size:mtime), erreurs **rethrown**.
+- `build.gradle.kts` : `testOptions.unitTests.isReturnDefaultValues` (Log not mocked).
+- `qa_pipeline.yml` : trigger push ajouté sur la branche corrective.
+
+## 5. SÉCURITÉ ET RISQUES
+- **Fail-closed total** : aucun modèle non vérifié ne peut être téléchargé-promu ni chargé. Avec `expectedSha256=""`, Gemma est REFUSÉ au runtime jusqu'à pinning approuvé — volontaire (jamais d'empreinte inventée).
+- Gemma reste non câblée dans `MainActivity` (câblage + alignement `protobuf-javalite` = chantier #163 à rebaser sur ce socle) ; le Release vert reste partiellement un artefact du tree-shaking tant que `LlmInference` est inatteignable.
+
+## 6. TESTS ET VALIDATION
+- `flutter analyze` : 0 erreur (2 warnings pré-existants).
+- `flutter test` : **201/201** (dont 7 nouveaux : DAO×5, rollback réel, mapping CHECK).
+- FFI : rollback de `refreshSmartPlaylist` **prouvé dans le vrai parcours** via trigger `RAISE(ABORT)` injecté ; NOT NULL `file_hash` et FK `playlist_tracks` confirmés observables (codes 2067/787).
+- JUnit `GemmaModelManagerIntegrityTest` : **14/14** (SHA correct/incorrect/vide/malformé, fichier absent/corrompu/inhachable, refus de promotion, restauration backup, récupération post-crash, gate de chargement).
+- CI `50380381102` sur `2f710a8` : Analyze ✓, Tests+FFI ✓, **Release APK (R8) ✓**, Maestro/Distribution skippés.
+- S9+ : APK debug installé en **update** (signature identique, aucune donnée perdue) ; `run-as` confirme favoris (`isFavorite:true`), play counts, bibliothèque et SharedPreferences intacts ; lancement sans crash.
+- NON VÉRIFIÉ : recette manuelle complète (régénération smart playlist à l'écran, lecture hors-ligne).
+
+## 7. RÉSULTAT
+**RÉUSSI** — tous les critères de fin remplis ; PR #162 description actualisée, toujours draft/non fusionnée.
+
+## 8. RISQUES RÉSIDUELS
+- `expectedSha256` E2B/E4B à pinner (bloquant voulu, décision humaine requise).
+- REPLACE résiduels sur `mudoo.db` legacy (`services/database_service.dart` ×4) — hors scope, à traiter dans la migration SSOT #13.
+- `pr_intelligence.yml` : échec 0 s pré-existant repo-wide.
+- `main` local reste 1 commit en avance non poussé (`6db1a0d` ≈ contenu #152).
+
+## 9. ACTIONS SUIVANTES
+1. Revue humaine → merge #162, puis intégrer `fix/p0-162-d1-d2-hardening`.
+2. Rebaser #163 sur le nouveau socle : câblage Gemma + alignement protobuf-javalite (cause racine R8, pas de `-dontwarn`).
+3. Pinner les SHA-256 réels depuis l'artefact officiel validé.
+4. Recette manuelle complète S9+.
+
+## 10. AUTORISATION
+Branche dédiée uniquement ; aucune modification de `main`, aucun merge/fermeture de PR, aucun déploiement, aucune suppression de données S9+ (update debug, signature conservée).
+
+### Références
+- Branche : `fix/p0-162-d1-d2-hardening` → `2f710a8`
+- PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/162
+- Run CI : 50380381102 — SUCCESS
