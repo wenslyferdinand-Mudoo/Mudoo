@@ -3,13 +3,14 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'database_schema.dart';
+import 'recommendation_data_source.dart';
 import 'package:uuid/uuid.dart';
 
 /// =====================================================
 /// MUDOO DATABASE SERVICE
 /// Central SQLite database for offline-first architecture
 /// =====================================================
-class MudooDatabase {
+class MudooDatabase implements RecommendationDataSource {
   static final MudooDatabase _instance = MudooDatabase._internal();
   factory MudooDatabase() => _instance;
   MudooDatabase._internal();
@@ -23,6 +24,7 @@ class MudooDatabase {
     _databaseOpening = null;
   }
 
+  @override
   Future<Database> get database async {
     final current = _database;
     if (current != null) return current;
@@ -227,6 +229,7 @@ class MudooDatabase {
     return await db.delete('tracks', where: 'id = ?', whereArgs: [id]);
   }
 
+  @override
   Future<Map<String, dynamic>?> getTrack(String id) async {
     final db = await database;
     final results = await db.query(
@@ -249,6 +252,7 @@ class MudooDatabase {
     return results.isNotEmpty ? results.first : null;
   }
 
+  @override
   Future<List<Map<String, dynamic>>> getAllTracks({
     String? orderBy,
     int? limit,

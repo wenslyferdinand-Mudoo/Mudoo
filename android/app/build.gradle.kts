@@ -140,4 +140,7 @@ dependencies {
     // Firebase Authentication
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-auth")
+
+    // MediaPipe LLM Inference (Gemma on-device)
+    implementation("com.google.mediapipe:tasks-genai:0.10.14")
 }
