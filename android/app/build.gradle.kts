@@ -134,4 +134,6 @@ dependencies {
 
     // Keep on-device Gemma inference pinned and local.
     implementation("com.google.mediapipe:tasks-genai:0.10.27")
+
+    testImplementation("junit:junit:4.13.2")
 }

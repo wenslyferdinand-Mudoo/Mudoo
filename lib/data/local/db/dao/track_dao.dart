@@ -1,5 +1,4 @@
 // cspell:disable
-import 'package:sqflite/sqflite.dart';
 import '../../../../core/database/database_service.dart';
 import '../../../../models/audio_track.dart';
 import '../../../../core/logger.dart';
@@ -17,12 +16,9 @@ class TrackDao {
 
   Future<void> insertTrack(AudioTrack track) async {
     try {
-      final db = await _db.database;
-      await db.insert(
-        _table,
-        _toRow(track),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      // Non-destructive upsert: REPLACE cascades to playlist_tracks,
+      // listening_history and lyrics.
+      await _db.upsertTrack(_toRow(track));
     } catch (e) {
       Logger.error('TrackDao.insertTrack error: $e');
     }
@@ -30,12 +26,7 @@ class TrackDao {
 
   Future<void> insertAll(List<AudioTrack> tracks) async {
     try {
-      final db = await _db.database;
-      final batch = db.batch();
-      for (final t in tracks) {
-        batch.insert(_table, _toRow(t), conflictAlgorithm: ConflictAlgorithm.replace);
-      }
-      await batch.commit(noResult: true);
+      await _db.insertTracksBatch(tracks.map(_toRow).toList());
     } catch (e) {
       Logger.error('TrackDao.insertAll error: $e');
     }
@@ -72,7 +63,8 @@ class TrackDao {
       final like = '%${query.toLowerCase()}%';
       final rows = await db.query(
         _table,
-        where: 'LOWER(title) LIKE ? OR LOWER(artist) LIKE ? OR LOWER(album) LIKE ?',
+        where:
+            'LOWER(title) LIKE ? OR LOWER(artist) LIKE ? OR LOWER(album) LIKE ?',
         whereArgs: [like, like, like],
         orderBy: 'title ASC',
       );

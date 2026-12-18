@@ -3,6 +3,9 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mudoo/core/database/database_schema.dart';
 import 'package:mudoo/core/database/database_service.dart';
+import 'package:mudoo/core/services/playlist_service.dart';
+import 'package:mudoo/features/playlist/repositories/playlist_repository.dart';
+import 'package:mudoo/models/playlist_model.dart';
 
 void main() {
   setUpAll(() {
@@ -265,7 +268,212 @@ void main() {
       expect(found.single['id'], trackId);
     });
   });
+
+  group('Smart playlist regeneration — no cascade wipe', () {
+    late Database db;
+
+    setUp(() async {
+      db = await _openFreshDatabase();
+      // PlaylistService uses the MudooDatabase singleton — inject the test DB.
+      MudooDatabase().setDatabaseForTesting(db);
+    });
+
+    tearDown(() async {
+      await MudooDatabase().close();
+    });
+
+    test(
+      'regeneration keeps member rows and preserves id/date_created',
+      () async {
+        final t1 = _track('t1', title: 'Fav One')..['is_favorite'] = 1;
+        final t2 = _track('t2', title: 'Fav Two')..['is_favorite'] = 1;
+        await db.insert('tracks', t1);
+        await db.insert('tracks', t2);
+
+        await PlaylistService.refreshSmartPlaylist(
+          'sp:fav',
+          SmartPlaylistType.favorites,
+        );
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?',
+            ['sp:fav'],
+          ),
+          2,
+        );
+        final created = (await db.query(
+          'playlists',
+          where: 'id = ?',
+          whereArgs: ['sp:fav'],
+        )).single['date_created'];
+
+        // Second regeneration: REPLACE used to wipe the fresh member rows.
+        await PlaylistService.refreshSmartPlaylist(
+          'sp:fav',
+          SmartPlaylistType.favorites,
+        );
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?',
+            ['sp:fav'],
+          ),
+          2,
+        );
+        final row = (await db.query(
+          'playlists',
+          where: 'id = ?',
+          whereArgs: ['sp:fav'],
+        )).single;
+        expect(row['id'], 'sp:fav');
+        expect(row['date_created'], created);
+      },
+    );
+
+    test('regeneration removes stale members and keeps current ones', () async {
+      final t1 = _track('t1', title: 'Keep')..['is_favorite'] = 1;
+      final t2 = _track('t2', title: 'Drop')..['is_favorite'] = 1;
+      await db.insert('tracks', t1);
+      await db.insert('tracks', t2);
+
+      await PlaylistService.refreshSmartPlaylist(
+        'sp:fav',
+        SmartPlaylistType.favorites,
+      );
+      await db.update(
+        'tracks',
+        {'is_favorite': 0},
+        where: 'id = ?',
+        whereArgs: ['t2'],
+      );
+      await PlaylistService.refreshSmartPlaylist(
+        'sp:fav',
+        SmartPlaylistType.favorites,
+      );
+
+      final members = await db.query(
+        'playlist_tracks',
+        where: 'playlist_id = ?',
+        whereArgs: ['sp:fav'],
+      );
+      expect(members.single['track_id'], 't1');
+    });
+
+    test(
+      'intermediate failure rolls back and preserves existing members',
+      () async {
+        await db.insert('tracks', _track('t1', title: 'RB'));
+        await db.insert('playlists', {
+          'id': 'sp:rb',
+          'name': 'Rollback Mix',
+          'type': 'favorites',
+          'date_created': 1,
+          'date_modified': 1,
+        });
+        await db.insert('playlist_tracks', {
+          'playlist_id': 'sp:rb',
+          'track_id': 't1',
+          'position': 0,
+          'date_added': 1,
+        });
+
+        await expectLater(
+          db.transaction((txn) async {
+            await txn.delete(
+              'playlist_tracks',
+              where: 'playlist_id = ?',
+              whereArgs: ['sp:rb'],
+            );
+            throw StateError('simulated refresh failure');
+          }),
+          throwsStateError,
+        );
+
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?',
+            ['sp:rb'],
+          ),
+          1,
+        );
+        expect(
+          (await db.query(
+            'playlists',
+            where: 'id = ?',
+            whereArgs: ['sp:rb'],
+          )).single['name'],
+          'Rollback Mix',
+        );
+      },
+    );
+
+    test(
+      'PlaylistRepository.insert is non-destructive on existing ids',
+      () async {
+        await db.insert('tracks', _track('t1', title: 'T'));
+        await db.insert('playlists', {
+          'id': 'p1',
+          'name': 'Repo Mix',
+          'type': 'manual',
+          'date_created': 1,
+          'date_modified': 1,
+        });
+        await db.insert('playlist_tracks', {
+          'playlist_id': 'p1',
+          'track_id': 't1',
+          'position': 0,
+          'date_added': 1,
+        });
+
+        final repo = PlaylistRepository(
+          db: MudooDatabase.internal()..setDatabaseForTesting(db),
+        );
+        await repo.insert(
+          Playlist(
+            id: 'p1',
+            name: 'Repo Mix Renamed',
+            createdAt: DateTime.fromMillisecondsSinceEpoch(1),
+            updatedAt: DateTime.now(),
+          ),
+        );
+
+        expect(
+          (await db.query(
+            'playlists',
+            where: 'id = ?',
+            whereArgs: ['p1'],
+          )).single['name'],
+          'Repo Mix Renamed',
+        );
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?',
+            ['p1'],
+          ),
+          1,
+        );
+      },
+    );
+  });
 }
+
+Future<Database> _openFreshDatabase() => databaseFactoryFfi.openDatabase(
+  inMemoryDatabasePath,
+  options: OpenDatabaseOptions(
+    version: MEDIA_LIBRARY_DB_VERSION,
+    onConfigure: (database) async {
+      await database.execute('PRAGMA foreign_keys = ON');
+    },
+    onCreate: (database, version) async {
+      for (final statement in ALL_CREATE_TABLES) {
+        await database.execute(statement);
+      }
+    },
+  ),
+);
 
 Map<String, Object?> _track(String id, {required String title}) => {
   'id': id,
