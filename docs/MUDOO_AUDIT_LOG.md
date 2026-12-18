@@ -421,3 +421,73 @@ Audit statique exhaustif par domaine : inventaire quantitatif, lecture des point
 ## 15. Autorisation
 
 Audit réalisé à la demande du propriétaire. Aucune autorisation de merge, de suppression de code, de migration de base, de modification de `main`, de workflow ou de déploiement n'est déduite de cette entrée. La PR #152 reste soumise à revue humaine et aux règles de protection (historique linéaire, PR obligatoire).
+
+---
+
+# Entrée MUDOO-LOG-0005 — Consolidation #162 : corrections D1/D2, fix UI cœur, validation S9+
+
+**Date :** 2026-12-18  
+**Type :** correction de défauts + validation appareil + revue  
+**Agent / outil :** Devin (Cognition)  
+**Validateur humain :** en attente (PR #162 Draft)  
+**Dépôt :** wenslyferdinand-Mudoo/Mudoo  
+**Branche :** `integration/p0-pr128-pr160-consolidation`  
+**PR :** #162 (Draft, base `main`, `MERGEABLE`, `REVIEW_REQUIRED`)  
+**HEAD final :** `cddf138d5bb3adb575965c057b6babf5aad53033`
+
+## 1. CONTEXTE
+Suite de la consolidation #128+#160 → #162 (commit `8074bf6`) et de l'audit final READ-ONLY qui avait conclu **NEEDS CHANGES** avec deux défauts : D1 (cascade SQLite REPLACE sur `playlists`) et D2 (SHA-256 Gemma inopérant). Mission : corriger uniquement D1 et D2, puis valider sur appareil réel.
+
+## 2. ÉTAT INITIAL
+- Base : `8074bf65d2b051b88250911fd757c91f78ab9ac5` puis `7a5b475` (fix UI intermédiaire).
+- Worktree `mudoo-consolidation` propre ; PR #162 Draft, 0 review.
+
+## 3. DIAGNOSTIC
+- **D1 confirmé** : régénération de smart playlist — `playlist_tracks` insérés AVANT la ligne parente `playlists`, puis `ConflictAlgorithm.replace` → DELETE implicite + cascade FK vidait les membres fraîchement insérés. Bug FK-787 réel détecté par les nouveaux tests à la première régénération (insertion membres avant parent).
+- **D2 confirmé** : `GemmaModelManager.kt` `if (expected.isBlank()) return true` + `expectedSha256=""` → vérification d'intégrité no-op ; promotion écrasait le modèle précédent sans filet.
+
+## 4. ACTIONS
+- `playlist_service.dart` : parent `playlists` upserté EN PREMIER (insert si absent / update sinon, `date_created` préservé), membres remplacés ensuite, le tout dans UNE transaction. REPLACE supprimé.
+- `playlist_repository.dart`, `track_dao.dart`, `playlist_dao.dart` : délégation aux upserts non destructifs de `MudooDatabase`.
+- `GemmaModelManager.kt` : helpers déplacés en `companion object` (testables JVM) — `isValidSha256Hex` (64 hex strict), `verifyFileChecksum` **fail-closed** (vide/malformé/incorrect → false), `computeSha256Hex`, `promoteModelFile` atomique avec `.bak` et restauration de l'ancien modèle en cas d'échec. SHA-256 vérifié sur le `.part` AVANT promotion ; `.part` conservé pour reprise si incomplet, supprimé si checksum invalide.
+- `gemma_model_manager.dart` : docstring corrigé.
+- `build.gradle.kts` : `testImplementation junit:4.13.2`.
+- NOUVEAU `GemmaModelManagerIntegrityTest.kt` (8 tests JVM) ; `mudoo_database_ffi_test.dart` +208 l. (groupe "Smart playlist regeneration" : membres préservés, id stable, obsolètes supprimés, rollback, repository non destructif).
+- `futurist_now_playing_screen.dart` : `activeColor` du cœur favori → `Colors.red` (commit `7a5b475`, validé visuellement sur S9+).
+- Commits : `7a5b475` (UI), `cddf138` (D1+D2, +498/−104, 9 fichiers).
+
+## 5. SÉCURITÉ ET RISQUES
+- Vérification échoue désormais FERMÉE : aucune empreinte inventée. `expectedSha256` reste vide (pas de hash officiel publié par Google) → les modèles se chargent mais ne sont JAMAIS comptés comme vérifiés ; promotion loggée en `Log.w`.
+- REPLACE conservé uniquement sur la pivot `playlist_tracks` (enfant, rien ne la référence) et `settings` (pas de FK enfants) — sûr.
+- `media_index.dart` (DB dérivée séparée) : REPLACE hors scope.
+
+## 6. TESTS ET VALIDATION
+- Local (Flutter 3.41.0) : `flutter test` **193/193 PASS** ; analyze 9 infos / 0 erreur.
+- JVM : `GemmaModelManagerIntegrityTest` **8/8 PASS** (Gradle `:app:testDebugUnitTest`).
+- CI sur `cddf138` (Flutter 3.41.4, lockfile enforcé) : runs 50329959838 (push) + 50329967322 (pull_request) **SUCCESS** — Analyze, suite complète+FFI, Build Release APK ; Maestro et Firebase Distribution correctement skippés. `pr_intelligence` : échec 0 s pré-existant repo-wide.
+- Appareil : debug build installée sur **Samsung Galaxy S9+ (SM-G965U, Android 10)** en update (données préservées) — **cœur favori rouge confirmé visuellement par l'utilisateur**.
+- NON EXÉCUTÉ : recette audio/playlists/Gemma complète sur appareil.
+
+## 7. RÉSULTAT
+**RÉUSSI** — D1 et D2 corrigés, CI verte réelle, validation UI sur appareil.
+
+## 8. RISQUES RÉSIDUELS
+- `expectedSha256` E2B/E4B toujours à pinner depuis un artefact de confiance (décision humaine).
+- Recette fonctionnelle complète S9+ (audio background, playlists, Gemma réel) restante.
+- Environnements protégés GitHub (`firebase-app-distribution`, `mudoo-production-release`) non vérifiés.
+- Disque C: quasi plein (~10 Go libres après purge de caches) ; pagefile Windows monté à 15,5 Go.
+
+## 9. ACTIONS SUIVANTES
+1. Revue humaine de PR #162 (candidate au merge à la place de #128).
+2. Pinner les SHA-256 réels des modèles après téléchargement depuis la source officielle.
+3. Recette complète S9+ sur la branche.
+4. Vérifier les environnements protégés et leurs secrets.
+
+## 10. AUTORISATION
+Corrections autorisées par le mandat D1+D2 et poussées sur la branche consolidée. Aucun merge, aucune fermeture de PR (#128/#160 conservées), aucune modification de `main`, aucun déploiement, aucun secret touché. L'app existante n'a pas été désinstallée (données S9+ préservées sur refus explicite de l'utilisateur).
+
+### Références
+- PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/162
+- Commits : `8074bf6` (consolidation), `7a5b475` (cœur rouge), `cddf138` (D1+D2)
+- Runs CI : 50329959838, 50329967322 — SUCCESS
+- Sauvegarde WIP : `fix/sqlite-ssot-audit` → `881ad39d33a9587ee4dcf4e7d65f41f83221825f`
