@@ -16,6 +16,10 @@ class GemmaModelManagerIntegrityTest {
     @get:Rule
     val tmp: TemporaryFolder = TemporaryFolder()
 
+    private class RenameFailingFile(path: String) : File(path) {
+        override fun renameTo(dest: File): Boolean = false
+    }
+
     private fun sha256Hex(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
         digest.update(file.readBytes())
@@ -139,16 +143,21 @@ class GemmaModelManagerIntegrityTest {
     }
 
     @Test
-    fun `failed promotion restores the previous model`() {
+    fun `failed install rename restores the previous model from backup`() {
         val dest = File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(7)) }
-        val missingTemp = File(tmp.root, "does-not-exist.part")
+        val tempFile = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(4, 4)) }
+        val temp = RenameFailingFile(tempFile.path)
+
         try {
-            GemmaModelManager.promoteModelFile(missingTemp, dest, "a".repeat(64))
-            fail("promotion should have failed")
-        } catch (expected: SecurityException) {
-            // expected
+            GemmaModelManager.promoteModelFile(temp, dest, sha256Hex(tempFile))
+            fail("promotion should have failed after preserving the previous model")
+        } catch (expected: java.io.IOException) {
+            // The install rename fails after the old model has moved to .bak.
         }
+
         assertArrayEquals(byteArrayOf(7), dest.readBytes())
+        assertFalse(File(tmp.root, "model.task.bak").exists())
+        assertArrayEquals(byteArrayOf(4, 4), tempFile.readBytes())
     }
 
     @Test

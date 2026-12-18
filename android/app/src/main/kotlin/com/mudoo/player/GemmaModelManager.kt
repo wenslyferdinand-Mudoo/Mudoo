@@ -304,8 +304,10 @@ class GemmaModelManager(private val context: Context) {
          * 4. Re-verify the promoted file in place; only a verified new model
          *    may retire the backup.
          *
-         * Any failure after step 2 restores the backup so a working model is
-         * never destroyed. A crash between steps 2 and 3 leaves
+         * On an operation failure, rollback is attempted. If the failed
+         * destination cannot be removed or the backup rename fails, the backup
+         * is retained and an IOException is raised; a failed restore is never
+         * reported as successful. A crash between steps 2 and 3 leaves
          * `<dest>.bak` behind with no [dest]; the next model-state query
          * restores it via [recoverInterruptedPromotion].
          */

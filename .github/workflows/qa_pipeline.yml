@@ -122,7 +122,7 @@ jobs:
           android/gradlew --version
 
       - name: Run Android JVM unit tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
         working-directory: android
 
       - name: Build APK (CI validation only; debug signing explicitly allowed)
