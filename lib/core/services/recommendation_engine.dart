@@ -2,6 +2,7 @@
 // cspell:disable
 import 'dart:math';
 import '../database/database_service.dart';
+import '../database/recommendation_data_source.dart';
 
 /// =====================================================
 /// TRACK SCORE MODEL
@@ -25,11 +26,11 @@ class RecommendationEngine {
   factory RecommendationEngine() => _instance;
   RecommendationEngine._internal();
 
-  MudooDatabase _database = MudooDatabase();
+  RecommendationDataSource _database = MudooDatabase();
   final Random _random = Random();
 
-  /// Inject custom database for testing
-  void setDatabaseForTesting(MudooDatabase db) {
+  /// Inject custom data source for testing
+  void setDatabaseForTesting(RecommendationDataSource db) {
     _database = db;
   }
 

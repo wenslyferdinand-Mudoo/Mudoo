@@ -126,11 +126,9 @@ class EqBandSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = compact ? 120.0 : 150.0;
     final thumbRadius = compact ? 6.0 : 8.0;
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         // Value display
         Container(
@@ -149,32 +147,34 @@ class EqBandSlider extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        // Vertical Slider
-        SizedBox(
-          height: height,
-          width: compact ? 32 : 40,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: compact ? 3 : 4,
-              thumbShape: RoundSliderThumbShape(
-                enabledThumbRadius: thumbRadius,
+        // Vertical Slider — Expanded absorbs the height left by the badge and
+        // label so the column can never overflow its bounded parent.
+        Expanded(
+          child: SizedBox(
+            width: compact ? 32 : 40,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: compact ? 3 : 4,
+                thumbShape: RoundSliderThumbShape(
+                  enabledThumbRadius: thumbRadius,
+                ),
+                overlayShape: RoundSliderOverlayShape(
+                  overlayRadius: thumbRadius * 2,
+                ),
+                trackShape: const RectangularSliderTrackShape(),
               ),
-              overlayShape: RoundSliderOverlayShape(
-                overlayRadius: thumbRadius * 2,
-              ),
-              trackShape: const RectangularSliderTrackShape(),
-            ),
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: Slider(
-                value: gain,
-                min: -15,
-                max: 15,
-                divisions: 30,
-                activeColor: color,
-                inactiveColor: context.adaptiveOutline,
-                onChanged: enabled ? onChanged : null,
-                onChangeEnd: (_) => onChangeEnd?.call(),
+              child: RotatedBox(
+                quarterTurns: 3,
+                child: Slider(
+                  value: gain,
+                  min: -15,
+                  max: 15,
+                  divisions: 30,
+                  activeColor: color,
+                  inactiveColor: context.adaptiveOutline,
+                  onChanged: enabled ? onChanged : null,
+                  onChangeEnd: (_) => onChangeEnd?.call(),
+                ),
               ),
             ),
           ),

@@ -1,0 +1,46 @@
+name: Mudoo PR Validation
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mudoo-pr-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-validation:
+    name: Flutter tests, analysis and Android debug build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.41.0"
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Run complete Flutter test suite
+        run: flutter test
+
+      - name: Run static analysis
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug --no-tree-shake-icons

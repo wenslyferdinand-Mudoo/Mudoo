@@ -3,7 +3,7 @@
     
     <!-- Permissions essentielles pour Mudoo - Lecteur Audio Intelligent -->
     <!-- Stockage - Accès aux fichiers audio locaux -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     
     <!-- Android 13+ - Accès aux images pour covers personnalisées -->
@@ -16,8 +16,8 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     
     <!-- Bluetooth - Connexion casques et enceintes Bluetooth -->
-    <uses-permission android:name="android.permission.BLUETOOTH"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN"/>
     
@@ -48,7 +48,6 @@
         android:label="Mudoo"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:requestLegacyExternalStorage="true"
         android:usesCleartextTraffic="false">
         <activity
             android:name=".MainActivity"

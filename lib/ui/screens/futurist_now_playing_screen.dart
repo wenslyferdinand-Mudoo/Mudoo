@@ -1278,7 +1278,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                     ? Icons.favorite_rounded
                     : Icons.favorite_border_rounded,
                 isActive: isFav,
-                activeColor: context.adaptiveBackground,
+                activeColor: Colors.red,
                 onTap: () async {
                   HapticService().tap();
                   if (currentTrack != null) {
