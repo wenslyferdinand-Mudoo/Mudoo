@@ -151,6 +151,50 @@ class GemmaModelManagerIntegrityTest {
         assertArrayEquals(byteArrayOf(7), dest.readBytes())
     }
 
+    @Test
+    fun `promotion preserves an existing backup when the live model is unverified`() {
+        val dest = File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(1)) }
+        val backup = File(tmp.root, "model.task.bak").apply { writeBytes(byteArrayOf(8, 8)) }
+        val temp = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(2, 2)) }
+
+        try {
+            GemmaModelManager.promoteModelFile(temp, dest, sha256Hex(temp))
+            fail("promotion must not overwrite an unverified backup")
+        } catch (expected: java.io.IOException) {
+            // Existing backup is preserved until the live file is verified.
+        }
+
+        assertArrayEquals(byteArrayOf(1), dest.readBytes())
+        assertArrayEquals(byteArrayOf(8, 8), backup.readBytes())
+        assertArrayEquals(byteArrayOf(2, 2), temp.readBytes())
+    }
+
+    @Test
+    fun `promotion recovers a missing destination before installing the new model`() {
+        val dest = File(tmp.root, "model.task")
+        val backup = File(tmp.root, "model.task.bak").apply { writeBytes(byteArrayOf(1, 1)) }
+        val temp = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(2, 2)) }
+
+        GemmaModelManager.promoteModelFile(temp, dest, sha256Hex(temp))
+
+        assertArrayEquals(byteArrayOf(2, 2), dest.readBytes())
+        assertFalse(backup.exists())
+        assertFalse(temp.exists())
+    }
+
+    @Test
+    fun `delete preserves backup when the live model cannot be removed`() {
+        val liveDirectory = tmp.newFolder("model.task")
+        File(liveDirectory, "nested").writeText("keep")
+        val backup = File(tmp.root, "model.task.bak").apply { writeBytes(byteArrayOf(8)) }
+        val partial = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(9)) }
+
+        assertFalse(GemmaModelManager.deleteModelFiles(tmp.root, "model.task"))
+        assertTrue(liveDirectory.exists())
+        assertTrue(backup.exists())
+        assertTrue(partial.exists())
+    }
+
     // ── Crash recovery ───────────────────────────────────────
 
     @Test
@@ -171,8 +215,8 @@ class GemmaModelManagerIntegrityTest {
         File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(1)) }
         File(tmp.root, "model.task.bak").apply { writeBytes(byteArrayOf(2)) }
         GemmaModelManager.recoverInterruptedPromotion(tmp.root, "model.task")
-        // Live file present: no restore attempted; stale backup is left for the
-        // next promotion to clear.
+        // Live file present: no restore attempted. The backup is retained
+        // until a later promotion can verify the live file before retiring it.
         assertArrayEquals(byteArrayOf(1), File(tmp.root, "model.task").readBytes())
     }
 }

@@ -130,11 +130,8 @@ class GemmaModelManager(private val context: Context) {
         startDownload(type, downloadUrl)
     }
 
-    fun deleteModel(type: GemmaModelType): Boolean {
-        modelsDir.resolve("${type.fileName}.part").delete()
-        modelsDir.resolve("${type.fileName}.bak").delete()
-        return modelsDir.resolve(type.fileName).delete()
-    }
+    fun deleteModel(type: GemmaModelType): Boolean =
+        deleteModelFiles(modelsDir, type.fileName)
 
     // ── Checksum ─────────────────────────────────────────────
 
@@ -319,25 +316,88 @@ class GemmaModelManager(private val context: Context) {
                 )
             }
             val backup = File(dest.parentFile, "${dest.name}.bak")
-            if (backup.exists() && !backup.delete()) {
-                throw java.io.IOException("Cannot clear stale backup ${backup.absolutePath}")
+
+            // A backup may be the only remaining copy after a process crash.
+            // Never delete it blindly: recover it if the live file is absent,
+            // or retire it only when the live file is already verified against
+            // this exact trusted fingerprint. Otherwise stop and preserve both.
+            if (backup.exists()) {
+                if (!dest.exists()) {
+                    if (!backup.renameTo(dest)) {
+                        throw java.io.IOException(
+                            "Cannot recover existing backup ${backup.absolutePath}",
+                        )
+                    }
+                } else if (verifyFileChecksum(dest, expectedSha256)) {
+                    if (!backup.delete()) {
+                        throw java.io.IOException(
+                            "Cannot clear stale backup ${backup.absolutePath}",
+                        )
+                    }
+                } else {
+                    throw java.io.IOException(
+                        "Existing backup preserved because the live model is not verified; " +
+                            "refusing to overwrite the only recoverable copy.",
+                    )
+                }
             }
+
             if (dest.exists() && !dest.renameTo(backup)) {
                 throw java.io.IOException("Cannot preserve existing model ${dest.absolutePath}")
             }
             if (!temp.renameTo(dest)) {
-                if (backup.exists()) backup.renameTo(dest)
+                restoreBackupOrThrow(backup, dest, "Model promotion failed")
                 throw java.io.IOException("Model promotion failed; previous model restored.")
             }
             if (!verifyFileChecksum(dest, expectedSha256)) {
-                dest.delete()
-                if (backup.exists()) backup.renameTo(dest)
+                if (!dest.delete()) {
+                    throw java.io.IOException(
+                        "Promoted file failed in-place SHA-256 verification; " +
+                            "backup preserved at ${backup.absolutePath} because the invalid file could not be removed.",
+                    )
+                }
+                restoreBackupOrThrow(backup, dest, "Promoted file failed in-place verification")
                 throw SecurityException(
                     "Promoted file failed in-place SHA-256 verification; previous model restored.",
                 )
             }
             if (backup.exists() && !backup.delete()) {
                 Log.w(TAG, "Could not clear backup ${backup.absolutePath}")
+            }
+        }
+
+        /**
+         * Delete the live model first. A failed live-file deletion must never
+         * destroy the only recoverable backup or partial download.
+         */
+        fun deleteModelFiles(dir: File, fileName: String): Boolean {
+            val live = File(dir, fileName)
+            if (live.exists() && !live.delete()) return false
+
+            val partial = File(dir, "$fileName.part")
+            val backup = File(dir, "$fileName.bak")
+            val partialDeleted = !partial.exists() || partial.delete()
+            val backupDeleted = !backup.exists() || backup.delete()
+            return partialDeleted && backupDeleted
+        }
+
+        /**
+         * Restore the backup after a failed promotion. Never report success
+         * unless both removal of the failed destination and backup rename work.
+         */
+        private fun restoreBackupOrThrow(backup: File, dest: File, operation: String) {
+            if (!backup.exists()) return
+            if (dest.exists() && !dest.delete()) {
+                throw java.io.IOException(
+                    "$operation; destination could not be removed. " +
+                        "Backup preserved at ${backup.absolutePath}.",
+                )
+            }
+            if (!backup.renameTo(dest)) {
+                throw java.io.IOException(
+                    "$operation; backup restoration failed. " +
+                        "Backup preserved at ${backup.absolutePath}.",
+                )
             }
         }
 
