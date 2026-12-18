@@ -9,7 +9,9 @@ on:
       - fix/p0-162-d1-d2-hardening
       - fix/p0-162-d1-d2-review-ready
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - integration/p0-pr128-pr160-consolidation
 
 permissions:
   contents: read
