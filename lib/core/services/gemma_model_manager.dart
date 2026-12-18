@@ -63,6 +63,8 @@ class GemmaModelManager {
 
   /// Start downloading [type] model from [downloadUrl].
   /// Blocks if storage < 2 GB (enforced on native side).
+  /// Refused on the native side when no trusted SHA-256 fingerprint is
+  /// configured for the model: promotion and load are fail-closed.
   Future<void> startDownload(GemmaModelType type, String downloadUrl) async {
     try {
       await _channel.invokeMethod<void>('startDownload', {

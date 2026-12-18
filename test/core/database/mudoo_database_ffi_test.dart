@@ -1,10 +1,16 @@
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mudoo/core/database/database_schema.dart';
 import 'package:mudoo/core/database/database_service.dart';
 import 'package:mudoo/core/services/playlist_service.dart';
+import 'package:mudoo/data/local/db/dao/playlist_dao.dart';
+import 'package:mudoo/data/local/db/dao/track_dao.dart';
 import 'package:mudoo/features/playlist/repositories/playlist_repository.dart';
+import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/models/playlist_model.dart';
 
 void main() {
@@ -457,6 +463,287 @@ void main() {
         );
       },
     );
+
+    test(
+      'real refreshSmartPlaylist rolls back a mid-loop failure and '
+      'preserves members, id and date_created',
+      () async {
+        await db.insert('tracks', _track('m1', title: 'Existing Member'));
+        await db.insert(
+          'tracks',
+          _track('fresh-ok', title: 'Fresh')..['is_favorite'] = 1,
+        );
+        await db.insert(
+          'tracks',
+          _track('poison', title: 'Poison')..['is_favorite'] = 1,
+        );
+        await db.insert('playlists', {
+          'id': 'sp:rb-real',
+          'name': 'Original Name',
+          'type': 'favorites',
+          'date_created': 7,
+          'date_modified': 7,
+        });
+        await db.insert('playlist_tracks', {
+          'playlist_id': 'sp:rb-real',
+          'track_id': 'm1',
+          'position': 0,
+          'date_added': 1,
+        });
+
+        // Inject a real SQLite failure inside the service's own member
+        // rewrite loop: this is the actual refreshSmartPlaylist code path,
+        // not a synthetic transaction.
+        await db.execute('''
+          CREATE TRIGGER fail_member_insert BEFORE INSERT ON playlist_tracks
+          WHEN NEW.track_id = 'poison'
+          BEGIN SELECT RAISE(ABORT, 'injected member-insert failure'); END;
+        ''');
+
+        await expectLater(
+          PlaylistService.refreshSmartPlaylist(
+            'sp:rb-real',
+            SmartPlaylistType.favorites,
+          ),
+          throwsA(anything),
+        );
+
+        // Everything rolled back: the original member association is intact
+        // and the parent row kept its original name/date_created.
+        final members = await db.query(
+          'playlist_tracks',
+          where: 'playlist_id = ?',
+          whereArgs: ['sp:rb-real'],
+        );
+        expect(members.single['track_id'], 'm1');
+        final parent = (await db.query(
+          'playlists',
+          where: 'id = ?',
+          whereArgs: ['sp:rb-real'],
+        )).single;
+        expect(parent['name'], 'Original Name');
+        expect(parent['type'], 'favorites');
+        expect(parent['date_created'], 7);
+      },
+    );
+
+    test(
+      'every SmartPlaylistType maps to a schema-valid playlists.type value',
+      () async {
+        const allowed = {
+          'manual',
+          'smart',
+          'favorites',
+          'recently_played',
+          'recently_added',
+          'most_played',
+          'discover',
+        };
+        for (final type in SmartPlaylistType.values) {
+          final id = 'sp:${type.name}';
+          await PlaylistService.refreshSmartPlaylist(id, type);
+          final row = (await db.query(
+            'playlists',
+            where: 'id = ?',
+            whereArgs: [id],
+          )).single;
+          expect(
+            row['type'],
+            isIn(allowed),
+            reason: '${type.name} must satisfy the CHECK constraint',
+          );
+        }
+      },
+    );
+  });
+
+  group('DAO layer — real schema', () {
+    late Database db;
+    late Directory tmpDir;
+
+    setUp(() async {
+      db = await _openFreshDatabase();
+      MudooDatabase().setDatabaseForTesting(db);
+      tmpDir = await Directory.systemTemp.createTemp('mudoo_dao_test');
+    });
+
+    tearDown(() async {
+      await MudooDatabase().close();
+      if (tmpDir.existsSync()) await tmpDir.delete(recursive: true);
+    });
+
+    test('TrackDao.insertTrack writes schema-aligned columns', () async {
+      final file = File('${tmpDir.path}/song.mp3');
+      await file.writeAsBytes([1, 2, 3, 4]);
+
+      await TrackDao().insertTrack(
+        AudioTrack(
+          id: 'dao:t1',
+          path: file.path,
+          title: 'Dao Song',
+          artist: 'Dao Artist',
+          album: 'Dao Album',
+          durationMs: 1000,
+          albumArtPath: '/art/cover.png',
+          genre: 'Jazz',
+        ),
+      );
+
+      final row = (await db.query(
+        'tracks',
+        where: 'id = ?',
+        whereArgs: ['dao:t1'],
+      )).single;
+      expect(row['file_hash'], md5.convert(await file.readAsBytes()).toString());
+      expect(row['cover_art_path'], '/art/cover.png');
+      expect(row['file_size'], 4);
+      expect(row['format'], 'mp3');
+      expect(row['date_added'], isNotNull);
+      expect(row['date_modified'], isNotNull);
+
+      final read = await TrackDao().getById('dao:t1');
+      expect(read?.title, 'Dao Song');
+      expect(read?.albumArtPath, '/art/cover.png');
+    });
+
+    test('TrackDao upsert preserves date_added on updates', () async {
+      await TrackDao().insertTrack(
+        AudioTrack(
+          id: 'dao:t2',
+          path: '${tmpDir.path}/missing.mp3',
+          title: 'V1',
+          durationMs: 1000,
+        ),
+      );
+      await db.update(
+        'tracks',
+        {'date_added': 424242},
+        where: 'id = ?',
+        whereArgs: ['dao:t2'],
+      );
+
+      await TrackDao().insertTrack(
+        AudioTrack(
+          id: 'dao:t2',
+          path: '${tmpDir.path}/missing.mp3',
+          title: 'V2',
+          durationMs: 2000,
+        ),
+      );
+
+      final row = (await db.query(
+        'tracks',
+        where: 'id = ?',
+        whereArgs: ['dao:t2'],
+      )).single;
+      expect(row['title'], 'V2');
+      expect(row['date_added'], 424242);
+    });
+
+    test('TrackDao surfaces SQLite errors instead of swallowing them', () async {
+      await db.insert('tracks', _track('a', title: 'A'));
+      await expectLater(
+        TrackDao().insertTrack(
+          AudioTrack(
+            id: 'b',
+            path: '/music/a.mp3', // duplicate UNIQUE(path)
+            title: 'B',
+            durationMs: 1,
+          ),
+        ),
+        throwsA(anything),
+      );
+    });
+
+    test('tracks schema enforces NOT NULL on file_hash', () async {
+      await expectLater(
+        db.insert('tracks', {'id': 'x', 'path': '/x.mp3', 'title': 'x'}),
+        throwsA(anything),
+      );
+    });
+
+    test('PlaylistDao upsert writes schema columns and keeps date_created', () async {
+      final dao = PlaylistDao();
+      await dao.upsertPlaylist(
+        Playlist(
+          id: 'p:dao',
+          name: 'DAO Mix',
+          type: PlaylistType.smart,
+          coverUrl: '/covers/dao.png',
+          createdAt: DateTime.fromMillisecondsSinceEpoch(1000),
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(2000),
+        ),
+      );
+
+      var row = (await dao.getRawById('p:dao'))!;
+      expect(row['type'], 'smart');
+      expect(row['cover_art_path'], '/covers/dao.png');
+      expect(row['date_created'], 1000);
+
+      await db.update(
+        'playlists',
+        {'date_created': 777},
+        where: 'id = ?',
+        whereArgs: ['p:dao'],
+      );
+      await dao.upsertPlaylist(
+        Playlist(
+          id: 'p:dao',
+          name: 'DAO Mix Renamed',
+          type: PlaylistType.smart,
+          createdAt: DateTime.fromMillisecondsSinceEpoch(9000),
+          updatedAt: DateTime.fromMillisecondsSinceEpoch(9000),
+        ),
+      );
+
+      row = (await dao.getRawById('p:dao'))!;
+      expect(row['name'], 'DAO Mix Renamed');
+      expect(row['date_created'], 777);
+    });
+
+    test('PlaylistDao pivot links carry date_added and enforce foreign keys', () async {
+      final dao = PlaylistDao();
+      await db.insert('tracks', _track('t1', title: 'T'));
+      await db.insert('playlists', {
+        'id': 'p1',
+        'name': 'P',
+        'type': 'manual',
+        'date_created': 1,
+        'date_modified': 1,
+      });
+
+      await dao.addTrackLink(
+        'p1',
+        AudioTrack(id: 't1', path: '/music/t1.mp3', title: 'T', durationMs: 1),
+        0,
+      );
+      final link = (await db.query(
+        'playlist_tracks',
+        where: 'playlist_id = ?',
+        whereArgs: ['p1'],
+      )).single;
+      expect(link['date_added'], isNotNull);
+      expect(link['position'], 0);
+
+      await expectLater(
+        dao.addTrackLink(
+          'ghost-playlist',
+          AudioTrack(id: 't1', path: '/music/t1.mp3', title: 'T', durationMs: 1),
+          0,
+        ),
+        throwsA(anything),
+      );
+
+      await dao.removeTrackLink('p1', 't1');
+      expect(
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?',
+          ['p1'],
+        ),
+        0,
+      );
+    });
   });
 }
 

@@ -3,6 +3,7 @@ package com.mudoo.player
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -20,6 +21,11 @@ class GemmaModelManagerIntegrityTest {
         digest.update(file.readBytes())
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    private fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
 
     // ── Fingerprint validation ───────────────────────────────
 
@@ -61,13 +67,35 @@ class GemmaModelManagerIntegrityTest {
         assertFalse(GemmaModelManager.verifyFileChecksum(file, expected))
     }
 
+    @Test
+    fun `unhashable file is rejected instead of throwing`() {
+        // A directory exists and is readable but cannot be hashed.
+        val dir = tmp.newFolder("not-a-file.task")
+        assertFalse(GemmaModelManager.verifyFileChecksum(dir, "a".repeat(64)))
+    }
+
+    // ── Load gate ────────────────────────────────────────────
+
+    @Test
+    fun `loadable gate passes only for a verified readable model`() {
+        val model = tmp.newFile("model.task").apply { writeBytes(byteArrayOf(4, 2)) }
+        assertTrue(GemmaModelManager.isModelFileLoadable(model, sha256Hex(model)))
+
+        model.writeBytes(byteArrayOf(0))
+        assertFalse(GemmaModelManager.isModelFileLoadable(model, "a".repeat(64)))
+        assertFalse(
+            GemmaModelManager.isModelFileLoadable(File(tmp.root, "gone.task"), "a".repeat(64)),
+        )
+        assertFalse(GemmaModelManager.isModelFileLoadable(model, ""))
+    }
+
     // ── Promotion semantics ──────────────────────────────────
 
     @Test
     fun `promotion installs the new file when none existed`() {
         val dest = File(tmp.root, "model.task")
         val temp = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(5, 5)) }
-        GemmaModelManager.promoteModelFile(temp, dest)
+        GemmaModelManager.promoteModelFile(temp, dest, sha256Hex(temp))
         assertArrayEquals(byteArrayOf(5, 5), dest.readBytes())
         assertFalse(temp.exists())
         assertFalse(File(tmp.root, "model.task.bak").exists())
@@ -77,9 +105,37 @@ class GemmaModelManagerIntegrityTest {
     fun `promotion replaces the previous model and removes the backup`() {
         val dest = File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(1)) }
         val temp = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(2, 2)) }
-        GemmaModelManager.promoteModelFile(temp, dest)
+        GemmaModelManager.promoteModelFile(temp, dest, sha256Hex(temp))
         assertArrayEquals(byteArrayOf(2, 2), dest.readBytes())
         assertFalse(File(tmp.root, "model.task.bak").exists())
+    }
+
+    @Test
+    fun `promotion refuses an unverified payload and keeps the previous model`() {
+        val dest = File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(7)) }
+        val temp = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(9, 9)) }
+        try {
+            GemmaModelManager.promoteModelFile(temp, dest, sha256Hex(byteArrayOf(1, 2, 3)))
+            fail("promotion should have been refused")
+        } catch (expected: SecurityException) {
+            // expected
+        }
+        assertArrayEquals(byteArrayOf(7), dest.readBytes())
+        assertFalse(File(tmp.root, "model.task.bak").exists())
+        assertTrue(temp.exists()) // caller decides whether to keep it for resume
+    }
+
+    @Test
+    fun `promotion refuses when no fingerprint is configured`() {
+        val dest = File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(3)) }
+        val temp = File(tmp.root, "model.task.part").apply { writeBytes(byteArrayOf(3)) }
+        try {
+            GemmaModelManager.promoteModelFile(temp, dest, "")
+            fail("promotion should have been refused")
+        } catch (expected: SecurityException) {
+            // expected
+        }
+        assertArrayEquals(byteArrayOf(3), dest.readBytes())
     }
 
     @Test
@@ -87,11 +143,36 @@ class GemmaModelManagerIntegrityTest {
         val dest = File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(7)) }
         val missingTemp = File(tmp.root, "does-not-exist.part")
         try {
-            GemmaModelManager.promoteModelFile(missingTemp, dest)
-            throw AssertionError("promotion should have failed")
-        } catch (expected: java.io.IOException) {
+            GemmaModelManager.promoteModelFile(missingTemp, dest, "a".repeat(64))
+            fail("promotion should have failed")
+        } catch (expected: SecurityException) {
             // expected
         }
         assertArrayEquals(byteArrayOf(7), dest.readBytes())
+    }
+
+    // ── Crash recovery ───────────────────────────────────────
+
+    @Test
+    fun `interrupted promotion restores the previous model from backup`() {
+        // Simulates a crash between "backup created" and "new file installed":
+        // .bak exists, live file is gone.
+        File(tmp.root, "model.task.bak").apply { writeBytes(byteArrayOf(8, 8)) }
+        GemmaModelManager.recoverInterruptedPromotion(tmp.root, "model.task")
+        assertArrayEquals(
+            byteArrayOf(8, 8),
+            File(tmp.root, "model.task").readBytes(),
+        )
+        assertFalse(File(tmp.root, "model.task.bak").exists())
+    }
+
+    @Test
+    fun `recovery keeps a live model and clears nothing`() {
+        File(tmp.root, "model.task").apply { writeBytes(byteArrayOf(1)) }
+        File(tmp.root, "model.task.bak").apply { writeBytes(byteArrayOf(2)) }
+        GemmaModelManager.recoverInterruptedPromotion(tmp.root, "model.task")
+        // Live file present: no restore attempted; stale backup is left for the
+        // next promotion to clear.
+        assertArrayEquals(byteArrayOf(1), File(tmp.root, "model.task").readBytes())
     }
 }

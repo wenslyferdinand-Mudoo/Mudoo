@@ -2,7 +2,11 @@ name: Mudoo QA Pipeline
 
 on:
   push:
-    branches: [main, develop, integration/p0-pr128-pr160-consolidation]
+    branches:
+      - main
+      - develop
+      - integration/p0-pr128-pr160-consolidation
+      - fix/p0-162-d1-d2-hardening
   pull_request:
     branches: [main]
 
