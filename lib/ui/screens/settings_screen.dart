@@ -1057,7 +1057,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             actionLabel: 'Supprimer',
             actionColor: MudooTheme.error,
             onConfirm: () async {
-              await MudooDatabase().clearListeningHistory();
+              await MudooDatabase.instance.clearListeningHistory();
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
