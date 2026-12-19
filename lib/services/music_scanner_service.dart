@@ -324,7 +324,7 @@ class MusicScannerService {
   }
 
   String _normalizePath(String value) {
-    return p.normalize(value.replaceAll('\\\\', '/'));
+    return p.normalize(value.replaceAll(String.fromCharCode(92), '/'));
   }
 
   /// Reconcile only known Android storage aliases. Do not lowercase paths:
