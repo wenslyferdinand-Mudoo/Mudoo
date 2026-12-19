@@ -21,7 +21,7 @@ void main() {
 
   group('MudooDatabase singleton — concurrent open protection', () {
     test('concurrent callers share exactly one real FFI database open', () async {
-      final singleton = MudooDatabase();
+      final singleton = MudooDatabase.instance;
       final gate = Completer<void>();
       var openCalls = 0;
       Database? openedDatabase;
@@ -47,7 +47,7 @@ void main() {
         return opened;
       });
 
-      expect(identical(MudooDatabase(), singleton), isTrue);
+      expect(identical(MudooDatabase.instance, singleton), isTrue);
       final first = singleton.database;
       final second = singleton.database;
       final third = singleton.database;
@@ -83,7 +83,7 @@ void main() {
           },
         ),
       );
-      service = MudooDatabase()..setDatabaseForTesting(db);
+      service = MudooDatabase.instance..setDatabaseForTesting(db);
     });
 
     tearDown(() async {
@@ -376,7 +376,7 @@ void main() {
       () async {
         await service.close();
         db = await _openVersionTwoDatabase();
-        service = MudooDatabase()..setDatabaseForTesting(db);
+        service = MudooDatabase.instance..setDatabaseForTesting(db);
 
         const trackId = 'legacy:track:not-a-number';
         await db.insert('tracks', _track(trackId, title: 'Legacy Aurora'));
@@ -431,7 +431,7 @@ void main() {
       () async {
         await service.close();
         db = await _openVersionTwoDatabase();
-        service = MudooDatabase()..setDatabaseForTesting(db);
+        service = MudooDatabase.instance..setDatabaseForTesting(db);
 
         const trackId = 'legacy:track:rollback';
         await db.insert('tracks', _track(trackId, title: 'Rollback Aurora'));
@@ -468,11 +468,11 @@ void main() {
     setUp(() async {
       db = await _openFreshDatabase();
       // PlaylistService uses the MudooDatabase singleton — inject the test DB.
-      MudooDatabase().setDatabaseForTesting(db);
+      MudooDatabase.instance.setDatabaseForTesting(db);
     });
 
     tearDown(() async {
-      await MudooDatabase().close();
+      await MudooDatabase.instance.close();
     });
 
     test(
@@ -621,7 +621,7 @@ void main() {
         });
 
         final repo = PlaylistRepository(
-          db: MudooDatabase()..setDatabaseForTesting(db),
+          db: MudooDatabase.instance..setDatabaseForTesting(db),
         );
         await repo.insert(
           Playlist(
