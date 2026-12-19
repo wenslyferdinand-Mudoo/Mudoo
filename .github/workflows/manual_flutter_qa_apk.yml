@@ -321,13 +321,13 @@ jobs:
           print("Release Firebase client verified; diagnostic debug variant intentionally has no Firebase client.")
           PY
           cd android
-          ./gradlew :app:processReleaseGoogleServices :app:processDebugGoogleServices
+          ./gradlew :app:processReleaseGoogleServices :app:processDebugGoogleServices --stacktrace
 
       - name: Build production Release APK as Firebase regression check
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Build isolated diagnostic debug APK
-        run: flutter build apk --debug
+        run: flutter build apk --debug --verbose
 
       - name: Verify diagnostic APK package and label
         shell: bash
