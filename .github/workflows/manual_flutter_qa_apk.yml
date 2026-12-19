@@ -191,6 +191,8 @@ jobs:
       - name: Run analyze and tests with real exit codes
         id: qa
         if: always()
+        env:
+          EXPECTED_SHA: 31cbe2fbbeab8158b27fb40c6336f53d4bf50ab5
         shell: bash
         run: |
           set +e
