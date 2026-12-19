@@ -289,6 +289,15 @@ jobs:
             exit 1
           fi
 
+      - name: Set up JDK 21 for Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Verify Java runtime
+        run: java -version
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
