@@ -28,6 +28,8 @@ jobs:
             expected_sha: eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee
           - ref: integration/p0-pr128-pr160-consolidation
             expected_sha: f75d8822ab3092de7ec38be8751d938d6ade21c8
+          - ref: refs/pull/166/merge
+            expected_sha: 8896de36c2941ba6f5497e0529cc3e454d947daa
     steps:
       - name: Checkout exact validation ref
         uses: actions/checkout@v4
