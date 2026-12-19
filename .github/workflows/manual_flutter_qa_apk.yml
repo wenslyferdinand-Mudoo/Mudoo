@@ -202,7 +202,7 @@ jobs:
           analyze_issues="${analyze_issues:-unknown}"
 
           flutter test 2>&1 | tee test.log
-          test_exit=${PIPESTATUS[0]}"
+          test_exit=${PIPESTATUS[0]}
           test_summary="$(grep -Eo '[0-9]+ tests passed(, [0-9]+ failed)?' test.log | tail -n 1 || true)"
           if [[ -n "$test_summary" ]]; then
             tests_passed="$(sed -E 's/^([0-9]+) tests passed.*/\1/' <<< "$test_summary")"
