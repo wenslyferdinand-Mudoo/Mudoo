@@ -92,6 +92,10 @@ jobs:
             test_summary_status="not-reported"
           fi
 
+          printf 'Flutter test summary parsed: %s\\n' "${test_summary:-NOT FOUND}"
+          printf 'Flutter test counters: passed=%s failed=%s status=%s\\n' "$tests_passed" "$tests_failed" "$test_summary_status"
+          printf 'Flutter analyze counters: errors=%s issues=%s exit=%s\\n' "$analyze_errors" "$analyze_issues" "$analyze_exit"
+
           {
             echo "analyze_exit=$analyze_exit"
             echo "analyze_errors=$analyze_errors"
