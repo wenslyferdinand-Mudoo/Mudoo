@@ -31,6 +31,8 @@ class MusicScannerService {
 
   final _metadataService = MetadataService();
 
+  int _pathResolutionSamplesLogged = 0;
+
   final _progressController = StreamController<ScanProgress>.broadcast();
   Stream<ScanProgress> get progressStream => _progressController.stream;
 
@@ -372,11 +374,12 @@ class MusicScannerService {
         String canonicalPath;
         try {
           canonicalPath = _normalizePath(await entity.resolveSymbolicLinks());
-          if (canonicalPath != entity.path) {
+          if (_pathResolutionSamplesLogged < 10) {
             Logger.debug(
-              'Audio path canonicalized: raw="${entity.path}" resolved="$canonicalPath"',
+              'Path sample ${_pathResolutionSamplesLogged + 1}: raw="${entity.path}" resolved="$canonicalPath"',
               'MusicScanner',
             );
+            _pathResolutionSamplesLogged++;
           }
         } on FileSystemException catch (error) {
           canonicalPath = _normalizePath(entity.absolute.path);
