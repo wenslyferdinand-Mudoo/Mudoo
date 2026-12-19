@@ -1,17 +1,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:mudoo/core/database/database_schema.dart';
 import 'package:mudoo/core/database/database_service.dart';
 import 'package:mudoo/core/services/playlist_service.dart';
-import 'package:mudoo/data/local/db/dao/playlist_dao.dart';
-import 'package:mudoo/data/local/db/dao/track_dao.dart';
 import 'package:mudoo/features/playlist/repositories/playlist_repository.dart';
-import 'package:mudoo/models/audio_track.dart';
 import 'package:mudoo/models/playlist_model.dart';
 
 void main() {
