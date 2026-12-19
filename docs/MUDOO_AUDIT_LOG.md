@@ -617,3 +617,54 @@ Run #50439474224 lancé sur le HEAD `71924e56`, matrice main/C/#162/merge-ref #1
 - Aucune donnée utilisateur modifiée, supprimée ou réinitialisée.
 - Aucun APK distribué, aucun test physique revendiqué.
 - Les PR restent Draft lorsqu'elles l'étaient ; #162 conserve son état non-Draft préexistant.
+
+# MUDOO-LOG-0008 — 2026-12-19 — Backup DB legacy et préparation APK diagnostic
+
+## 1. ACTEUR / AUTORISATION
+- Acteur technique : assistant OpenAI GPT-6 via GitHub/Notion connectés.
+- Mandat : poursuivre l'ordre P0 sans fusion, préserver les comportements validés, mettre à jour les checklists après les changements.
+- PR concernées : #166 (scanner/data safety), #168 (CI QA/diagnostic), #151 (mémoire projet).
+- Aucun accès aux données utilisateur, aucune suppression/reset réel, aucun merge ou déploiement.
+
+## 2. PR #166 — SAUVEGARDE DE LA BASE LEGACY
+- HEAD A courant : `ecdbda5b8aaa544537eb38b7c0a3e027c7595f77`.
+- Base PR : #162, SHA `f75d8822ab3092de7ec38be8751d938d6ade21c8`.
+- `resetDatabase()` conserve sa signature mais renomme la base legacy et ses sidecars `-wal` / `-shm` vers un backup horodaté. Si un renommage échoue, rollback best-effort des fichiers déjà déplacés ; aucune suppression. Si la réouverture échoue, la sauvegarde reste conservée et l'erreur est propagée.
+- Test ajouté dans `test/services/database_service_recovery_test.dart` : vérifie les octets de la DB, WAL et SHM après échec simulé de réouverture.
+- Le test est passé dans les 196 tests de la merge ref #166/#162.
+- `clearListeningHistory()` reste protégée par confirmation dans Settings ; `clearAllData()` n'a pas de callsite observé dans Settings. Aucun effacement exécuté.
+
+## 3. MERGE REF #166/#162 — PREUVE EXACT-SHA
+- Merge ref : `4a287d5b8a635026905ef8f8719ccec7e51fbdce`.
+- Parents vérifiés : base #162 `f75d8822` + HEAD A `ecdbda5b`.
+- Run #50440855087, job #155636509550 : Analyze réussi (9 informations, 0 warning, 0 erreur) ; tests 196/196 réussis ; exit codes Analyze/Test = 0.
+- Le job de build APK diagnostic #155637074720 a démarré après le succès de cette validation ; statut encore en cours au dernier contrôle.
+
+## 4. APK DIAGNOSTIC — IDENTITÉ ET FIREBASE
+- Debug : `applicationIdSuffix = ".diag"` → package attendu `com.mudoo.player.diag`, label `Mudoo Diagnostic`.
+- Manifest utilise `@string/app_name`; la variante Release conserve `Mudoo`.
+- Le `google-services.json` existant a été déplacé sans changement de contenu (blob SHA conservé) vers `android/app/src/release/google-services.json`. Le root config a été retiré ; Debug n'a pas de client Firebase et utilise `MissingGoogleServicesStrategy.IGNORE`.
+- Release conserve le client enregistré `com.mudoo.player`. Aucun client Firebase `.diag` n'a été créé et aucune configuration n'a été fabriquée.
+- Runtime Debug sans Firebase reste à valider sur appareil ; si Firebase est nécessaire, enregistrer un vrai client `com.mudoo.player.diag`.
+- Le workflow #168 exécute les tâches Google Services Release/Debug, construit Release comme non-régression, puis Debug .diag ; vérifie package/label avec aapt et téléverse uniquement le Debug APK + métadonnées.
+- Une tentative antérieure de build Debug sur l'ancienne merge ref 31cbe2 a échoué avec le message Gradle `25.0.5.1` sans stacktrace ; cause non établie. Le workflow courant ajoute stacktrace/verbose.
+
+## 5. CI #168
+- HEAD workflow : `df16e38e69d40ea1cc70142907facadef15bb80a`.
+- Run #50440855087 : #162 exact SHA 195 tests réussis ; merge ref #166 196 tests réussis. Build job #155637074720 en cours.
+- Les jobs main et C étaient encore en cours au dernier contrôle ; le workflow global n'est pas déclaré vert.
+- Le job APK dépend de la réussite du job de validation merge ref ; il ne construit pas si Analyze/tests échouent.
+
+## 6. LIMITES ET PROCHAINES ACTIONS
+1. Terminer le build diagnostic ; inspecter la prévalidation Firebase, le Release build, le Debug build, l'identité réelle package/label et l'artefact.
+2. Si l'APK est valide, recette manuelle scanner sur Galaxy S9+ avec l'app `Mudoo Diagnostic` installée à côté de `Mudoo` ; ne pas désinstaller l'app existante, ne pas effacer/modifier ses données, ne pas supprimer de fichiers audio.
+3. L'app diagnostic a un sandbox/DB séparé ; elle ne prouve pas la migration des favoris/playlists existants.
+4. A3/A4 (IDs stables/migration) restent gelés jusqu'à la preuve scanner sur appareil ; préserver les relations et réaliser ensuite des tests SQLite FFI réels.
+5. UI #167 reste différée ; l'orbe, le lecteur et les tokens de marque ne sont pas modifiés.
+6. Aucun merge, aucun rebase, aucun déploiement, aucune distribution, aucun test physique revendiqué.
+
+## 7. ÉTAT FINAL
+- #166 reste Draft ; #168 reste Draft ; #151 reste Draft.
+- `main` inchangé.
+- Aucun reset ou effacement exécuté ; aucune donnée utilisateur modifiée.
+- Aucun APK distribué ou installé automatiquement.
