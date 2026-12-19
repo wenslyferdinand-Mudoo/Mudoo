@@ -1,31 +1,30 @@
 name: Manual Flutter QA and Android Debug APK
 
 on:
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
-    inputs:
-      ref:
-        description: "Branch, tag, or commit SHA to validate"
-        required: true
-        default: "fix/scan-duplicates-data-safety"
-        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: manual-flutter-qa-${{ github.workflow }}-${{ inputs.ref }}
+  group: manual-flutter-qa-${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
   analyze-test-build:
-    name: Analyze, test, and build debug APK
+    name: Analyze, test, and build isolated diagnostic APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout selected ref
+      - name: Checkout diagnostic branch A explicitly
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          repository: ${{ github.repository }}
+          ref: fix/scan-duplicates-data-safety
+          persist-credentials: false
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -45,13 +44,13 @@ jobs:
       - name: Unit and widget tests
         run: flutter test
 
-      - name: Build debug APK
+      - name: Build isolated diagnostic debug APK
         run: flutter build apk --debug
 
-      - name: Upload debug APK
+      - name: Upload diagnostic APK
         uses: actions/upload-artifact@v4
         with:
-          name: mudoo-debug-apk-${{ github.run_number }}
+          name: mudoo-diagnostic-debug-apk-${{ github.run_number }}
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
