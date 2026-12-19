@@ -14,6 +14,57 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate-main-and-c:
+    name: Validate ${{ matrix.ref }} (analyze + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        ref:
+          - main
+          - fix/l10n-restore-missing-getters
+    steps:
+      - name: Checkout exact validation ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.0
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Flutter analyze
+        id: analyze
+        continue-on-error: true
+        run: flutter analyze --no-fatal-infos
+
+      - name: Flutter tests
+        id: tests
+        if: always()
+        continue-on-error: true
+        run: flutter test
+
+      - name: Summarize validation
+        if: always()
+        env:
+          REF_NAME: ${{ matrix.ref }}
+          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+        run: |
+          {
+            echo "## Validation: ${REF_NAME}"
+            echo "- flutter analyze --no-fatal-infos: ${ANALYZE_OUTCOME}"
+            echo "- flutter test: ${TEST_OUTCOME}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   analyze-test-build:
     name: Analyze, test, and build isolated diagnostic APK
     runs-on: ubuntu-latest
