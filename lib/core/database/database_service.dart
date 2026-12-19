@@ -10,10 +10,8 @@ import 'database_schema.dart';
 /// Central SQLite database for offline-first architecture
 /// =====================================================
 class MudooDatabase {
-  static final MudooDatabase _instance = MudooDatabase._internal();
-  factory MudooDatabase() => _instance;
+  static final MudooDatabase instance = MudooDatabase._internal();
   MudooDatabase._internal();
-  MudooDatabase.internal();
 
   Database? _database;
   Future<Database>? _openingDatabase;
