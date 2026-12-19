@@ -54,6 +54,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         debug {
+            applicationIdSuffix = ".diag"
+            resValue("string", "app_name", "Mudoo Diagnostic")
             isMinifyEnabled = false
             isShrinkResources = false
         }
