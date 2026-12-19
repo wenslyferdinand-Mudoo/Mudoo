@@ -72,37 +72,53 @@ jobs:
           analyze_exit=${PIPESTATUS[0]}
           analyze_errors="$(grep -cF 'error •' analyze.log || true)"
           analyze_errors="${analyze_errors:-0}"
+          analyze_issues="$(grep -Eo '[0-9]+ issues found' analyze.log | tail -n 1 | grep -Eo '^[0-9]+' || true)"
+          analyze_issues="${analyze_issues:-unknown}"
 
           flutter test 2>&1 | tee test.log
-          test_exit=${PIPESTATUS[0]}
-          test_progress="$(grep -Eo '\+[0-9]+( -[0-9]+)?' test.log | tail -n 1 || true)"
-          if [[ -n "$test_progress" ]]; then
-            tests_passed="$(sed -E 's/^\+([0-9]+).*/\1/' <<< "$test_progress")"
-            tests_failed="$(sed -nE 's/^\+[0-9]+ -([0-9]+)$/\1/p' <<< "$test_progress")"
+          test_exit=${PIPESTATUS[0]}"
+
+          # Prefer Flutter's final human-readable summary; it is more reliable than
+          # transient progress lines, which vary with terminal/CI output.
+          test_summary="$(grep -Eo '[0-9]+ tests passed(, [0-9]+ failed)?' test.log | tail -n 1 || true)"
+          if [[ -n "$test_summary" ]]; then
+            tests_passed="$(sed -E 's/^([0-9]+) tests passed.*/\1/' <<< "$test_summary")"
+            tests_failed="$(sed -nE 's/^[0-9]+ tests passed, ([0-9]+) failed$/\1/p' <<< "$test_summary")"
             tests_failed="${tests_failed:-0}"
+            test_summary_status="reported"
           else
-            tests_passed=0
-            tests_failed=0
+            tests_passed="unknown"
+            tests_failed="unknown"
+            test_summary_status="not-reported"
           fi
 
           {
             echo "analyze_exit=$analyze_exit"
             echo "analyze_errors=$analyze_errors"
+            echo "analyze_issues=$analyze_issues"
             echo "test_exit=$test_exit"
             echo "tests_passed=$tests_passed"
             echo "tests_failed=$tests_failed"
+            echo "test_summary_status=$test_summary_status"
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo "## Exact Flutter QA results — ${{ matrix.ref }}"
-            echo "- Checkout SHA: ${{ steps.checkout_info.outputs.actual_sha }}"
-            echo "- Command: `flutter analyze --no-fatal-infos`"
-            echo "  - Real exit code (`PIPESTATUS[0]`): $analyze_exit"
-            echo "  - Lines containing `error •`: $analyze_errors"
-            echo "- Command: `flutter test`"
-            echo "  - Real exit code (`PIPESTATUS[0]`): $test_exit"
-            echo "  - Tests passed: $tests_passed"
-            echo "  - Tests failed: $tests_failed"
+            printf '%s\n' "## Exact Flutter QA results — ${{ matrix.ref }}"
+            printf '%s\n' "- Checkout SHA: ${{ steps.checkout_info.outputs.actual_sha }}"
+            printf '%s\n' '- Command: `flutter analyze --no-fatal-infos`'
+            printf '%s\n' "- Real exit code (Bash PIPESTATUS[0]): $analyze_exit"
+            printf '%s\n' "- Analyzer error lines: $analyze_errors"
+            printf '%s\n' "- Analyzer total issues: $analyze_issues"
+            printf '%s\n' '- Command: `flutter test`'
+            printf '%s\n' "- Real exit code (Bash PIPESTATUS[0]): $test_exit"
+            if [[ "$test_summary_status" == "reported" ]]; then
+              printf '%s\n' "- Tests passed: $tests_passed"
+              printf '%s\n' "- Tests failed: $tests_failed"
+            else
+              printf '%s\n' '- Tests passed: not reported by Flutter'
+              printf '%s\n' '- Tests failed: not reported by Flutter'
+              printf '%s\n' '  - Inspect the uploaded raw test.log for the failure details.'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
           # Do not hide failures here; the final gate fails the job after the summary is written.
