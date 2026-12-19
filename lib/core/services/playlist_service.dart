@@ -26,7 +26,7 @@ class PlaylistService {
   static const String _kKey = 'mudoo_playlists';
   static const String _kSmartKey = 'mudoo_smart_playlists';
 
-  static final MudooDatabase _database = MudooDatabase();
+  static final MudooDatabase _database = MudooDatabase.instance;
   static final _updateController = StreamController<String>.broadcast();
 
   /// Stream of playlist update events
