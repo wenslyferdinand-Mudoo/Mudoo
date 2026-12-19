@@ -76,7 +76,7 @@ jobs:
           analyze_issues="${analyze_issues:-unknown}"
 
           flutter test 2>&1 | tee test.log
-          test_exit=${PIPESTATUS[0]}"
+          test_exit=${PIPESTATUS[0]}
 
           # Prefer Flutter's final human-readable summary; it is more reliable than
           # transient progress lines, which vary with terminal/CI output.
