@@ -24,6 +24,24 @@ import '../core/services/notification_service.dart';
 // Progression en % en temps réel + notification système.
 // ============================================================
 
+class ScanDiagnosticSnapshot {
+  final int filesFound;
+  final int aliasesIgnored;
+  final int resolvedPathDifferences;
+
+  const ScanDiagnosticSnapshot({
+    required this.filesFound,
+    required this.aliasesIgnored,
+    required this.resolvedPathDifferences,
+  });
+
+  static const empty = ScanDiagnosticSnapshot(
+    filesFound: 0,
+    aliasesIgnored: 0,
+    resolvedPathDifferences: 0,
+  );
+}
+
 class MusicScannerService {
   static final MusicScannerService _instance = MusicScannerService._internal();
   factory MusicScannerService() => _instance;
@@ -32,6 +50,15 @@ class MusicScannerService {
   final _metadataService = MetadataService();
 
   int _pathResolutionSamplesLogged = 0;
+  int _diagnosticFilesFound = 0;
+  int _diagnosticAliasesIgnored = 0;
+  int _diagnosticResolvedPathDifferences = 0;
+
+  ScanDiagnosticSnapshot get lastDiagnosticSnapshot => ScanDiagnosticSnapshot(
+    filesFound: _diagnosticFilesFound,
+    aliasesIgnored: _diagnosticAliasesIgnored,
+    resolvedPathDifferences: _diagnosticResolvedPathDifferences,
+  );
 
   final _progressController = StreamController<ScanProgress>.broadcast();
   Stream<ScanProgress> get progressStream => _progressController.stream;
@@ -54,6 +81,9 @@ class MusicScannerService {
   Future<List<AudioTrack>> scanAllAudio({bool useIsolate = true}) async {
     if (_isScanning) return [];
     _isScanning = true;
+    _diagnosticFilesFound = 0;
+    _diagnosticAliasesIgnored = 0;
+    _diagnosticResolvedPathDifferences = 0;
 
     try {
       // ── Phase 1 : Découverte des dossiers et fichiers ────
@@ -374,6 +404,9 @@ class MusicScannerService {
         String canonicalPath;
         try {
           canonicalPath = _normalizePath(await entity.resolveSymbolicLinks());
+          if (_normalizePath(entity.path) != canonicalPath) {
+            _diagnosticResolvedPathDifferences++;
+          }
           if (_pathResolutionSamplesLogged < 10) {
             Logger.debug(
               'Path sample ${_pathResolutionSamplesLogged + 1}: raw="${entity.path}" resolved="$canonicalPath"',
@@ -401,6 +434,7 @@ class MusicScannerService {
           final fingerprint = '$parent|$name|${stat.size}|'
               '${stat.modified.millisecondsSinceEpoch}';
           if (!aliasSeen.add(fingerprint)) {
+            _diagnosticAliasesIgnored++;
             canonicalSeen.remove(canonicalPath);
             Logger.info(
               'Known storage alias skipped: "${entity.path}"',
@@ -413,6 +447,7 @@ class MusicScannerService {
         }
 
         audioFiles.add(canonicalPath);
+        _diagnosticFilesFound++;
       }
     } catch (error) {
       Logger.warning('Directory scan incomplete for "$directoryPath": $error');
