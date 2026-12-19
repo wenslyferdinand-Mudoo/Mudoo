@@ -26,6 +26,8 @@ jobs:
             expected_sha: 844487ef8e9de981b1d03a7ab37f37fb329ec25a
           - ref: fix/l10n-restore-missing-getters
             expected_sha: eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee
+          - ref: integration/p0-pr128-pr160-consolidation
+            expected_sha: f75d8822ab3092de7ec38be8751d938d6ade21c8
     steps:
       - name: Checkout exact validation ref
         uses: actions/checkout@v4
@@ -152,7 +154,7 @@ jobs:
           fi
 
   analyze-test-build:
-    if: false # Re-enable only after branch A is rebased onto PR C.
+    if: false # Re-enable only after branch A is rebased onto validated foundation PR #162.
     name: Analyze, test, and build isolated diagnostic APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
