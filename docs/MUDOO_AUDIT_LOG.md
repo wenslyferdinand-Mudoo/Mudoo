@@ -555,3 +555,65 @@ Branche dédiée uniquement ; aucune modification de `main`, aucun merge/fermetu
 - Branche : `fix/p0-162-d1-d2-hardening` → `2f710a8`
 - PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/162
 - Run CI : 50380381102 — SUCCESS
+
+# MUDOO-LOG-0007 — 2026-12-19 — Audit exact-SHA, CI et synchronisation des PR
+
+## 1. ACTEUR / AUTORISATION
+- Acteur technique : assistant OpenAI GPT-6 via outils GitHub/Notion connectés.
+- Validateur humain : propriétaire du projet ; revue humaine indépendante non encore effectuée.
+- Mandat : poursuivre la stabilisation étape par étape, préserver les fonctionnalités déjà validées, garder les PR en Draft lorsqu'elles le sont, ne rien fusionner.
+- Périmètre réellement modifié : workflow CI sur la branche `ci/manual-android-debug-apk`, base cible de #166, descriptions PR et documentation de suivi. Aucun code applicatif métier, aucune base utilisateur, aucun secret ni Firebase Rules touchés.
+
+## 2. BASELINE ET PREUVES
+- `main` confirmé inchangé : `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+- PR #162 HEAD `f75d8822ab3092de7ec38be8751d938d6ade21c8` :
+  - Flutter Analyze : 9 informations, 0 warning, 0 erreur.
+  - Flutter/Widget/SQLite FFI : 195/195 réussis sur le run #50424808837.
+  - Release APK CI-only : succès ; Repository Guard : succès.
+  - Maestro et Firebase App Distribution : skipped.
+  - La description de la PR rapporte un update Galaxy S9+ préservant les données ; aucune nouvelle recette physique n'a été effectuée pendant ce log.
+- PR #164 HEAD `86d8038307ef63c24f0211be69e8325cf621ad97` : Analyze réussi (9 infos), tests 201/201, build Release réussi. Base PR enregistrée `cddf138`, parent actuel #162 `f75d8822`, `mergeable=false`.
+- PR #163 HEAD `061f0edaf4ba4a2bf39d97f26b25c562c6e548de` : Analyze/tests Flutter/FFI réussis ; Release échoue R8/Protobuf ; base PR enregistrée `8074bf6`, parent actuel #162 `f75d8822`, `mergeable=false`.
+- PR #166 HEAD `fa2e56780e62fde37d42c46ab5199e47d9566f1d` : Repository Guard réussi. Base retargeted de main vers #162 ; GitHub raw API rapporte `mergeable=true`, `mergeable_state=clean`. Merge ref simulée `8896de36c2941ba6f5497e0529cc3e454d947daa`. Aucun rebase ni merge exécuté.
+- PR #167 HEAD `74168b0a31e22fc394ebb66a3fd55d1ad879ccf1` : Repository Guard réussi ; 0 fichier modifié ; UI non commencée.
+- PR #169 HEAD `eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee` : Guard réussi ; matrice C échoue (97 problèmes, 71 erreurs, 81 tests passés/54 échoués). Blob localisation identique à #162 : `6949b6f1415833715658829693df23c8ffacfa0d`.
+
+## 3. CI #168 — CORRECTIONS ET PREUVE DU PARSER
+Commits sur `ci/manual-android-debug-apk` :
+- `12e02b4f2a4846999aa9f8185f2620edd5fcccde` : résumé shell corrigé ; syntaxe PIPESTATUS corrigée.
+- `32391d9935875ab1e0d5242f9f16d37e3b0bac0b` : compteurs parsés imprimés dans les logs.
+- `b86e05dd0503a87632c9d1e90ca15a7ee6448eb7` : ajout de #162 comme baseline de QA.
+- `71924e56c3b1ef8f17c0372ed22abba6bf429e40` : ajout de la merge ref simulée #166/#162 à la matrice.
+Preuve parser sur le job #162 du run #50439029620 :
+`195 tests passed`, `passed=195 failed=0 status=reported`, `errors=0 issues=9 exit=0`.
+Run #50439474224 lancé sur le HEAD `71924e56`, matrice main/C/#162/merge-ref #166 ; en attente au dernier contrôle. Le job APK reste skipped/désactivé.
+
+## 4. SYNCHRONISATION DES SUIVIS
+- Fiches Notion #166–#169 créées ; fiches #162–#164 actualisées.
+- Registre central mis à jour avec snapshot du 19 décembre et règle permanente de synchronisation des checklists.
+- Descriptions GitHub #162/#163/#164/#168/#169 enrichies avec les résultats exact-SHA et les blocages.
+- #166 retargeted vers #162 sans rebase, commit de merge ou merge de PR.
+- #169 identifiée comme redondante avec #162 ; elle reste ouverte Draft en attente d'une décision de fermeture.
+
+## 5. ÉCHECS ET LIMITES
+- Run #50437940624 sur l'ancien HEAD #168 `12e02b4` : main 110 problèmes/84 erreurs ; C 97 problèmes/71 erreurs ; tests 81 passés/54 échoués sur chaque.
+- Ces résultats ne doivent pas être réutilisés pour le HEAD #168 plus récent.
+- La merge ref #166/#162 n'a pas encore été validée par Analyze/tests au dernier relevé.
+- Les PR #163/#164 doivent être réalignées sur le parent #162 courant et revalidées.
+- Les IDs stables, migration additive, préservation des relations, tests SQLite FFI spécifiques à A et recette S9+ restent ouverts.
+- UI #167 non commencée ; aucun gradient/glow/orbe/lecteur modifié.
+
+## 6. DÉCISIONS ET PROCHAINES ACTIONS
+1. Attendre le run #50439474224 ; vérifier les compteurs des quatre références, surtout `refs/pull/166/merge`.
+2. Si la merge ref #166 passe, poursuivre l'audit P0 A sans supprimer les comportements existants ; commencer par les appelants d'effacement et les identifiants, puis conception de migration additive/backup/tests FFI.
+3. Revoir le diff #163/#164 contre le parent #162 actuel ; réaligner avec preuve, corriger R8/Protobuf sans contourner minification.
+4. Maintenir #169 redondante et ne pas la fusionner séparément ; demander décision avant fermeture.
+5. Maintenir #167 différée jusqu'à stabilisation P0 ; cartographier les tokens/composants avant toute retouche visuelle.
+6. Aucune fusion, rebase, migration, suppression, release ou distribution sans autorisation adaptée.
+
+## 7. ÉTAT FINAL DE L'INTERVENTION
+- Aucun merge effectué ; main inchangé.
+- Aucun rebase exécuté ; #166 seulement retargeted comme PR empilée sur #162.
+- Aucune donnée utilisateur modifiée, supprimée ou réinitialisée.
+- Aucun APK distribué, aucun test physique revendiqué.
+- Les PR restent Draft lorsqu'elles l'étaient ; #162 conserve son état non-Draft préexistant.
