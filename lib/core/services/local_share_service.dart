@@ -56,7 +56,7 @@ class LocalShareService {
   factory LocalShareService() => _instance;
   LocalShareService._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  final MudooDatabase _database = MudooDatabase.instance;
   bool _initialized = false;
 
   Future<void> initialize() async {
