@@ -51,7 +51,7 @@ void main() {
       expect(openCalls, 1);
       expect(identical(results[0], results[1]), isTrue);
       expect(identical(results[1], results[2]), isTrue);
-      expect(identical(results.single, openedDatabase), isTrue);
+      expect(identical(results[0], openedDatabase), isTrue);
 
       await singleton.close();
     });
