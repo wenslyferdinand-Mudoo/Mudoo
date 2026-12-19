@@ -28,8 +28,6 @@ jobs:
             expected_sha: eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee
           - ref: integration/p0-pr128-pr160-consolidation
             expected_sha: f75d8822ab3092de7ec38be8751d938d6ade21c8
-          - ref: refs/pull/166/merge
-            expected_sha: b471bc8849bdf1e819df4f6946ad37b45a033259
     steps:
       - name: Checkout exact validation ref
         uses: actions/checkout@v4
@@ -155,18 +153,31 @@ jobs:
             exit 1
           fi
 
-  analyze-test-build:
-    if: false # Re-enable only after branch A is rebased onto validated foundation PR #162.
-    name: Analyze, test, and build isolated diagnostic APK
+  validate-pr166-merge:
+    name: Validate PR 166 merge ref (analyze + tests)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout diagnostic branch A explicitly
+      - name: Checkout exact PR 166 merge ref
         uses: actions/checkout@v4
         with:
           repository: ${{ github.repository }}
-          ref: fix/scan-duplicates-data-safety
+          ref: refs/pull/166/merge
           persist-credentials: false
+
+      - name: Verify checked-out merge SHA
+        env:
+          EXPECTED_SHA: 31cbe2fbbeab8158b27fb40c6336f53d4bf50ab5
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          echo "actual_sha=$actual_sha" >> "$GITHUB_OUTPUT"
+          echo "Expected PR 166 merge SHA: $EXPECTED_SHA"
+          echo "Actual PR 166 merge SHA: $actual_sha"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::PR 166 merge ref SHA mismatch"
+            exit 1
+          fi
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -174,52 +185,150 @@ jobs:
           flutter-version: 3.41.0
           cache: true
 
-      - name: Flutter version
-        run: flutter --version
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Run analyze and tests with real exit codes
+        id: qa
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log
+          analyze_exit=${PIPESTATUS[0]}
+          analyze_errors="$(grep -cF 'error •' analyze.log || true)"
+          analyze_errors="${analyze_errors:-0}"
+          analyze_issues="$(grep -Eo '[0-9]+ issues found' analyze.log | tail -n 1 | grep -Eo '^[0-9]+' || true)"
+          analyze_issues="${analyze_issues:-unknown}"
+
+          flutter test 2>&1 | tee test.log
+          test_exit=${PIPESTATUS[0]}"
+          test_summary="$(grep -Eo '[0-9]+ tests passed(, [0-9]+ failed)?' test.log | tail -n 1 || true)"
+          if [[ -n "$test_summary" ]]; then
+            tests_passed="$(sed -E 's/^([0-9]+) tests passed.*/\1/' <<< "$test_summary")"
+            tests_failed="$(sed -nE 's/^[0-9]+ tests passed, ([0-9]+) failed$/\1/p' <<< "$test_summary")"
+            tests_failed="${tests_failed:-0}"
+            test_summary_status="reported"
+          else
+            tests_passed="unknown"
+            tests_failed="unknown"
+            test_summary_status="not-reported"
+          fi
+
+          echo "Flutter test summary parsed: ${test_summary:-NOT FOUND}"
+          echo "Flutter test counters: passed=$tests_passed failed=$tests_failed status=$test_summary_status"
+          echo "Flutter analyze counters: errors=$analyze_errors issues=$analyze_issues exit=$analyze_exit"
+
+          {
+            echo "analyze_exit=$analyze_exit"
+            echo "analyze_errors=$analyze_errors"
+            echo "analyze_issues=$analyze_issues"
+            echo "test_exit=$test_exit"
+            echo "tests_passed=$tests_passed"
+            echo "tests_failed=$tests_failed"
+            echo "test_summary_status=$test_summary_status"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            printf '%s\n' '## PR 166 synthetic merge QA'
+            printf '%s\n' "- Checkout SHA: $EXPECTED_SHA"
+            printf '%s\n' "- Analyze exit: $analyze_exit; errors: $analyze_errors; issues: $analyze_issues"
+            printf '%s\n' "- Test exit: $test_exit; passed: $tests_passed; failed: $tests_failed"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Upload PR 166 merge QA logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr166-merge-qa-logs-${{ github.run_number }}
+          path: |
+            analyze.log
+            test.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Enforce PR 166 merge QA exit codes
+        if: always() && steps.qa.outcome == 'success'
+        env:
+          ANALYZE_EXIT: ${{ steps.qa.outputs.analyze_exit }}
+          TEST_EXIT: ${{ steps.qa.outputs.test_exit }}
+        shell: bash
+        run: |
+          if [[ "$ANALYZE_EXIT" != "0" || "$TEST_EXIT" != "0" ]]; then
+            echo "::error::PR 166 merge QA failed: analyze=$ANALYZE_EXIT, tests=$TEST_EXIT"
+            exit 1
+          fi
+
+  build-diagnostic-apk:
+    name: Build isolated diagnostic APK after PR 166 validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: validate-pr166-merge
+    if: needs.validate-pr166-merge.result == 'success'
+    steps:
+      - name: Checkout the exact validated PR 166 merge ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: refs/pull/166/merge
+          persist-credentials: false
+
+      - name: Verify diagnostic build SHA
+        env:
+          EXPECTED_SHA: 31cbe2fbbeab8158b27fb40c6336f53d4bf50ab5
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          echo "Expected diagnostic SHA: $EXPECTED_SHA"
+          echo "Actual diagnostic SHA: $actual_sha"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Diagnostic build SHA mismatch"
+            exit 1
+          fi
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.0
+          cache: true
 
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Static analysis
-        id: analyze
-        continue-on-error: true
-        run: flutter analyze --no-fatal-infos
-
-      - name: Unit and widget tests
-        id: tests
-        continue-on-error: true
-        run: flutter test
-
       - name: Build isolated diagnostic debug APK
-        id: apk
-        if: always()
         run: flutter build apk --debug
 
-      - name: Summarize QA outcomes and diagnostic scope
-        if: always()
-        env:
-          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
-          TEST_OUTCOME: ${{ steps.tests.outcome }}
-          APK_OUTCOME: ${{ steps.apk.outcome }}
+      - name: Verify diagnostic APK package and label
+        shell: bash
         run: |
+          apk_path="build/app/outputs/flutter-apk/app-debug.apk"
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$sdk_root" ]]; then
+            echo "::error::Android SDK root is unavailable"
+            exit 1
+          fi
+          aapt_path="$(find "$sdk_root/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          if [[ -z "$aapt_path" ]]; then
+            echo "::error::aapt was not found in Android build-tools"
+            exit 1
+          fi
+          "$aapt_path" dump badging "$apk_path" > apk-metadata.txt
+          grep -F "package: name='com.mudoo.player.diag'" apk-metadata.txt
+          grep -F "application-label:'Mudoo Diagnostic'" apk-metadata.txt
           {
-            echo '## Diagnostic QA results'
-            echo "- Flutter analyze --no-fatal-infos: ${ANALYZE_OUTCOME}"
-            echo "- Flutter test: ${TEST_OUTCOME}"
-            echo "- Diagnostic APK build: ${APK_OUTCOME}"
-            echo
-            echo '## Diagnostic build scope'
-            echo '- This APK is a separate, empty diagnostic installation (`com.mudoo.player.diag`), not an upgrade of the existing Mudoo app.'
-            echo '- Favorites and playlists start empty in this installation; orphan favorite/playlist ID counts are therefore not meaningful here.'
-            echo '- Track identity conclusions must be based on comparing raw paths with resolved canonical paths on the device, not on the empty diagnostic database.'
-            echo '- Keep the existing Mudoo installation. Do not uninstall it to install this diagnostic APK.'
+            echo '## Diagnostic APK identity'
+            echo '- Package: com.mudoo.player.diag'
+            echo '- Launcher label: Mudoo Diagnostic'
+            echo '- Existing production package com.mudoo.player is not replaced.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload diagnostic APK
-        if: always() && steps.apk.outcome == 'success'
+      - name: Upload isolated diagnostic APK and metadata
         uses: actions/upload-artifact@v4
         with:
           name: mudoo-diagnostic-debug-apk-${{ github.run_number }}
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: |
+            build/app/outputs/flutter-apk/app-debug.apk
+            apk-metadata.txt
           if-no-files-found: error
           retention-days: 14
