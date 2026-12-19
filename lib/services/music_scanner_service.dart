@@ -69,8 +69,9 @@ class MusicScannerService {
 
       for (final dir in allDirs) {
         final files = await _collectAudioFiles(dir.path);
-        for (final f in files) {
-          if (seenPaths.add(f)) filePaths.add(f);
+        for (final filePath in files) {
+          final canonicalPath = await _canonicalAudioPath(filePath);
+          if (seenPaths.add(canonicalPath)) filePaths.add(canonicalPath);
         }
         if (files.isNotEmpty) {
           _emit(
@@ -180,6 +181,8 @@ class MusicScannerService {
     final candidates = <String>[];
 
     void add(String path) {
+      // Keep candidate roots lexical here; physical canonicalization and
+      // deduplication happen in _existingDirs before any directory is scanned.
       if (seen.add(path)) candidates.add(path);
     }
 
@@ -198,11 +201,8 @@ class MusicScannerService {
     // ── Musique & téléchargements standard ─────────────────
     for (final p in [
       '$e0/Music',
-      '$e0/music',
-      '/sdcard/Music',
       '$e0/Download',
       '$e0/Downloads',
-      '/sdcard/Download',
     ]) {
       add(p);
     }
@@ -211,7 +211,6 @@ class MusicScannerService {
     for (final p in [
       '$e0/WhatsApp/Media/WhatsApp Audio',
       '$e0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio',
-      '/sdcard/WhatsApp/Media/WhatsApp Audio',
     ]) {
       add(p);
     }
@@ -220,7 +219,6 @@ class MusicScannerService {
     for (final p in [
       '$e0/WhatsApp Business/Media/WhatsApp Business Audio',
       '$e0/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Audio',
-      '/sdcard/WhatsApp Business/Media/WhatsApp Business Audio',
     ]) {
       add(p);
     }
@@ -303,13 +301,43 @@ class MusicScannerService {
   /// Retourne uniquement les dossiers qui existent physiquement.
   List<Directory> _existingDirs(List<String> paths) {
     final result = <Directory>[];
-    for (final p in paths) {
+    final canonicalPaths = <String>{};
+    for (final candidate in paths) {
       try {
-        final d = Directory(p);
-        if (d.existsSync()) result.add(d);
-      } catch (_) {}
+        final directory = Directory(candidate);
+        if (!directory.existsSync()) continue;
+        final canonical = directory.resolveSymbolicLinksSync();
+        final normalized = _normalizeCanonicalPath(canonical);
+        if (canonicalPaths.add(normalized)) {
+          result.add(Directory(canonical));
+        }
+      } on FileSystemException {
+        // Inaccessible or concurrently removed roots are skipped safely.
+      }
     }
     return result;
+  }
+
+  /// Resolves a path to its physical filesystem identity before deduplication.
+  /// Deliberately preserves case: Android filesystems may be case-sensitive.
+  String _normalizeCanonicalPath(String path) {
+    final separator = Platform.pathSeparator;
+    var normalized = path.replaceAll(RegExp(r'[/\\]+'), separator);
+    if (Platform.isWindows) normalized = normalized.toLowerCase();
+    while (normalized.length > 1 && normalized.endsWith(separator)) {
+      normalized = normalized.substring(0, normalized.length - 1);
+    }
+    return normalized;
+  }
+
+  Future<String> _canonicalAudioPath(String path) async {
+    try {
+      return _normalizeCanonicalPath(await File(path).resolveSymbolicLinks());
+    } on FileSystemException {
+      // Preserve a normalized absolute path if a file disappears or cannot
+      // resolve between directory enumeration and metadata extraction.
+      return _normalizeCanonicalPath(File(path).absolute.path);
+    }
   }
 
   // ─────────────────────────────────────────────────────────
@@ -327,7 +355,8 @@ class MusicScannerService {
         followLinks: false,
       )) {
         if (entity is File && AudioTrack.isSupportedFormat(entity.path)) {
-          audioFiles.add(entity.path);
+          final canonicalPath = await _canonicalAudioPath(entity.path);
+          audioFiles.add(canonicalPath);
         }
       }
     } catch (_) {}
