@@ -167,7 +167,7 @@ jobs:
 
       - name: Verify checked-out merge SHA
         env:
-          EXPECTED_SHA: 31cbe2fbbeab8158b27fb40c6336f53d4bf50ab5
+          EXPECTED_SHA: 4a287d5b8a635026905ef8f8719ccec7e51fbdce
         shell: bash
         run: |
           actual_sha="$(git rev-parse HEAD)"
@@ -192,7 +192,7 @@ jobs:
         id: qa
         if: always()
         env:
-          EXPECTED_SHA: 31cbe2fbbeab8158b27fb40c6336f53d4bf50ab5
+          EXPECTED_SHA: 4a287d5b8a635026905ef8f8719ccec7e51fbdce
         shell: bash
         run: |
           set +e
@@ -278,7 +278,7 @@ jobs:
 
       - name: Verify diagnostic build SHA
         env:
-          EXPECTED_SHA: 31cbe2fbbeab8158b27fb40c6336f53d4bf50ab5
+          EXPECTED_SHA: 4a287d5b8a635026905ef8f8719ccec7e51fbdce
         shell: bash
         run: |
           actual_sha="$(git rev-parse HEAD)"
@@ -297,6 +297,34 @@ jobs:
 
       - name: Resolve dependencies
         run: flutter pub get
+
+      - name: Verify Firebase variant configuration
+        shell: bash
+        run: |
+          test -f android/app/src/release/google-services.json
+          if [[ -f android/app/google-services.json ]]; then
+            echo "::error::Root google-services.json must stay absent so the .diag debug variant does not inherit the production Firebase client"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("android/app/src/release/google-services.json").read_text())
+          packages = [
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for client in config.get("client", [])
+          ]
+          if "com.mudoo.player" not in packages:
+              raise SystemExit("Release Firebase config is missing com.mudoo.player")
+          if "com.mudoo.player.diag" in packages:
+              raise SystemExit("Diagnostic build must not reuse a production Firebase app registration")
+          print("Release Firebase client verified; diagnostic debug variant intentionally has no Firebase client.")
+          PY
+          cd android
+          ./gradlew :app:processReleaseGoogleServices :app:processDebugGoogleServices
+
+      - name: Build production Release APK as Firebase regression check
+        run: flutter build apk --release
 
       - name: Build isolated diagnostic debug APK
         run: flutter build apk --debug
