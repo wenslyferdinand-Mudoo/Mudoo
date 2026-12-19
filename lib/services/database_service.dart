@@ -96,33 +96,69 @@ class DatabaseService {
     Logger.info('Database initialized successfully');
   }
 
-  /// Delete and recreate the database after an explicit caller decision.
-  ///
-  /// This operation is destructive and must never be used as automatic
-  /// recovery for an open or migration error.
+  /// Back up and recreate the legacy database after an explicit caller decision.
+  /// The previous database and SQLite sidecars are retained with a timestamp.
+  /// Never use this operation as automatic recovery for an open or migration error.
   Future<void> resetDatabase() async {
     await _resetDatabase();
   }
 
   Future<void> _resetDatabase() async {
-    Logger.info('Resetting database...');
+    Logger.info('Resetting legacy database with a recoverable backup...');
     try {
       if (_database != null) {
         await _database!.close();
         _database = null;
-        _isInitialized = false;
       }
+      _isInitialized = false;
+
       final documentsDirectory = await _documentsDirectoryProvider();
       final path = join(documentsDirectory.path, _databaseName);
-      final file = File(path);
-      if (await file.exists()) {
-        await file.delete();
-        Logger.info('Corrupted database deleted');
+      final backupPath =
+          '$path.backup.${DateTime.now().toUtc().microsecondsSinceEpoch}';
+      final filesToBackup = <File>[
+        File(path),
+        File('$path-wal'),
+        File('$path-shm'),
+      ];
+      final movedFiles = <MapEntry<File, File>>[];
+
+      try {
+        for (final source in filesToBackup) {
+          if (!await source.exists()) continue;
+          final suffix = source.path.substring(path.length);
+          final backup = File('$backupPath$suffix');
+          await source.rename(backup.path);
+          movedFiles.add(MapEntry(source, backup));
+        }
+      } catch (_) {
+        // A partial sidecar move must not leave the active database split.
+        // Roll back already moved files where possible; never delete backups.
+        for (final moved in movedFiles.reversed) {
+          try {
+            if (await moved.value.exists() && !await moved.key.exists()) {
+              await moved.value.rename(moved.key.path);
+            }
+          } catch (rollbackError) {
+            Logger.error(
+              'Database backup rollback failed for ${moved.key.path}: $rollbackError',
+            );
+          }
+        }
+        rethrow;
+      }
+
+      if (movedFiles.isNotEmpty) {
+        Logger.info(
+          'Existing database and SQLite sidecars preserved at $backupPath',
+        );
       }
       await _openDatabase();
-      Logger.info('Database reset and recreated successfully');
+      Logger.info(
+        'Database reset and recreated; previous data remains in backup.',
+      );
     } catch (e) {
-      Logger.error('Database reset failed: $e');
+      Logger.error('Database reset failed; any completed backup was retained: $e');
       rethrow;
     }
   }

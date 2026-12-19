@@ -1,3 +1,5 @@
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android") version "2.1.0"
@@ -92,6 +94,8 @@ android {
             }
         }
         debug {
+            applicationIdSuffix = ".diag"
+            resValue("string", "app_name", "Mudoo Diagnostic")
             isMinifyEnabled = false
             isShrinkResources = false
         }
@@ -123,6 +127,12 @@ android {
 
 flutter {
     source = "../.."
+}
+
+// The isolated .diag debug variant intentionally has no Firebase client.
+// Release keeps the existing registered Firebase app configuration under src/release.
+googleServices {
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
 }
 
 dependencies {

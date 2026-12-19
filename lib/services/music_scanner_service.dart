@@ -1,6 +1,7 @@
 // cspell:disable
 import 'dart:async';
 import 'dart:io';
+import 'package:path/path.dart' as p;
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/audio_track.dart';
@@ -23,12 +24,41 @@ import '../core/services/notification_service.dart';
 // Progression en % en temps réel + notification système.
 // ============================================================
 
+class ScanDiagnosticSnapshot {
+  final int filesFound;
+  final int aliasesIgnored;
+  final int resolvedPathDifferences;
+
+  const ScanDiagnosticSnapshot({
+    required this.filesFound,
+    required this.aliasesIgnored,
+    required this.resolvedPathDifferences,
+  });
+
+  static const empty = ScanDiagnosticSnapshot(
+    filesFound: 0,
+    aliasesIgnored: 0,
+    resolvedPathDifferences: 0,
+  );
+}
+
 class MusicScannerService {
   static final MusicScannerService _instance = MusicScannerService._internal();
   factory MusicScannerService() => _instance;
   MusicScannerService._internal();
 
   final _metadataService = MetadataService();
+
+  int _pathResolutionSamplesLogged = 0;
+  int _diagnosticFilesFound = 0;
+  int _diagnosticAliasesIgnored = 0;
+  int _diagnosticResolvedPathDifferences = 0;
+
+  ScanDiagnosticSnapshot get lastDiagnosticSnapshot => ScanDiagnosticSnapshot(
+    filesFound: _diagnosticFilesFound,
+    aliasesIgnored: _diagnosticAliasesIgnored,
+    resolvedPathDifferences: _diagnosticResolvedPathDifferences,
+  );
 
   final _progressController = StreamController<ScanProgress>.broadcast();
   Stream<ScanProgress> get progressStream => _progressController.stream;
@@ -51,6 +81,9 @@ class MusicScannerService {
   Future<List<AudioTrack>> scanAllAudio({bool useIsolate = true}) async {
     if (_isScanning) return [];
     _isScanning = true;
+    _diagnosticFilesFound = 0;
+    _diagnosticAliasesIgnored = 0;
+    _diagnosticResolvedPathDifferences = 0;
 
     try {
       // ── Phase 1 : Découverte des dossiers et fichiers ────
@@ -65,13 +98,16 @@ class MusicScannerService {
       );
 
       final seenPaths = <String>{};
+      final seenAliasFingerprints = <String>{};
       final filePaths = <String>[];
 
       for (final dir in allDirs) {
-        final files = await _collectAudioFiles(dir.path);
-        for (final f in files) {
-          if (seenPaths.add(f)) filePaths.add(f);
-        }
+        final files = await _collectAudioFiles(
+          dir.path,
+          seenPaths: seenPaths,
+          seenAliasFingerprints: seenAliasFingerprints,
+        );
+        filePaths.addAll(files);
         if (files.isNotEmpty) {
           _emit(
             filePaths.length,
@@ -198,11 +234,8 @@ class MusicScannerService {
     // ── Musique & téléchargements standard ─────────────────
     for (final p in [
       '$e0/Music',
-      '$e0/music',
-      '/sdcard/Music',
       '$e0/Download',
       '$e0/Downloads',
-      '/sdcard/Download',
     ]) {
       add(p);
     }
@@ -211,7 +244,6 @@ class MusicScannerService {
     for (final p in [
       '$e0/WhatsApp/Media/WhatsApp Audio',
       '$e0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Audio',
-      '/sdcard/WhatsApp/Media/WhatsApp Audio',
     ]) {
       add(p);
     }
@@ -220,7 +252,6 @@ class MusicScannerService {
     for (final p in [
       '$e0/WhatsApp Business/Media/WhatsApp Business Audio',
       '$e0/Android/media/com.whatsapp.w4b/WhatsApp Business/Media/WhatsApp Business Audio',
-      '/sdcard/WhatsApp Business/Media/WhatsApp Business Audio',
     ]) {
       add(p);
     }
@@ -303,34 +334,124 @@ class MusicScannerService {
   /// Retourne uniquement les dossiers qui existent physiquement.
   List<Directory> _existingDirs(List<String> paths) {
     final result = <Directory>[];
-    for (final p in paths) {
+    final seenCanonicalPaths = <String>{};
+    for (final candidate in paths) {
       try {
-        final d = Directory(p);
-        if (d.existsSync()) result.add(d);
+        final directory = Directory(candidate);
+        if (!directory.existsSync()) continue;
+        final resolved = directory.resolveSymbolicLinksSync();
+        final normalized = _normalizePath(resolved);
+        if (seenCanonicalPaths.add(normalized)) {
+          result.add(Directory(normalized));
+        }
+      } on FileSystemException {
+        // Keep the original directory when the platform denies resolution.
+        final normalized = _normalizePath(candidate);
+        if (seenCanonicalPaths.add(normalized)) {
+          result.add(Directory(normalized));
+        }
       } catch (_) {}
     }
     return result;
+  }
+
+  String _normalizePath(String value) {
+    return p.normalize(value.replaceAll(String.fromCharCode(92), '/'));
+  }
+
+  /// Reconcile only known Android storage aliases. Do not lowercase paths:
+  /// Android storage can be case-sensitive and Music/music may be distinct.
+  String _knownStorageAliasPath(String value) {
+    final normalized = _normalizePath(value);
+    const aliases = <String, String>{
+      '/sdcard': '/storage/emulated/0',
+      '/mnt/sdcard': '/storage/emulated/0',
+      '/storage/self/primary': '/storage/emulated/0',
+    };
+    for (final entry in aliases.entries) {
+      if (normalized == entry.key || normalized.startsWith('${entry.key}/')) {
+        return '${entry.value}${normalized.substring(entry.key.length)}';
+      }
+    }
+    return normalized;
   }
 
   // ─────────────────────────────────────────────────────────
   // PRIVATE — Collecte des fichiers audio
   // ─────────────────────────────────────────────────────────
 
-  Future<List<String>> _collectAudioFiles(String directoryPath) async {
+  Future<List<String>> _collectAudioFiles(
+    String directoryPath, {
+    Set<String>? seenPaths,
+    Set<String>? seenAliasFingerprints,
+  }) async {
     final directory = Directory(directoryPath);
     if (!directory.existsSync()) return [];
 
     final audioFiles = <String>[];
+    final canonicalSeen = seenPaths ?? <String>{};
+    final aliasSeen = seenAliasFingerprints ?? <String>{};
     try {
       await for (final entity in directory.list(
         recursive: true,
         followLinks: false,
       )) {
-        if (entity is File && AudioTrack.isSupportedFormat(entity.path)) {
-          audioFiles.add(entity.path);
+        if (entity is! File || !AudioTrack.isSupportedFormat(entity.path)) {
+          continue;
         }
+
+        // Resolve each audio file exactly once, before it enters seenPaths.
+        String canonicalPath;
+        try {
+          canonicalPath = _normalizePath(await entity.resolveSymbolicLinks());
+          if (_normalizePath(entity.path) != canonicalPath) {
+            _diagnosticResolvedPathDifferences++;
+          }
+          if (_pathResolutionSamplesLogged < 10) {
+            Logger.debug(
+              'Path sample ${_pathResolutionSamplesLogged + 1}: raw="${entity.path}" resolved="$canonicalPath"',
+              'MusicScanner',
+            );
+            _pathResolutionSamplesLogged++;
+          }
+        } on FileSystemException catch (error) {
+          canonicalPath = _normalizePath(entity.absolute.path);
+          Logger.warning(
+            'Path resolution unavailable; using absolute path "${entity.path}": $error',
+            'MusicScanner',
+          );
+        }
+
+        if (!canonicalSeen.add(canonicalPath)) continue;
+
+        // Fallback for known storage-root aliases when symbolic resolution
+        // does not collapse them. The tuple is deliberately case-sensitive.
+        try {
+          final stat = await entity.stat();
+          final aliasPath = _knownStorageAliasPath(canonicalPath);
+          final parent = p.dirname(aliasPath);
+          final name = p.basename(aliasPath);
+          final fingerprint = '$parent|$name|${stat.size}|'
+              '${stat.modified.millisecondsSinceEpoch}';
+          if (!aliasSeen.add(fingerprint)) {
+            _diagnosticAliasesIgnored++;
+            canonicalSeen.remove(canonicalPath);
+            Logger.info(
+              'Known storage alias skipped: "${entity.path}"',
+              'MusicScanner',
+            );
+            continue;
+          }
+        } on FileSystemException {
+          // If metadata cannot be read, do not apply the fallback heuristic.
+        }
+
+        audioFiles.add(canonicalPath);
+        _diagnosticFilesFound++;
       }
-    } catch (_) {}
+    } catch (error) {
+      Logger.warning('Directory scan incomplete for "$directoryPath": $error');
+    }
     return audioFiles;
   }
 
