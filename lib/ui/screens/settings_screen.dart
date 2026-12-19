@@ -18,6 +18,7 @@ import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'about_screen.dart';
 import 'widget_settings_screen.dart';
+import 'scan_diagnostics_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -809,6 +810,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           title: l10n.rescanAudio,
           subtitle: l10n.rescanAudioDesc,
           onTap: () => _confirmRescan(l10n),
+        ),
+        _divider(),
+        _neumorphicNavTile(
+          icon: Icons.monitor_heart_outlined,
+          iconColor: MudooTheme.accent,
+          title: 'Diagnostic du scan',
+          subtitle: 'Fichiers trouvés, alias ignorés et chemins résolus',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => const ScanDiagnosticsScreen(),
+            ),
+          ),
         ),
         _divider(),
         _neumorphicNavTile(
