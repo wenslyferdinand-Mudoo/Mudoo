@@ -96,10 +96,9 @@ class DatabaseService {
     Logger.info('Database initialized successfully');
   }
 
-  /// Delete and recreate the database after an explicit caller decision.
-  ///
-  /// This operation is destructive and must never be used as automatic
-  /// recovery for an open or migration error.
+  /// Back up and recreate the legacy database after an explicit caller decision.
+  /// The previous database and SQLite sidecars are retained with a timestamp.
+  /// Never use this operation as automatic recovery for an open or migration error.
   Future<void> resetDatabase() async {
     await _resetDatabase();
   }

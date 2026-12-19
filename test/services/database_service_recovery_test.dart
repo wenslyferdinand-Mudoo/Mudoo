@@ -53,15 +53,12 @@ void main() {
       await expectLater(service.resetDatabase(), throwsA(isA<StateError>()));
 
       final files = await temporaryDirectory.list().toList();
-      final mainBackups = files
-          .whereType<File>()
-          .where(
-            (file) => RegExp(r'mudoo\\.db\\.backup\\.\\d+
-  });
-}
-).hasMatch(file.path),
-          )
-          .toList();
+      final mainBackups = files.whereType<File>().where((file) {
+        final fileName = file.uri.pathSegments.last;
+        const prefix = 'mudoo.db.backup.';
+        if (!fileName.startsWith(prefix)) return false;
+        return int.tryParse(fileName.substring(prefix.length)) != null;
+      }).toList();
 
       expect(mainBackups, hasLength(1));
       final backupPath = mainBackups.single.path;
