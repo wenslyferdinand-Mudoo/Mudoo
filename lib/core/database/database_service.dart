@@ -10,25 +10,50 @@ import 'database_schema.dart';
 /// Central SQLite database for offline-first architecture
 /// =====================================================
 class MudooDatabase {
-  static final MudooDatabase _instance = MudooDatabase._internal();
-  factory MudooDatabase() => _instance;
+  static final MudooDatabase instance = MudooDatabase._internal();
   MudooDatabase._internal();
-  MudooDatabase.internal();
 
   Database? _database;
+  Future<Database>? _openingDatabase;
+  Future<Database> Function()? _databaseOpenerForTesting;
 
-  /// Inject custom database for isolated SQLite tests.
+  /// Inject a real SQLite connection into the singleton for isolated tests.
   @visibleForTesting
   void setDatabaseForTesting(Database? db) {
     _database = db;
+    _openingDatabase = null;
+  }
+
+  /// Inject a controlled opener to prove concurrent callers share one open.
+  @visibleForTesting
+  void setDatabaseOpenerForTesting(Future<Database> Function()? opener) {
+    _databaseOpenerForTesting = opener;
+    _database = null;
+    _openingDatabase = null;
   }
 
   Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
+    final current = _database;
+    if (current != null) return current;
+
+    // Publish the opening future before awaiting it. Every concurrent caller
+    // observes the same future and cannot open a second SQLite connection.
+    final opening = _openingDatabase ??= _initDatabase();
+    try {
+      final opened = await opening;
+      _database ??= opened;
+      return _database!;
+    } finally {
+      if (identical(_openingDatabase, opening)) {
+        _openingDatabase = null;
+      }
+    }
   }
 
   Future<Database> _initDatabase() async {
+    final testOpener = _databaseOpenerForTesting;
+    if (testOpener != null) return testOpener();
+
     final documentsDirectory = await getApplicationDocumentsDirectory();
     final path = join(documentsDirectory.path, 'mudoo_library.db');
 
@@ -130,7 +155,7 @@ class MudooDatabase {
     int oldVersion,
     int newVersion,
   ) async {
-    if (oldVersion < 2) {
+    if (oldVersion < 2 && newVersion >= 2) {
       // Migration for Version 2: Add new columns to tracks table if they don't exist
       final columns = await db.rawQuery('PRAGMA table_info(tracks)');
       final columnNames = columns.map((c) => c['name'] as String).toSet();
@@ -157,7 +182,7 @@ class MudooDatabase {
       }
     }
 
-    if (oldVersion < 3) {
+    if (oldVersion < 3 && newVersion >= 3) {
       // Rebuild derived full-text indexes against SQLite's integer rowid.
       // The application data tables (tracks, playlists, lyrics) are untouched.
       await _rebuildFtsIndexes(db);
@@ -251,8 +276,16 @@ class MudooDatabase {
 
   /// Close database connection
   Future<void> close() async {
-    await _database?.close();
-    _database = null;
+    final pendingOpen = _openingDatabase;
+    Database? opened;
+    try {
+      opened = _database ?? (pendingOpen == null ? null : await pendingOpen);
+    } finally {
+      _database = null;
+      _openingDatabase = null;
+      _databaseOpenerForTesting = null;
+    }
+    await opened?.close();
   }
 
   /// =====================================================

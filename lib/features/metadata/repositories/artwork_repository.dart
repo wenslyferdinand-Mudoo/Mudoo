@@ -10,7 +10,7 @@ class ArtworkRepository {
   final MudooDatabase _db;
   static const String _artDirName = 'mudoo_art';
 
-  ArtworkRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
+  ArtworkRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase.instance;
 
   /// Gets the directory where artwork is stored.
   Future<Directory> get _artDir async {

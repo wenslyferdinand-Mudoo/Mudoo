@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -16,6 +17,51 @@ import 'package:mudoo/models/playlist_model.dart';
 void main() {
   setUpAll(() {
     sqfliteFfiInit();
+  });
+
+  group('MudooDatabase singleton — concurrent open protection', () {
+    test('concurrent callers share exactly one real FFI database open', () async {
+      final singleton = MudooDatabase.instance;
+      final gate = Completer<void>();
+      var openCalls = 0;
+      Database? openedDatabase;
+
+      singleton.setDatabaseOpenerForTesting(() async {
+        openCalls++;
+        await gate.future;
+        final opened = await databaseFactoryFfi.openDatabase(
+          inMemoryDatabasePath,
+          options: OpenDatabaseOptions(
+            version: MEDIA_LIBRARY_DB_VERSION,
+            onConfigure: (database) async {
+              await database.execute('PRAGMA foreign_keys = ON');
+            },
+            onCreate: (database, version) async {
+              for (final statement in ALL_CREATE_TABLES) {
+                await database.execute(statement);
+              }
+            },
+          ),
+        );
+        openedDatabase = opened;
+        return opened;
+      });
+
+      expect(identical(MudooDatabase.instance, singleton), isTrue);
+      final first = singleton.database;
+      final second = singleton.database;
+      final third = singleton.database;
+      expect(openCalls, 1, reason: 'only one opener may be started');
+
+      gate.complete();
+      final results = await Future.wait([first, second, third]);
+      expect(openCalls, 1);
+      expect(identical(results[0], results[1]), isTrue);
+      expect(identical(results[1], results[2]), isTrue);
+      expect(identical(results[0], openedDatabase), isTrue);
+
+      await singleton.close();
+    });
   });
 
   group('MudooDatabase — real SQLite (sqflite_common_ffi)', () {
@@ -37,7 +83,7 @@ void main() {
           },
         ),
       );
-      service = MudooDatabase.internal()..setDatabaseForTesting(db);
+      service = MudooDatabase.instance..setDatabaseForTesting(db);
     });
 
     tearDown(() async {
@@ -185,11 +231,152 @@ void main() {
     });
 
     test(
+      'real SQLite v1 to v2 upgrade adds columns and preserves related data',
+      () async {
+        await service.close();
+        final directory = await Directory.systemTemp.createTemp(
+          'mudoo_v1_v2_migration_',
+        );
+        final path = '${directory.path}/mudoo_v1.db';
+
+        final versionOne = await databaseFactoryFfi.openDatabase(
+          path,
+          options: OpenDatabaseOptions(
+            version: 1,
+            onConfigure: (database) async {
+              await database.execute('PRAGMA foreign_keys = ON');
+            },
+            onCreate: (database, version) async {
+              await database.execute(_CREATE_TRACKS_V1);
+              for (final statement in ALL_CREATE_TABLES) {
+                final normalized = statement.trimLeft().toUpperCase();
+                if (normalized.startsWith('CREATE TABLE') &&
+                    !normalized.contains('CREATE TABLE IF NOT EXISTS TRACKS') &&
+                    !normalized.contains('CREATE TABLE TRACKS')) {
+                  await database.execute(statement);
+                }
+              }
+            },
+          ),
+        );
+
+        const trackId = 'v1:track:preserve-me';
+        const playlistId = 'v1:playlist:keep-me';
+        await versionOne.insert('tracks', {
+          'id': trackId,
+          'path': '/legacy/v1-song.mp3',
+          'title': 'Legacy V1 Song',
+          'artist': 'Mudoo Legacy',
+          'duration_ms': 123000,
+          'file_hash': 'legacy-hash',
+          'date_added': 111,
+          'date_modified': 222,
+          'play_count': 7,
+        });
+        await versionOne.insert('playlists', {
+          'id': playlistId,
+          'name': 'V1 Legacy Playlist',
+          'type': 'manual',
+          'date_created': 333,
+          'date_modified': 444,
+        });
+        await versionOne.insert('playlist_tracks', {
+          'playlist_id': playlistId,
+          'track_id': trackId,
+          'position': 0,
+          'date_added': 555,
+        });
+        await versionOne.insert('listening_history', {
+          'track_id': trackId,
+          'played_at': 666,
+          'duration_listened_ms': 45000,
+        });
+        await versionOne.insert('lyrics', {
+          'track_id': trackId,
+          'plain_text': 'V1 lyrics remain after migration',
+        });
+        await versionOne.close();
+
+        db = await databaseFactoryFfi.openDatabase(
+          path,
+          options: OpenDatabaseOptions(
+            version: 2,
+            onConfigure: (database) async {
+              await database.execute('PRAGMA foreign_keys = ON');
+            },
+            onUpgrade: (database, oldVersion, newVersion) =>
+                service.upgradeForTesting(
+                  database,
+                  oldVersion: oldVersion,
+                  newVersion: newVersion,
+                ),
+          ),
+        );
+        service.setDatabaseForTesting(db);
+
+        final columns = await db.rawQuery('PRAGMA table_info(tracks)');
+        final names = columns.map((row) => row['name']).toSet();
+        expect(
+          names,
+          containsAll([
+            'composer',
+            'content_hash',
+            'mime_type',
+            'has_embedded_art',
+            'has_embedded_lyrics',
+            'is_metadata_complete',
+            'has_user_edits',
+            'indexed_at',
+            'index_status',
+            'media_type',
+          ]),
+        );
+        expect((await db.rawQuery('PRAGMA user_version')).single['user_version'], 2);
+
+        final track = (await db.query(
+          'tracks',
+          where: 'id = ?',
+          whereArgs: [trackId],
+        )).single;
+        expect(track['title'], 'Legacy V1 Song');
+        expect(track['date_added'], 111);
+        expect(track['play_count'], 7);
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?',
+            [playlistId, trackId],
+          ),
+          1,
+        );
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM listening_history WHERE track_id = ?',
+            [trackId],
+          ),
+          1,
+        );
+        expect(
+          (await db.query(
+            'lyrics',
+            where: 'track_id = ?',
+            whereArgs: [trackId],
+          )).single['plain_text'],
+          'V1 lyrics remain after migration',
+        );
+
+        await service.close();
+        await directory.delete(recursive: true);
+      },
+    );
+
+    test(
       'v2 to v3 migration rebuilds FTS indexes and preserves source rows',
       () async {
         await service.close();
         db = await _openVersionTwoDatabase();
-        service = MudooDatabase.internal()..setDatabaseForTesting(db);
+        service = MudooDatabase.instance..setDatabaseForTesting(db);
 
         const trackId = 'legacy:track:not-a-number';
         await db.insert('tracks', _track(trackId, title: 'Legacy Aurora'));
@@ -244,7 +431,7 @@ void main() {
       () async {
         await service.close();
         db = await _openVersionTwoDatabase();
-        service = MudooDatabase.internal()..setDatabaseForTesting(db);
+        service = MudooDatabase.instance..setDatabaseForTesting(db);
 
         const trackId = 'legacy:track:rollback';
         await db.insert('tracks', _track(trackId, title: 'Rollback Aurora'));
@@ -281,11 +468,11 @@ void main() {
     setUp(() async {
       db = await _openFreshDatabase();
       // PlaylistService uses the MudooDatabase singleton — inject the test DB.
-      MudooDatabase().setDatabaseForTesting(db);
+      MudooDatabase.instance.setDatabaseForTesting(db);
     });
 
     tearDown(() async {
-      await MudooDatabase().close();
+      await MudooDatabase.instance.close();
     });
 
     test(
@@ -434,7 +621,7 @@ void main() {
         });
 
         final repo = PlaylistRepository(
-          db: MudooDatabase.internal()..setDatabaseForTesting(db),
+          db: MudooDatabase.instance..setDatabaseForTesting(db),
         );
         await repo.insert(
           Playlist(
@@ -563,12 +750,12 @@ void main() {
 
     setUp(() async {
       db = await _openFreshDatabase();
-      MudooDatabase().setDatabaseForTesting(db);
+      MudooDatabase.instance.setDatabaseForTesting(db);
       tmpDir = await Directory.systemTemp.createTemp('mudoo_dao_test');
     });
 
     tearDown(() async {
-      await MudooDatabase().close();
+      await MudooDatabase.instance.close();
       if (tmpDir.existsSync()) await tmpDir.delete(recursive: true);
     });
 
@@ -746,6 +933,47 @@ void main() {
     });
   });
 }
+
+const String _CREATE_TRACKS_V1 = '''
+CREATE TABLE tracks (
+  id TEXT PRIMARY KEY,
+  path TEXT UNIQUE NOT NULL,
+  title TEXT NOT NULL,
+  artist TEXT,
+  album TEXT,
+  album_artist TEXT,
+  genre TEXT,
+  year INTEGER,
+  track_number INTEGER,
+  disc_number INTEGER,
+  duration_ms INTEGER NOT NULL DEFAULT 0,
+  bitrate INTEGER,
+  sample_rate INTEGER,
+  file_size INTEGER,
+  file_hash TEXT NOT NULL,
+  format TEXT,
+  cover_art_path TEXT,
+  lyrics_path TEXT,
+  play_count INTEGER DEFAULT 0,
+  skip_count INTEGER DEFAULT 0,
+  last_played INTEGER,
+  date_added INTEGER NOT NULL,
+  date_modified INTEGER NOT NULL,
+  is_favorite INTEGER DEFAULT 0,
+  rating INTEGER,
+  mood TEXT,
+  tempo REAL,
+  energy REAL,
+  is_audiobook INTEGER DEFAULT 0,
+  is_podcast INTEGER DEFAULT 0,
+  podcast_episode_number INTEGER,
+  podcast_season_number INTEGER,
+  last_metadata_sync INTEGER,
+  fingerprint TEXT,
+  is_identified INTEGER DEFAULT 0,
+  unidentified_fingerprint_data TEXT
+)
+''';
 
 Future<Database> _openFreshDatabase() => databaseFactoryFfi.openDatabase(
   inMemoryDatabasePath,

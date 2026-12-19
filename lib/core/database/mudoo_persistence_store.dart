@@ -13,7 +13,7 @@ class MudooPersistenceStore {
 
   static const String _profileSettingKey = 'mudoo_user_profile_v1';
 
-  final MudooDatabase _database = MudooDatabase();
+  final MudooDatabase _database = MudooDatabase.instance;
 
   Future<void> recordPlaybackEvent({
     required String trackId,

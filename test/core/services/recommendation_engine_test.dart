@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/mockito.dart';
 import 'package:mudoo/core/services/recommendation_engine.dart';
 import 'package:mudoo/core/database/database_service.dart';
 
-class MockMudooDatabase extends MudooDatabase {
+class MockMudooDatabase extends Fake implements MudooDatabase {
   final Map<String, Map<String, dynamic>> tracks;
 
-  MockMudooDatabase(this.tracks) : super.internal();
+  MockMudooDatabase(this.tracks);
 
   @override
   Future<Map<String, dynamic>?> getTrack(String id) async {

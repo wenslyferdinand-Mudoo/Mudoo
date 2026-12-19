@@ -98,7 +98,7 @@ class LyricsService {
   factory LyricsService() => _instance;
   LyricsService._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  final MudooDatabase _database = MudooDatabase.instance;
   static const Duration _cacheTtl = Duration(days: 7);
 
   // ── Cache mémoire — évite les requêtes SQLite répétées pour le même morceau ──

@@ -59,7 +59,7 @@ class AudioFingerprintService {
   factory AudioFingerprintService() => _instance;
   AudioFingerprintService._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  final MudooDatabase _database = MudooDatabase.instance;
   final _resultController = StreamController<FingerprintResult>.broadcast();
   bool _isInitialized = false;
 

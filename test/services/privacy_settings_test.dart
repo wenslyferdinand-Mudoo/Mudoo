@@ -80,9 +80,9 @@ void main() {
   group('Privacy Settings Operations', () {
     test('clearListeningHistory should successfully delete history and reset track stats', () async {
       final fakeDb = FakeDatabase();
-      MudooDatabase().setDatabaseForTesting(fakeDb);
+      MudooDatabase.instance.setDatabaseForTesting(fakeDb);
 
-      await MudooDatabase().clearListeningHistory();
+      await MudooDatabase.instance.clearListeningHistory();
 
       // Verify transaction actions
       expect(fakeDb.fakeTxn.deletedTables, contains('listening_history'));

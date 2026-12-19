@@ -18,7 +18,7 @@ class PlaylistDao {
   static const String _table = 'playlists';
   static const String _pivotTable = 'playlist_tracks';
 
-  final MudooDatabase _db = MudooDatabase();
+  final MudooDatabase _db = MudooDatabase.instance;
 
   // ── Insert / Upsert ───────────────────────────────────────
 
