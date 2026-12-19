@@ -21,9 +21,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref:
-          - main
-          - fix/l10n-restore-missing-getters
+        include:
+          - ref: main
+            expected_sha: 844487ef8e9de981b1d03a7ab37f37fb329ec25a
+          - ref: fix/l10n-restore-missing-getters
+            expected_sha: eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee
     steps:
       - name: Checkout exact validation ref
         uses: actions/checkout@v4
@@ -31,6 +33,24 @@ jobs:
           repository: ${{ github.repository }}
           ref: ${{ matrix.ref }}
           persist-credentials: false
+
+      - name: Verify checked-out ref and SHA
+        id: checkout_info
+        env:
+          REF_NAME: ${{ matrix.ref }}
+          EXPECTED_SHA: ${{ matrix.expected_sha }}
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          echo "actual_sha=$actual_sha" >> "$GITHUB_OUTPUT"
+          echo "## Checkout identity" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Requested ref: ${REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Expected SHA: ${EXPECTED_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Actual SHA: ${actual_sha}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Checkout SHA mismatch for ${REF_NAME}"
+            exit 1
+          fi
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -41,29 +61,75 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Flutter analyze
-        id: analyze
-        continue-on-error: true
-        run: flutter analyze --no-fatal-infos
-
-      - name: Flutter tests
-        id: tests
+      - name: Run analyze and tests with real exit codes
+        id: qa
         if: always()
-        continue-on-error: true
-        run: flutter test
-
-      - name: Summarize validation
-        if: always()
-        env:
-          REF_NAME: ${{ matrix.ref }}
-          ANALYZE_OUTCOME: ${{ steps.analyze.outcome }}
-          TEST_OUTCOME: ${{ steps.tests.outcome }}
+        shell: bash
         run: |
+          set +e
+
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log
+          analyze_exit=${PIPESTATUS[0]}
+          analyze_errors="$(grep -cF 'error •' analyze.log || true)"
+          analyze_errors="${analyze_errors:-0}"
+
+          flutter test 2>&1 | tee test.log
+          test_exit=${PIPESTATUS[0]}
+          test_progress="$(grep -Eo '\+[0-9]+( -[0-9]+)?' test.log | tail -n 1 || true)"
+          if [[ -n "$test_progress" ]]; then
+            tests_passed="$(sed -E 's/^\+([0-9]+).*/\1/' <<< "$test_progress")"
+            tests_failed="$(sed -nE 's/^\+[0-9]+ -([0-9]+)$/\1/p' <<< "$test_progress")"
+            tests_failed="${tests_failed:-0}"
+          else
+            tests_passed=0
+            tests_failed=0
+          fi
+
           {
-            echo "## Validation: ${REF_NAME}"
-            echo "- flutter analyze --no-fatal-infos: ${ANALYZE_OUTCOME}"
-            echo "- flutter test: ${TEST_OUTCOME}"
+            echo "analyze_exit=$analyze_exit"
+            echo "analyze_errors=$analyze_errors"
+            echo "test_exit=$test_exit"
+            echo "tests_passed=$tests_passed"
+            echo "tests_failed=$tests_failed"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Exact Flutter QA results — ${{ matrix.ref }}"
+            echo "- Checkout SHA: ${{ steps.checkout_info.outputs.actual_sha }}"
+            echo "- Command: `flutter analyze --no-fatal-infos`"
+            echo "  - Real exit code (`PIPESTATUS[0]`): $analyze_exit"
+            echo "  - Lines containing `error •`: $analyze_errors"
+            echo "- Command: `flutter test`"
+            echo "  - Real exit code (`PIPESTATUS[0]`): $test_exit"
+            echo "  - Tests passed: $tests_passed"
+            echo "  - Tests failed: $tests_failed"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          # Do not hide failures here; the final gate fails the job after the summary is written.
+          exit 0
+
+      - name: Upload raw QA logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-qa-logs-${{ matrix.ref == 'main' && 'main' || 'c' }}-${{ github.run_number }}
+          path: |
+            analyze.log
+            test.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Enforce actual command exit codes
+        if: always() && steps.qa.outcome == 'success'
+        env:
+          ANALYZE_EXIT: ${{ steps.qa.outputs.analyze_exit }}
+          TEST_EXIT: ${{ steps.qa.outputs.test_exit }}
+        shell: bash
+        run: |
+          if [[ "$ANALYZE_EXIT" != "0" || "$TEST_EXIT" != "0" ]]; then
+            echo "::error::Flutter QA failed: analyze exit=$ANALYZE_EXIT, test exit=$TEST_EXIT"
+            exit 1
+          fi
 
   analyze-test-build:
     if: false # Re-enable only after branch A is rebased onto PR C.
