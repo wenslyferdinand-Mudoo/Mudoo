@@ -199,7 +199,10 @@ class MudooDatabase {
       return txn.insert('tracks', track);
     }
 
-    final updates = Map<String, dynamic>.from(track)..remove('id');
+    // date_added records first indexation; an upsert never rewrites it.
+    final updates = Map<String, dynamic>.from(track)
+      ..remove('id')
+      ..remove('date_added');
     if (updates.isEmpty) return 0;
     return txn.update('tracks', updates, where: 'id = ?', whereArgs: [id]);
   }
@@ -231,7 +234,10 @@ class MudooDatabase {
         return;
       }
 
-      final updates = Map<String, dynamic>.from(playlist)..remove('id');
+      // date_created records playlist creation; an upsert never rewrites it.
+      final updates = Map<String, dynamic>.from(playlist)
+        ..remove('id')
+        ..remove('date_created');
       if (updates.isNotEmpty) {
         await txn.update(
           'playlists',
