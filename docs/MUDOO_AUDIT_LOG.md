@@ -668,3 +668,57 @@ Run #50439474224 lancé sur le HEAD `71924e56`, matrice main/C/#162/merge-ref #1
 - `main` inchangé.
 - Aucun reset ou effacement exécuté ; aucune donnée utilisateur modifiée.
 - Aucun APK distribué ou installé automatiquement.
+
+# MUDOO-LOG-0009 — 2026-12-19 — JDK 21, signature CI et validation APK gated
+
+## 1. CONTEXTE ET AUTORISATION
+- Suite autorisée du plan de stabilisation Mudoo.
+- PR #166 (scanner/data safety), #168 (workflow CI), #151 (mémoire projet).
+- Règles maintenues : aucun merge, aucun changement sur main, aucune donnée utilisateur touchée, aucune suppression/reset réel, aucune installation automatique.
+
+## 2. VALIDATION P0 #166
+- HEAD A : `ecdbda5b8aaa544537eb38b7c0a3e027c7595f77`.
+- Base #162 : `f75d8822ab3092de7ec38be8751d938d6ade21c8`.
+- Merge ref : `4a287d5b8a635026905ef8f8719ccec7e51fbdce`, parents vérifiés #162 + A.
+- Run #50441655004, job #155639144548 : Analyze 9 infos/0 warning/0 erreur ; 196/196 tests ; exit codes = 0.
+- Le test backup DB/WAL/SHM passe. `resetDatabase()` renomme DB et sidecars en backup horodaté ; aucune suppression ; erreur de réouverture propagée en gardant le backup.
+
+## 3. DIAGNOSTIC BUILD ANDROID — CAUSES ET CORRECTIONS
+- Premier échec : le runner fournissait Java `25.0.5.1`, rejeté par `org.jetbrains.kotlin.com.intellij.util.lang.JavaVersion.parse`.
+- Correctif CI : Temurin JDK 21 épinglé avant Flutter/Gradle.
+- Deuxième échec : la garde du projet exigeait `MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true` pour une validation Release CI non distribuée.
+- Correctif CI : variable définie au niveau du seul job `build-diagnostic-apk`. Le Release APK n'est pas uploadé ni distribué ; seul le Debug .diag est prévu en artefact.
+- Run #50441655004, job #155639550514 : JDK21, Java runtime, Flutter setup et pub get réussis ; prévalidation Firebase Release/Debug encore en cours au dernier contrôle. Aucun APK produit à ce stade.
+- Ne pas présenter les tâches Google Services ni les builds Release/Debug comme validés tant que le job ne les a pas terminés.
+
+## 4. FIREBASE ET IDENTITÉ DIAGNOSTIC
+- `google-services.json` déplacé sans modification vers `android/app/src/release/google-services.json`, root config retiré.
+- Release conserve le client Firebase `com.mudoo.player`.
+- Debug `.diag` sans client Firebase ; `MissingGoogleServicesStrategy.IGNORE` est configuré. Aucun client Firebase diag fabriqué ou enregistré.
+- Debug attendu : package `com.mudoo.player.diag`, label `Mudoo Diagnostic`. Release conserve label `Mudoo`.
+- Le workflow doit vérifier les tâches Google Services Release/Debug, construire Release CI-only, construire Debug, puis vérifier package/label via aapt.
+- Runtime Debug sans Firebase et scanner sur Galaxy S9+ restent non vérifiés.
+
+## 5. WORKFLOW #168 — ÉTAT COURANT
+- HEAD workflow : `ac52d5e3a3575805143b97321bd0b85502447ef8`.
+- Repository Structure Guard #50441655015 : succès.
+- Manual QA #50441655004 :
+  - #162 : 195 tests, succès.
+  - merge ref #166 : 196 tests, succès.
+  - main et C : encore en cours au dernier contrôle.
+  - build diagnostic #155639550514 : prévalidation Google Services en cours.
+- Le job APK dépend du succès Analyze/tests de la merge ref ; il n'est pas lancé si cette validation échoue.
+
+## 6. PROCHAINES ACTIONS
+1. Terminer #155639550514 et vérifier Firebase Release/Debug, build Release CI-only, Debug .diag, aapt package/label, artefact.
+2. Terminer les jobs main et C ; ne pas déclarer le workflow global vert avant leurs résultats.
+3. Si APK validé, recette manuelle scanner sur Galaxy S9+ en installant Mudoo Diagnostic à côté de Mudoo ; ne pas désinstaller l'app existante, ne pas toucher aux données ni supprimer de fichiers audio.
+4. L'app diagnostic a un sandbox/DB séparé ; elle ne prouve pas la migration des favoris/playlists existants.
+5. A3/A4 (IDs stables/migration) restent gelés jusqu'à preuve scanner sur appareil ; ensuite tests SQLite FFI réels et conservation des relations.
+6. UI #167 reste différée ; préserver l'orbe, le lecteur et les tokens de marque.
+
+## 7. ÉTAT FINAL
+- #166, #168 et #151 restent Draft.
+- main inchangé ; aucune fusion/rebase/déploiement.
+- Aucun APK distribué ou installé automatiquement.
+- Aucun reset/effacement exécuté ; aucune donnée utilisateur modifiée.
