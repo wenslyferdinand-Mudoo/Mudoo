@@ -10,7 +10,7 @@ import '../../../../core/logger.dart';
 class TrackDao {
   static const String _table = 'tracks';
 
-  final MudooDatabase _db = MudooDatabase();
+  final MudooDatabase _db = MudooDatabase.instance;
 
   // ── Insert / Upsert ───────────────────────────────────────
 
