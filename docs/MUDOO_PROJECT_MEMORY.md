@@ -466,3 +466,17 @@ Le registre Notion avait 36 fiches ; les quatre PR ouvertes #166–#169 ont ét�
 - Aucun APK distribué ; job diagnostic désactivé.
 - Aucune validation physique revendiquée sur le Galaxy S9+ pendant cet audit.
 - L'orbe, le lecteur et l'identité visuelle bleu nuit/violet/cyan restent des composants de marque ; aucun polissage UI ne commence avant la stabilisation P0 et l'inventaire des tokens/composants.
+
+---
+
+## MUDOO-LOG-0008 — 2026-12-20 : Rebase #164 sur le refactor singleton + CI verte
+
+**Contexte.** Le head de PR #162 est passé de `cddf138` à `f75d882` (≈25 commits : refactor `MudooDatabase` en singleton privé `instance` + ouverture sérialisée via `_openingDatabase` + injection d'opener testable + tests FFI de concurrence). PR #164 (`fix/p0-162-d1-d2-review-ready`, contenant `2f710a8` + 5 commits de durcissement backup/CI) devenait CONFLICTING.
+
+**Action.** Nouveau worktree `mudoo-pr164`, merge de `f75d882` dans la branche → 1 seul conflit (`mudoo_database_ffi_test.dart` : imports + migration `MudooDatabase()`→`.instance`). Préservation `date_added`/`date_created` vérifiée présente après merge (le refactor l'avait perdue, la branche la ré-apporte). Restauration du bruit env local (pubspec.lock, analysis_options.yaml). Commit `66da12d`, push → PR #164 de nouveau **MERGEABLE**.
+
+**Validation sur `66da12d`.** `flutter analyze` : 0 erreur (11 issues pré-existantes). `flutter test` : **203/203** (dont tests singleton du refactor + tests DAO/rollback FFI). `gradlew :app:testDebugUnitTest` : **BUILD SUCCESSFUL** (1er run crashé sur un DartWorker flake du hook `objective_c`, retry OK). CI : les 2 runs `Mudoo QA Pipeline` SUCCESS (dont Release APK ~13 min). Commentaire de suivi posté sur #164. PR reste draft, non fusionnée.
+
+**État du graphe.** `fix/sqlite-ssot-integration` @ `f75d882` ← #164 @ `66da12d` (= f75d882 + durcissement P0 complet). `fix/p0-162-d1-d2-hardening` @ `2f710a8` conservée comme référence (contenue dans #164). Prochaines améliorations identifiées : #166 (scan dedup safety), #158 (BUG-7), #145 (scanner reconcile), #168 (workflow manuel QA/APK), consolidation CI (#125/#132/#147-150/#159), #129 (Firestore rules), salvage #152, rebase #163 (wiring Gemma + protobuf-javalite). #167 vide.
+
+**Risques résiduels inchangés.** `expectedSha256` vide → tout usage Gemma refusé jusqu'à pinning (fail-closed voulu). Gemma non câblé dans `MainActivity`. `pr_intelligence.yml` échec instantané pré-existant.
