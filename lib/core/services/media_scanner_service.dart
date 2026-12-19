@@ -91,7 +91,7 @@ class MediaScannerService {
   factory MediaScannerService() => _instance;
   MediaScannerService._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  final MudooDatabase _database = MudooDatabase.instance;
 
   StreamController<ScanProgress>? _progressController;
   bool _isScanning = false;
