@@ -67,7 +67,7 @@ class LanguageCorrectionService {
   bool _initialized = false;
   bool get isInitialized => _initialized;
   bool _persistenceEnabled = true;
-  static const double _minimumAcceptedConfidence = 0.8;
+  static const double _minimumAcceptedConfidence = 0.65;
 
   // ── ISO codes accepted from ID3 tags ────────────────────────
   static const Map<String, String> _id3Map = {
@@ -535,7 +535,7 @@ class LanguageCorrectionService {
         minDelta: 1,
       );
       if (bestLyrics != null) {
-        final confidence = (lyricScores[bestLyrics] ?? 0) >= 4 ? 0.80 : 0.74;
+        const confidence = 0.80;
         return LanguageCorrectionResult(
           language: bestLyrics,
           confidence: confidence,
@@ -549,7 +549,7 @@ class LanguageCorrectionService {
     if (artistHint != null) {
       return LanguageCorrectionResult(
         language: artistHint,
-        confidence: 0.68,
+        confidence: 0.72,
         method: CorrectionMethod.artistOrigin,
       );
     }

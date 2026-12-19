@@ -44,9 +44,9 @@ class GemmaInferenceService(private val context: Context) {
         }
         val options = LlmInferenceOptions.builder()
             .setModelPath(modelPath)
-            .setMaxTokens(maxTokens)    // verified: tasks-genai 0.10.14
-            .setTopK(40)
-            .setTemperature(0.8f)
+            .setMaxTokens(maxTokens) // verified: tasks-genai 0.10.27
+            // MediaPipe 0.10.27 defaults temperature to 0.8f; keep that
+            // default because this artifact's builder does not expose a setter.
             .build()
         withContext(Dispatchers.IO) {
             llm = LlmInference.createFromOptions(context, options)

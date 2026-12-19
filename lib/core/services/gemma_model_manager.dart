@@ -11,26 +11,27 @@ class GemmaModelManager {
   GemmaModelManager._internal();
 
   static const _channel = MethodChannel('com.mudoo.player/gemma');
-  static const _downloadEvents =
-      EventChannel('com.mudoo.player/gemma_download');
+  static const _downloadEvents = EventChannel(
+    'com.mudoo.player/gemma_download',
+  );
 
   /// Stream of download progress events from native layer.
   /// Always returns a fresh broadcast stream — safe after Flutter lifecycle restarts.
-  Stream<GemmaDownloadProgress> get downloadProgress =>
-      _downloadEvents
-          .receiveBroadcastStream()
-          .where((event) => event is Map)
-          .map((event) =>
-              GemmaDownloadProgress.fromMap(event as Map<Object?, Object?>));
+  Stream<GemmaDownloadProgress> get downloadProgress => _downloadEvents
+      .receiveBroadcastStream()
+      .where((event) => event is Map)
+      .map(
+        (event) =>
+            GemmaDownloadProgress.fromMap(event as Map<Object?, Object?>),
+      );
 
   // ── Model state ──────────────────────────────────────────
 
   Future<bool> isModelPresent(GemmaModelType type) async {
     try {
-      return await _channel.invokeMethod<bool>(
-            'isModelPresent',
-            {'model': type.channelKey},
-          ) ??
+      return await _channel.invokeMethod<bool>('isModelPresent', {
+            'model': type.channelKey,
+          }) ??
           false;
     } on PlatformException {
       return false;
@@ -39,10 +40,9 @@ class GemmaModelManager {
 
   Future<String?> getModelPath(GemmaModelType type) async {
     try {
-      return await _channel.invokeMethod<String>(
-        'getModelPath',
-        {'model': type.channelKey},
-      );
+      return await _channel.invokeMethod<String>('getModelPath', {
+        'model': type.channelKey,
+      });
     } on PlatformException {
       return null;
     }
@@ -50,8 +50,9 @@ class GemmaModelManager {
 
   Future<GemmaStorageInfo?> getStorageInfo() async {
     try {
-      final raw = await _channel
-          .invokeMethod<Map<Object?, Object?>>('getStorageInfo');
+      final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
+        'getStorageInfo',
+      );
       return raw != null ? GemmaStorageInfo.fromMap(raw) : null;
     } on PlatformException {
       return null;
@@ -94,10 +95,9 @@ class GemmaModelManager {
 
   Future<bool> deleteModel(GemmaModelType type) async {
     try {
-      return await _channel.invokeMethod<bool>(
-            'deleteModel',
-            {'model': type.channelKey},
-          ) ??
+      return await _channel.invokeMethod<bool>('deleteModel', {
+            'model': type.channelKey,
+          }) ??
           false;
     } on PlatformException {
       return false;
@@ -106,13 +106,13 @@ class GemmaModelManager {
 
   // ── Checksum ─────────────────────────────────────────────
 
-  /// Returns true if SHA-256 matches expected hash (or if hash is not yet configured).
+  /// Returns true only when a configured SHA-256 fingerprint matches the file.
+  /// An unconfigured or malformed fingerprint always returns false.
   Future<bool> verifyChecksum(GemmaModelType type) async {
     try {
-      return await _channel.invokeMethod<bool>(
-            'verifyChecksum',
-            {'model': type.channelKey},
-          ) ??
+      return await _channel.invokeMethod<bool>('verifyChecksum', {
+            'model': type.channelKey,
+          }) ??
           false;
     } on PlatformException catch (e) {
       throw Exception('verifyChecksum failed: ${e.message}');

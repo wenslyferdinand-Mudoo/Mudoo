@@ -7,7 +7,7 @@ import '../../../models/audio_track.dart';
 class PlaylistRepository {
   final MudooDatabase _db;
 
-  PlaylistRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
+  PlaylistRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase.instance;
 
   // ─── Playlists CRUD ───────────────────────────────────────
 
@@ -21,7 +21,12 @@ class PlaylistRepository {
     final List<Playlist> playlists = [];
     for (final map in maps) {
       final tracks = await getTracks(map['id'] as String);
-      playlists.add(Playlist.fromMap({...map, 'tracks': tracks.map((t) => t.toMap()).toList()}));
+      playlists.add(
+        Playlist.fromMap({
+          ...map,
+          'tracks': tracks.map((t) => t.toMap()).toList(),
+        }),
+      );
     }
     return playlists;
   }
@@ -38,16 +43,15 @@ class PlaylistRepository {
     if (maps.isEmpty) return null;
 
     final tracks = await getTracks(id);
-    return Playlist.fromMap({...maps.first, 'tracks': tracks.map((t) => t.toMap()).toList()});
+    return Playlist.fromMap({
+      ...maps.first,
+      'tracks': tracks.map((t) => t.toMap()).toList(),
+    });
   }
 
   Future<void> insert(Playlist playlist) async {
-    final db = await _db.database;
-    await db.insert(
-      'playlists',
-      playlist.toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    // Non-destructive upsert: REPLACE would cascade-delete playlist_tracks.
+    await _db.upsertPlaylist(playlist.toMap());
   }
 
   Future<void> update(Playlist playlist) async {
@@ -63,7 +67,11 @@ class PlaylistRepository {
   Future<void> delete(String id) async {
     final db = await _db.database;
     await db.transaction((txn) async {
-      await txn.delete('playlist_tracks', where: 'playlist_id = ?', whereArgs: [id]);
+      await txn.delete(
+        'playlist_tracks',
+        where: 'playlist_id = ?',
+        whereArgs: [id],
+      );
       await txn.delete('playlists', where: 'id = ?', whereArgs: [id]);
     });
   }
@@ -72,13 +80,16 @@ class PlaylistRepository {
 
   Future<List<AudioTrack>> getTracks(String playlistId) async {
     final db = await _db.database;
-    final List<Map<String, dynamic>> maps = await db.rawQuery('''
+    final List<Map<String, dynamic>> maps = await db.rawQuery(
+      '''
       SELECT t.*, pt.position
       FROM tracks t
       JOIN playlist_tracks pt ON t.id = pt.track_id
       WHERE pt.playlist_id = ?
       ORDER BY pt.position ASC
-    ''', [playlistId]);
+    ''',
+      [playlistId],
+    );
 
     return maps.map((m) => AudioTrack.fromMap(m)).toList();
   }
@@ -132,7 +143,8 @@ class PlaylistRepository {
 
   Future<void> _updatePlaylistStats(String playlistId) async {
     final db = await _db.database;
-    await db.rawQuery('''
+    await db.rawQuery(
+      '''
       UPDATE playlists
       SET track_count = (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?),
           duration_ms = (SELECT IFNULL(SUM(t.duration_ms), 0) FROM playlist_tracks pt
@@ -140,11 +152,13 @@ class PlaylistRepository {
                          WHERE pt.playlist_id = ?),
           date_modified = ?
       WHERE id = ?
-    ''', [
-      playlistId,
-      playlistId,
-      DateTime.now().millisecondsSinceEpoch,
-      playlistId,
-    ]);
+    ''',
+      [
+        playlistId,
+        playlistId,
+        DateTime.now().millisecondsSinceEpoch,
+        playlistId,
+      ],
+    );
   }
 }

@@ -13,18 +13,13 @@ class PlaylistDao {
   static const String _table = 'playlists';
   static const String _pivotTable = 'playlist_tracks';
 
-  final MudooDatabase _db = MudooDatabase();
+  final MudooDatabase _db = MudooDatabase.instance;
 
   // ── Insert / Upsert ───────────────────────────────────────
 
   Future<void> upsertPlaylist(Playlist playlist) async {
     try {
-      final db = await _db.database;
-      await db.insert(
-        _table,
-        _toRow(playlist),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await _db.upsertPlaylist(_toRow(playlist));
     } catch (e) {
       Logger.error('PlaylistDao.upsertPlaylist error: $e');
     }
@@ -67,18 +62,18 @@ class PlaylistDao {
 
   // ── Pivot (playlist ↔ tracks) ─────────────────────────────
 
-  Future<void> addTrackLink(String playlistId, AudioTrack track, int position) async {
+  Future<void> addTrackLink(
+    String playlistId,
+    AudioTrack track,
+    int position,
+  ) async {
     try {
       final db = await _db.database;
-      await db.insert(
-        _pivotTable,
-        {
-          'playlist_id': playlistId,
-          'track_id': track.id,
-          'position': position,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await db.insert(_pivotTable, {
+        'playlist_id': playlistId,
+        'track_id': track.id,
+        'position': position,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     } catch (e) {
       Logger.error('PlaylistDao.addTrackLink error: $e');
     }

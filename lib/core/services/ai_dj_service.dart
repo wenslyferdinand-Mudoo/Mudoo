@@ -52,7 +52,7 @@ class AIDJService {
   factory AIDJService() => _instance;
   AIDJService._internal();
 
-  final MudooDatabase _database = MudooDatabase();
+  final MudooDatabase _database = MudooDatabase.instance;
   final RecommendationEngine _recommendationEngine = RecommendationEngine();
   final Random _random = Random();
 

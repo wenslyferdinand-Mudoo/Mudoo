@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:sqflite/sqflite.dart';
 import '../../models/playlist_model.dart';
 import '../../models/audio_track.dart';
 import '../database/database_service.dart';
@@ -27,7 +26,7 @@ class PlaylistService {
   static const String _kKey = 'mudoo_playlists';
   static const String _kSmartKey = 'mudoo_smart_playlists';
 
-  static final MudooDatabase _database = MudooDatabase();
+  static final MudooDatabase _database = MudooDatabase.instance;
   static final _updateController = StreamController<String>.broadcast();
 
   /// Stream of playlist update events
@@ -223,15 +222,47 @@ class PlaylistService {
     final db = await _database.database;
 
     await db.transaction((txn) async {
-      // Clear old tracks
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      // Upsert the parent row first so playlist_tracks foreign keys stay
+      // valid. No REPLACE: it would delete the row and cascade-delete
+      // playlist_tracks on every regeneration.
+      final existing = await txn.query(
+        'playlists',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [playlistId],
+        limit: 1,
+      );
+      if (existing.isEmpty) {
+        await txn.insert('playlists', {
+          'id': playlistId,
+          'name': type.name,
+          'type': type.name,
+          'track_count': tracks.length,
+          'date_created': now,
+          'date_modified': now,
+        });
+      } else {
+        await txn.update(
+          'playlists',
+          {
+            'name': type.name,
+            'type': type.name,
+            'track_count': tracks.length,
+            'date_modified': now,
+          },
+          where: 'id = ?',
+          whereArgs: [playlistId],
+        );
+      }
+
+      // Replace members inside the same transaction.
       await txn.delete(
         'playlist_tracks',
         where: 'playlist_id = ?',
         whereArgs: [playlistId],
       );
-
-      // Insert new tracks
-      final now = DateTime.now().millisecondsSinceEpoch;
       for (int i = 0; i < tracks.length; i++) {
         await txn.insert('playlist_tracks', {
           'playlist_id': playlistId,
@@ -240,16 +271,6 @@ class PlaylistService {
           'date_added': now,
         });
       }
-
-      // Update playlist stats
-      await txn.insert('playlists', {
-        'id': playlistId,
-        'name': type.name,
-        'type': type.name,
-        'track_count': tracks.length,
-        'date_created': now,
-        'date_modified': now,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
     });
 
     _updateController.add(playlistId);

@@ -185,7 +185,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       };
     }
 
-    final db = MudooDatabase();
+    final db = MudooDatabase.instance;
     final results = await db.searchAll(query);
 
     return {
