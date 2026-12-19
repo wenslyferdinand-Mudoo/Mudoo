@@ -1,0 +1,724 @@
+# MUDOO — Journal central des audits et améliorations
+
+> Journal append-only. Ne pas supprimer les anciennes entrées. Toute rectification doit être datée et expliquer la correction.
+
+## Convention obligatoire d'une entrée
+
+Chaque entrée doit contenir :
+- Date/heure UTC ;
+- type : audit / correction / revue / CI / sécurité / release / décision ;
+- auteur affiché GitHub et agent/outillage ayant assisté ;
+- validateur humain et autorisation applicable ;
+- dépôt, branche, SHA base et SHA HEAD ;
+- PR/issue liées ;
+- périmètre et fichiers concernés ;
+- constats confirmés, points corrects, défauts/anomalies et hypothèses ;
+- tests exécutés et résultats exacts ;
+- liens CI/logs/artefacts ;
+- statut global et risques résiduels ;
+- prochaine action et approbation requise.
+
+Un statut PASS/FAIL doit être lié à une preuve. Si les logs ne sont pas disponibles, inscrire NON VÉRIFIÉ et conserver le lien du run.
+
+---
+
+# Entrée MUDOO-LOG-0001 — Initialisation de la mémoire centrale
+
+**Date :** 2026-12-11  
+**Type :** documentation / inventaire GitHub / gouvernance  
+**Dépôt :** `wenslyferdinand-Mudoo/Mudoo` (privé)  
+**Branche documentaire :** `docs/mudoo-project-memory-2026-12-11`  
+**Base visée :** `main` ; SHA rapporté comme base des PR consultées : `844487ef8e9de981b1d03a7ab37f37fb329ec25a`  
+**Auteur/acteur :** assistant ChatGPT via le connecteur GitHub ; les métadonnées du commit GitHub font foi pour l'auteur de commit affiché.  
+**Demandeur / autorisation :** propriétaire du projet, qui a demandé la création d'une mémoire persistante GitHub.  
+**Validation humaine finale :** en attente ; PR documentaire à examiner.  
+**Modifications applicatives :** aucune.  
+**Modifications de `main` :** aucune.
+
+## A. Sources utilisées
+
+1. README.md lu sur `main`, blob SHA `5d41be37aa6de176d44e4e5b47aa8afe0d5281ce`.
+2. Issue #121 relue en direct sur GitHub.
+3. Issue #13 relue en direct sur GitHub.
+4. Issue #18 relue en direct sur GitHub.
+5. PR #126, #127, #129, #148, #149 et #150 relues en direct (métadonnées, diff disponible et SHA).
+6. Runs GitHub Actions associés aux SHA des PR, événements `pull_request` et `push`.
+7. Dossier fourni `MUDOO_Dossier_de_reference.md`.
+8. Audit fourni `MUDOO_Audit_Complet_2026-12-06.md`.
+9. Plan fourni `MUDOO_PLAN_COMPLEMENTAIRE_PRODUCTION.md`.
+10. Contexte utilisateur du projet et autorisations antérieures consignées dans la conversation.
+
+## B. Points confirmés et correctement documentés
+
+- Dépôt principal privé, branche par défaut `main`.
+- README : Flutter/Dart, Kotlin Android, SQLite/sqflite, Firebase, Gemma local via MediaPipe, Riverpod et quatre langues ht/fr/en/es.
+- README désigne `UnifiedAudioService` comme singleton audio SSOT.
+- Issue #121 fixe une gouvernance séquentielle et interdit tout merge/approbation/release sans décision explicite.
+- Issue #13 est toujours ouverte ; issue #18 est ouverte.
+- Les six PR #126/#127/#129/#148/#149/#150 sont ouvertes, Draft et non fusionnées au moment de l'inventaire.
+- Les six PR rapportent le même base SHA `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+- Les HEAD et périmètres des PR sont inscrits dans la mémoire principale.
+- Plusieurs runs Actions consultés sont en échec ; les logs sont incomplets ou indisponibles pour plusieurs jobs.
+- Les paramètres Firebase, données locales, moteur audio, main et releases demeurent protégés par les règles de gouvernance.
+
+## C. Problèmes et divergences détectés
+
+1. **CI globalement non verte sur les SHA consultés.** Plusieurs runs PR/push terminent en failure. Les causes exactes ne sont pas toutes établies.
+2. **Logs manquants.** Plusieurs appels de téléchargement des logs ont retourné 404 `BlobNotFound`. Ne pas inventer la cause.
+3. **PR #129 — diagnostic d'environnement.** Un log consulté montre `./gradlew: No such file or directory` puis `flutter: command not found` dans le job de diagnostic. Le run global échoue ; les jobs de tests Firebase Rules sont verts, mais QA/régression échouent. Le défaut d'environnement ne doit pas être confondu avec un défaut de code.
+4. **Gouvernance désynchronisée.** Issue #121 déclare #127 comme priorité active, alors que six PR Draft sont actuellement ouvertes. Une décision du propriétaire est requise pour clarifier l'ordre effectif ; ne pas changer l'issue sans autorisation.
+5. **Persistance ambiguë.** Issue #13 décrit DatabaseService/`mudoo.db`, tandis que les documents d'audit parlent aussi de MudooDatabase/`mudoo_library.db`. Aucune migration ou bascule n'est autorisée avant inventaire et décision.
+6. **Sécurité Firebase.** PR #129 non fusionnée ; tests Emulator/two-account et comparaison avec les règles de production restent à revalider. Aucun déploiement n'a été effectué dans cette intervention.
+7. **Release readiness.** L'audit du 6 décembre concluait NO-GO ; signature production et tests terrain ne sont pas établis par l'inventaire actuel.
+
+## D. Éléments positifs / ce qui est correct
+
+- La création de la mémoire est isolée dans une branche documentaire ; `main` n'a pas été modifiée.
+- L'inventaire a utilisé les métadonnées GitHub courantes pour les PR, issues et runs au lieu de supposer que les instantanés précédents étaient toujours exacts.
+- Les PR consultées restent Draft et non fusionnées.
+- Les contraintes de non-déploiement, non-migration, non-suppression et non-publication sont conservées.
+- Les informations historiques sont étiquetées comme historiques et les causes CI inconnues ne sont pas inventées.
+
+## E. Tests et validations
+
+| Contrôle | Résultat | Preuve / limite |
+|---|---|---|
+| Lecture README et métadonnées repo | PASS | GitHub, README blob SHA ci-dessus |
+| Lecture issue #121, #13, #18 | PASS | appels GitHub effectués |
+| Lecture PR #126/#127/#129/#148/#149/#150 | PASS | HEAD, base, Draft, état, diff/métadonnées |
+| Inventaire des runs PR/push | PARTIEL / FAIL | plusieurs runs failure ; détail par PR dans la mémoire |
+| Téléchargement logs #126/#127/#148/#149/#150 | NON VÉRIFIÉ | plusieurs 404 BlobNotFound |
+| Diagnostic log PR #129 | FAIL | `./gradlew` absent et `flutter` non trouvé dans le job consulté |
+| Flutter Analyze local | NON EXÉCUTÉ | aucune exécution locale dans cette intervention |
+| Flutter tests locaux | NON EXÉCUTÉS | aucune exécution locale dans cette intervention |
+| Build Android Debug/Release | NON EXÉCUTÉ | aucune compilation dans cette intervention |
+| Test physique | NON EXÉCUTÉ | aucune campagne appareil dans cette intervention |
+
+## F. Résultat
+
+**STATUT : PARTIEL — mémoire initiale créée en préparation, revue PR et validation humaine encore nécessaires.**
+
+Cette entrée ne déclare pas MUDOO prêt pour la production, ne valide aucune PR applicative et ne donne aucune autorisation de merge.
+
+## G. Actions suivantes
+
+1. Relire la PR documentaire et vérifier que les deux fichiers sont complets.
+2. Obtenir la validation du propriétaire avant tout merge de cette PR.
+3. Après validation, conserver cette mémoire comme référence et l'actualiser à chaque audit/amélioration.
+4. Clarifier la priorité active et la coexistence des PR Draft avant de commencer un nouveau chantier applicatif.
+5. Pour les échecs CI, récupérer les logs réels et corriger uniquement après identification de la cause.
+
+---
+
+# Modèle d'entrée à recopier pour chaque nouvel audit ou amélioration
+
+## MUDOO-LOG-XXXX — [Titre court]
+
+- **Date UTC :**
+- **Type :**
+- **Auteur GitHub / acteur :**
+- **Agent / outil :**
+- **Validateur humain :**
+- **Autorisation / périmètre :**
+- **Dépôt :**
+- **Branche :**
+- **Base SHA :**
+- **HEAD SHA :**
+- **PR / Issue :**
+- **Fichiers concernés :**
+
+### 1. CONTEXTE
+Objectif, périmètre et environnement.
+
+### 2. ÉTAT INITIAL
+Branche, SHA, PR, checks, état local et protections.
+
+### 3. DIAGNOSTIC
+- Confirmé :
+- Correct / conforme :
+- Défauts confirmés :
+- Risques / hypothèses :
+- Informations non vérifiées :
+
+### 4. ACTIONS
+Modifications exactes, fichiers, commits et justification.
+
+### 5. SÉCURITÉ ET RISQUES
+Vulnérabilités, régressions possibles, données et rollback.
+
+### 6. TESTS ET VALIDATION
+Commandes, logs, tests, builds, CI, appareils. Indiquer explicitement ce qui n'a pas été exécuté.
+
+### 7. RÉSULTAT
+RÉUSSI / ÉCHEC / PARTIEL / BLOQUÉ / NON VÉRIFIÉ.
+
+### 8. RISQUES RÉSIDUELS
+Problèmes encore ouverts et preuves manquantes.
+
+### 9. ACTIONS SUIVANTES
+Tâches, priorité, critères d'acceptation.
+
+### 10. AUTORISATION
+Opérations autorisées, interdites et décisions attendues.
+
+### Commentaire GitHub requis
+Après l'entrée, publier un résumé dans l'issue #121 avec les liens vers le journal, la PR, les commits et les runs. Publier aussi dans la PR concernée lorsque l'entrée contient une revue spécifique à cette PR.
+
+
+---
+
+# Entrée MUDOO-LOG-0002 — Résultat CI initial de la PR documentaire #151
+
+**Date :** 2026-12-11  
+**Type :** CI / validation documentaire  
+**Auteur/acteur :** assistant ChatGPT via le connecteur GitHub ; l'auteur de commit/commentaire affiché par GitHub fait foi.  
+**Validateur humain :** en attente.  
+**Dépôt :** `wenslyferdinand-Mudoo/Mudoo`  
+**Branche :** `docs/mudoo-project-memory-2026-12-11`  
+**Base SHA :** `844487ef8e9de981b1d03a7ab37f37fb329ec25a`  
+**HEAD SHA :** `b2d64f457b79f33a28920afa5eb68a34d8afdd78`  
+**PR :** [#151](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/151)  
+**Fichiers :** `docs/MUDOO_PROJECT_MEMORY.md`, `docs/MUDOO_AUDIT_LOG.md`.
+
+## 1. Contexte
+Vérifier la PR documentaire après création des deux fichiers de mémoire centrale et journal.
+
+## 2. État initial
+PR #151 ouverte, Draft, non fusionnée ; deux fichiers ajoutés ; HEAD ci-dessus.
+
+## 3. Diagnostic
+- **Correct :** la PR est isolée sur une branche documentaire, `main` n'a pas été modifiée.
+- **Défaut confirmé :** le check GitHub Actions Repository Structure Guard termine en échec.
+- **Non vérifié :** cause de l'échec, car les logs du job ne sont pas accessibles (404 `BlobNotFound`) et les étapes détaillées ne sont pas disponibles.
+- **Aucune hypothèse n'est présentée comme cause.**
+
+## 4. Actions
+Aucune correction du workflow ou des documents après le résultat CI. L'anomalie est enregistrée pour diagnostic.
+
+## 5. Sécurité et risques
+Aucun changement de permissions, de secret, de code applicatif, de données ou de configuration Firebase. Ne pas modifier la guard ou sa allowlist sans preuve de la cause.
+
+## 6. Tests et validation
+| Contrôle | Résultat | Preuve |
+|---|---|---|
+| Relecture PR et HEAD | PASS | PR #151 |
+| Lecture des deux fichiers sur la branche | PASS | fetch GitHub après création |
+| Repository Structure Guard | FAIL | [run 48733572141](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733572141) |
+| Logs du job | NON VÉRIFIÉ | job 149808430195, 404 BlobNotFound |
+| Flutter Analyze / tests / build Android | NON EXÉCUTÉS | PR documentaire |
+| Test physique | NON EXÉCUTÉ | hors périmètre |
+
+## 7. Résultat
+**PARTIEL / BLOQUÉ** — la mémoire et le journal existent sur la branche et la PR est ouverte, mais le check obligatoire échoue sans cause récupérable.
+
+## 8. Risques résiduels
+La PR ne doit pas être considérée comme validée. Une cause de guard inconnue ne doit pas être contournée.
+
+## 9. Actions suivantes
+1. Récupérer les logs complets ou reproduire le Repository Structure Guard.
+2. Si une correction est justifiée, la limiter à la cause démontrée et la tracer dans une nouvelle entrée.
+3. Faire relire la mémoire par le propriétaire.
+
+## 10. Autorisation
+Aucune autorisation de merge, modification du workflow, changement de règles du dépôt ou modification de `main` n'est accordée par cette entrée.
+
+
+---
+
+# Entrée MUDOO-LOG-0003 — Runs CI supplémentaires de la PR #151
+
+**Date :** 2026-12-11  
+**Type :** CI / suivi de PR documentaire  
+**Auteur/acteur :** assistant ChatGPT via connecteur GitHub ; métadonnées GitHub faisant foi.  
+**Dépôt :** `wenslyferdinand-Mudoo/Mudoo`  
+**Branche :** `docs/mudoo-project-memory-2026-12-11`  
+**SHA testé :** `e2b3ac2ac1c7e578e8c2e7dfe5a78d1382d86fb9`  
+**PR :** [#151](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/151)
+
+## Résultats observés
+- [Repository Guard PR run 48733672923](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733672923) : FAILURE.
+- [QA push run 48733671354](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733671354) : FAILURE.
+- [PR Intelligence push run 48733669719](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/48733669719) : FAILURE.
+- Job Repository Structure Guard ID `149808770097` : log 404 `BlobNotFound`.
+- Les runs push ne renvoient aucun job détaillé dans l'API consultée.
+
+## Diagnostic
+**FAIL confirmé pour les trois runs ; cause exacte NON VÉRIFIÉE.** Aucun lien causal n'est établi entre le contenu documentaire et ces échecs. Aucun changement de workflow, de règle ou de allowlist n'est tenté.
+
+## Actions
+Mise à jour du présent journal et de la mémoire pour conserver les nouveaux identifiants de runs. Cette mise à jour documentaire peut déclencher de nouveaux workflows ; les checks du nouveau HEAD restent à examiner.
+
+## Résultat
+**PARTIEL / BLOQUÉ** — documentation présente, validation CI encore en échec sans logs exploitables. PR maintenue Draft.
+
+## Autorisation
+Aucune autorisation de merge, de modification de workflows, de changement des paramètres Actions ou de modification de `main`.
+
+---
+
+# Entrée MUDOO-LOG-0004 — Audit technique approfondi du code (lecture seule)
+
+**Date :** 2026-12-11 17:05 UTC  
+**Type :** audit / revue de code / architecture / sécurité  
+**Dépôt :** `wenslyferdinand-Mudoo/Mudoo` (privé)  
+**Branche auditée :** `main` locale  
+**SHA de base `origin/main` :** `844487ef8e9de981b1d03a7ab37f37fb329ec25a`  
+**SHA HEAD audité :** `6db1a0d48e0ea16c4f3fd6524ac49eea247d5d8a` (commit squash local, PR [#152](https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/152) ouverte, non fusionnée au moment de l'audit)  
+**Demandeur :** propriétaire du projet (« audit ultra approfondi de l'app, enregistré dans la mémoire »).  
+**Agent/outillage :** Devin (Cognition), audit statique par lecture de fichiers, grep et inventaire ; aucune exécution de build, test ou analyse dynamique.  
+**Validation humaine finale :** en attente.  
+**Modifications applicatives :** aucune (audit strictement en lecture seule ; le présent fichier est la seule écriture).  
+**PR/issue liées :** #152 (contenu audité), #13 (persistance SSOT — toujours ouverte), #121 (gouvernance).
+
+## 1. Méthode et limites
+
+Audit statique exhaustif par domaine : inventaire quantitatif, lecture des points d'entrée, traçage des imports pour distinguer code vivant et code mort, inspection des services audio, des deux piles SQLite, de la couche crypto, du code natif Kotlin et des workflows CI. **Aucun test, `flutter analyze`, build ou exécution n'a été réalisé** — toutes les conclusions ci-dessous sont des constats statiques ; les éléments non vérifiables dynamiquement sont marqués NON VÉRIFIÉ.
+
+## 2. Inventaire quantitatif
+
+| Indicateur | Valeur |
+|---|---|
+| Fichiers Dart (`lib/`) | 325 |
+| Lignes Dart + Kotlin (`lib/` + `android/.../player`) | ~91 594 |
+| Fichiers Kotlin natifs | 7 (~1 320 lignes) |
+| Fichiers de test (`test/`) | 22 |
+| Workflows GitHub Actions | 5 (`qa_pipeline`, `release`, `repo_guard`, `pr_intelligence`, `sqlite-regression`) |
+| Fichiers `.md` de rapports à la racine | ~20 (README, audits, plans, checklists) |
+| Plateformes cibles | android, ios, web, windows, macos, linux |
+| `print()` dans `lib/` | 44 occurrences |
+| `debugPrint()` dans `lib/` | 31 occurrences |
+| TODO/FIXME/HACK explicites | 1 seulement |
+| Fichiers Dart > 800 lignes | 20 |
+| Dépendances commentées/désactivées dans `pubspec.yaml` | ~15 packages |
+
+## 3. Architecture et gestion d'état
+
+### 3.1 Points confirmés
+
+- **Point d'entrée unique réel :** `lib/main.dart` → `InitializationManager().initialize()` → `ProviderScope` (Riverpod) avec `MudooOrchestrator` + `StateEngine` (framework `core_engine` maison, event-driven).
+- **Service audio vivant unique :** `UnifiedAudioService` (`lib/services/unified_audio_service.dart`, 962 lignes) est le SSOT de fait — ~20 importateurs confirmés (`main.dart`, `audio_provider.dart`, `intent_handler_service.dart`, `mini_player_widget.dart`, écrans player/now-playing, `audio_event_bridge.dart`, repositories).
+- `UnifiedAudioService` implémente `BaseAudioHandler` (audio_service) et encapsule `just_audio.AudioPlayer` — architecture UI → Riverpod → service → just_audio, conforme à la documentation README.
+
+### 3.2 Défauts / anomalies confirmés
+
+1. **Double système de state management.** `provider` ET `flutter_riverpod` sont tous deux des dépendances actives ; `lib/providers/` utilise Riverpod. La coexistence n'est pas justifiée par un besoin fonctionnel identifié — dette d'architecture.
+2. **`lib/futurist_main.dart` est un second entrypoint complet** (MaterialApp + navigation propres) qui importe `services/audio_service.dart` → `audio_service_final.dart`, une chaîne audio parallèle à `UnifiedAudioService`. Hors `main()`, ce code n'est jamais exécuté : ~710 lignes + widgets associés = code mort de fait.
+3. **`lib/widgets/` (9 fichiers, ~4 500 lignes : `mini_player*.dart` ×3, `mudoo_widgets.dart` 1 267 l., `audio_card*.dart`, `futurist_widgets.dart`, `debug_console_widget.dart`)** n'est importé que par `futurist_main.dart` et 3 écrans (`equalizer_screen`, `equalizer_tab`, `widget_settings_screen`). Les 3 variantes de mini-player (`mini_player.dart`, `mini_player_complete.dart`, `mini_player_final.dart`) sont des doublons historiques du widget vivant `lib/ui/widgets/common/mini_player_widget.dart`.
+4. **Services audio morts confirmés** (aucun importateur trouvé dans `lib/` ni `test/`) : `audio_player_service.dart` (684 l.), `mudoo_audio_service.dart` (736 l.), `audio_service_new.dart`, `audio_player_handler.dart` (classe `AudioPlayerHandler extends BaseAudioHandler` dupliquant le rôle de `UnifiedAudioService`), `persistence_engine.dart`. `audio_service_final.dart` n'est atteint que via la chaîne morte `audio_service.dart` → `futurist_main.dart`/`lib/widgets/`.
+5. **Duplication de couches données** : `lib/domain/` (entities, usecases, repositories_interfaces), `lib/data/repositories/` (impls), `lib/data/local/db/` (dao + migrations), `lib/core/database/` (MudooDatabase), `lib/core_engine/storage/` (sqlite_helper), `lib/features/*/repositories` — 5+ emplacements pour la persistance. Cohérent avec le constat de la PR mémoire : l'architecture visée n'est qu'à moitié migrée.
+
+## 4. Pipeline audio
+
+### 4.1 Points corrects
+
+- Interruption audio gérée dans `UnifiedAudioService::_initAudioSession` et `AudioPlayerService` : le correctif BUG-7 (commit `dae31f9`, dans le SHA audité) mémorise `_wasPlayingBeforeInterruption` + `_interruptionActive` au `begin` et reprend au `end` pour les types `pause`/`duck` — correctif ciblé et commenté.
+- `GemmaInferenceService.kt` : `Mutex` + `Semaphore(1)` + `withTimeout(30s)` + `@Volatile llm` — l'inférence native est correctement sérialisée.
+- `audio_session` correctement configuré (interruptionEventStream, becomingNoisyEventStream mentionné dans le plan BUG-7).
+
+### 4.2 Défauts / risques
+
+1. **`unified_audio_service.dart` fait 962 lignes** et concentre session audio, file de lecture, égaliseur, notifications, intelligence d'écoute — candidat au découpage (readme dit « SSOT » mais le fichier reste un god-object).
+2. **`audio_player_service.dart` (mort) contient le même pattern d'interruption** — le correctif BUG-7 y a été dupliqué, ce qui démontre le coût de la duplication : deux implémentations à maintenir pour un service inutilisé.
+3. **Égaliseur** : `equalizer_widgets.dart` (754 l.) côté UI ; `EqualizerService` côté core. `equalizer_flutter` et `audio_waveforms` sont commentés dans pubspec pour incompatibilité AGP — l'égaliseur repose sur une implémentation custom non vérifiée dynamiquement (NON VÉRIFIÉ).
+4. **`becomingNoisyEventStream`** : le plan BUG-7 demande de vérifier ce flux ; le correctif audité ne montre pas de gestion dédiée dans le diff — point à valider sur device (NON VÉRIFIÉ).
+
+## 5. Persistance SQLite — sujet critique (issue #13)
+
+### 5.1 Confirmé
+
+- **DEUX bases SQLite coexistent au runtime** :
+  - `MudooDatabase` (`lib/core/database/database_service.dart`, 806 l.) → `mudoo_library.db` — cible SSOT, PRAGMA WAL/synchronous/foreign_keys corrects, migrations `onUpgrade` avec `PRAGMA table_info` défensif.
+  - `DatabaseService` legacy (`lib/services/database_service.dart`, 1 051 l., `@Deprecated`, `mudoo.db`, version 1) — **toujours initialisée au démarrage** : `InitializationManager` étape 5 (`initialization_manager.dart` l.72-75) appelle `DatabaseService().initialize()`.
+- Conséquence : double écriture/lecture potentielle, risque de divergence de données tant que la migration SSOT n'est pas terminée — exactement le risque documenté par l'issue #13, **confirmé dans le code**.
+- `HiveDatabaseService` est aussi initialisée (étape 4) — troisième magasin (Hive boxes : tracks/settings/playlists via `AppConfig`) en plus de SQLite et SharedPreferences (`PlayHistoryService`, `user_settings_service`).
+- `pubspec.lock.backup-pre-perfection` (1 710 lignes) est **commité** à la racine — artefact de sauvegarde versionné par erreur.
+
+### 5.2 Points corrects
+
+- Le legacy `DatabaseService.initialize()` préserve désormais les données en cas d'échec d'ouverture (ne supprime plus la base — correctif PR #123 mergée).
+- `MudooDatabase` expose `setDatabaseForTesting` pour l'injection en test.
+- `lib/data/local/db/` (dao/migrations) existe pour la nouvelle couche — migration en cours, pas terminée.
+
+## 6. Sécurité et cryptographie
+
+### 6.1 Points corrects (confirmés)
+
+- `SecureKeyProvider` (`lib/core/security/`) : secret de partage injecté par `--dart-define=MUDOO_SHARE_SECRET`, **fail-closed en release** si absent, plus de secret en dur dans les sources — vulnérabilité Sentinel corrigée proprement, avec documentation dédiée (`SECURITY_LOCAL_SHARE_KEY_MANAGEMENT.md`).
+- `LocalShareService` : chiffrement AES-GCM (`aes_gcm_encryptor.dart`), checksums SHA-256, format `.mudoo` + QR — tests dédiés présents (`local_share_service_crypto_test`, `wire_format_test`).
+- `usesCleartextTraffic="false"` dans AndroidManifest ; permissions ForegroundService typées (`mediaPlayback`, `dataSync`) pour Android 14+.
+- `google-services.json` tracké (normal pour Firebase, fichier non sensible par design) ; `key.properties.example` seul versionné — pas de keystore ni secret en clair détecté.
+- `Env.apiBaseUrl` pointe vers `api.mudoo.app` — endpoints `data/remote/` existent mais **aucun service métier ne les appelle** (grep : seuls les fichiers gemma/enrichment matchent le motif, aucun `ApiClient()` réel côté features) — backend apparemment non implémenté, surface morte.
+
+### 6.2 Défauts / risques
+
+1. **Vérification SHA-256 des modèles Gemma désactivée de fait** : `GemmaModelManager.kt` — `expectedSha256 = ""` pour E2B et E4B, et `isChecksumValid()` retourne `true` si le hash attendu est vide (l. ~226). Un modèle téléchargé depuis une URL fournie par l'appelant n'est donc **pas intègre-vérifié**. De plus, aucune URL de téléchargement n'est câblée côté Dart (aucun appelant de `startDownload` avec une vraie URL trouvé) — fonctionnalité incomplète à double titre.
+2. **`RECORD_AUDIO` + `BLUETOOTH_SCAN`** demandés dans le manifest — à justifier (fingerprinting audio l. `audio_fingerprinting_service.dart` ; à vérifier que les permissions runtime sont effectivement demandées).
+3. `requestLegacyExternalStorage="true"` — nécessaire pour anciennes API mais à revalider pour Play Store (targetSdk récent).
+4. 44 `print()` subsistent dans `lib/` — fuite potentielle de logs en release si non filtrés (le `Logger` maison existe ; ces print sont des restes).
+
+## 7. Code natif Android/Kotlin
+
+- `MainActivity` : minimal (FlutterFragmentActivity pour audio_service) — propre.
+- `GemmaModelManager.kt` (552 l.) : download avec reprise HTTP 206/Range, verrou `downloadLock`, `@Volatile downloadJob`, annulation coroutine, suppression `.part` — durci récemment (commit audité). **Mais** : checksum inopérant (cf. §6.2.1), et `performDownload` utilise `HttpURLConnection` — vérifier que les URLs sont HTTPS (NON VÉRIFIÉ, aucun appelant).
+- `GemmaChannel`/`GemmaCompatibilityChecker`/`GemmaInferenceService` : pont MethodChannel propre, inférence sur `Dispatchers.IO`, timeout 30 s.
+- `MudooBootReceiver` + `MudooWidgetProvider` (home_widget) présents.
+- **Revue iOS non effectuée** (pas de GoogleService-Info.plist trouvé — Firebase iOS probablement non configuré ; NON VÉRIFIÉ).
+
+## 8. UI
+
+- Écrans monolithiques : `futurist_now_playing_screen.dart` **2 960 lignes**, `profile_screen.dart` 2 114, `settings_screen.dart` 2 008, `home_screen.dart` 1 740, `library_screen.dart` 1 428 — au-delà du seuil de maintenabilité.
+- `app_localizations.dart` (1 422 l.) + `app_localizations_generated.dart` (963 l.) — double fichier de localisation (généré + manuel ?) à clarifier.
+- 4 langues déclarées dans README (ht/fr/en/es) ; `futurist_main.dart` n'en déclare que 3 — incohérence du code mort.
+- `lib/ui/theme/app_theme.dart` 983 lignes — theme centralisé, correct.
+
+## 9. Tests et CI
+
+- **22 fichiers de test** concentrés sur services/migration/crypto (~9 dans `test/services`, 2 migration, crypto, smart_playlist, providers, widgets) — **couverture UI quasi nulle** hors `widget_test.dart` ; les écrans de 2 000-3 000 lignes n'ont aucun test dédié.
+- `flutter analyze` / `flutter test` : NON VÉRIFIÉ (non exécutés dans cet audit).
+- CI : 5 workflows. `qa_pipeline` (analyze + tests sur Flutter 3.41.0) et `sqlite-regression` sont les gates réels ; `pr_intelligence` explicitement non-bloquant ; `repo_guard` bloque artefacts agents/sous-modules/fichiers sensibles — garde-fou pertinent. Les runs récents rapportés dans les LOG-0002/0003 étaient en échec — cohérent avec la PR #152 encore `REVIEW_REQUIRED` + check `sqlite-open-failure` IN_PROGRESS au moment de la rédaction.
+
+## 10. Dette technique synthétisée (priorisée)
+
+| Priorité | Constat | Preuve |
+|---|---|---|
+| **P0** | Deux bases SQLite live (`mudoo.db` legacy initialisée + `mudoo_library.db`) — divergence de données possible | `initialization_manager.dart` étape 5 ; `services/database_service.dart` @Deprecated encore appelé |
+| **P0** | Checksum SHA-256 des modèles Gemma inopérant (`expectedSha256` vide → `return true`) | `GemmaModelManager.kt` ~l.226-233 |
+| **P1** | ~5 000+ lignes de code mort audio/UI (`futurist_main`, `lib/widgets/`, 5 services audio non importés) | grep imports : aucun importateur |
+| **P1** | Double state management Provider + Riverpod | `pubspec.yaml`, `lib/providers/` |
+| **P1** | Backend `api.mudoo.app` / `ApiClient` / `Endpoints` sans appelant métier | `lib/data/remote/` |
+| **P2** | God-objects UI (écrans 1 400-3 000 l.) et service audio 962 l. | wc -l |
+| **P2** | `pubspec.lock.backup-pre-perfection` versionné ; ~15 deps commentées | racine, `pubspec.yaml` |
+| **P2** | 44 `print()` résiduels ; couverture test UI quasi nulle | grep |
+| **P3** | ~20 rapports `.md` à la racine — proposer `docs/` (mais `repo_guard` impose une allowlist stricte : toute migration de fichier racine doit mettre à jour `repo_guard.yml`) | `.github/workflows/repo_guard.yml` |
+
+## 11. Éléments positifs confirmés
+
+- Architecture audio unique et réellement utilisée (`UnifiedAudioService`) avec handlers audio_service corrects.
+- Durcissement récent de qualité : BUG-7 corrigé proprement, `GemmaModelManager` thread-safe, `SecureKeyProvider` fail-closed, legacy DB préservé à l'ouverture.
+- Garde-fous CI réels (repo_guard, sqlite-regression) et convention de journal d'audit append-only respectée.
+- PRAGMA SQLite corrects (WAL, foreign_keys) sur la base cible.
+
+## 12. Tests et validations de cet audit
+
+- Inventaire : `find`/`wc -l`/`grep` sur `lib/`, `android/`, `test/`, `.github/` — exécutés, résultats ci-dessus.
+- Traçage d'imports : grep des chemins relatifs pour chaque service candidat — exécuté.
+- `flutter analyze`, `flutter test`, build : **NON EXÉCUTÉS** — tout verdict de compilation/tests reste NON VÉRIFIÉ.
+- Audit strictement statique ; aucune modification de code, aucun merge, aucun déploiement.
+
+## 13. Résultat
+
+**AUDIT TERMINÉ — APP EN ÉTAT « FONCTIONNELLE MAIS DETTE LOURDE »** : le cœur (audio, persistance cible, crypto de partage, Gemma natif) est sain et récemment durci, mais cohabite avec ~5 000 lignes de code mort, une double pile de persistance encore active au démarrage, un backend mort et une couverture de tests concentrée hors UI. Le chemin critique reste la fin de la migration SSOT (issue #13) avant toute release.
+
+## 14. Actions suivantes proposées (aucune exécutée)
+
+1. Finaliser la bascule SSOT : ne plus initialiser `services/database_service.dart` (étape 5 de `InitializationManager`) après inventaire des données `mudoo.db` à migrer — **décision humaine requise, cf. issue #13**.
+2. Renseigner `expectedSha256` réels pour E2B/E4B ou supprimer le chemin de téléchargement tant qu'aucune URL n'est câblée.
+3. Supprimer le code mort (`futurist_main.dart`, `lib/widgets/` legacy, services audio non importés) dans une PR dédiée — vérifier d'abord `equalizer_screen`/`widget_settings_screen` qui importent `lib/widgets/`.
+4. Trancher Provider vs Riverpod ; faire de Riverpod l'unique standard.
+5. Remplacer les 44 `print()` par `Logger` ; ajouter `.gitignore` pour `pubspec.lock.backup-*`.
+6. Étendre les tests aux écrans critiques (player, library, settings).
+
+## 15. Autorisation
+
+Audit réalisé à la demande du propriétaire. Aucune autorisation de merge, de suppression de code, de migration de base, de modification de `main`, de workflow ou de déploiement n'est déduite de cette entrée. La PR #152 reste soumise à revue humaine et aux règles de protection (historique linéaire, PR obligatoire).
+
+---
+
+# Entrée MUDOO-LOG-0005 — Consolidation #162 : corrections D1/D2, fix UI cœur, validation S9+
+
+**Date :** 2026-12-18  
+**Type :** correction de défauts + validation appareil + revue  
+**Agent / outil :** Devin (Cognition)  
+**Validateur humain :** en attente (PR #162 Draft)  
+**Dépôt :** wenslyferdinand-Mudoo/Mudoo  
+**Branche :** `integration/p0-pr128-pr160-consolidation`  
+**PR :** #162 (Draft, base `main`, `MERGEABLE`, `REVIEW_REQUIRED`)  
+**HEAD final :** `cddf138d5bb3adb575965c057b6babf5aad53033`
+
+## 1. CONTEXTE
+Suite de la consolidation #128+#160 → #162 (commit `8074bf6`) et de l'audit final READ-ONLY qui avait conclu **NEEDS CHANGES** avec deux défauts : D1 (cascade SQLite REPLACE sur `playlists`) et D2 (SHA-256 Gemma inopérant). Mission : corriger uniquement D1 et D2, puis valider sur appareil réel.
+
+## 2. ÉTAT INITIAL
+- Base : `8074bf65d2b051b88250911fd757c91f78ab9ac5` puis `7a5b475` (fix UI intermédiaire).
+- Worktree `mudoo-consolidation` propre ; PR #162 Draft, 0 review.
+
+## 3. DIAGNOSTIC
+- **D1 confirmé** : régénération de smart playlist — `playlist_tracks` insérés AVANT la ligne parente `playlists`, puis `ConflictAlgorithm.replace` → DELETE implicite + cascade FK vidait les membres fraîchement insérés. Bug FK-787 réel détecté par les nouveaux tests à la première régénération (insertion membres avant parent).
+- **D2 confirmé** : `GemmaModelManager.kt` `if (expected.isBlank()) return true` + `expectedSha256=""` → vérification d'intégrité no-op ; promotion écrasait le modèle précédent sans filet.
+
+## 4. ACTIONS
+- `playlist_service.dart` : parent `playlists` upserté EN PREMIER (insert si absent / update sinon, `date_created` préservé), membres remplacés ensuite, le tout dans UNE transaction. REPLACE supprimé.
+- `playlist_repository.dart`, `track_dao.dart`, `playlist_dao.dart` : délégation aux upserts non destructifs de `MudooDatabase`.
+- `GemmaModelManager.kt` : helpers déplacés en `companion object` (testables JVM) — `isValidSha256Hex` (64 hex strict), `verifyFileChecksum` **fail-closed** (vide/malformé/incorrect → false), `computeSha256Hex`, `promoteModelFile` atomique avec `.bak` et restauration de l'ancien modèle en cas d'échec. SHA-256 vérifié sur le `.part` AVANT promotion ; `.part` conservé pour reprise si incomplet, supprimé si checksum invalide.
+- `gemma_model_manager.dart` : docstring corrigé.
+- `build.gradle.kts` : `testImplementation junit:4.13.2`.
+- NOUVEAU `GemmaModelManagerIntegrityTest.kt` (8 tests JVM) ; `mudoo_database_ffi_test.dart` +208 l. (groupe "Smart playlist regeneration" : membres préservés, id stable, obsolètes supprimés, rollback, repository non destructif).
+- `futurist_now_playing_screen.dart` : `activeColor` du cœur favori → `Colors.red` (commit `7a5b475`, validé visuellement sur S9+).
+- Commits : `7a5b475` (UI), `cddf138` (D1+D2, +498/−104, 9 fichiers).
+
+## 5. SÉCURITÉ ET RISQUES
+- Vérification échoue désormais FERMÉE : aucune empreinte inventée. `expectedSha256` reste vide (pas de hash officiel publié par Google) → les modèles se chargent mais ne sont JAMAIS comptés comme vérifiés ; promotion loggée en `Log.w`.
+- REPLACE conservé uniquement sur la pivot `playlist_tracks` (enfant, rien ne la référence) et `settings` (pas de FK enfants) — sûr.
+- `media_index.dart` (DB dérivée séparée) : REPLACE hors scope.
+
+## 6. TESTS ET VALIDATION
+- Local (Flutter 3.41.0) : `flutter test` **193/193 PASS** ; analyze 9 infos / 0 erreur.
+- JVM : `GemmaModelManagerIntegrityTest` **8/8 PASS** (Gradle `:app:testDebugUnitTest`).
+- CI sur `cddf138` (Flutter 3.41.4, lockfile enforcé) : runs 50329959838 (push) + 50329967322 (pull_request) **SUCCESS** — Analyze, suite complète+FFI, Build Release APK ; Maestro et Firebase Distribution correctement skippés. `pr_intelligence` : échec 0 s pré-existant repo-wide.
+- Appareil : debug build installée sur **Samsung Galaxy S9+ (SM-G965U, Android 10)** en update (données préservées) — **cœur favori rouge confirmé visuellement par l'utilisateur**.
+- NON EXÉCUTÉ : recette audio/playlists/Gemma complète sur appareil.
+
+## 7. RÉSULTAT
+**RÉUSSI** — D1 et D2 corrigés, CI verte réelle, validation UI sur appareil.
+
+## 8. RISQUES RÉSIDUELS
+- `expectedSha256` E2B/E4B toujours à pinner depuis un artefact de confiance (décision humaine).
+- Recette fonctionnelle complète S9+ (audio background, playlists, Gemma réel) restante.
+- Environnements protégés GitHub (`firebase-app-distribution`, `mudoo-production-release`) non vérifiés.
+- Disque C: quasi plein (~10 Go libres après purge de caches) ; pagefile Windows monté à 15,5 Go.
+
+## 9. ACTIONS SUIVANTES
+1. Revue humaine de PR #162 (candidate au merge à la place de #128).
+2. Pinner les SHA-256 réels des modèles après téléchargement depuis la source officielle.
+3. Recette complète S9+ sur la branche.
+4. Vérifier les environnements protégés et leurs secrets.
+
+## 10. AUTORISATION
+Corrections autorisées par le mandat D1+D2 et poussées sur la branche consolidée. Aucun merge, aucune fermeture de PR (#128/#160 conservées), aucune modification de `main`, aucun déploiement, aucun secret touché. L'app existante n'a pas été désinstallée (données S9+ préservées sur refus explicite de l'utilisateur).
+
+### Références
+- PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/162
+- Commits : `8074bf6` (consolidation), `7a5b475` (cœur rouge), `cddf138` (D1+D2)
+- Runs CI : 50329959838, 50329967322 — SUCCESS
+- Sauvegarde WIP : `fix/sqlite-ssot-audit` → `881ad39d33a9587ee4dcf4e7d65f41f83221825f`
+
+---
+
+# MUDOO-LOG-0006 — 2026-12-18 — Durcissement P0 complet : Gemma fail-closed + DAO schéma réel (branche fix/p0-162-d1-d2-hardening)
+
+## 1. CONTEXTE
+Mandat technique P0 : traiter en profondeur D1 (DAO SQLite vs schéma réel) et D2 (chaîne Gemma fail-closed) sur une **branche corrective dédiée** créée depuis `cddf138`, sans toucher `main` ni fusionner la PR #162.
+
+## 2. ÉTAT INITIAL ET SHA
+- Base : `cddf138` (HEAD PR #162, CI verte).
+- **Nouveau SHA : `2f710a8`** sur `fix/p0-162-d1-d2-hardening` — poussé, CI verte complète (run `50380381102`).
+- Environnement local changé : Flutter **3.47.9** (exige Gradle ≥ 8.14) vs wrapper projet 8.11.1 / CI 3.41.4 → builds locaux passés avec `-PskipDependencyChecks` / `--android-skip-build-dependency-validation` ; lockfile/analysis_options/gradle.properties restaurés (bruit env, non commités).
+
+## 3. DIAGNOSTIC
+- **D2a** : `performDownload` promouvait le modèle avec un simple `Log.w` quand `expectedSha256` vide — promotion possible sans intégrité.
+- **D2b** : `GemmaChannel.loadModel` passait le chemin à `LlmInference` sans aucune vérification SHA-256.
+- **D1a** : `TrackDao._toRow`/`PlaylistDao._toRow` écrivaient des colonnes inexistantes (`album_art_path`, `cover_url`, `is_system`, `created_at`) et omettaient les NOT NULL (`file_hash`, `type`, `date_added`) → **chaque écriture DAO échouait et était absorbée par try/catch**.
+- **D1b** : `refreshSmartPlaylist` écrivait `type.name` (`dailyMix`, `recentlyPlayed`…) en violation du CHECK `type IN ('manual','smart','favorites','recently_played','recently_added','most_played','discover')` → toutes les régénérations sauf favorites/manual échouaient.
+- **D1c** : `upsertTrack`/`upsertPlaylist` réécrivaient `date_added`/`date_created` à chaque update.
+
+## 4. MODIFICATIONS (11 fichiers, +632/−67)
+- `GemmaModelManager.kt` : refus de téléchargement sans empreinte valide (`SecurityException`, `.part` conservé) ; mismatch → `.part` supprimé ; `promoteModelFile(temp,dest,sha)` transactionnelle (vérif payload → `.bak` → move → **re-vérif in-place** → backup retiré uniquement si modèle vérifié) ; `recoverInterruptedPromotion` pour crash entre renames ; `deleteModel` nettoie `.bak` ; `verifyFileChecksum` rejette illisible/inhachable.
+- `GemmaChannel.kt` : gate d'intégrité avant `LlmInference` → `INTEGRITY_CHECK_FAILED`.
+- `database_service.dart` : upserts préservent `date_added`/`date_created`.
+- `playlist_service.dart` : mapping `SmartPlaylistType` → valeurs CHECK.
+- `track_dao.dart`/`playlist_dao.dart` : réécriture alignée schéma (file_hash via règle MD5 du scanner : bytes sinon path:size:mtime), erreurs **rethrown**.
+- `build.gradle.kts` : `testOptions.unitTests.isReturnDefaultValues` (Log not mocked).
+- `qa_pipeline.yml` : trigger push ajouté sur la branche corrective.
+
+## 5. SÉCURITÉ ET RISQUES
+- **Fail-closed total** : aucun modèle non vérifié ne peut être téléchargé-promu ni chargé. Avec `expectedSha256=""`, Gemma est REFUSÉ au runtime jusqu'à pinning approuvé — volontaire (jamais d'empreinte inventée).
+- Gemma reste non câblée dans `MainActivity` (câblage + alignement `protobuf-javalite` = chantier #163 à rebaser sur ce socle) ; le Release vert reste partiellement un artefact du tree-shaking tant que `LlmInference` est inatteignable.
+
+## 6. TESTS ET VALIDATION
+- `flutter analyze` : 0 erreur (2 warnings pré-existants).
+- `flutter test` : **201/201** (dont 7 nouveaux : DAO×5, rollback réel, mapping CHECK).
+- FFI : rollback de `refreshSmartPlaylist` **prouvé dans le vrai parcours** via trigger `RAISE(ABORT)` injecté ; NOT NULL `file_hash` et FK `playlist_tracks` confirmés observables (codes 2067/787).
+- JUnit `GemmaModelManagerIntegrityTest` : **14/14** (SHA correct/incorrect/vide/malformé, fichier absent/corrompu/inhachable, refus de promotion, restauration backup, récupération post-crash, gate de chargement).
+- CI `50380381102` sur `2f710a8` : Analyze ✓, Tests+FFI ✓, **Release APK (R8) ✓**, Maestro/Distribution skippés.
+- S9+ : APK debug installé en **update** (signature identique, aucune donnée perdue) ; `run-as` confirme favoris (`isFavorite:true`), play counts, bibliothèque et SharedPreferences intacts ; lancement sans crash.
+- NON VÉRIFIÉ : recette manuelle complète (régénération smart playlist à l'écran, lecture hors-ligne).
+
+## 7. RÉSULTAT
+**RÉUSSI** — tous les critères de fin remplis ; PR #162 description actualisée, toujours draft/non fusionnée.
+
+## 8. RISQUES RÉSIDUELS
+- `expectedSha256` E2B/E4B à pinner (bloquant voulu, décision humaine requise).
+- REPLACE résiduels sur `mudoo.db` legacy (`services/database_service.dart` ×4) — hors scope, à traiter dans la migration SSOT #13.
+- `pr_intelligence.yml` : échec 0 s pré-existant repo-wide.
+- `main` local reste 1 commit en avance non poussé (`6db1a0d` ≈ contenu #152).
+
+## 9. ACTIONS SUIVANTES
+1. Revue humaine → merge #162, puis intégrer `fix/p0-162-d1-d2-hardening`.
+2. Rebaser #163 sur le nouveau socle : câblage Gemma + alignement protobuf-javalite (cause racine R8, pas de `-dontwarn`).
+3. Pinner les SHA-256 réels depuis l'artefact officiel validé.
+4. Recette manuelle complète S9+.
+
+## 10. AUTORISATION
+Branche dédiée uniquement ; aucune modification de `main`, aucun merge/fermeture de PR, aucun déploiement, aucune suppression de données S9+ (update debug, signature conservée).
+
+### Références
+- Branche : `fix/p0-162-d1-d2-hardening` → `2f710a8`
+- PR : https://github.com/wenslyferdinand-Mudoo/Mudoo/pull/162
+- Run CI : 50380381102 — SUCCESS
+
+# MUDOO-LOG-0007 — 2026-12-19 — Audit exact-SHA, CI et synchronisation des PR
+
+## 1. ACTEUR / AUTORISATION
+- Acteur technique : assistant OpenAI GPT-6 via outils GitHub/Notion connectés.
+- Validateur humain : propriétaire du projet ; revue humaine indépendante non encore effectuée.
+- Mandat : poursuivre la stabilisation étape par étape, préserver les fonctionnalités déjà validées, garder les PR en Draft lorsqu'elles le sont, ne rien fusionner.
+- Périmètre réellement modifié : workflow CI sur la branche `ci/manual-android-debug-apk`, base cible de #166, descriptions PR et documentation de suivi. Aucun code applicatif métier, aucune base utilisateur, aucun secret ni Firebase Rules touchés.
+
+## 2. BASELINE ET PREUVES
+- `main` confirmé inchangé : `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+- PR #162 HEAD `f75d8822ab3092de7ec38be8751d938d6ade21c8` :
+  - Flutter Analyze : 9 informations, 0 warning, 0 erreur.
+  - Flutter/Widget/SQLite FFI : 195/195 réussis sur le run #50424808837.
+  - Release APK CI-only : succès ; Repository Guard : succès.
+  - Maestro et Firebase App Distribution : skipped.
+  - La description de la PR rapporte un update Galaxy S9+ préservant les données ; aucune nouvelle recette physique n'a été effectuée pendant ce log.
+- PR #164 HEAD `86d8038307ef63c24f0211be69e8325cf621ad97` : Analyze réussi (9 infos), tests 201/201, build Release réussi. Base PR enregistrée `cddf138`, parent actuel #162 `f75d8822`, `mergeable=false`.
+- PR #163 HEAD `061f0edaf4ba4a2bf39d97f26b25c562c6e548de` : Analyze/tests Flutter/FFI réussis ; Release échoue R8/Protobuf ; base PR enregistrée `8074bf6`, parent actuel #162 `f75d8822`, `mergeable=false`.
+- PR #166 HEAD `fa2e56780e62fde37d42c46ab5199e47d9566f1d` : Repository Guard réussi. Base retargeted de main vers #162 ; GitHub raw API rapporte `mergeable=true`, `mergeable_state=clean`. Merge ref simulée `8896de36c2941ba6f5497e0529cc3e454d947daa`. Aucun rebase ni merge exécuté.
+- PR #167 HEAD `74168b0a31e22fc394ebb66a3fd55d1ad879ccf1` : Repository Guard réussi ; 0 fichier modifié ; UI non commencée.
+- PR #169 HEAD `eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee` : Guard réussi ; matrice C échoue (97 problèmes, 71 erreurs, 81 tests passés/54 échoués). Blob localisation identique à #162 : `6949b6f1415833715658829693df23c8ffacfa0d`.
+
+## 3. CI #168 — CORRECTIONS ET PREUVE DU PARSER
+Commits sur `ci/manual-android-debug-apk` :
+- `12e02b4f2a4846999aa9f8185f2620edd5fcccde` : résumé shell corrigé ; syntaxe PIPESTATUS corrigée.
+- `32391d9935875ab1e0d5242f9f16d37e3b0bac0b` : compteurs parsés imprimés dans les logs.
+- `b86e05dd0503a87632c9d1e90ca15a7ee6448eb7` : ajout de #162 comme baseline de QA.
+- `71924e56c3b1ef8f17c0372ed22abba6bf429e40` : ajout de la merge ref simulée #166/#162 à la matrice.
+Preuve parser sur le job #162 du run #50439029620 :
+`195 tests passed`, `passed=195 failed=0 status=reported`, `errors=0 issues=9 exit=0`.
+Run #50439474224 lancé sur le HEAD `71924e56`, matrice main/C/#162/merge-ref #166 ; en attente au dernier contrôle. Le job APK reste skipped/désactivé.
+
+## 4. SYNCHRONISATION DES SUIVIS
+- Fiches Notion #166–#169 créées ; fiches #162–#164 actualisées.
+- Registre central mis à jour avec snapshot du 19 décembre et règle permanente de synchronisation des checklists.
+- Descriptions GitHub #162/#163/#164/#168/#169 enrichies avec les résultats exact-SHA et les blocages.
+- #166 retargeted vers #162 sans rebase, commit de merge ou merge de PR.
+- #169 identifiée comme redondante avec #162 ; elle reste ouverte Draft en attente d'une décision de fermeture.
+
+## 5. ÉCHECS ET LIMITES
+- Run #50437940624 sur l'ancien HEAD #168 `12e02b4` : main 110 problèmes/84 erreurs ; C 97 problèmes/71 erreurs ; tests 81 passés/54 échoués sur chaque.
+- Ces résultats ne doivent pas être réutilisés pour le HEAD #168 plus récent.
+- La merge ref #166/#162 n'a pas encore été validée par Analyze/tests au dernier relevé.
+- Les PR #163/#164 doivent être réalignées sur le parent #162 courant et revalidées.
+- Les IDs stables, migration additive, préservation des relations, tests SQLite FFI spécifiques à A et recette S9+ restent ouverts.
+- UI #167 non commencée ; aucun gradient/glow/orbe/lecteur modifié.
+
+## 6. DÉCISIONS ET PROCHAINES ACTIONS
+1. Attendre le run #50439474224 ; vérifier les compteurs des quatre références, surtout `refs/pull/166/merge`.
+2. Si la merge ref #166 passe, poursuivre l'audit P0 A sans supprimer les comportements existants ; commencer par les appelants d'effacement et les identifiants, puis conception de migration additive/backup/tests FFI.
+3. Revoir le diff #163/#164 contre le parent #162 actuel ; réaligner avec preuve, corriger R8/Protobuf sans contourner minification.
+4. Maintenir #169 redondante et ne pas la fusionner séparément ; demander décision avant fermeture.
+5. Maintenir #167 différée jusqu'à stabilisation P0 ; cartographier les tokens/composants avant toute retouche visuelle.
+6. Aucune fusion, rebase, migration, suppression, release ou distribution sans autorisation adaptée.
+
+## 7. ÉTAT FINAL DE L'INTERVENTION
+- Aucun merge effectué ; main inchangé.
+- Aucun rebase exécuté ; #166 seulement retargeted comme PR empilée sur #162.
+- Aucune donnée utilisateur modifiée, supprimée ou réinitialisée.
+- Aucun APK distribué, aucun test physique revendiqué.
+- Les PR restent Draft lorsqu'elles l'étaient ; #162 conserve son état non-Draft préexistant.
+
+# MUDOO-LOG-0008 — 2026-12-19 — Backup DB legacy et préparation APK diagnostic
+
+## 1. ACTEUR / AUTORISATION
+- Acteur technique : assistant OpenAI GPT-6 via GitHub/Notion connectés.
+- Mandat : poursuivre l'ordre P0 sans fusion, préserver les comportements validés, mettre à jour les checklists après les changements.
+- PR concernées : #166 (scanner/data safety), #168 (CI QA/diagnostic), #151 (mémoire projet).
+- Aucun accès aux données utilisateur, aucune suppression/reset réel, aucun merge ou déploiement.
+
+## 2. PR #166 — SAUVEGARDE DE LA BASE LEGACY
+- HEAD A courant : `ecdbda5b8aaa544537eb38b7c0a3e027c7595f77`.
+- Base PR : #162, SHA `f75d8822ab3092de7ec38be8751d938d6ade21c8`.
+- `resetDatabase()` conserve sa signature mais renomme la base legacy et ses sidecars `-wal` / `-shm` vers un backup horodaté. Si un renommage échoue, rollback best-effort des fichiers déjà déplacés ; aucune suppression. Si la réouverture échoue, la sauvegarde reste conservée et l'erreur est propagée.
+- Test ajouté dans `test/services/database_service_recovery_test.dart` : vérifie les octets de la DB, WAL et SHM après échec simulé de réouverture.
+- Le test est passé dans les 196 tests de la merge ref #166/#162.
+- `clearListeningHistory()` reste protégée par confirmation dans Settings ; `clearAllData()` n'a pas de callsite observé dans Settings. Aucun effacement exécuté.
+
+## 3. MERGE REF #166/#162 — PREUVE EXACT-SHA
+- Merge ref : `4a287d5b8a635026905ef8f8719ccec7e51fbdce`.
+- Parents vérifiés : base #162 `f75d8822` + HEAD A `ecdbda5b`.
+- Run #50440855087, job #155636509550 : Analyze réussi (9 informations, 0 warning, 0 erreur) ; tests 196/196 réussis ; exit codes Analyze/Test = 0.
+- Le job de build APK diagnostic #155637074720 a démarré après le succès de cette validation ; statut encore en cours au dernier contrôle.
+
+## 4. APK DIAGNOSTIC — IDENTITÉ ET FIREBASE
+- Debug : `applicationIdSuffix = ".diag"` → package attendu `com.mudoo.player.diag`, label `Mudoo Diagnostic`.
+- Manifest utilise `@string/app_name`; la variante Release conserve `Mudoo`.
+- Le `google-services.json` existant a été déplacé sans changement de contenu (blob SHA conservé) vers `android/app/src/release/google-services.json`. Le root config a été retiré ; Debug n'a pas de client Firebase et utilise `MissingGoogleServicesStrategy.IGNORE`.
+- Release conserve le client enregistré `com.mudoo.player`. Aucun client Firebase `.diag` n'a été créé et aucune configuration n'a été fabriquée.
+- Runtime Debug sans Firebase reste à valider sur appareil ; si Firebase est nécessaire, enregistrer un vrai client `com.mudoo.player.diag`.
+- Le workflow #168 exécute les tâches Google Services Release/Debug, construit Release comme non-régression, puis Debug .diag ; vérifie package/label avec aapt et téléverse uniquement le Debug APK + métadonnées.
+- Une tentative antérieure de build Debug sur l'ancienne merge ref 31cbe2 a échoué avec le message Gradle `25.0.5.1` sans stacktrace ; cause non établie. Le workflow courant ajoute stacktrace/verbose.
+
+## 5. CI #168
+- HEAD workflow : `df16e38e69d40ea1cc70142907facadef15bb80a`.
+- Run #50440855087 : #162 exact SHA 195 tests réussis ; merge ref #166 196 tests réussis. Build job #155637074720 en cours.
+- Les jobs main et C étaient encore en cours au dernier contrôle ; le workflow global n'est pas déclaré vert.
+- Le job APK dépend de la réussite du job de validation merge ref ; il ne construit pas si Analyze/tests échouent.
+
+## 6. LIMITES ET PROCHAINES ACTIONS
+1. Terminer le build diagnostic ; inspecter la prévalidation Firebase, le Release build, le Debug build, l'identité réelle package/label et l'artefact.
+2. Si l'APK est valide, recette manuelle scanner sur Galaxy S9+ avec l'app `Mudoo Diagnostic` installée à côté de `Mudoo` ; ne pas désinstaller l'app existante, ne pas effacer/modifier ses données, ne pas supprimer de fichiers audio.
+3. L'app diagnostic a un sandbox/DB séparé ; elle ne prouve pas la migration des favoris/playlists existants.
+4. A3/A4 (IDs stables/migration) restent gelés jusqu'à la preuve scanner sur appareil ; préserver les relations et réaliser ensuite des tests SQLite FFI réels.
+5. UI #167 reste différée ; l'orbe, le lecteur et les tokens de marque ne sont pas modifiés.
+6. Aucun merge, aucun rebase, aucun déploiement, aucune distribution, aucun test physique revendiqué.
+
+## 7. ÉTAT FINAL
+- #166 reste Draft ; #168 reste Draft ; #151 reste Draft.
+- `main` inchangé.
+- Aucun reset ou effacement exécuté ; aucune donnée utilisateur modifiée.
+- Aucun APK distribué ou installé automatiquement.
+
+# MUDOO-LOG-0009 — 2026-12-19 — JDK 21, signature CI et validation APK gated
+
+## 1. CONTEXTE ET AUTORISATION
+- Suite autorisée du plan de stabilisation Mudoo.
+- PR #166 (scanner/data safety), #168 (workflow CI), #151 (mémoire projet).
+- Règles maintenues : aucun merge, aucun changement sur main, aucune donnée utilisateur touchée, aucune suppression/reset réel, aucune installation automatique.
+
+## 2. VALIDATION P0 #166
+- HEAD A : `ecdbda5b8aaa544537eb38b7c0a3e027c7595f77`.
+- Base #162 : `f75d8822ab3092de7ec38be8751d938d6ade21c8`.
+- Merge ref : `4a287d5b8a635026905ef8f8719ccec7e51fbdce`, parents vérifiés #162 + A.
+- Run #50441655004, job #155639144548 : Analyze 9 infos/0 warning/0 erreur ; 196/196 tests ; exit codes = 0.
+- Le test backup DB/WAL/SHM passe. `resetDatabase()` renomme DB et sidecars en backup horodaté ; aucune suppression ; erreur de réouverture propagée en gardant le backup.
+
+## 3. DIAGNOSTIC BUILD ANDROID — CAUSES ET CORRECTIONS
+- Premier échec : le runner fournissait Java `25.0.5.1`, rejeté par `org.jetbrains.kotlin.com.intellij.util.lang.JavaVersion.parse`.
+- Correctif CI : Temurin JDK 21 épinglé avant Flutter/Gradle.
+- Deuxième échec : la garde du projet exigeait `MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true` pour une validation Release CI non distribuée.
+- Correctif CI : variable définie au niveau du seul job `build-diagnostic-apk`. Le Release APK n'est pas uploadé ni distribué ; seul le Debug .diag est prévu en artefact.
+- Run #50441655004, job #155639550514 : JDK21, Java runtime, Flutter setup et pub get réussis ; prévalidation Firebase Release/Debug encore en cours au dernier contrôle. Aucun APK produit à ce stade.
+- Ne pas présenter les tâches Google Services ni les builds Release/Debug comme validés tant que le job ne les a pas terminés.
+
+## 4. FIREBASE ET IDENTITÉ DIAGNOSTIC
+- `google-services.json` déplacé sans modification vers `android/app/src/release/google-services.json`, root config retiré.
+- Release conserve le client Firebase `com.mudoo.player`.
+- Debug `.diag` sans client Firebase ; `MissingGoogleServicesStrategy.IGNORE` est configuré. Aucun client Firebase diag fabriqué ou enregistré.
+- Debug attendu : package `com.mudoo.player.diag`, label `Mudoo Diagnostic`. Release conserve label `Mudoo`.
+- Le workflow doit vérifier les tâches Google Services Release/Debug, construire Release CI-only, construire Debug, puis vérifier package/label via aapt.
+- Runtime Debug sans Firebase et scanner sur Galaxy S9+ restent non vérifiés.
+
+## 5. WORKFLOW #168 — ÉTAT COURANT
+- HEAD workflow : `ac52d5e3a3575805143b97321bd0b85502447ef8`.
+- Repository Structure Guard #50441655015 : succès.
+- Manual QA #50441655004 :
+  - #162 : 195 tests, succès.
+  - merge ref #166 : 196 tests, succès.
+  - main et C : encore en cours au dernier contrôle.
+  - build diagnostic #155639550514 : prévalidation Google Services en cours.
+- Le job APK dépend du succès Analyze/tests de la merge ref ; il n'est pas lancé si cette validation échoue.
+
+## 6. PROCHAINES ACTIONS
+1. Terminer #155639550514 et vérifier Firebase Release/Debug, build Release CI-only, Debug .diag, aapt package/label, artefact.
+2. Terminer les jobs main et C ; ne pas déclarer le workflow global vert avant leurs résultats.
+3. Si APK validé, recette manuelle scanner sur Galaxy S9+ en installant Mudoo Diagnostic à côté de Mudoo ; ne pas désinstaller l'app existante, ne pas toucher aux données ni supprimer de fichiers audio.
+4. L'app diagnostic a un sandbox/DB séparé ; elle ne prouve pas la migration des favoris/playlists existants.
+5. A3/A4 (IDs stables/migration) restent gelés jusqu'à preuve scanner sur appareil ; ensuite tests SQLite FFI réels et conservation des relations.
+6. UI #167 reste différée ; préserver l'orbe, le lecteur et les tokens de marque.
+
+## 7. ÉTAT FINAL
+- #166, #168 et #151 restent Draft.
+- main inchangé ; aucune fusion/rebase/déploiement.
+- Aucun APK distribué ou installé automatiquement.
+- Aucun reset/effacement exécuté ; aucune donnée utilisateur modifiée.
