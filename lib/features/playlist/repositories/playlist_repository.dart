@@ -7,7 +7,7 @@ import '../../../models/audio_track.dart';
 class PlaylistRepository {
   final MudooDatabase _db;
 
-  PlaylistRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase();
+  PlaylistRepository({MudooDatabase? db}) : _db = db ?? MudooDatabase.instance;
 
   // ─── Playlists CRUD ───────────────────────────────────────
 
