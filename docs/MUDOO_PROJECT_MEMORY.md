@@ -1,6 +1,6 @@
 # MUDOO — Mémoire technique centrale du projet
 
-> **Document vivant de référence.** Mis à jour le 11 décembre 2026.  
+> **Document vivant de référence.** Mis à jour le 19 décembre 2026.  
 > **Dépôt principal :** [wenslyferdinand-Mudoo/Mudoo](https://github.com/wenslyferdinand-Mudoo/Mudoo)  
 > **Statut de cette initialisation :** préparé sur une branche documentaire dédiée ; PR Draft à relire ; aucun changement sur `main`.
 
@@ -424,3 +424,45 @@ Après l'enregistrement de MUDOO-LOG-0002, GitHub a exécuté de nouveaux workfl
 - **Cause exacte des trois échecs : NON VÉRIFIÉE.** Ne pas conclure que les fichiers documentaires sont la cause sans logs ou reproduction.
 
 La mise à jour documentaire qui enregistre ces résultats déclenchera potentiellement de nouveaux workflows. Le statut des checks du nouveau HEAD devra être relu après ce commit ; il n'est pas présumé.
+
+## 11. État vérifié et gouvernance — 19 décembre 2026
+
+**Règle de priorité :** la branche #162 `integration/p0-pr128-pr160-consolidation` est le socle candidat actuellement le mieux validé. Cela ne signifie ni qu'elle est fusionnée ni qu'elle est approuvée.
+
+### Référence de stabilité
+
+- `main` reste inchangé sur `844487ef8e9de981b1d03a7ab37f37fb329ec25a`.
+- PR #162 HEAD `f75d8822ab3092de7ec38be8751d938d6ade21c8` : Analyze réussi (9 infos, 0 warning, 0 erreur) ; tests Flutter/Widget/SQLite FFI 195/195 ; build Release CI-only réussi ; Repository Guard réussi. Maestro et Firebase Distribution sont skipped.
+- La description de #162 rapporte une installation update sur Galaxy S9+ avec données préservées ; ce rapport n'a pas été reproduit indépendamment dans l'audit du 19 décembre.
+- Le fichier `lib/localization/app_localizations.dart` de #162 est identique au blob de #169 (`6949b6f1415833715658829693df23c8ffacfa0d`) : #169 est redondante et ne doit pas être fusionnée séparément.
+
+### État des PR prioritaires
+
+| PR | HEAD / base | État confirmé | Prochaine action |
+|---|---|---|---|
+| #162 | `f75d8822` → main | CI Flutter/FFI/Release réussie ; non fusionnée ; revue/approbation manquantes. | Revue indépendante, puis décision propriétaire. |
+| #164 | `86d80383` → base enregistrée `cddf138` | Analyze, 201 tests et Release réussis sur son HEAD ; la branche #162 a avancé à `f75d8822`, PR `mergeable=false`. | Revoir et réaligner/rebaser, puis relancer CI. |
+| #163 | `061f0eda` → base enregistrée `8074bf6` | Analyze/tests Flutter/FFI réussis ; Release échoue R8/Protobuf ; `mergeable=false`. | Réaligner sur #162, résoudre R8/Protobuf sans désactiver minification, relancer CI. |
+| #166 | `fa2e5678` → #162 `f75d8822` | Base PR retargeted vers #162 ; GitHub raw API `mergeable=true` / `clean`. Merge ref simulée `8896de36c2941ba6f5497e0529cc3e454d947daa`. Analyze/tests sur cette merge ref non encore exécutés. | Valider le merge ref par Analyze/tests ; compléter IDs stables, migration, relations, FFI et recette S9+. |
+| #167 | `74168b0a` → main | Repository Guard réussi ; 0 fichier modifié ; UI non commencée. | Différer jusqu'à la sortie P0 ; cartographier les tokens avant tout changement. |
+| #168 | `71924e56` → main | Matrice main/C/#162/merge-ref #166. Run `50439474224` en attente au dernier contrôle ; APK diagnostic désactivé. Parser vérifié sur #162 : 195 passés, 0 échec, 0 erreur, 9 infos. | Vérifier les quatre résultats et les logs exacts. |
+| #169 | `eb0b1039` → main | Guard réussi ; C échoue (97 problèmes, 71 erreurs, 81 tests passés/54 échoués). Blob identique à #162. | Marquer redondante ; ne pas fusionner séparément ; fermeture seulement après décision propriétaire. |
+
+### Inventaire et règle de mise à jour des checklists
+
+Le registre Notion avait 36 fiches ; les quatre PR ouvertes #166–#169 ont été ajoutées. Pour chaque PR nouvelle ou existante :
+1. Avant modification, vérifier état, branches, HEAD/base SHA, diff, dépendances et fonctionnalités déjà prouvées.
+2. Après chaque commit, mettre à jour la fiche Notion et le résumé GitHub de la PR : HEAD/base SHA, checks exact-SHA, tests, build, sécurité, données/migrations, recette appareil, revue, risques et prochaine action.
+3. Cocher uniquement avec preuve vérifiable attachée au HEAD exact. Tout nouveau commit invalide les preuves antérieures pour le nouveau HEAD.
+4. Distinguer PASS, FAIL, PARTIEL, BLOQUÉ, NON VÉRIFIÉ, HISTORIQUE et SKIPPED ; skipped/no jobs/cancelled ne sont pas des succès.
+5. Préserver les tests existants qui passent ; ne pas désactiver/assouplir des tests pour obtenir un résultat vert.
+6. Si une PR est redondante, documenter la supersession et demander une décision avant fermeture. Ne pas fusionner deux fois le même changement.
+7. Conserver les PR actuellement en Draft ; aucun merge, rebase, migration, suppression, release ou distribution sans revue et autorisation adaptées.
+
+### Garde-fous toujours actifs
+
+- Aucun changement sur `main`, aucun merge effectué dans cet audit.
+- Aucune migration, suppression, reset ou modification de données utilisateur exécutée.
+- Aucun APK distribué ; job diagnostic désactivé.
+- Aucune validation physique revendiquée sur le Galaxy S9+ pendant cet audit.
+- L'orbe, le lecteur et l'identité visuelle bleu nuit/violet/cyan restent des composants de marque ; aucun polissage UI ne commence avant la stabilisation P0 et l'inventaire des tokens/composants.
