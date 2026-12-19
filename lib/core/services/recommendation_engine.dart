@@ -25,7 +25,7 @@ class RecommendationEngine {
   factory RecommendationEngine() => _instance;
   RecommendationEngine._internal();
 
-  MudooDatabase _database = MudooDatabase();
+  MudooDatabase _database = MudooDatabase.instance;
   final Random _random = Random();
 
   /// Inject custom database for testing
