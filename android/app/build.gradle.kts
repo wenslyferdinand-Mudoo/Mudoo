@@ -56,6 +56,7 @@ android {
         debug {
             applicationIdSuffix = ".diag"
             resValue("string", "app_name", "Mudoo Diagnostic")
+            resValue("string", "app_name", "Mudoo Diagnostic")
             isMinifyEnabled = false
             isShrinkResources = false
         }
