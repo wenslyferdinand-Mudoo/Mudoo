@@ -35,5 +35,44 @@ void main() {
       expect(await existingDatabase.readAsBytes(), equals(originalBytes));
       expect(service.getDatabase(), isNull);
     });
+
+    test('backs up database and SQLite sidecars before reset', () async {
+      final walFile = File('${existingDatabase.path}-wal');
+      final shmFile = File('${existingDatabase.path}-shm');
+      const walBytes = [0x57, 0x41, 0x4c, 0x2d, 0x44, 0x41, 0x54, 0x41];
+      const shmBytes = [0x53, 0x48, 0x4d, 0x2d, 0x44, 0x41, 0x54, 0x41];
+      await walFile.writeAsBytes(walBytes);
+      await shmFile.writeAsBytes(shmBytes);
+
+      final service = DatabaseService.forTesting(
+        documentsDirectoryProvider: () async => temporaryDirectory,
+        databaseOpener: (_, {version, onCreate, onUpgrade}) async =>
+            throw StateError('simulated reset reopen error'),
+      );
+
+      await expectLater(service.resetDatabase(), throwsA(isA<StateError>()));
+
+      final files = await temporaryDirectory.list().toList();
+      final mainBackups = files
+          .whereType<File>()
+          .where(
+            (file) => RegExp(r'mudoo\\.db\\.backup\\.\\d+
+  });
+}
+).hasMatch(file.path),
+          )
+          .toList();
+
+      expect(mainBackups, hasLength(1));
+      final backupPath = mainBackups.single.path;
+      expect(await File(backupPath).readAsBytes(), equals(originalBytes));
+      expect(await File('$backupPath-wal').readAsBytes(), equals(walBytes));
+      expect(await File('$backupPath-shm').readAsBytes(), equals(shmBytes));
+
+      expect(await existingDatabase.exists(), isFalse);
+      expect(await walFile.exists(), isFalse);
+      expect(await shmFile.exists(), isFalse);
+      expect(service.getDatabase(), isNull);
+    });
   });
 }
