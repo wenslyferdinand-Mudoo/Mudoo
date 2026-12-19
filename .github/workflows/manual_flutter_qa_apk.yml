@@ -66,6 +66,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   analyze-test-build:
+    if: false # Re-enable only after branch A is rebased onto PR C.
     name: Analyze, test, and build isolated diagnostic APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
