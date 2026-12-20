@@ -301,12 +301,20 @@ class MusicScannerService {
   }
 
   /// Retourne uniquement les dossiers qui existent physiquement.
+  /// Les chemins sont résolus (liens symboliques /sdcard → /storage/emulated/0)
+  /// puis dédupliqués pour éviter de scanner deux fois le même dossier.
   List<Directory> _existingDirs(List<String> paths) {
     final result = <Directory>[];
+    final seenCanonical = <String>{};
     for (final p in paths) {
       try {
         final d = Directory(p);
-        if (d.existsSync()) result.add(d);
+        if (!d.existsSync()) continue;
+        var canonical = d.resolveSymbolicLinksSync();
+        if (canonical.endsWith('/')) {
+          canonical = canonical.substring(0, canonical.length - 1);
+        }
+        if (seenCanonical.add(canonical)) result.add(d);
       } catch (_) {}
     }
     return result;

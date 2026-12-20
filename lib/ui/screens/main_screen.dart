@@ -55,18 +55,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.adaptiveBackground,
-        body: Stack(
+        body: Column(
           children: [
             // Écran actif
-            IndexedStack(index: _currentIndex, children: _screens),
+            Expanded(
+              child: IndexedStack(index: _currentIndex, children: _screens),
+            ),
 
             // Mini Player (visible uniquement si une chanson est en cours)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 64,
-              child: _buildMiniPlayer(),
-            ),
+            _buildMiniPlayer(),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),

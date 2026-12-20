@@ -1593,11 +1593,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ),
             ),
             const SizedBox(width: 14),
-            Text(
-              l10n.rescanAudio,
-              style: TextStyle(
-                color: context.adaptiveText,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                l10n.rescanAudio,
+                style: TextStyle(
+                  color: context.adaptiveText,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -1755,15 +1757,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+        ),
         decoration: BoxDecoration(
           color: context.adaptiveSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
             Center(
               child: Container(
                 width: 40,
@@ -1840,7 +1849,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ),
               );
             }),
-          ],
+              ],
+            ),
+          ),
         ),
       ),
     );

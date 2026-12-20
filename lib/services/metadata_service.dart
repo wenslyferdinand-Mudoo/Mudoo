@@ -70,19 +70,6 @@ class MetadataService {
           if (durationFrame != null) {
             durationMs = int.tryParse(durationFrame.value.trim()) ?? 0;
           }
-          // If no TLEN, try to estimate from bitrate and file size
-          if (durationMs == 0) {
-            final bitrateFrame = tag.frameWithTypeAndName<TextInformation>(
-              'TBPM',
-            );
-            final bitrate = bitrateFrame != null
-                ? int.tryParse(bitrateFrame.value.trim())
-                : null;
-            if (bitrate != null && bitrate > 0) {
-              // Estimate: (fileSize in bits) / (bitrate in bits/sec) = seconds
-              durationMs = ((fileSize * 8) / (bitrate * 1000) * 1000).round();
-            }
-          }
           if (tag.pictures.isNotEmpty) {
             albumArtPath = await _saveArtwork(
               filePath,
@@ -95,6 +82,10 @@ class MetadataService {
             Logger.error('ID3 parse error [$filePath]: $e', 'metadata_service');
           }
         }
+      }
+
+      if (durationMs == 0) {
+        durationMs = _estimateDurationMs(file, fileSize.toInt());
       }
 
       return AudioTrack(
@@ -171,20 +162,11 @@ class MetadataService {
           if (durationFrame != null) {
             durationMs = int.tryParse(durationFrame.value.trim()) ?? 0;
           }
-          // If no TLEN, try to estimate from bitrate and file size
-          if (durationMs == 0) {
-            final bitrateFrame = tag.frameWithTypeAndName<TextInformation>(
-              'TBPM',
-            );
-            final bitrate = bitrateFrame != null
-                ? int.tryParse(bitrateFrame.value.trim())
-                : null;
-            if (bitrate != null && bitrate > 0) {
-              // Estimate: (fileSize in bits) / (bitrate in bits/sec) = seconds
-              durationMs = ((fileSize * 8) / (bitrate * 1000) * 1000).round();
-            }
-          }
         } catch (_) {}
+      }
+
+      if (durationMs == 0) {
+        durationMs = _estimateDurationMs(file, fileSize);
       }
 
       return AudioTrack(
@@ -240,6 +222,167 @@ class MetadataService {
     final fileName = filePath.split('/').last.split('\\').last;
     final dot = fileName.lastIndexOf('.');
     return dot > 0 ? fileName.substring(0, dot) : fileName;
+  }
+
+  // ────────────────────────────────────────────────
+  // DURATION — estimation pure Dart (isolate-safe)
+  // ────────────────────────────────────────────────
+
+  /// Estime la durée en ms depuis les en-têtes du fichier (MP3, MP4/M4A/3GP,
+  /// WAV). Aucun MethodChannel : utilisable dans un isolate de scan.
+  /// Retourne 0 si le format n'est pas reconnu.
+  static int _estimateDurationMs(File file, int fileSize) {
+    RandomAccessFile? raf;
+    try {
+      raf = file.openSync();
+      final header = raf.readSync(12);
+      if (header.length >= 8 &&
+          String.fromCharCodes(header.sublist(4, 8)) == 'ftyp') {
+        return _mp4DurationMs(raf);
+      }
+      if (header.length >= 12 &&
+          String.fromCharCodes(header.sublist(0, 4)) == 'RIFF' &&
+          String.fromCharCodes(header.sublist(8, 12)) == 'WAVE') {
+        return _wavDurationMs(raf);
+      }
+      return _mp3DurationMs(raf, fileSize);
+    } catch (_) {
+      return 0;
+    } finally {
+      raf?.closeSync();
+    }
+  }
+
+  static int _be32(List<int> b, int o) =>
+      (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+
+  static int _le32(List<int> b, int o) =>
+      b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
+
+  /// Durée MP3 ≈ fileSize*8 / bitrate, lu dans le premier frame MPEG valide.
+  static int _mp3DurationMs(RandomAccessFile raf, int fileSize) {
+    var offset = 0;
+    raf.setPositionSync(0);
+    final head = raf.readSync(10);
+    if (head.length >= 10 &&
+        head[0] == 0x49 &&
+        head[1] == 0x44 &&
+        head[2] == 0x33) {
+      // ID3v2 — taille syncsafe (4×7 bits) → sauter le tag complet
+      final tagSize = (head[6] & 0x7F) << 21 |
+          (head[7] & 0x7F) << 14 |
+          (head[8] & 0x7F) << 7 |
+          (head[9] & 0x7F);
+      offset = 10 + tagSize;
+    }
+    const maxScan = 128 * 1024;
+    final scanLen = (fileSize - offset).clamp(0, maxScan);
+    raf.setPositionSync(offset);
+    final bytes = raf.readSync(scanLen);
+    for (var i = 0; i + 3 < bytes.length; i++) {
+      if (bytes[i] != 0xFF || (bytes[i + 1] & 0xE0) != 0xE0) continue;
+      final version = (bytes[i + 1] >> 3) & 0x03;
+      final layer = (bytes[i + 1] >> 1) & 0x03;
+      final bitrateIndex = (bytes[i + 2] >> 4) & 0x0F;
+      final sampleRateIndex = (bytes[i + 2] >> 2) & 0x03;
+      if (version == 1 ||
+          layer != 1 ||
+          bitrateIndex == 0 ||
+          bitrateIndex == 15 ||
+          sampleRateIndex == 3) {
+        continue;
+      }
+      const mpeg1Layer3 = [
+        0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320,
+      ];
+      const mpeg2Layer3 = [
+        0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160,
+      ];
+      final kbps = (version == 3 ? mpeg1Layer3 : mpeg2Layer3)[bitrateIndex];
+      if (kbps <= 0) return 0;
+      // fileSize*8 bits / (kbps*1000 bps) s → fileSize*8/kbps ms
+      return (fileSize * 8) ~/ kbps;
+    }
+    return 0;
+  }
+
+  /// Durée exacte MP4/M4A/3GP via la box mvhd (timescale + duration).
+  static int _mp4DurationMs(RandomAccessFile raf) {
+    final fileEnd = raf.lengthSync();
+    final moov = _findBox(raf, 'moov', 0, fileEnd);
+    if (moov == null) return 0;
+    final mvhd = _findBox(raf, 'mvhd', moov[0], moov[1]);
+    if (mvhd == null) return 0;
+    raf.setPositionSync(mvhd[0]);
+    final body = raf.readSync(32);
+    if (body.length < 20) return 0;
+    final int timescale;
+    final int duration;
+    if (body[0] == 1 && body.length >= 32) {
+      timescale = _be32(body, 20);
+      duration = _be32(body, 24) * 0x100000000 + _be32(body, 28);
+    } else {
+      timescale = _be32(body, 12);
+      duration = _be32(body, 16);
+    }
+    if (timescale <= 0) return 0;
+    return (duration * 1000 / timescale).round();
+  }
+
+  /// Retourne [débutContenu, finBox] de la première box [type] entre
+  /// [start] et [end], ou null.
+  static List<int>? _findBox(
+    RandomAccessFile raf,
+    String type,
+    int start,
+    int end,
+  ) {
+    var pos = start;
+    while (pos + 8 <= end) {
+      raf.setPositionSync(pos);
+      final header = raf.readSync(8);
+      if (header.length < 8) return null;
+      var size = _be32(header, 0);
+      var headerSize = 8;
+      if (size == 1) {
+        final ext = raf.readSync(8);
+        if (ext.length < 8) return null;
+        size = _be32(ext, 0) * 0x100000000 + _be32(ext, 4);
+        headerSize = 16;
+      } else if (size == 0) {
+        size = end - pos;
+      }
+      if (size < headerSize) return null;
+      if (String.fromCharCodes(header.sublist(4, 8)) == type) {
+        return [pos + headerSize, pos + size];
+      }
+      pos += size;
+    }
+    return null;
+  }
+
+  /// Durée exacte WAV via le chunk 'fmt ' (byteRate) et 'data' (taille).
+  static int _wavDurationMs(RandomAccessFile raf) {
+    final end = raf.lengthSync();
+    var pos = 12; // après l'en-tête RIFF
+    var byteRate = 0;
+    while (pos + 8 <= end) {
+      raf.setPositionSync(pos);
+      final header = raf.readSync(8);
+      if (header.length < 8) return 0;
+      final size = _le32(header, 4);
+      final contentStart = pos + 8;
+      final type = String.fromCharCodes(header.sublist(0, 4));
+      if (type == 'fmt ' && size >= 16) {
+        final fmt = raf.readSync(16);
+        if (fmt.length < 16) return 0;
+        byteRate = _le32(fmt, 8);
+      } else if (type == 'data') {
+        return byteRate > 0 ? (size * 1000 / byteRate).round() : 0;
+      }
+      pos = contentStart + size + (size.isOdd ? 1 : 0);
+    }
+    return 0;
   }
 
   /// Saves embedded artwork to the temp cache and returns its path

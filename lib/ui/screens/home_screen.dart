@@ -32,6 +32,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   String _selectedGenre = 'Tous';
   String _searchQuery = '';
   int _selectedMood = 0;
+  final TextEditingController _searchController = TextEditingController();
 
   final List<String> _staticGenres = [
     'Tous',
@@ -94,6 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   void dispose() {
+    _searchController.dispose();
     _headerAnimationController.dispose();
     super.dispose();
   }
@@ -130,8 +132,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             // Search Bar
             SliverToBoxAdapter(child: _buildSearchBar(l10n)),
 
+            // Search Results (when query is active)
+            if (_searchQuery.trim().isNotEmpty && !libState.isEmpty)
+              SliverToBoxAdapter(child: _buildSearchResults(libState, l10n)),
+
             // Quick Stats
-            if (!libState.isEmpty)
+            if (!libState.isEmpty && _searchQuery.trim().isEmpty)
               SliverToBoxAdapter(child: _buildQuickStats(libState)),
 
             // Scan Progress
@@ -143,7 +149,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(child: _buildScanCTA(l10n)),
 
             // Main Content
-            if (!libState.isEmpty) ...[
+            if (!libState.isEmpty && _searchQuery.trim().isEmpty) ...[
               // Quick Actions
               SliverToBoxAdapter(child: _buildQuickActions(libState)),
 
@@ -168,7 +174,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               // AI Recommendations
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
-                  'Recommandé pour vous',
+                  l10n.recommended,
                   Icons.auto_awesome_rounded,
                   onSeeAll: () {},
                   accentColor: MudooTheme.accent,
@@ -181,7 +187,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               // Top Played
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
-                  'Top écoutées',
+                  l10n.topPlayed,
                   Icons.trending_up_rounded,
                   onSeeAll: () {},
                 ),
@@ -205,7 +211,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               // Quick Playlists
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
-                  'Playlists rapides',
+                  l10n.quickPlaylists,
                   Icons.playlist_play_rounded,
                   onSeeAll: () {},
                 ),
@@ -213,7 +219,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(child: _buildQuickPlaylists(libState)),
 
               // Bottom Spacing
-              const SliverToBoxAdapter(child: SizedBox(height: 120)),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ],
         ),
@@ -446,10 +452,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       height: 48,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
         itemCount: genres.length,
         separatorBuilder: (_, __) => const SizedBox(width: MudooTheme.spaceSm),
         itemBuilder: (context, i) {
           final g = genres[i];
+          final displayLabel = g == 'Tous'
+              ? AppLocalizations.of(context).all
+              : g;
           final selected = _selectedGenre == g;
           return GestureDetector(
             onTap: () {
@@ -472,7 +482,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               ),
               child: Center(
                 child: Text(
-                  g,
+                  displayLabel,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: selected
@@ -565,6 +575,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
         itemCount: tracks.length,
         separatorBuilder: (_, __) => const SizedBox(width: MudooTheme.spaceMd),
         itemBuilder: (_, i) => _TrackCard(
@@ -848,12 +859,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 const SizedBox(width: 12),
                 Expanded(
                   child: TextField(
+                    controller: _searchController,
                     onChanged: (value) {
                       setState(() => _searchQuery = value);
                     },
                     style: TextStyle(color: context.adaptiveText, fontSize: 15),
                     decoration: InputDecoration(
-                      hintText: 'Rechercher des morceaux, artistes...',
+                      hintText: l10n.searchHint,
                       hintStyle: TextStyle(
                         color: context.adaptiveMutedText,
                         fontSize: 15,
@@ -867,6 +879,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   GestureDetector(
                     onTap: () {
                       HapticService().tap();
+                      _searchController.clear();
                       setState(() => _searchQuery = '');
                     },
                     child: Icon(
@@ -893,6 +906,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildSearchResults(LibraryState libState, AppLocalizations l10n) {
+    final q = _searchQuery.trim().toLowerCase();
+    final matches = libState.tracks
+        .where(
+          (t) =>
+              t.title.toLowerCase().contains(q) ||
+              t.artist.toLowerCase().contains(q) ||
+              t.album.toLowerCase().contains(q) ||
+              (t.genre ?? '').toLowerCase().contains(q),
+        )
+        .take(30)
+        .toList();
+
+    if (matches.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(MudooTheme.spaceLg),
+        child: Center(
+          child: Text(
+            l10n.noResults,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: context.adaptiveMutedText,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Column(
+      children: matches.asMap().entries.map((e) {
+        final t = e.value;
+        return _TrackListTile(
+          rank: e.key + 1,
+          track: t,
+          playCount: PlayHistoryService().getPlayCount(t.id),
+          onTap: () => _playTrack(t, matches),
+        );
+      }).toList(),
     );
   }
 
@@ -979,6 +1032,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               label: AppLocalizations.of(context).smartMix,
               onTap: () {
                 HapticService().action();
+                if (libState.tracks.isEmpty) return;
+                final byId = {for (final t in libState.tracks) t.id: t};
+                final history = PlayHistoryService();
+                final topTracks = history
+                    .getMostPlayed(limit: 15)
+                    .map((s) => byId[s.trackId])
+                    .whereType<AudioTrack>()
+                    .toList();
+                final seenIds = topTracks.map((t) => t.id).toSet();
+                final discovery = libState.tracks
+                    .where((t) => !seenIds.contains(t.id))
+                    .toList()
+                  ..shuffle();
+                final mix = [...topTracks, ...discovery.take(35)]..shuffle();
+                if (mix.isNotEmpty) {
+                  AudioLibraryManager().playTrack(mix.first, queue: mix);
+                }
               },
             ),
           ),
@@ -1623,7 +1693,7 @@ class _QuickActionBtn extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
         decoration: BoxDecoration(
           gradient: isPrimary ? MudooTheme.accentGradient : null,
           color: isPrimary ? null : context.adaptiveSurface,

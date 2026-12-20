@@ -551,7 +551,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
             border: Border.all(color: color.withValues(alpha: 0.3)),
           ),
-          child: ListTile(
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
             leading: Container(
               width: 50,
               height: 50,
@@ -592,6 +596,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               HapticService().tap();
               _showLanguageTracks(language, tracks);
             },
+          ),
           ),
         );
       },
@@ -821,7 +826,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
             border: Border.all(color: context.adaptiveOutline),
           ),
-          child: ListTile(
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+            clipBehavior: Clip.antiAlias,
+            child: ListTile(
             leading: Container(
               width: 44,
               height: 44,
@@ -861,6 +870,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               HapticService().tap();
               if (tracks.isNotEmpty) _play(tracks.first, tracks);
             },
+          ),
           ),
         );
       },

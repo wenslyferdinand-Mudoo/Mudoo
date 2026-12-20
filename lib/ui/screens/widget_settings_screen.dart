@@ -261,7 +261,11 @@ class _WidgetCard extends StatelessWidget {
                       ),
                     ),
                     padding: const EdgeInsets.all(MudooTheme.spaceSm),
-                    child: Transform.scale(scale: 0.82, child: preview),
+                    clipBehavior: Clip.antiAlias,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SizedBox(width: 320, child: preview),
+                    ),
                   ),
                 ),
                 // ─ Blur overlay at bottom of preview ─
