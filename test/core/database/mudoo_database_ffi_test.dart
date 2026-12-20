@@ -988,7 +988,12 @@ void main() {
       final row = (await db.query('tracks', where: 'id = ?', whereArgs: ['ghost'])).single;
       expect(
         row['file_hash'],
+        FileHash.fallback(path: ghost, size: 42, modifiedMs: 1000),
+      );
+      expect(
+        row['file_hash'],
         md5.convert(utf8.encode('$ghost:42:1000')).toString(),
+        reason: 'TrackDao and the scanner share the path:size:modifiedMs rule',
       );
     });
 

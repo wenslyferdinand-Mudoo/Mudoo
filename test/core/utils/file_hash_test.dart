@@ -51,6 +51,15 @@ void main() {
     await expectLater(FileHash.md5OfFile(f), throwsA(anything));
   });
 
+  test('fallback is MD5 of path:size:modifiedMs, deterministic and path-bound',
+      () {
+    final h = FileHash.fallback(path: '/m/a.mp3', size: 42, modifiedMs: 1000);
+    expect(h, md5.convert('/m/a.mp3:42:1000'.codeUnits).toString());
+    expect(h, FileHash.fallback(path: '/m/a.mp3', size: 42, modifiedMs: 1000));
+    expect(h, isNot(FileHash.fallback(path: '/m/b.mp3', size: 42, modifiedMs: 1000)));
+    expect(h, isNot(FileHash.fallback(path: '/m/a.mp3', size: 42, modifiedMs: 1001)));
+  });
+
   test('streaming hash keeps peak RSS far below the file size, '
       'unlike readAsBytes (same digest)', () async {
     const mib = 1024 * 1024;

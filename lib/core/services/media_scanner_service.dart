@@ -1,8 +1,6 @@
 // cspell:disable
 import 'dart:async';
 import 'dart:io';
-import 'dart:convert';
-import 'package:crypto/crypto.dart';
 import 'package:id3tag/id3tag.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
@@ -521,8 +519,11 @@ class MediaScannerService {
     } catch (e) {
       // Fallback to path + size hash
       final stat = await file.stat();
-      final data = utf8.encode('${file.path}:${stat.size}:${stat.modified}');
-      return md5.convert(data).toString();
+      return FileHash.fallback(
+        path: file.path,
+        size: stat.size,
+        modifiedMs: stat.modified.millisecondsSinceEpoch,
+      );
     }
   }
 

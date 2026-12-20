@@ -1,8 +1,6 @@
 // cspell:disable
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:crypto/crypto.dart';
 
 import '../../../../core/database/database_service.dart';
 import '../../../../models/audio_track.dart';
@@ -15,7 +13,7 @@ import '../../../../core/utils/file_hash.dart';
 ///
 /// Column names and NOT NULL fields follow the real `tracks`
 /// schema in core/database/database_schema.dart. file_hash uses
-/// the same rule as MediaScannerService._computeFileHash: MD5 of
+/// the same rule as MediaScannerService._computeFileHash (FileHash): MD5 of
 /// file bytes, else MD5 of "path:size:mtime".
 /// ============================================================
 class TrackDao {
@@ -180,7 +178,7 @@ class TrackDao {
       final modified = t.lastModified?.millisecondsSinceEpoch ??
           stat?.modified.millisecondsSinceEpoch ??
           0;
-      return md5.convert(utf8.encode('${t.path}:$size:$modified')).toString();
+      return FileHash.fallback(path: t.path, size: size, modifiedMs: modified);
     }
   }
 
