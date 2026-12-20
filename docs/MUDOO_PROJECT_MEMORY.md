@@ -545,3 +545,26 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - **Galaxy S9+ Android 10 :** non testé (appareil non connecté).
 
 **Suivi et risques résiduels.** Commentaire de suivi posté sur PR #164 (n° 7892117569). Notion non mis à jour (pas d'accès dans cette session). Risques résiduels : build Debug local bloqué par l'espace disque `C:`, aucune validation physique S9+, `fingerprint_service.dart` non touché dans ce lot, Option B non commencée (requiert décision produit distincte + stratégie anti-collision + validation S9+). Rollback : `git revert 00cd481`. Gate : NO-GO fusion.
+
+## MUDOO-LOG-0012 — 2026-12-20 : `fix/sqlite-ssot-audit` — Debug live Galaxy S9+ : 9 bugs runtime corrigés (`2f3a03d`)
+
+**Périmètre.** Debug en direct sur Samsung Galaxy S9+ (`SM_G965U`, Android 10, série `4845304e564f3098`) via `flutter run`. Bugs observés dans logcat réel + captures d'écran fournies par le propriétaire, corrigés et redéployés sur l'appareil. Aucune modification de `main`, aucun merge, aucune migration, Firebase Rules intactes, aucun APK distribué.
+
+**Environnement.** `gradle-wrapper.properties` restauré de `9.7.1` (modif locale) vers `8.11.1` ; ~6 Go libérés sur `C:` (cache Gradle 9.7.1 incomplet + dossiers `build/` des worktrees) après saturation disque ayant bloqué le premier `flutter run`.
+
+**Commit `2f3a03d` poussé sur `fix/sqlite-ssot-audit`** (`fix(ui): correct runtime bugs found during live S9+ debugging`, 8 fichiers Dart + `pubspec.yaml`) :
+1. **Mini-lecteur flottant** masquant les cartes — `Positioned(bottom:64)` dans `main_screen.dart` remplacé par `Column{Expanded(IndexedStack), MiniPlayer}` (docké au-dessus de la bottom nav, confirmé visuellement).
+2. **Assertion `ListTile background color or ink splashes may be invisible`** (répétée ×15+ en navigation) — `Material(type: transparency, clipBehavior: antiAlias)` ajouté autour des `ListTile` décorés dans `library_screen.dart` (×2). 0 occurrence après redéploiement.
+3. **`0.0h Koute`** avec 2061 titres — durée lue uniquement via trame ID3 `TLEN` (rare) + faux fallback `TBPM` (tempo ≠ bitrate). Nouvelle estimation **pure Dart, sûre en isolate** dans `metadata_service.dart` : frame MPEG pour MP3, box `mvhd` pour MP4/M4A/3GP, RIFF pour WAV. Résultat confirmé : **`194.9h`** affiché.
+4. **Barre de recherche inerte** — `TextEditingController` + `_buildSearchResults` (filtre titre/artiste/album/genre, 30 max, tap → lecture). Testée par le propriétaire : fonctionnelle.
+5. **Bouton `Smart ...` tronqué et inerte** — padding réduit + vrai Smart Mix (top 15 écoutes + 35 découverte, shuffle → `AudioLibraryManager.playTrack`). Testé : fonctionnel.
+6. **Textes français en dur en mode créole** — `l10n.searchHint/all/recommended/topPlayed/quickPlaylists/noResults` (confirmés : `Chèche tit, atis, albòm…`, `Tout`, `Lis lekti rapid`).
+7. **Doublons ×2-3 dans la bibliothèque** — `/sdcard/Music` et `/storage/emulated/0/Music` scannés comme deux dossiers distincts (symlink) : `_existingDirs` résout désormais `resolveSymbolicLinksSync()` et déduplique par chemin canonique dans `music_scanner_service.dart`. **Effet visible au prochain rescan** (les 2061 entrées en cache ne sont pas purgées rétroactivement — pas de stockage persistant des pistes sur cette branche, cache mémoire seul).
+8. **Overflows RenderFlex** — preview widgets `BOTTOM OVERFLOWED BY 128/117 px` (`Transform.scale` ne change pas le layout → `FittedBox(scaleDown)` + `clipBehavior` dans `widget_settings_screen.dart`) ; bottom sheet `_showPickerDialog` `BOTTOM OVERFLOWED BY 36 px` (`isScrollControlled: true` + `ConstrainedBox(0.8 h)` + `SingleChildScrollView` + `SafeArea` dans `settings_screen.dart`) ; titre du dialog rescan `RIGHT OVERFLOWED BY 4.8 px` (`Expanded` autour du `Text`).
+9. **14 erreurs d'assets au build** — sous-dossiers inexistants retirés de `pubspec.yaml`.
+
+**Validation.** `flutter analyze` : **0 issue** sur les 8 fichiers modifiés (3 passes distinctes). App rebuildée/installée/lancée : PID `24942` puis `13485` — **0 `EXCEPTION CAUGHT`, 0 `OVERFLOWED`, 0 `ListTile` assertion, 0 FATAL** en logcat. Audio MP3 actif (`OMX.SEC.mp3.dec`, ExoPlayer 1.4.1). Recherche et Smart Mix confirmés fonctionnels par le propriétaire.
+
+**CI / PR consultés.** PR #168 (workflow manuel `qa_pipeline`) : job `Validate main` **FAILURE préexistante sur `main`** — ~60 erreurs `undefined_getter` dans du code mort (`data_event_bridge.dart`, `app_event_service.dart`, `dashboard_provider.dart`, `quick_playlists_provider.dart`, `cover_prefetch_service.dart` référencent `EventTypes.*`, `PlayHistoryService.changes`, `UnifiedAudioService.upcomingQueue` inexistants). Non lié à ce lot ; `main` non modifiée.
+
+**Risques résiduels.** `Skipped 62/143 frames` au démarrage (jank main-thread à l'init, non localisé) ; durées MP3 estimées par bitrate CBR (écart possible sur VBR) ; dédup doublons effective uniquement après un rescan ; `BluetoothAudioService` en mode stub ; Notion non mis à jour (pas d'accès). Rollback : `git revert 2f3a03d`.
