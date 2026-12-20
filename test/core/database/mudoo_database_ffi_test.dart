@@ -9,6 +9,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mudoo/core/database/database_schema.dart';
 import 'package:mudoo/core/database/database_service.dart';
 import 'package:mudoo/core/services/playlist_service.dart';
+import 'package:mudoo/core/utils/file_hash.dart';
 import 'package:mudoo/data/local/db/dao/playlist_dao.dart';
 import 'package:mudoo/data/local/db/dao/track_dao.dart';
 import 'package:mudoo/features/playlist/repositories/playlist_repository.dart';
@@ -933,23 +934,23 @@ void main() {
       );
     });
 
-    test('TrackDao.md5OfFile streams and matches md5.convert on all sizes', () async {
+    test('FileHash.md5OfFile streams and matches md5.convert on all sizes', () async {
       for (final size in [0, 1, 65535, 65536, 65537, 5 * 1024 * 1024 + 3]) {
         final f = File('${tmpDir.path}/s$size.bin');
         await f.writeAsBytes(List<int>.generate(size, (i) => (i * 31 + 7) & 0xff));
         expect(
-          await TrackDao.md5OfFile(f),
+          await FileHash.md5OfFile(f),
           md5.convert(await f.readAsBytes()).toString(),
           reason: 'size $size',
         );
       }
       expect(
-        await TrackDao.md5OfFile(File('${tmpDir.path}/s0.bin')),
+        await FileHash.md5OfFile(File('${tmpDir.path}/s0.bin')),
         'd41d8cd98f00b204e9800998ecf8427e',
       );
     });
 
-    test('TrackDao.md5OfFile handles a 64 MiB file identically', () async {
+    test('FileHash.md5OfFile handles a 64 MiB file identically', () async {
       final f = File('${tmpDir.path}/big.bin');
       final sink = f.openWrite();
       final block = List<int>.generate(1024 * 1024, (i) => (i ^ (i >> 8)) & 0xff);
@@ -962,16 +963,16 @@ void main() {
       await sink.close();
       expectedSink.close();
       expect(await f.length(), 64 * 1024 * 1024);
-      expect(await TrackDao.md5OfFile(f), collector.value.toString());
+      expect(await FileHash.md5OfFile(f), collector.value.toString());
     });
 
-    test('TrackDao.md5OfFile rejects missing and unreadable inputs; '
+    test('FileHash.md5OfFile rejects missing and unreadable inputs; '
         'insertTrack falls back to the path:size:mtime hash', () async {
       await expectLater(
-        TrackDao.md5OfFile(File('${tmpDir.path}/absent.mp3')),
+        FileHash.md5OfFile(File('${tmpDir.path}/absent.mp3')),
         throwsA(anything),
       );
-      await expectLater(TrackDao.md5OfFile(File(tmpDir.path)), throwsA(anything));
+      await expectLater(FileHash.md5OfFile(File(tmpDir.path)), throwsA(anything));
 
       final ghost = '${tmpDir.path}/ghost.mp3';
       await TrackDao().insertTrack(

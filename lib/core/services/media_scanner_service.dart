@@ -7,6 +7,7 @@ import 'package:id3tag/id3tag.dart';
 import 'package:path_provider/path_provider.dart';
 import '../database/database_service.dart';
 import '../logger.dart';
+import '../utils/file_hash.dart';
 import '../../features/fingerprint/services/audio_processor.dart';
 
 /// =====================================================
@@ -516,9 +517,7 @@ class MediaScannerService {
 
   Future<String> _computeFileHash(File file) async {
     try {
-      final bytes = await file.readAsBytes();
-      final digest = md5.convert(bytes);
-      return digest.toString();
+      return await FileHash.md5OfFile(file);
     } catch (e) {
       // Fallback to path + size hash
       final stat = await file.stat();

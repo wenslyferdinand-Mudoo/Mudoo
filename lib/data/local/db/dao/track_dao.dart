@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import '../../../../core/database/database_service.dart';
 import '../../../../models/audio_track.dart';
 import '../../../../core/logger.dart';
+import '../../../../core/utils/file_hash.dart';
 
 /// ============================================================
 /// TRACK DAO — Data Access Object for audio tracks
@@ -169,17 +170,11 @@ class TrackDao {
     return path.substring(dot + 1).toLowerCase();
   }
 
-  /// MD5 of the file content computed over the read stream, so memory stays
-  /// bounded by the chunk size. Digest is identical to `md5.convert(bytes)`.
-  /// Throws if the file is missing, unreadable or the stream is interrupted.
-  static Future<String> md5OfFile(File file) async =>
-      (await md5.bind(file.openRead()).first).toString();
-
   /// Same file_hash rule as MediaScannerService._computeFileHash: MD5 of the
   /// file bytes, else MD5 of "path:size:mtime" when the file is unreadable.
   Future<String> _fileHashFor(AudioTrack t, FileStat? stat) async {
     try {
-      return await md5OfFile(File(t.path));
+      return await FileHash.md5OfFile(File(t.path));
     } catch (_) {
       final size = t.fileSize ?? stat?.size ?? 0;
       final modified = t.lastModified?.millisecondsSinceEpoch ??
