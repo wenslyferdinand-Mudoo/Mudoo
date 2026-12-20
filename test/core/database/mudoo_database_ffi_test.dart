@@ -931,6 +931,75 @@ void main() {
         0,
       );
     });
+
+    test(
+      'PlaylistDao.addTrackLink ConflictAlgorithm.replace only rewrites the '
+      'conflicting pivot row and never cascades to playlists or tracks',
+      () async {
+        final dao = PlaylistDao();
+        AudioTrack t(String id) => AudioTrack(
+          id: id,
+          path: '/music/$id.mp3',
+          title: id,
+          durationMs: 1,
+        );
+        await db.insert('tracks', _track('t1', title: 'T1'));
+        await db.insert('tracks', _track('t2', title: 'T2'));
+        await db.insert('playlists', {
+          'id': 'p1',
+          'name': 'P',
+          'type': 'manual',
+          'date_created': 111,
+          'date_modified': 222,
+        });
+
+        await dao.addTrackLink('p1', t('t1'), 0);
+        await dao.addTrackLink('p1', t('t2'), 1);
+        final before = {
+          for (final r in await db.query('playlist_tracks'))
+            r['track_id'] as String: r,
+        };
+
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await dao.addTrackLink('p1', t('t1'), 0);
+
+        final after = {
+          for (final r in await db.query('playlist_tracks'))
+            r['track_id'] as String: r,
+        };
+        expect(after.length, 2, reason: 'conflict must replace, not duplicate');
+        expect(
+          after['t1']!['id'],
+          isNot(before['t1']!['id']),
+          reason: 'REPLACE deletes then reinserts: new AUTOINCREMENT id',
+        );
+        expect(
+          after['t1']!['date_added'] as int,
+          greaterThan(before['t1']!['date_added'] as int),
+        );
+        expect(after['t2'], before['t2'], reason: 'sibling link untouched');
+
+        final playlist = (await db.query(
+          'playlists',
+          where: 'id = ?',
+          whereArgs: ['p1'],
+        )).single;
+        expect(playlist['date_created'], 111);
+        expect(playlist['date_modified'], 222);
+        expect(await _count(db, 'SELECT COUNT(*) FROM tracks'), 2);
+
+        await dao.addTrackLink('p1', t('t1'), 5);
+        expect(
+          await _count(
+            db,
+            'SELECT COUNT(*) FROM playlist_tracks WHERE track_id = ?',
+            ['t1'],
+          ),
+          2,
+          reason: 'same track at another position is a distinct (UNIQUE) row',
+        );
+      },
+    );
   });
 }
 
