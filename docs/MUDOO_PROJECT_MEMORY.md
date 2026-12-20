@@ -517,3 +517,31 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 **Mémoire et suivi.** Entrée précédente : LOG-0008 (rebase #164). Commentaire de suivi sur #164 : n° 7890014849. Notion non mis à jour (pas d'accès dans cette session).
 
 **Risques résiduels / suite.** Empreinte audio en lecture complète ; test d'indexation du scanner ; flux interrompu non simulé ; aucune recette sur Galaxy S9+ pour ces commits ; `expectedSha256` Gemma toujours vide (fail-closed voulu). Gate : NO-GO fusion, revue humaine indépendante requise. Gouvernance #121 : contradiction #162+#164 vs #127 toujours non tranchée par le propriétaire.
+
+---
+
+## MUDOO-LOG-0011 — 2026-12-20 : #164 — Option A : neutralisation de `AudioProcessor.fingerprintFile` (`00cd481`)
+
+**Périmètre.** Décision propriétaire explicite : **Option A uniquement** (neutraliser le coût mémoire/disque inutile sans activer Option B ni supprimer le module). Aucun merge, `main` inchangée (`844487e`), #127 inchangée, aucune migration, schéma SQLite / `file_hash` / `is_identified` / `FingerprintEngine` / `AudioFingerprintService` / `DuplicateDetectionService` / lecteur audio / Gemma / Firebase Rules intacts, aucun APK distribué.
+
+**Diagnostic.** `AudioProcessor.fingerprintFile` échouait systématiquement en production : `audio_decoder` passe par un `MethodChannel` invoqué depuis un isolate `compute()` sans `BackgroundIsolateBinaryMessenger.ensureInitialized`, ce qui lève `StateError` après `File.readAsBytes()`. Le `catch` avalait l'erreur et retournait `null`, après avoir chargé l'intégralité du fichier audio en mémoire pour rien.
+
+**Commit isolé et réversible sur `fix/p0-162-d1-d2-review-ready` (PR #164, Draft).**
+- `00cd481` (`perf(fingerprint): stop reading whole audio files for a fingerprint that never worked`) :
+  - `lib/features/fingerprint/services/audio_processor.dart` : retour immédiat `null` derrière un drapeau privé `const` (sans `compute`, sans lecture disque, sans `audio_decoder`).
+  - `test/features/fingerprint/audio_processor_disabled_test.dart` (3 tests : retour `null` sans accès fichier ni canal `audio_decoder`, `fingerprintBatch` vide, mesure RSS sur fichier 192 MiB).
+  - `test/core/services/media_scanner_fingerprint_disabled_test.dart` (1 test d'intégration : indexation scanner sur le vrai schéma SQLite, conservation du `file_hash` MD5 et de la détection de doublons, `fingerprint` NULL / `is_identified` = 0).
+
+**CI (GitHub Actions, Mudoo QA Pipeline, SHA exact `00cd481a5f418f1a69e7fea1874d754699eee176`).**
+- Run `50659883630` (`pull_request`) : **success** — Analyze OK, Tests Flutter/FFI **216/216** (+4 vs `1de3046`), Detect Maestro OK, Release APK CI-only OK (Maestro & Firebase App Distribution : skipped).
+- Run `50659877235` (`push`) : **success** — mêmes jobs ; logs CI confirment l'exécution de `audio_processor_disabled_test.dart` avec `peak RSS growth during fingerprintFile: 0 MiB` (192 MiB).
+- Run `50659876084` (`pr_intelligence.yml`) : **failure** en 0 s (défaut préexistant).
+
+**Preuves locales (Windows, distinctes de la CI).**
+- `flutter analyze` : 11 issues préexistantes, 0 nouvelle, 0 erreur.
+- Suite complète `flutter test` : **216/216**.
+- Mesure RSS avant/après sur fichier 192 MiB : ~603 MiB avant (échec intentionnel du test) → **0 MiB** après.
+- **Build Android Debug local (`assembleDebug`) : ÉCHEC environnement** — `:app:mergeDebugNativeLibs` arrêté par manque d'espace disque (`There is not enough space on the disk`, `C:` à 892 Mo libres / 238 Go). Non validé localement.
+- **Galaxy S9+ Android 10 :** non testé (appareil non connecté).
+
+**Suivi et risques résiduels.** Commentaire de suivi posté sur PR #164 (n° 7892117569). Notion non mis à jour (pas d'accès dans cette session). Risques résiduels : build Debug local bloqué par l'espace disque `C:`, aucune validation physique S9+, `fingerprint_service.dart` non touché dans ce lot, Option B non commencée (requiert décision produit distincte + stratégie anti-collision + validation S9+). Rollback : `git revert 00cd481`. Gate : NO-GO fusion.
