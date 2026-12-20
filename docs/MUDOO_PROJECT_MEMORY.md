@@ -480,3 +480,40 @@ Le registre Notion avait 36 fiches ; les quatre PR ouvertes #166–#169 ont ét�
 **État du graphe.** `fix/sqlite-ssot-integration` @ `f75d882` ← #164 @ `66da12d` (= f75d882 + durcissement P0 complet). `fix/p0-162-d1-d2-hardening` @ `2f710a8` conservée comme référence (contenue dans #164). Prochaines améliorations identifiées : #166 (scan dedup safety), #158 (BUG-7), #145 (scanner reconcile), #168 (workflow manuel QA/APK), consolidation CI (#125/#132/#147-150/#159), #129 (Firestore rules), salvage #152, rebase #163 (wiring Gemma + protobuf-javalite). #167 vide.
 
 **Risques résiduels inchangés.** `expectedSha256` vide → tout usage Gemma refusé jusqu'à pinning (fail-closed voulu). Gemma non câblé dans `MainActivity`. `pr_intelligence.yml` échec instantané pré-existant.
+
+
+---
+
+## MUDOO-LOG-0010 — 2026-12-20 : #164 — test REPLACE, hash MD5 en flux, fallback commun
+
+*(Numérotation : 0008 et 0009 existent aussi dans `MUDOO_AUDIT_LOG.md` pour d'autres entrées ; ne pas les confondre.)*
+
+**Périmètre.** Priorité active retenue : #162 + #164 (propriétaire). #127 non touchée. Aucun merge, `main` inchangée (`844487e`), pas de migration, pas de modification de schéma/Firebase Rules/données, aucun APK distribué.
+
+**Commits sur `fix/p0-162-d1-d2-review-ready` (PR #164, Draft).**
+| SHA | Contenu |
+|---|---|
+| `66da12d` | Merge de `f75d882` (singleton `MudooDatabase.instance`) ; PR de nouveau MERGEABLE |
+| `a7cfd54` | Test : `ConflictAlgorithm.replace` de `PlaylistDao.addTrackLink` ne réécrit que la ligne pivot en conflit (nouvel id, `date_added` rafraîchi) ; `playlists` (id, date_created, date_modified) et `tracks` intacts. `replace` n'est utilisé que sur `playlist_tracks` et `settings`, deux tables que rien ne référence. |
+| `9d8dc9d` | `TrackDao` : MD5 de `file_hash` en flux |
+| `3e9ba91` | `MediaScannerService._computeFileHash` en flux via `lib/core/utils/file_hash.dart` partagé |
+| `1de3046` | Fallback commun `path:size:modifiedMs` (le scanner utilisait `DateTime.toString`, dépendant du fuseau) |
+
+Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants restent valides. Le fallback ne s'applique qu'aux fichiers illisibles, est lié au chemin (pas de faux doublon) et n'est recalculé que si le mtime change : aucune donnée à migrer.
+
+**CI (GitHub Actions, Mudoo QA Pipeline, par SHA exact).**
+| SHA | Analyze | Tests | Release APK CI-only | Runs |
+|---|---|---|---|---|
+| `66da12d` | success | 203 | success | 50525303316, 50525300097 |
+| `a7cfd54` | success | 204 | success | 50642267130, 50642263622 |
+| `9d8dc9d` | success | 207 | success | 50644258387, 50644254311 |
+| `1de3046` | success | 212 | success | 50646294943, 50646291914 |
+`pr_intelligence.yml` échoue en 0 s sur chaque SHA (défaut préexistant). Maestro et Firebase Distribution : skipped.
+
+**Preuves locales (Windows, non CI).** Suite complète 212/212. Mesure mémoire sur fichier de 192 MiB : croissance du pic RSS 0 MiB en flux contre 200 à 214 MiB avec `readAsBytes`. JUnit Android : BUILD SUCCESSFUL sur `66da12d` seulement (non relancé ensuite, aucune modification Kotlin).
+
+**Constats.** `TrackDao`/`PlaylistDao` n'ont aucun appelant dans `lib/` (tests uniquement). Aucun test d'indexation du scanner (API privée). `AudioProcessor.fingerprintFile` et `fingerprint_service` lisent encore le fichier entier : l'OOM d'indexation n'est pas totalement éliminé. Ajouter le même morceau à une autre position crée un second lien (comportement non modifié).
+
+**Mémoire et suivi.** Entrée précédente : LOG-0008 (rebase #164). Commentaire de suivi sur #164 : n° 7890014849. Notion non mis à jour (pas d'accès dans cette session).
+
+**Risques résiduels / suite.** Empreinte audio en lecture complète ; test d'indexation du scanner ; flux interrompu non simulé ; aucune recette sur Galaxy S9+ pour ces commits ; `expectedSha256` Gemma toujours vide (fail-closed voulu). Gate : NO-GO fusion, revue humaine indépendante requise. Gouvernance #121 : contradiction #162+#164 vs #127 toujours non tranchée par le propriétaire.
