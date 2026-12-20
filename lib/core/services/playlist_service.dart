@@ -185,6 +185,22 @@ class PlaylistService {
     }
   }
 
+  /// Maps a [SmartPlaylistType] to the `playlists.type` values allowed by the
+  /// schema CHECK constraint: manual, smart, favorites, recently_played,
+  /// recently_added, most_played, discover.
+  static String _schemaPlaylistType(SmartPlaylistType type) =>
+      switch (type) {
+        SmartPlaylistType.manual => 'manual',
+        SmartPlaylistType.favorites => 'favorites',
+        SmartPlaylistType.recentlyPlayed => 'recently_played',
+        SmartPlaylistType.recentlyAdded => 'recently_added',
+        SmartPlaylistType.mostPlayed => 'most_played',
+        SmartPlaylistType.discoverWeekly => 'discover',
+        SmartPlaylistType.neverPlayed ||
+        SmartPlaylistType.dailyMix =>
+          'smart',
+      };
+
   /// Refresh a specific smart playlist
   static Future<void> refreshSmartPlaylist(
     String playlistId,
@@ -238,7 +254,7 @@ class PlaylistService {
         await txn.insert('playlists', {
           'id': playlistId,
           'name': type.name,
-          'type': type.name,
+          'type': _schemaPlaylistType(type),
           'track_count': tracks.length,
           'date_created': now,
           'date_modified': now,
@@ -248,7 +264,7 @@ class PlaylistService {
           'playlists',
           {
             'name': type.name,
-            'type': type.name,
+            'type': _schemaPlaylistType(type),
             'track_count': tracks.length,
             'date_modified': now,
           },

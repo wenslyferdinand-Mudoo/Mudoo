@@ -177,6 +177,23 @@ class GemmaChannel(private val context: Context) {
                                 result.error("MODEL_NOT_FOUND", "Model not downloaded. Call startDownload first.", null)
                                 return@launch
                             }
+                            // Fail-closed integrity gate: LlmInference only ever
+                            // receives a file whose SHA-256 matched the trusted
+                            // fingerprint. An unverified model is never loaded.
+                            val verified = try {
+                                modelManager.verifyChecksum(type)
+                            } catch (e: Exception) {
+                                result.error("INTEGRITY_CHECK_ERROR", "Model integrity check failed: ${e.message}", null)
+                                return@launch
+                            }
+                            if (!verified) {
+                                result.error(
+                                    "INTEGRITY_CHECK_FAILED",
+                                    "Model refused: missing or mismatched SHA-256 fingerprint.",
+                                    null,
+                                )
+                                return@launch
+                            }
                             inferenceService.loadModel(modelPath, maxTokens)
                             result.success(true)
                         } catch (e: OutOfMemoryError) {

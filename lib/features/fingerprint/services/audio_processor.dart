@@ -10,8 +10,17 @@ class AudioProcessor {
   /// Extract PCM samples and generate a fingerprint for an audio file.
   /// Runs in a background isolate to avoid blocking the UI.
   static Future<String?> fingerprintFile(String filePath) async {
+    if (!_enabled) return null;
     return compute(_fingerprintFileIsolate, filePath);
   }
+
+  /// Fingerprinting is disabled on purpose. The isolate path below never
+  /// produced a result: audio_decoder uses a MethodChannel, which throws in a
+  /// compute() isolate (no BackgroundIsolateBinaryMessenger), and the error was
+  /// swallowed after the whole file had already been read into memory.
+  /// Re-enabling requires a product decision and a decoding design that runs
+  /// on the root isolate with a bounded window.
+  static const bool _enabled = false;
 
   /// Internal isolate function for fingerprinting.
   static Future<String?> _fingerprintFileIsolate(String filePath) async {

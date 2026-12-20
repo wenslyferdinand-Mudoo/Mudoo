@@ -2,9 +2,16 @@ name: Mudoo QA Pipeline
 
 on:
   push:
-    branches: [main, develop, integration/p0-pr128-pr160-consolidation]
+    branches:
+      - main
+      - develop
+      - integration/p0-pr128-pr160-consolidation
+      - fix/p0-162-d1-d2-hardening
+      - fix/p0-162-d1-d2-review-ready
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - integration/p0-pr128-pr160-consolidation
 
 permissions:
   contents: read
@@ -113,6 +120,10 @@ jobs:
           test -f android/gradle/wrapper/gradle-wrapper.properties || { echo "::error::Gradle wrapper properties are missing"; exit 1; }
           grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
           android/gradlew --version
+
+      - name: Run Android JVM unit tests
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        working-directory: android
 
       - name: Build APK (CI validation only; debug signing explicitly allowed)
         env:
