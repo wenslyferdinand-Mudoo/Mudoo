@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
@@ -932,6 +933,64 @@ void main() {
       );
     });
 
+    test('TrackDao.md5OfFile streams and matches md5.convert on all sizes', () async {
+      for (final size in [0, 1, 65535, 65536, 65537, 5 * 1024 * 1024 + 3]) {
+        final f = File('${tmpDir.path}/s$size.bin');
+        await f.writeAsBytes(List<int>.generate(size, (i) => (i * 31 + 7) & 0xff));
+        expect(
+          await TrackDao.md5OfFile(f),
+          md5.convert(await f.readAsBytes()).toString(),
+          reason: 'size $size',
+        );
+      }
+      expect(
+        await TrackDao.md5OfFile(File('${tmpDir.path}/s0.bin')),
+        'd41d8cd98f00b204e9800998ecf8427e',
+      );
+    });
+
+    test('TrackDao.md5OfFile handles a 64 MiB file identically', () async {
+      final f = File('${tmpDir.path}/big.bin');
+      final sink = f.openWrite();
+      final block = List<int>.generate(1024 * 1024, (i) => (i ^ (i >> 8)) & 0xff);
+      final collector = _DigestCollector();
+      final expectedSink = md5.startChunkedConversion(collector);
+      for (var i = 0; i < 64; i++) {
+        sink.add(block);
+        expectedSink.add(block);
+      }
+      await sink.close();
+      expectedSink.close();
+      expect(await f.length(), 64 * 1024 * 1024);
+      expect(await TrackDao.md5OfFile(f), collector.value.toString());
+    });
+
+    test('TrackDao.md5OfFile rejects missing and unreadable inputs; '
+        'insertTrack falls back to the path:size:mtime hash', () async {
+      await expectLater(
+        TrackDao.md5OfFile(File('${tmpDir.path}/absent.mp3')),
+        throwsA(anything),
+      );
+      await expectLater(TrackDao.md5OfFile(File(tmpDir.path)), throwsA(anything));
+
+      final ghost = '${tmpDir.path}/ghost.mp3';
+      await TrackDao().insertTrack(
+        AudioTrack(
+          id: 'ghost',
+          path: ghost,
+          title: 'G',
+          durationMs: 1,
+          fileSize: 42,
+          lastModified: DateTime.fromMillisecondsSinceEpoch(1000),
+        ),
+      );
+      final row = (await db.query('tracks', where: 'id = ?', whereArgs: ['ghost'])).single;
+      expect(
+        row['file_hash'],
+        md5.convert(utf8.encode('$ghost:42:1000')).toString(),
+      );
+    });
+
     test(
       'PlaylistDao.addTrackLink ConflictAlgorithm.replace only rewrites the '
       'conflicting pivot row and never cascades to playlists or tracks',
@@ -1117,4 +1176,14 @@ Future<int> _count(
 ]) async {
   final rows = await database.rawQuery(sql, arguments);
   return rows.single.values.single as int;
+}
+
+class _DigestCollector implements Sink<Digest> {
+  late Digest value;
+
+  @override
+  void add(Digest data) => value = data;
+
+  @override
+  void close() {}
 }
