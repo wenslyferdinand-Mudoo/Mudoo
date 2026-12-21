@@ -1130,6 +1130,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               children: [
                 Text(
                   song.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: context.adaptiveText,
                     fontWeight: FontWeight.w600,
@@ -1137,6 +1139,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 ),
                 Text(
                   song.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.adaptiveMutedText,
                   ),

@@ -221,7 +221,9 @@ class MetadataService {
   static String _titleFromPath(String filePath) {
     final fileName = filePath.split('/').last.split('\\').last;
     final dot = fileName.lastIndexOf('.');
-    return dot > 0 ? fileName.substring(0, dot) : fileName;
+    return AudioTrack.cleanDisplayTitle(
+      dot > 0 ? fileName.substring(0, dot) : fileName,
+    );
   }
 
   // ────────────────────────────────────────────────

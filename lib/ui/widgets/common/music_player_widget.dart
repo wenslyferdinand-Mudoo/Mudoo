@@ -365,7 +365,7 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          track?.title ?? l10n.noMusic,
+                          track?.displayTitle ?? l10n.noMusic,
                           style: const TextStyle(
                             color: MudooTheme.onBackground,
                             fontSize: 16,
@@ -377,7 +377,7 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
                         const SizedBox(height: 3),
                         Text(
                           track != null
-                              ? '${track.artist}  •  ${track.album}'
+                              ? '${track.displayArtist}  •  ${track.displayAlbum}'
                               : l10n.noMusic,
                           style: const TextStyle(
                             color: MudooTheme.onSurfaceMuted,
@@ -634,7 +634,7 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          track?.title ?? l10n.appName,
+                          track?.displayTitle ?? l10n.appName,
                           style: const TextStyle(
                             color: MudooTheme.onBackground,
                             fontSize: 12,
@@ -644,7 +644,7 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          track?.artist ?? '—',
+                          track?.displayArtist ?? '—',
                           style: const TextStyle(
                             color: MudooTheme.onSurfaceMuted,
                             fontSize: 10,

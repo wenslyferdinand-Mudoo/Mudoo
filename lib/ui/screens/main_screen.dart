@@ -180,7 +180,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          currentTrack.title,
+                          currentTrack.displayTitle,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w600,
@@ -191,7 +191,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          currentTrack.artist,
+                          currentTrack.displayArtist,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,
@@ -333,7 +333,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       context,
       PageRouteBuilder(
         pageBuilder: (_, __, ___) => NowPlayingScreen(
-          song: {'title': track.title, 'artist': track.artist},
+          song: {
+            'title': track.displayTitle,
+            'artist': track.displayArtist,
+          },
         ),
         transitionsBuilder: (_, anim, __, child) => SlideTransition(
           position: Tween(

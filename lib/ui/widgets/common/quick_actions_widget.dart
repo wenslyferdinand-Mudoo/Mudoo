@@ -108,16 +108,18 @@ class QuickActionsWidget extends ConsumerWidget {
                     size: 16,
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    currentTrack != null
-                        ? currentTrack.title
-                        : 'Rechercher votre musique...',
-                    style: const TextStyle(
-                      color: MudooTheme.onSurfaceMuted,
-                      fontSize: 12,
+                  Expanded(
+                    child: Text(
+                      currentTrack != null
+                          ? currentTrack.displayTitle
+                          : 'Rechercher votre musique...',
+                      style: const TextStyle(
+                        color: MudooTheme.onSurfaceMuted,
+                        fontSize: 12,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
@@ -250,32 +252,35 @@ class QuickActionsWidget extends ConsumerWidget {
                               size: 14,
                             ),
                             const SizedBox(width: 6),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  track.title,
-                                  style: TextStyle(
-                                    color: isActive
-                                        ? MudooTheme.onBackground
-                                        : MudooTheme.onSurface,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 150),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    track.displayTitle,
+                                    style: TextStyle(
+                                      color: isActive
+                                          ? MudooTheme.onBackground
+                                          : MudooTheme.onSurface,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  track.artist,
-                                  style: const TextStyle(
-                                    color: MudooTheme.onSurfaceMuted,
-                                    fontSize: 9,
+                                  Text(
+                                    track.displayArtist,
+                                    style: const TextStyle(
+                                      color: MudooTheme.onSurfaceMuted,
+                                      fontSize: 9,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),

@@ -940,9 +940,9 @@ extension SongToTrackExtension on Song {
 extension TrackToSongExtension on TrackEntity {
   Song toSong() => Song(
     id: id,
-    title: title,
-    artist: artist,
-    album: album,
+    title: displayTitle,
+    artist: displayArtist,
+    album: displayAlbum,
     albumArt: coverUrl ?? '',
     duration: duration.inMilliseconds,
     filePath: path,

@@ -770,7 +770,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                               MediaQuery.of(
                                                                 context,
                                                               ).size.height *
-                                                              0.42,
+                                                              0.34,
                                                           child:
                                                               _buildAudioReactiveVisualizer(
                                                                 isPlaying,
@@ -847,14 +847,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
             // Queue overlay
             if (_showQueue) _buildQueueOverlay(),
-
-            // Smart contextual menu overlay - Synchronisé avec état lecture
-            ValueListenableBuilder<bool>(
-              valueListenable: audioService.isPlaying,
-              builder: (context, isPlaying, child) {
-                return _buildSmartMenuButton(isPlaying);
-              },
-            ),
           ],
         ),
       ),
@@ -902,10 +894,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           ),
 
           // Dynamic title with mood indicator
-          Column(
-            children: [
-              Text(
-                'NOW PLAYING',
+          Expanded(
+            child: Column(
+              children: [
+                Text(
+                  'NOW PLAYING',
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                   color: context.adaptiveMutedText,
                   letterSpacing: 3,
@@ -940,14 +933,28 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   ),
                 ),
               ),
-            ],
+              ],
+            ),
           ),
 
-          // Settings/more options with glassmorphism
-          _buildGlassmorphicButton(
-            onTap: () => _showAccessibilityOptions(),
-            icon: Icons.more_vert_rounded,
-            size: 48,
+          // Track options + accessibility with glassmorphism
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildGlassmorphicButton(
+                onTap: () => _showSmartContextualMenu(
+                  UnifiedAudioService.instance.isPlaying.value,
+                ),
+                icon: Icons.more_vert_rounded,
+                size: 48,
+              ),
+              const SizedBox(width: 8),
+              _buildGlassmorphicButton(
+                onTap: () => _showAccessibilityOptions(),
+                icon: Icons.accessibility_new_rounded,
+                size: 48,
+              ),
+            ],
           ),
         ],
       ),
@@ -2247,7 +2254,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           width: 1,
         ),
       ),
-      child: ListTile(
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         leading: Container(
           width: 40,
           height: 40,
@@ -2300,35 +2311,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 ),
               )
             : Icon(Icons.drag_handle_rounded, color: context.adaptiveMutedText),
-      ),
-    );
-  }
-
-  // Smart contextual menu button
-  Widget _buildSmartMenuButton(bool isPlaying) {
-    return Positioned(
-      top: MediaQuery.of(context).padding.top + 80,
-      right: 20,
-      child: GestureDetector(
-        onTap: () => _showSmartContextualMenu(isPlaying),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Colors.white.withAlpha(30), Colors.white.withAlpha(10)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withAlpha(40), width: 1),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withAlpha(50), blurRadius: 10),
-            ],
-          ),
-          child: const Icon(
-            Icons.more_vert_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
         ),
       ),
     );
@@ -2446,7 +2428,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     required String subtitle,
     required VoidCallback onTap,
   }) {
-    return ListTile(
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
       leading: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
@@ -2469,6 +2453,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
       ),
       onTap: onTap,
+      ),
     );
   }
 
@@ -2656,7 +2641,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 ),
               ),
               const SizedBox(height: 24),
-              SwitchListTile(
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
                 title: Text(
                   'Reduce Motion',
                   style: Theme.of(
@@ -2675,6 +2662,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   setState(() => _motionReduced = value);
                   Navigator.pop(context);
                 },
+                ),
               ),
               const SizedBox(height: 16),
             ],

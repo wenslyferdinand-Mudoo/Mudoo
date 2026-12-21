@@ -114,12 +114,24 @@ class AudioTrack {
   /// Calcule le titre affichable (interne)
   static String _computeDisplayTitle(String title, String path) {
     if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
+      return cleanDisplayTitle(title);
     }
     // Extraire le nom de fichier sans extension
     final fileName = path.split('/').last.split('\\').last;
     final dotIndex = fileName.lastIndexOf('.');
-    return dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+    final base = dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+    return cleanDisplayTitle(base);
+  }
+
+  /// Nettoie un titre manifestement issu d'un nom de fichier
+  /// (≥ 2 underscores → espaces). Les vrais tags ID3 (ex. « blink_182 »)
+  /// sont préservés car ils n'ont presque jamais 2 underscores.
+  static String cleanDisplayTitle(String value) {
+    if ('_'.allMatches(value).length < 2) return value;
+    return value
+        .replaceAll('_', ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 
   /// Calcule la chaîne de recherche normalisée (interne)

@@ -1318,8 +1318,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ),
             ],
           ),
-          child: ClipRRect(
+          child: Material(
+            type: MaterialType.transparency,
             borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+            clipBehavior: Clip.antiAlias,
             child: Column(children: children),
           ),
         ),

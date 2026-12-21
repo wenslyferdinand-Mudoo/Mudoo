@@ -161,11 +161,13 @@ class TrackEntity {
   /// Display title (falls back to filename if empty)
   String get displayTitle {
     if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
+      return AudioTrack.cleanDisplayTitle(title);
     }
     final fileName = path.split('/').last.split('\\').last;
     final dotIndex = fileName.lastIndexOf('.');
-    return dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName;
+    return AudioTrack.cleanDisplayTitle(
+      dotIndex > 0 ? fileName.substring(0, dotIndex) : fileName,
+    );
   }
 
   /// Display artist (never empty)
