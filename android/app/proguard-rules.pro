@@ -71,3 +71,10 @@
 # Keep R classes
 -keep class **.R$* { *; }
 -keep class **.R { *; }
+
+# MediaPipe tasks-genai internal Protobuf compile-time annotations (R8)
+-dontwarn com.google.protobuf.Internal$ProtoMethodMayReturnNull
+-dontwarn com.google.protobuf.Internal$ProtoNonnullApi
+-dontwarn com.google.protobuf.ProtoField
+-dontwarn com.google.protobuf.ProtoPresenceBits
+-dontwarn com.google.protobuf.ProtoPresenceCheckedField
