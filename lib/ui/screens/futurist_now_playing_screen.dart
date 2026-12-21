@@ -13,6 +13,10 @@ import '../../models/track_entity.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart' show Song;
 import '../../providers/audio_provider.dart';
+import '../../providers/playlist_provider.dart';
+import '../../services/audio_library_manager.dart';
+import '../../features/playlist/services/playlist_service.dart';
+import '../../models/audio_track.dart';
 import '../../ui/screens/edit_track_screen.dart';
 import 'equalizer_screen.dart';
 import '../../ui/theme/theme_extensions.dart';
@@ -145,8 +149,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   bool _showLyrics = false;
   bool _showListeningModes = false;
   bool _showQueue = false;
-  bool _hqEnabled = false;
-  bool _spatialAudioEnabled = false;
   bool _motionReduced = false;
   final bool _beatHapticsEnabled = true;
   final String _lyricsText = '';
@@ -803,12 +805,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                           repeatMode,
                                                         ),
 
-                                                        // Smart features row
-                                                        _buildSmartFeaturesRow(
-                                                          l10n,
-                                                          currentTrack,
-                                                        ),
-
                                                         // AI recommendation preview
                                                         _buildAiRecommendationCard(
                                                           currentTrack,
@@ -1332,14 +1328,28 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
 
               const SizedBox(width: 20),
 
-              // Share button
+              // Sleep timer button
               _buildAnimatedActionButton(
-                icon: Icons.share_rounded,
-                isActive: false,
-                activeColor: context.adaptiveBackground,
+                icon: Icons.timer_rounded,
+                isActive: _sleepTimer != SleepTimerOption.off,
+                activeColor: _moodColors[0],
                 onTap: () {
                   HapticService().tap();
-                  // Share functionality
+                  _showSleepTimerPicker();
+                },
+              ),
+
+              const SizedBox(width: 20),
+
+              // Queue button
+              _buildAnimatedActionButton(
+                icon: Icons.queue_music_rounded,
+                isActive: _showQueue,
+                activeColor: _moodColors[1],
+                onTap: () {
+                  HapticService().tap();
+                  _updateQueueFromPlaylist();
+                  setState(() => _showQueue = !_showQueue);
                 },
               ),
             ],
@@ -1677,110 +1687,171 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   }
 
   // Smart features row
-  Widget _buildSmartFeaturesRow(
-    AppLocalizations l10n,
-    TrackEntity? currentTrack,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _buildSmartFeatureButton(
-            icon: Icons.high_quality_rounded,
-            label: _hqEnabled ? 'Hi-Res' : 'HQ',
-            isActive: _hqEnabled,
-            onTap: () {
-              HapticService().tap();
-              setState(() => _hqEnabled = !_hqEnabled);
-              _showFeatureToast(
-                _hqEnabled
-                    ? 'Qualité haute résolution activée'
-                    : 'Mode standard',
-              );
-            },
+  AudioTrack _resolveAudioTrack(TrackEntity entity) {
+    for (final track in AudioLibraryManager().library) {
+      if (track.id == entity.id) return track;
+    }
+    return AudioTrack(
+      id: entity.id,
+      path: entity.path,
+      title: entity.title,
+      artist: entity.artist,
+      album: entity.album,
+      durationMs: entity.duration.inMilliseconds,
+    );
+  }
+
+  void _showAddToPlaylistPicker(TrackEntity track) {
+    final audioTrack = _resolveAudioTrack(track);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
           ),
-          _buildSmartFeatureButton(
-            icon: Icons.spatial_audio_rounded,
-            label: 'Spatial',
-            isActive: _spatialAudioEnabled,
-            onTap: () {
-              HapticService().tap();
-              setState(() => _spatialAudioEnabled = !_spatialAudioEnabled);
-              _showFeatureToast(
-                _spatialAudioEnabled ? 'Audio spatial activé' : 'Audio stéréo',
-              );
-            },
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white.withAlpha(30),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Add to Playlist',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Consumer(
+                builder: (context, ref, _) {
+                  final playlists = ref.watch(playlistProvider);
+                  if (playlists.isEmpty) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        'Aucune playlist pour le moment',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: context.adaptiveMutedText,
+                        ),
+                      ),
+                    );
+                  }
+                  return ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 320),
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: playlists.length,
+                      itemBuilder: (context, index) {
+                        final playlist = playlists[index];
+                        return ListTile(
+                          leading: const Icon(
+                            Icons.queue_music_rounded,
+                            color: Colors.white,
+                          ),
+                          title: Text(
+                            playlist.name,
+                            style: const TextStyle(color: Colors.white),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${playlist.trackCount} titres',
+                            style: TextStyle(
+                              color: context.adaptiveMutedText,
+                            ),
+                          ),
+                          onTap: () async {
+                            Navigator.pop(sheetContext);
+                            await ref
+                                .read(playlistProvider.notifier)
+                                .addTrack(playlist.id, audioTrack);
+                            _showFeatureToast(
+                              'Ajouté à « ${playlist.name} »',
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.playlist_add_rounded,
+                  color: Colors.white,
+                ),
+                title: const Text(
+                  'Nouvelle playlist',
+                  style: TextStyle(color: Colors.white),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _showCreatePlaylistDialog(audioTrack);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
           ),
-          _buildSmartFeatureButton(
-            icon: Icons.cast_rounded,
-            label: 'Cast',
-            isActive: false,
-            onTap: () {
-              HapticService().tap();
-              // Cast functionality
-            },
-          ),
-          _buildSmartFeatureButton(
-            icon: Icons.queue_music_rounded,
-            label: 'Queue',
-            isActive: _showQueue,
-            onTap: () {
-              HapticService().tap();
-              _updateQueueFromPlaylist();
-              setState(() => _showQueue = !_showQueue);
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildSmartFeatureButton({
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              gradient: isActive
-                  ? LinearGradient(
-                      colors: [
-                        _moodColors[0].withAlpha(60),
-                        _moodColors[0].withAlpha(30),
-                      ],
-                    )
-                  : null,
-              color: isActive ? null : Colors.white.withAlpha(10),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isActive
-                    ? _moodColors[0].withAlpha(150)
-                    : Colors.white.withAlpha(30),
-                width: 1,
-              ),
-            ),
-            child: Icon(
-              icon,
-              color: isActive ? _moodColors[0] : context.adaptiveMutedText,
-              size: 22,
+  void _showCreatePlaylistDialog(AudioTrack audioTrack) {
+    final controller = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF1A1A2E),
+        title: const Text(
+          'Nouvelle playlist',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'Nom de la playlist',
+            hintStyle: TextStyle(color: context.adaptiveMutedText),
+            enabledBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Colors.white24),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: isActive ? _moodColors[0] : context.adaptiveMutedText,
-              fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-            ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Annuler'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              Navigator.pop(dialogContext);
+              final playlist = await PlaylistService().create(name: name);
+              await ref
+                  .read(playlistProvider.notifier)
+                  .addTrack(playlist.id, audioTrack);
+              _showFeatureToast('Ajouté à « $name »');
+            },
+            child: const Text('Créer'),
           ),
         ],
       ),
@@ -2385,6 +2456,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 subtitle: 'Save to your collection',
                 onTap: () {
                   Navigator.pop(context);
+                  final track =
+                      UnifiedAudioService.instance.currentTrack.value;
+                  if (track != null) {
+                    _showAddToPlaylistPicker(track);
+                  }
                 },
               ),
               _buildMenuItem(

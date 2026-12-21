@@ -85,6 +85,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                       currentTrack,
                       isPlaying,
                       progress,
+                      posMs,
+                      durMs,
                     );
                   },
                 );
@@ -101,6 +103,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
     TrackEntity track,
     bool isPlaying,
     double progress,
+    int posMs,
+    int durMs,
   ) {
     return GestureDetector(
       onTap: () {
@@ -184,7 +188,9 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          track.displayArtist,
+                          durMs > 0
+                              ? '${track.displayArtist} · ${_fmtMs(posMs)} / ${_fmtMs(durMs)}'
+                              : track.displayArtist,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: MudooTheme.accent),
                           maxLines: 1,
@@ -244,6 +250,13 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer>
         ),
       ),
     );
+  }
+
+  String _fmtMs(int ms) {
+    final d = Duration(milliseconds: ms);
+    final m = d.inMinutes;
+    final s = d.inSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   Widget _buildArtWidget(bool isPlaying) {

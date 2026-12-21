@@ -99,6 +99,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       currentTrack,
                       isPlaying,
                       progress,
+                      posMs,
+                      durMs,
                     );
                   },
                 );
@@ -114,6 +116,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     TrackEntity currentTrack,
     bool isPlaying,
     double progress,
+    int posMs,
+    int durMs,
   ) {
     return GestureDetector(
       onTap: () {
@@ -191,7 +195,9 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          currentTrack.displayArtist,
+                          durMs > 0
+                              ? '${currentTrack.displayArtist} · ${_fmtMs(posMs)} / ${_fmtMs(durMs)}'
+                              : currentTrack.displayArtist,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,
@@ -326,6 +332,13 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         ),
       ),
     );
+  }
+
+  String _fmtMs(int ms) {
+    final d = Duration(milliseconds: ms);
+    final m = d.inMinutes;
+    final s = d.inSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
   }
 
   void _openFullPlayer(TrackEntity track) {
