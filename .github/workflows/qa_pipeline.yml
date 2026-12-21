@@ -125,6 +125,8 @@ jobs:
           android/gradlew --version
 
       - name: Diagnose MediaPipe and Protobuf release dependencies
+        env:
+          MUDOO_ALLOW_DEBUG_RELEASE_SIGNING: "true"
         working-directory: android
         shell: bash
         run: |
