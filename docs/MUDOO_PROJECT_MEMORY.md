@@ -710,3 +710,46 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 
 **Rollback.** `git revert 9b31fb8` sur `fix/sqlite-ssot-audit`.
 
+
+## MUDOO-LOG-0017 — 2026-12-21 : `fix/sqlite-ssot-audit` — Refonte plate premium de la Bibliothèque + déduplication multi-alias Android (`e9e67d3`)
+
+**Périmètre.** Refonte complète de `library_screen.dart` alignée sur la référence `Mudoo-Web` (`LibraryScreen.tsx`, `LibraryCategoryBar.tsx`, `TrackRow.tsx`) et la direction de la PR #167 (`feat/ui-flat-polish` : zéro dégradé décoratif, tuiles initiales couleur unie, titres nettoyés). Correction en profondeur des doublons de la bibliothèque. Validation sur S9+ (`SM_G965U`, Android 10). Aucun merge, `main` intacte.
+
+**Commit local `e9e67d3` sur `fix/sqlite-ssot-audit`** (5 fichiers, +685/-402) :
+1. **`library_screen.dart`** — refonte plate :
+   - Header plat (titre + compteur + boutons sort/rescan), plus de glassmorphism ni glow ; classe `_FuturisticIconBtn` supprimée.
+   - Barre de catégories = **tabs texte avec indicateur bottom-border** (style `LibraryCategoryBar` web), icônes supprimées.
+   - `_LibraryTrackTile` plat : artwork, `displayTitle` nettoyé, sous-titre artiste, durée, ♥ favori, **menu ⋮ réel** (Lire / Ajouter à la file via `UnifiedAudioService.addToQueue` / Ajouter à une playlist — sheet `playlistProvider` + création / Modifier les infos via `EditTrackScreen`).
+   - Cartes groupe (genre/artiste/album/langue/style) : **tuiles initiales 1-2 lettres couleur unie** (`_initials`), surfaces plates + outline, dégradés et glow supprimés ; scan banner aplati.
+2. **`library_provider.dart`** — **`dedupeLibraryTracks`** : canonicalisation des chemins couvrant **tous les alias Android du stockage interne** (`/sdcard`, `/mnt/sdcard`, `/storage/self/primary` → `/storage/emulated/0`) — cause racine des doublons ×2/x3 confirmée sur le S9+ (`/sdcard` → `/storage/self/primary` symlink, `/storage/emulated/0` bind mount, résolution symlink non unifiée).
+3. **`music_scanner_service.dart`** — `_existingDirs` normalise `/storage/self/primary` → `/storage/emulated/0` : les racines symlinkées ne sont plus scannées en double (**division par ~2 du travail de scan** — le CPU tournait à 90 % pendant 8+ min à cause du double scan).
+4. **`audio_track.dart`** — `cleanDisplayTitle` remplace **toujours** les underscores (plus seulement ≥ 2) et `_computeDisplayTitle` retire les préfixes de numéro de piste des noms de fichiers (`01 - `, `01.`, `01_`).
+5. **Tests** — 4 nouveaux tests unitaires `dedupeLibraryTracks` (alias multiples, fichiers distincts conservés, ordre première occurrence) : **17/17 passés**.
+
+**Validation.**
+- `flutter analyze` (tous fichiers modifiés) : **0 issue** ; `flutter test test/widget_test.dart` : **66/66** ; `library_provider_helpers_test.dart` : **17/17**.
+- Déploiements S9+ : design plat confirmé visuellement (captures : tabs texte + underline, rows plates, genre drill-down avec tuiles initiales, mini-player `artiste · pos/dur`) — PID `10406` puis `22639`.
+
+**Bug architectural majeur identifié (pas encore corrigé) :** `MediaLibraryService.getAllSongs()` **rescanne tout le filesystem à chaque cold start** (aucune persistance SQLite de la bibliothèque malgré le socle SSOT) ; l'extraction de métadonnées synchrone (~10 s/batch de 20 sur S9+) prend 10-25 min pour ~1450 fichiers, et le scan initial démarre **avant** l'attribution des permissions sur fresh install (0 fichier trouvé, message obsolète persistant). Conséquences : jank démarrage, CPU 90 %, bibliothèque vide tant que le scan n'est pas terminé. **Correctif recommandé : persister la bibliothèque en SQLite, scan incrémental en arrière-plan, scan différé après permission.**
+
+**Incident environnement :** `INSTALL_FAILED_INSUFFICIENT_STORAGE` sur le S9+ — **stockage du téléphone presque plein** ; flutter désinstalle/réinstalle à chaque déploiement, ce qui efface la DB à chaque fois.
+
+**Checklist globale de suivi :**
+- [x] Mini-lecteur docké + `artiste · pos/dur`, recherche, Smart Mix, durées, i18n créole
+- [x] Doublons bibliothèque — **cause racine corrigée** (alias `/sdcard`/`mnt`/`self/primary`) au scanner + provider, tests unitaires
+- [x] Titres nettoyés (underscores systématiques + numéros de piste fichiers)
+- [x] Overflows RenderFlex corrigés
+- [x] Now Playing : barre utilitaire 100 % réelle, placebo éliminé, Égaliseur header, « Add to Playlist » fonctionnel
+- [x] Accueil premium minimal aligné Mudoo-Web
+- [x] **Bibliothèque refondue plate premium** (tabs texte, rows clean, menu ⋮ réel, cartes initiales unies)
+- [x] PR #153, #170, #171 : CI 100 % verte
+- [ ] **CRITIQUE — Bibliothèque non persistée en SQLite** : rescan complet à chaque cold start (10-25 min, CPU 90 %, jank) ; scan pré-permission sur fresh install ; à refactorer (SSOT + scan incrémental différé)
+- [ ] **Stockage S9+ presque plein** (`INSTALL_FAILED_INSUFFICIENT_STORAGE`) — informer le propriétaire
+- [ ] Push de `e9e67d3` + re-validation CI PR #153
+- [ ] Profilage jank démarrage (`Skipped 143 frames`) — lié au scan ci-dessus
+- [ ] Wrapper Gradle `8.11.1` → `>= 8.14.0`
+- [ ] Nettoyage fichiers temporaires non trackés
+- [ ] Code mort `main` (PR #168) + workflows `pr_intelligence.yml`/`qa_pipeline.yml` en échec
+- [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
+
+**Rollback.** `git revert e9e67d3` sur `fix/sqlite-ssot-audit`.
