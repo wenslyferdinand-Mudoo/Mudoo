@@ -129,16 +129,16 @@ jobs:
         shell: bash
         run: |
           set -uo pipefail
-          : > ../protobuf-dependency-insight.log
+          : > protobuf-dependency-insight.log
 
           ./gradlew --no-daemon :app:dependencyInsight \
             --dependency com.google.protobuf:protobuf-javalite \
-            --configuration releaseRuntimeClasspath 2>&1 | tee ../protobuf-dependency-insight.log
+            --configuration releaseRuntimeClasspath 2>&1 | tee protobuf-dependency-insight.log
           javalite_status=${PIPESTATUS[0]}
 
           ./gradlew --no-daemon :app:dependencyInsight \
             --dependency com.google.protobuf:protobuf-java \
-            --configuration releaseRuntimeClasspath 2>&1 | tee -a ../protobuf-dependency-insight.log
+            --configuration releaseRuntimeClasspath 2>&1 | tee -a protobuf-dependency-insight.log
           protobuf_java_status=${PIPESTATUS[0]}
 
           if [[ "$javalite_status" -ne 0 || "$protobuf_java_status" -ne 0 ]]; then
