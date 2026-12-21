@@ -633,3 +633,42 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 
 **Rollback.** `git revert 171617b a227d3d` sur `fix/sqlite-ssot-audit` ; `git revert e1d55ff` sur PR #170 ; `git revert 9c75885` sur PR #171.
 
+## MUDOO-LOG-0015 — 2026-12-21 : `fix/sqlite-ssot-audit` — Nettoyage premium minimal aligné Mudoo-Web, wordmark header & déplacement Égaliseur (`8db40f1`)
+
+**Périmètre.** Refonte visuelle « clean & premium » de l'Accueil alignée sur le dépôt de référence `Mudoo-Web` (`src/screens/HomeScreen.tsx` : pilules point+label sans icônes, stats chiffre+label, en-têtes de section texte seul), remplacement du titre texte par le wordmark logo, consolidation des raccourcis Now Playing, et suppression des émojis visibles dans l'UI. Validation en direct sur Samsung Galaxy S9+ (`SM_G965U`, Android 10, `4845304e564f3098`). Aucun merge effectué, `main` intacte, aucun APK distribué.
+
+**Commit local `8db40f1` sur `fix/sqlite-ssot-audit`** (`feat(home): premium-minimal UI cleanup aligned with Mudoo-Web reference`, 11 fichiers, +76/-197) :
+1. **Header Accueil (`home_screen.dart`)** — texte `Mudoo` remplacé par `Image.asset('assets/images/mudoo_wordmark.png', height: 28)` teinté via `BlendMode.srcIn` : **blanc en thème sombre, noir en thème clair** (`Theme.of(context).brightness`, `semanticLabel: 'Mudoo'`). Nouvel asset `assets/images/mudoo_wordmark.png` (888×235, canal alpha natif propre ; `assets/images/` déjà déclaré dans `pubspec.yaml`).
+2. **Sélecteur d'humeur** — cartes icône+dégradé remplacées par des **pilules point coloré + label** (fond surface plat, bordure outline ; sélection = bordure teintée + fond `color@0.12`), palette Mudoo-Web : Energy `#FF4757`, Focus `#00D1FF`, Chill `#00C897`, Sport `#FFB800` (5 → 4 entrées, `Soirée` retirée).
+3. **Stats & actions** — icônes retirées des 3 `_StatCard` (valeur+label seuls) ; icône `smart_toy` retirée du bouton Smart Mix (`_QuickActionBtn.icon` désormais optionnel) ; icône micro décorative retirée de la barre de recherche.
+4. **En-têtes de section** — paramètre `icon` et container icône supprimés de `_buildSectionHeader` (titre + « Voir tout » seuls) ; 5 appels mis à jour.
+5. **Now Playing (`futurist_now_playing_screen.dart`)** — bouton Reduce Motion indépendant supprimé du header (déjà présent dans le menu ⋮, méthode `_showAccessibilityOptions` orpheline retirée) ; **Égaliseur Principal déplacé de l'Accueil vers le header Now Playing** (`Icons.equalizer_rounded` → `EqualizerScreen()`, à gauche du ⋮, haptique conservée) ; import `equalizer_screen.dart` retiré de `home_screen.dart`.
+6. **Émojis UI supprimés** — `♥` chip favoris vide → `'Aucun favori pour le moment'` (`home_screen.dart`) ; `🔥` stat série → `'12'` (`profile_screen.dart`) ; `✏️` hint paramètres → `'icône de modification'` (`settings_screen.dart`) ; `♡` sous-titre favoris vide → `'le cœur'` (`empty_state_widget.dart`).
+7. **Registrants de plugins régénérés** (linux/macos/windows) suite aux deps `record`/`home_widget` ajoutées en `171617b`.
+
+**Validation.**
+- `flutter analyze` sur les 4 fichiers UI modifiés : **0 issue**. `flutter test test/widget_test.dart` : **66/66 passés**.
+- Redéploiement S9+ (`flutter run -d 4845304e564f3098`) → **PID `9533`**, 11/11 services OK ; logcat : **0 `EXCEPTION CAUGHT`, 0 `OVERFLOWED`, 0 assertion `ListTile`, 0 FATAL**.
+- Capture écran thème sombre validée : wordmark blanc net, pilules humeur point+label, stats sans icônes, headers texte seul — conforme Mudoo-Web.
+
+**Incident local noté.** `android/gradle/wrapper/gradle-wrapper.properties` avait été modifié hors commit (`8.11.1` → `9.7.1`, probable bump automatique IDE) : **restauré à `8.11.1`** via `git checkout` pour rester aligné avec la CI — non commité.
+
+**Checklist globale de suivi :**
+- [x] Mini-lecteur docké, recherche fonctionnelle, Smart Mix actif, durée MP3/M4A/WAV (`194.9h`), i18n créole
+- [x] Déduplication scanner (`/sdcard` ↔ `/storage/emulated/0`) — confirmée visuellement : **1456 morceaux** (vs 2061 avant rescan)
+- [x] Overflows RenderFlex corrigés (Widget preview, Arrêt automatique, Dialog rescan, QuickActions)
+- [x] Now Playing corrigé (⋮ unique, Reduce Motion via ⋮, **Égaliseur Principal dans le header NP**, visualizer `0.34`, sheets `Material(transparency)`, `displayTitle`)
+- [x] Fuites mémoire/Timer corrigées (`MiniPlayerWidget`, `ProfileScreen`) et détection de langue corrigée (`0.65`)
+- [x] PR #153 100 % verte (tests 182/182 + analyze + debug APK + SQLite regression)
+- [x] PR #170 & PR #171 100 % vertes (Release APK R8 MediaPipe/Protobuf résolu)
+- [x] **Accueil premium minimal aligné Mudoo-Web** (wordmark teinté thème, pilules humeur, stats/headers sans icônes, 0 émoji UI)
+- [x] Lancement S9+ analysé et sain (PID `9533`, 0 crash/exception)
+- [ ] Push de `8db40f1` + re-validation CI PR #153 (en attente décision propriétaire)
+- [ ] Profilage du jank démarrage S9+ (`Skipped 94/170 frames` à l'init main-thread)
+- [ ] Mise à niveau du wrapper Gradle (`8.11.1` → `>= 8.14.0`) pour supprimer `--android-skip-build-dependency-validation`
+- [ ] Nettoyage des fichiers temporaires non trackés locaux (`nul`, `s9_*.png`, `MUDOO_MASTER_PLAN.md`, `problems-report.html`)
+- [ ] Audit/nettoyage du code mort sur `main` (erreurs préexistantes vues dans PR #168 `Validate main`) et workflow `.github/workflows/pr_intelligence.yml` en échec sur PR #170/#171
+- [ ] Décision de merge des PR vertes (#153, #164, #170, #171) par le propriétaire
+
+**Rollback.** `git revert 8db40f1` sur `fix/sqlite-ssot-audit`.
+
