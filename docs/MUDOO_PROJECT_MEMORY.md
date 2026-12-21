@@ -672,3 +672,41 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 
 **Rollback.** `git revert 8db40f1` sur `fix/sqlite-ssot-audit`.
 
+## MUDOO-LOG-0016 — 2026-12-21 : `fix/sqlite-ssot-audit` — Barre utilitaire Now Playing alignée Mudoo-Web, suppression des toggles placebo & « Add to Playlist » réel (`9b31fb8`)
+
+**Périmètre.** Alignement du Now Playing sur la référence `Mudoo-Web` (`src/screens/NowPlayingScreen.tsx` : barre utilitaire = ♥ favori, paroles, ajout-playlist, minuteur, file d'attente, partage) et `MiniPlayer.tsx` (`artiste · position/durée`). Suppression des contrôles placebo (fonctionnalité inexistante derrière le toggle) et branchement des actions mortes. Validation sur S9+ (`SM_G965U`, Android 10, `4845304e564f3098`). Aucun merge, `main` intacte, aucun APK distribué.
+
+**Audit des PR GitHub** : PR #153 (`171617b`), PR #170 (`e1d55ff`) et PR #171 (`9c75885`) toutes **100 % vertes** (checks confirmés via `gh pr checks`).
+
+**Commit local `9b31fb8` sur `fix/sqlite-ssot-audit`** (`fix(now-playing): replace placebo feature row with real utility actions`, 3 fichiers, +213/-111) :
+1. **`futurist_now_playing_screen.dart`** :
+   - `_buildSmartFeaturesRow` + `_buildSmartFeatureButton` supprimés : les toggles **Hi-Res/HQ, Spatial et Cast étaient placebo** (setState d'un booléen + toast, zéro effet audio réel) et Cast était un bouton mort — supprimés avec les champs `_hqEnabled`/`_spatialAudioEnabled`.
+   - Barre d'actions du track-info alignée sur la barre utilitaire Mudoo-Web : **♥ favori · paroles · modes d'écoute · minuteur (`_showSleepTimerPicker`, actif quand `_sleepTimer != off`) · file d'attente (`_updateQueueFromPlaylist` + `_showQueue`)** — le bouton **Share mort** (`// Share functionality` vide) est remplacé par minuteur + file.
+   - Menu ⋮ « Add to Playlist » (auparavant `onTap` vide) branché sur **`_showAddToPlaylistPicker`** : bottom sheet listant les playlists via `playlistProvider` (Riverpod) + option « Nouvelle playlist » (`PlaylistService().create` puis `addTrack`), avec `_resolveAudioTrack` (lookup `AudioLibraryManager().library` par id, fallback reconstruction `AudioTrack`).
+2. **`main_screen.dart` & `mini_player_widget.dart`** : sous-titre du mini-lecteur = `artiste · position / durée` (`_fmtMs`), comme `MiniPlayerTimeText` de Mudoo-Web (fallback artiste seul si durée nulle).
+
+**Validation.**
+- `flutter analyze` sur les 3 fichiers : **0 issue**. `flutter test test/widget_test.dart` : **66/66 passés**.
+- Redéploiement complet S9+ (`assembleDebug` ~869 s, build Gradle complet après kill de session) → **PID `21222`**, 11/11 services OK ; logcat : **0 `EXCEPTION`, 0 `OVERFLOW`, 0 `ListTile`, 0 FATAL**.
+- Capture Now Playing validée : barre utilitaire 5 actions réelles (♥, paroles, modes, minuteur, file), plus de ligne placebo HQ/Spatial/Cast, header = chevron + badge mood + égaliseur + ⋮.
+
+**Checklist globale de suivi :**
+- [x] Mini-lecteur docké + hairline progression + **`artiste · pos/dur`**, recherche, Smart Mix, durées (`194.9h`), i18n créole
+- [x] Déduplication scanner — confirmée : **1456 morceaux**
+- [x] Overflows RenderFlex corrigés
+- [x] Now Playing : ⋮ unique, Reduce Motion via ⋮, **Égaliseur dans header**, visualizer `0.34`, sheets `Material(transparency)`, `displayTitle`
+- [x] **Barre utilitaire Now Playing = actions 100 % réelles** (♥, paroles, modes, minuteur, file) ; **« Add to Playlist » fonctionnel** (SQLite `playlistProvider`)
+- [x] **Placebo UI éliminé** (HQ/Spatial/Cast/Share morts retirés)
+- [x] Fuites mémoire/Timer corrigées, détection langue `0.65`
+- [x] PR #153, #170, #171 : CI 100 % verte
+- [x] Accueil premium minimal aligné Mudoo-Web (wordmark, pilules, 0 émoji UI)
+- [x] Lancement S9+ analysé et sain (PID `21222`, 0 crash/exception)
+- [ ] Push de `8db40f1` + `9b31fb8` + re-validation CI PR #153 (en attente décision propriétaire)
+- [ ] Profilage du jank démarrage S9+ (`Skipped 143 frames` à l'init)
+- [ ] Wrapper Gradle `8.11.1` → `>= 8.14.0` (supprimer `--android-skip-build-dependency-validation`)
+- [ ] Nettoyage fichiers temporaires non trackés (`nul`, `s9_*.png`, `MUDOO_MASTER_PLAN.md`, `problems-report.html`, `.tmp_webref/`)
+- [ ] Code mort `main` (PR #168) + workflow `pr_intelligence.yml` en échec
+- [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
+
+**Rollback.** `git revert 9b31fb8` sur `fix/sqlite-ssot-audit`.
+
