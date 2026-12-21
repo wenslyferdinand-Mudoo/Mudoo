@@ -120,14 +120,20 @@ class AudioTrack {
     final fileName = path.split('/').last.split('\\').last;
     final dotIndex = fileName.lastIndexOf('.');
     final base = dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
-    return cleanDisplayTitle(base);
+    // Retirer le préfixe de numéro de piste courant dans les noms de
+    // fichiers (« 01 - Titre », « 01. Titre », « 01 Titre », « 01_Titre »)
+    final withoutTrackNumber = base.replaceFirst(
+      RegExp(r'^\d{1,3}[\s.\-_]+'),
+      '',
+    );
+    return cleanDisplayTitle(
+      withoutTrackNumber.isEmpty ? base : withoutTrackNumber,
+    );
   }
 
-  /// Nettoie un titre manifestement issu d'un nom de fichier
-  /// (≥ 2 underscores → espaces). Les vrais tags ID3 (ex. « blink_182 »)
-  /// sont préservés car ils n'ont presque jamais 2 underscores.
+  /// Nettoie un titre issu d'un nom de fichier : les underscores
+  /// deviennent des espaces et les espaces multiples sont fusionnés.
   static String cleanDisplayTitle(String value) {
-    if ('_'.allMatches(value).length < 2) return value;
     return value
         .replaceAll('_', ' ')
         .replaceAll(RegExp(r'\s+'), ' ')

@@ -314,6 +314,15 @@ class MusicScannerService {
         if (canonical.endsWith('/')) {
           canonical = canonical.substring(0, canonical.length - 1);
         }
+        // /storage/self/primary et /storage/emulated/0 désignent le même
+        // stockage interne (bind mount) : sans cette normalisation,
+        // /sdcard/Music et /storage/emulated/0/Music sont scannés en double.
+        if (canonical == '/storage/self/primary') {
+          canonical = '/storage/emulated/0';
+        } else if (canonical.startsWith('/storage/self/primary/')) {
+          canonical =
+              '/storage/emulated/0/${canonical.substring('/storage/self/primary/'.length)}';
+        }
         if (seenCanonical.add(canonical)) result.add(d);
       } catch (_) {}
     }
