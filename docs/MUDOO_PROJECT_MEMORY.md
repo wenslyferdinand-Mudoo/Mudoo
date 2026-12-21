@@ -568,3 +568,22 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 **CI / PR consultés.** PR #168 (workflow manuel `qa_pipeline`) : job `Validate main` **FAILURE préexistante sur `main`** — ~60 erreurs `undefined_getter` dans du code mort (`data_event_bridge.dart`, `app_event_service.dart`, `dashboard_provider.dart`, `quick_playlists_provider.dart`, `cover_prefetch_service.dart` référencent `EventTypes.*`, `PlayHistoryService.changes`, `UnifiedAudioService.upcomingQueue` inexistants). Non lié à ce lot ; `main` non modifiée.
 
 **Risques résiduels.** `Skipped 62/143 frames` au démarrage (jank main-thread à l'init, non localisé) ; durées MP3 estimées par bitrate CBR (écart possible sur VBR) ; dédup doublons effective uniquement après un rescan ; `BluetoothAudioService` en mode stub ; Notion non mis à jour (pas d'accès). Rollback : `git revert 2f3a03d`.
+
+## MUDOO-LOG-0013 — 2026-12-21 : `fix/sqlite-ssot-audit` — Now Playing, Widgets, Settings ListTile, fuite listener & audit PRs (`a775ab5`)
+
+**Périmètre.** Suite du debug en direct sur Samsung Galaxy S9+ (`SM_G965U`, Android 10, série `4845304e564f3098`) et audit des PR GitHub ouvertes (#153, #170, #171). Aucune modification de `main`, aucun merge, aucune migration, aucun APK distribué.
+
+**Commit local `a775ab5` sur `fix/sqlite-ssot-audit`** (`fix(ui): polish Now Playing, widget previews, Settings ListTile, and title cleanup`, 12 fichiers Dart) :
+1. **Now Playing (`futurist_now_playing_screen.dart`)** — suppression du bouton flottant ⋮ dupliqué (`_buildSmartMenuButton`), consolidation des 2 menus dans le header (⋮ = menu contextuel, accessibilité = Reduce Motion), contrainte `Expanded` sur le titre, facteur de hauteur du visualizer `0.42 → 0.34`, et `Material(type: transparency)` sur les 3 `ListTile`/`SwitchListTile` des sheets/file d'attente (élimine les 4 assertions `ListTile background/ink` observées sur PID `27448`).
+2. **Aperçus Widgets (`quick_actions_widget.dart`, `music_player_widget.dart`)** — correction `RIGHT OVERFLOWED BY 112/171 PIXELS` dans la barre de recherche (`Expanded`) et les cartes « Récemment écoutés » (`ConstrainedBox(maxWidth: 150)`), et passage à `displayTitle`/`displayArtist`/`displayAlbum`.
+3. **Paramètres (`settings_screen.dart`)** — `Material(type: transparency, clipBehavior: antiAlias)` dans `_futuristicSection` pour éliminer l'assertion `ListTile background/ink` sur toutes les tuiles de réglages.
+4. **Fuite mémoire (`mini_player_widget.dart`)** — remplacement du listener anonyme sur `UnifiedAudioService.instance.isPlaying` par `_onPlayingChanged` avec `removeListener` dans `dispose()`, plus `displayTitle`/`displayArtist`.
+5. **Nettoyage des noms de fichiers à underscores** — heuristique `AudioTrack.cleanDisplayTitle` (≥2 `_` → espaces) appliquée dans `audio_track.dart`, `track_entity.dart`, `metadata_service.dart`, `main_screen.dart`, `unified_audio_service.dart` (`toSong()`), `language_library_screen.dart` (+ `Flexible`/`ellipsis` sur artiste), et `profile_screen.dart` (`maxLines: 1`/`ellipsis` sur Top 5).
+
+**Validation.** `flutter analyze` sur les 12 fichiers modifiés : **0 issue**. `flutter test test/core/database/` : **6/6 passés**. Redéploiement S9+ via `flutter run --android-skip-build-dependency-validation` : **PID `29249`**, **0 `EXCEPTION CAUGHT`, 0 `OVERFLOWED`, 0 `ListTile` assertion, 0 FATAL** en logcat.
+
+**Audit PR GitHub.**
+- **PR #153 (`fix/sqlite-ssot-audit`)** : `Repository Guard` et `SQLite data preservation regression` verts ; `Mudoo PR Validation` échoue (`87 passed, 54 failed`) sur des tests widget/i18n/crypto préexistants, et `flutter analyze lib/` complet remonte 112 issues dans des fichiers orphelins non importés par `main.dart`.
+- **PR #170 & #171 (`android-web-parity`)** : Analyze + Tests verts ; `Build Release APK` échoue à `:app:minifyReleaseWithR8` sur 5 annotations `com.google.protobuf.*` manquantes référencées par MediaPipe `LlmOptionsProto`.
+
+**Risques résiduels.** Commits `a775ab5` et `MUDOO-LOG-0013` locaux (non poussés sans confirmation explicite) ; `Skipped 95/171 frames` au démarrage S9+ ; blocages CI PR #153 et R8 PR #170/#171 à traiter au lot suivant. Rollback : `git revert a775ab5`.
