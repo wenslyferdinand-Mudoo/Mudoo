@@ -1,10 +1,16 @@
 package com.mudoo.player
 
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
 
-// AudioServiceFragmentActivity extends FlutterFragmentActivity and provides the
-// shared FlutterEngine ("audio_service_engine") required by the audio_service
-// plugin; a plain FlutterFragmentActivity triggers a PlatformException at
-// AudioService.init() ("wrong or has not provided the correct FlutterEngine").
+// AudioServiceFragmentActivity provides the shared FlutterEngine required by
+// audio_service. Register app-specific channels on that same engine.
 class MainActivity : AudioServiceFragmentActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        if (!flutterEngine.plugins.has(GemmaFlutterPlugin::class.java)) {
+            flutterEngine.plugins.add(GemmaFlutterPlugin())
+        }
+    }
 }
