@@ -9,6 +9,7 @@ on:
       - fix/p0-162-d1-d2-hardening
       - fix/p0-162-d1-d2-review-ready
       - integration/mudoo-android-web-parity
+      - feature/android-web-parity
   pull_request:
     branches:
       - main
@@ -122,6 +123,39 @@ jobs:
           test -f android/gradle/wrapper/gradle-wrapper.properties || { echo "::error::Gradle wrapper properties are missing"; exit 1; }
           grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
           android/gradlew --version
+
+      - name: Diagnose MediaPipe and Protobuf release dependencies
+        env:
+          MUDOO_ALLOW_DEBUG_RELEASE_SIGNING: "true"
+        working-directory: android
+        shell: bash
+        run: |
+          set -uo pipefail
+          : > protobuf-dependency-insight.log
+
+          ./gradlew --no-daemon :app:dependencyInsight \
+            --dependency com.google.protobuf:protobuf-javalite \
+            --configuration releaseRuntimeClasspath 2>&1 | tee protobuf-dependency-insight.log
+          javalite_status=${PIPESTATUS[0]}
+
+          ./gradlew --no-daemon :app:dependencyInsight \
+            --dependency com.google.protobuf:protobuf-java \
+            --configuration releaseRuntimeClasspath 2>&1 | tee -a protobuf-dependency-insight.log
+          protobuf_java_status=${PIPESTATUS[0]}
+
+          if [[ "$javalite_status" -ne 0 || "$protobuf_java_status" -ne 0 ]]; then
+            echo "::error::Gradle dependencyInsight failed (protobuf-javalite=$javalite_status, protobuf-java=$protobuf_java_status)."
+            exit 1
+          fi
+
+      - name: Upload Protobuf dependency diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: protobuf-release-dependency-diagnostics
+          path: android/protobuf-dependency-insight.log
+          retention-days: 7
+          if-no-files-found: warn
 
       - name: Run Android JVM unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
