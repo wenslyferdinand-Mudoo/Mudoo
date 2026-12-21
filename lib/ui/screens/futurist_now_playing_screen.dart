@@ -14,6 +14,7 @@ import '../../localization/app_localizations.dart';
 import '../../models/audio_model.dart' show Song;
 import '../../providers/audio_provider.dart';
 import '../../ui/screens/edit_track_screen.dart';
+import 'equalizer_screen.dart';
 import '../../ui/theme/theme_extensions.dart';
 
 /// ============================================
@@ -937,21 +938,29 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             ),
           ),
 
-          // Track options + accessibility with glassmorphism
+          // Equalizer + track options with glassmorphism
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              _buildGlassmorphicButton(
+                onTap: () {
+                  HapticService().tap();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const EqualizerScreen(),
+                    ),
+                  );
+                },
+                icon: Icons.equalizer_rounded,
+                size: 48,
+              ),
+              const SizedBox(width: 8),
               _buildGlassmorphicButton(
                 onTap: () => _showSmartContextualMenu(
                   UnifiedAudioService.instance.isPlaying.value,
                 ),
                 icon: Icons.more_vert_rounded,
-                size: 48,
-              ),
-              const SizedBox(width: 8),
-              _buildGlassmorphicButton(
-                onTap: () => _showAccessibilityOptions(),
-                icon: Icons.accessibility_new_rounded,
                 size: 48,
               ),
             ],
@@ -2607,64 +2616,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 }).toList(),
               ),
               const SizedBox(height: 24),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showAccessibilityOptions() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 24),
-              Material(
-                type: MaterialType.transparency,
-                child: SwitchListTile(
-                title: Text(
-                  'Reduce Motion',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodyLarge?.copyWith(color: Colors.white),
-                ),
-                subtitle: Text(
-                  'Minimize animations for accessibility',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: context.adaptiveMutedText,
-                  ),
-                ),
-                value: _motionReduced,
-                activeColor: _moodColors[0],
-                onChanged: (value) {
-                  setState(() => _motionReduced = value);
-                  Navigator.pop(context);
-                },
-                ),
-              ),
-              const SizedBox(height: 16),
             ],
           ),
         ),

@@ -1089,7 +1089,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'Appuyez sur l\'icône ✏️ dans votre profil pour modifier vos informations.',
+                  'Appuyez sur l\'icône de modification dans votre profil pour modifier vos informations.',
                 ),
                 behavior: SnackBarBehavior.floating,
                 duration: Duration(seconds: 3),

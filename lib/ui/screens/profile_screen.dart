@@ -773,7 +773,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         const SizedBox(width: 10),
         _quickStatCard(
           context,
-          value: '$_streakDays🔥',
+          value: '$_streakDays',
           label: 'Série',
           icon: Icons.local_fire_department_rounded,
           color: MudooTheme.warning,

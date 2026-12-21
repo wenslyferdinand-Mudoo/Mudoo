@@ -13,7 +13,6 @@ import '../../providers/library_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
-import 'equalizer_screen.dart';
 import 'futurist_now_playing_screen.dart';
 
 /// ============================================
@@ -48,23 +47,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   ];
 
   final List<Map<String, dynamic>> _moods = [
-    {'name': 'Energie', 'icon': Icons.bolt_rounded, 'color': Colors.orange},
-    {
-      'name': 'Focus',
-      'icon': Icons.self_improvement_rounded,
-      'color': Colors.blue,
-    },
-    {'name': 'Chill', 'icon': Icons.spa_rounded, 'color': Colors.green},
-    {
-      'name': 'Sport',
-      'icon': Icons.fitness_center_rounded,
-      'color': Colors.red,
-    },
-    {
-      'name': 'Soirée',
-      'icon': Icons.celebration_rounded,
-      'color': Colors.purple,
-    },
+    {'name': 'Energy', 'color': const Color(0xFFFF4757)},
+    {'name': 'Focus', 'color': const Color(0xFF00D1FF)},
+    {'name': 'Chill', 'color': const Color(0xFF00C897)},
+    {'name': 'Sport', 'color': const Color(0xFFFFB800)},
   ];
 
   late AnimationController _headerAnimationController;
@@ -163,7 +149,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
                   l10n.recentlyPlayed,
-                  Icons.history_rounded,
                   onSeeAll: () {},
                 ),
               ),
@@ -175,7 +160,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
                   l10n.recommended,
-                  Icons.auto_awesome_rounded,
                   onSeeAll: () {},
                   accentColor: MudooTheme.accent,
                 ),
@@ -188,7 +172,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
                   l10n.topPlayed,
-                  Icons.trending_up_rounded,
                   onSeeAll: () {},
                 ),
               ),
@@ -200,7 +183,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
                   l10n.favorites,
-                  Icons.favorite_rounded,
                   onSeeAll: () {},
                 ),
               ),
@@ -212,7 +194,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(
                 child: _buildSectionHeader(
                   l10n.quickPlaylists,
-                  Icons.playlist_play_rounded,
                   onSeeAll: () {},
                 ),
               ),
@@ -502,8 +483,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // ── SECTION HEADER ────────────────────────────────────────
 
   Widget _buildSectionHeader(
-    String title,
-    IconData icon, {
+    String title, {
     VoidCallback? onSeeAll,
     Color? accentColor,
   }) {
@@ -511,19 +491,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: (accentColor ?? MudooTheme.accent).withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(
-              icon,
-              size: 16,
-              color: accentColor ?? MudooTheme.accent,
-            ),
-          ),
-          const SizedBox(width: MudooTheme.spaceSm),
           Text(
             title,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -648,7 +615,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         .toList();
 
     if (favs.isEmpty) {
-      return _buildEmptyChip('Aucun favori — appuyez sur ♥ pour en ajouter');
+      return _buildEmptyChip('Aucun favori pour le moment');
     }
 
     return GridView.builder(
@@ -768,14 +735,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Mudoo',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: context.adaptiveText,
-                            letterSpacing: 1.2,
-                          ),
+                    Image.asset(
+                      'assets/images/mudoo_wordmark.png',
+                      height: 28,
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white
+                          : Colors.black,
+                      colorBlendMode: BlendMode.srcIn,
+                      semanticLabel: 'Mudoo',
                     ),
                     Text(
                       AppLocalizations.of(context).yourMusicUniverse,
@@ -786,20 +753,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   ],
                 ),
                 const Spacer(),
-                _FuturisticIconBtn(
-                  icon: Icons.equalizer_rounded,
-                  onTap: () {
-                    HapticService().tap();
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EqualizerScreen(),
-                      ),
-                    );
-                  },
-                  tooltip: l10n.equalizer,
-                ),
-                const SizedBox(width: 8),
                 ValueListenableBuilder<bool>(
                   valueListenable: BluetoothAudioService().isConnectedNotifier,
                   builder: (context, isConnected, child) {
@@ -888,19 +841,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       size: 18,
                     ),
                   ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(
-                    gradient: MudooTheme.accentGradient,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Icon(
-                    Icons.mic_rounded,
-                    color: context.adaptiveText,
-                    size: 16,
-                  ),
-                ),
               ],
             ),
           ),
@@ -968,19 +908,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           _StatCard(
             value: '$totalTracks',
             label: AppLocalizations.of(context).tracks,
-            icon: Icons.music_note_rounded,
           ),
           const SizedBox(width: 8),
           _StatCard(
             value: '${hours}h',
             label: AppLocalizations.of(context).musicListening,
-            icon: Icons.schedule_rounded,
           ),
           const SizedBox(width: 8),
           _StatCard(
             value: '$playCount',
             label: AppLocalizations.of(context).listenCount,
-            icon: Icons.play_circle_fill_rounded,
           ),
         ],
       ),
@@ -1028,7 +965,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           const SizedBox(width: 8),
           Expanded(
             child: _QuickActionBtn(
-              icon: Icons.smart_toy_rounded,
               label: AppLocalizations.of(context).smartMix,
               onTap: () {
                 HapticService().action();
@@ -1060,13 +996,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget _buildMoodSelector() {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
-      height: 90,
+      height: 44,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
         itemCount: _moods.length,
         itemBuilder: (context, index) {
           final mood = _moods[index];
+          final color = mood['color'] as Color;
           final isSelected = _selectedMood == index;
           return GestureDetector(
             onTap: () {
@@ -1076,55 +1013,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                gradient: isSelected
-                    ? LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          (mood['color'] as Color).withValues(alpha: 0.8),
-                          (mood['color'] as Color),
-                        ],
-                      )
-                    : null,
-                color: isSelected ? null : context.adaptiveSurface,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+                color: isSelected
+                    ? color.withValues(alpha: 0.12)
+                    : context.adaptiveSurface,
+                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
                 border: Border.all(
-                  color: isSelected
-                      ? (mood['color'] as Color).withValues(alpha: 0.5)
-                      : context.adaptiveOutline,
+                  color: isSelected ? color : context.adaptiveOutline,
                 ),
-                boxShadow: isSelected
-                    ? [
-                        BoxShadow(
-                          color: (mood['color'] as Color).withValues(
-                            alpha: 0.3,
-                          ),
-                          blurRadius: 12,
-                          spreadRadius: 2,
-                        ),
-                      ]
-                    : null,
               ),
-              child: Column(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    mood['icon'] as IconData,
-                    color: isSelected ? Colors.white : mood['color'] as Color,
-                    size: 28,
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(width: 10),
                   Text(
                     mood['name'] as String,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: isSelected
-                          ? Colors.white
+                          ? context.adaptiveText
                           : context.adaptiveMutedText,
                       fontWeight: isSelected
                           ? FontWeight.w600
-                          : FontWeight.normal,
+                          : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -1630,12 +1549,10 @@ class _FuturisticIconBtn extends StatelessWidget {
 class _StatCard extends StatelessWidget {
   final String value;
   final String label;
-  final IconData icon;
 
   const _StatCard({
     required this.value,
     required this.label,
-    required this.icon,
   });
 
   @override
@@ -1652,8 +1569,6 @@ class _StatCard extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Icon(icon, color: MudooTheme.accent, size: 20),
-            const SizedBox(height: 4),
             Text(
               value,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -1675,13 +1590,13 @@ class _StatCard extends StatelessWidget {
 }
 
 class _QuickActionBtn extends StatelessWidget {
-  final IconData icon;
+  final IconData? icon;
   final String label;
   final VoidCallback onTap;
   final bool isPrimary;
 
   const _QuickActionBtn({
-    required this.icon,
+    this.icon,
     required this.label,
     required this.onTap,
     this.isPrimary = false,
@@ -1714,14 +1629,16 @@ class _QuickActionBtn extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              color: isPrimary
-                  ? context.adaptiveText
-                  : context.adaptiveTextOnSurface,
-              size: 18,
-            ),
-            const SizedBox(width: 6),
+            if (icon != null) ...[
+              Icon(
+                icon,
+                color: isPrimary
+                    ? context.adaptiveText
+                    : context.adaptiveTextOnSurface,
+                size: 18,
+              ),
+              const SizedBox(width: 6),
+            ],
             Flexible(
               child: Text(
                 label,

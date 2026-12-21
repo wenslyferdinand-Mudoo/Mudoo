@@ -43,7 +43,7 @@ class EmptyState extends StatelessWidget {
     this.showGlow = true,
   }) : icon = Icons.favorite_border_rounded,
        title = 'Aucun favori',
-       subtitle = 'Ajoutez des musiques à vos favoris\nen appuyant sur ♡.';
+       subtitle = 'Ajoutez des musiques à vos favoris\nen appuyant sur le cœur.';
 
   const EmptyState.playlists({
     super.key,
