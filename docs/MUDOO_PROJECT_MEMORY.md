@@ -587,3 +587,49 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - **PR #170 & #171 (`android-web-parity`)** : Analyze + Tests verts ; `Build Release APK` échoue à `:app:minifyReleaseWithR8` sur 5 annotations `com.google.protobuf.*` manquantes référencées par MediaPipe `LlmOptionsProto`.
 
 **Risques résiduels.** Commits `a775ab5` et `MUDOO-LOG-0013` locaux (non poussés sans confirmation explicite) ; `Skipped 95/171 frames` au démarrage S9+ ; blocages CI PR #153 et R8 PR #170/#171 à traiter au lot suivant. Rollback : `git revert a775ab5`.
+
+## MUDOO-LOG-0014 — 2026-12-21 : Remise au vert complète CI PR #153, déblocage R8 Release APK PR #170/#171 & validation lancement S9+
+
+**Périmètre.** Résolution complète des échecs CI sur PR #153 (`fix/sqlite-ssot-audit`), déblocage du build Release APK R8 sur PR #170 (`integration/mudoo-android-web-parity`) et PR #171 (`feature/android-web-parity`), et validation en direct du lancement sur Samsung Galaxy S9+ (`SM_G965U`, Android 10, `4845304e564f3098`). Aucun merge effectué, `main` intacte, aucun APK distribué.
+
+**Commits poussés :**
+1. **`fix/sqlite-ssot-audit` (PR #153) — `a227d3d`** (`fix(ci,runtime): fix language detection threshold, ProfileScreen timer leak, and all 54 failing tests`) :
+   - Seuil `LanguageCorrectionService._minimumAcceptedConfidence` ramené de `0.8` à `0.65` (L3 `0.80`, L4 `0.72`) : corrige la détection de langue silencieusement rejetée vers `unknown`.
+   - Fuite de `Timer` corrigée dans `ProfileScreen` (`Future.delayed` remplacé par `Timer` annulé dans `dispose()`).
+   - `LanguageDetectionWorker` résilient sans implémentation native WorkManager (`try/catch`), et `UnifiedAudioService.initialize()` avant `AudioService.init()` dans `main.dart`.
+   - Suite complète `flutter test` : **87/54 → 182/182 passés (0 échec)**.
+2. **`fix/sqlite-ssot-audit` (PR #153) — `171617b`** (`fix(analyze,ci): restore missing compatibility APIs, l10n keys, and icon tree-shaking map`) :
+   - Restauration des 12 constantes `EventTypes`, `UnifiedAudioService.upcomingQueue`, `rootNavigatorKey`, `MudooDatabase.setFavorite`/`deleteSetting`/`instance` + façade `MudooPersistenceStore`, `PlayHistoryService.changes`/`recordPlayById`, et des 11 clés i18n manquantes (EN/FR/HT/ES).
+   - Remplacement de `IconData(iconCodePoint)` dynamique par une table `const` dans `Achievement` (`user_model.dart`) pour le tree-shaking Release.
+   - Dépendances `record: ^6.2.1` et `home_widget: ^0.9.4` alignées avec PR #164 ; `flutter analyze --no-fatal-infos` : **117 issues (86 erreurs) → 0 erreur, 0 warning**.
+3. **`integration/mudoo-android-web-parity` (PR #170) — `e1d55ff`** & **`feature/android-web-parity` (PR #171) — `9c75885`** (`fix(android,r8): add dontwarn rules for MediaPipe internal Protobuf annotations`) :
+   - Ajout des 5 règles `-dontwarn` pour les annotations Protobuf compile-time (`Internal$ProtoMethodMayReturnNull`, `Internal$ProtoNonnullApi`, `ProtoField`, `ProtoPresenceBits`, `ProtoPresenceCheckedField`) référencées par `com.google.mediapipe:tasks-genai:0.10.27` dans `android/app/proguard-rules.pro`.
+
+**Validation CI GitHub (autoritative) :**
+- **PR #153 (`171617b`)** : `Repository Structure Guard` ✅ (`4s`), `sqlite-open-failure` ✅ (`58s`), `Flutter tests, analysis and Android debug build` ✅ (`9m6s` — 182/182 tests + analyze + debug APK).
+- **PR #170 (`e1d55ff`)** : `Detect Maestro UI Tests` ✅ (`4s`), `Flutter Analyze` ✅ (`1m14s`), `Flutter Unit, Widget & SQLite FFI Tests` ✅ (`1m5s`), **`Build Release APK` ✅ (`12m10s`)**.
+- **PR #171 (`9c75885`)** : `Detect Maestro UI Tests` ✅ (`3s`), `Flutter Analyze` ✅ (`1m1s`), `Flutter Unit, Widget & SQLite FFI Tests` ✅ (`1m11s`), **`Build Release APK` ✅ (`14m41s`, après rerun suite à HTTP 429 transitoire Maven Central)**.
+
+**Validation lancement S9+ (`171617b`) :**
+- Déployé et lancé via `flutter run -d 4845304e564f3098 --android-skip-build-dependency-validation` → **PID `1272`**.
+- 11/11 services initialisés avec succès (Haptique, Notifications, Historique, Hive, SQLite, Permissions, Bibliothèque, Égaliseur, Bluetooth stub, Service Audio, WorkManager).
+- Lecture audio active (`ExoPlayer 1.4.1`, `OMX.SEC.mp3.dec`, 2 pistes enchaînées foreground + background) et tâche `WorkManager BackgroundWorker` exécutée avec résultat `SUCCESS`.
+- Logcat PID `1272` : **0 `EXCEPTION CAUGHT`, 0 `OVERFLOWED`, 0 assertion `ListTile`, 0 FATAL**.
+
+**Checklist globale de suivi :**
+- [x] Mini-lecteur docké, recherche fonctionnelle, Smart Mix actif, durée MP3/M4A/WAV (`194.9h`), i18n créole
+- [x] Déduplication scanner (`/sdcard` ↔ `/storage/emulated/0`)
+- [x] Overflows RenderFlex corrigés (Widget preview, Arrêt automatique, Dialog rescan, QuickActions)
+- [x] Now Playing corrigé (⋮ unique, header propre, visualizer `0.34`, sheets `Material(transparency)`, `displayTitle`)
+- [x] Fuites mémoire/Timer corrigées (`MiniPlayerWidget`, `ProfileScreen`) et détection de langue corrigée (`0.65`)
+- [x] PR #153 100 % verte (tests 182/182 + analyze + debug APK + SQLite regression)
+- [x] PR #170 & PR #171 100 % vertes (Release APK R8 MediaPipe/Protobuf résolu)
+- [x] Lancement S9+ analysé et sain (PID `1272`, 0 crash/exception)
+- [ ] Profilage du jank démarrage S9+ (`Skipped 97/172 frames` à l'init main-thread)
+- [ ] Mise à niveau du wrapper Gradle local (`8.11.1` → `>= 8.14.0`) pour supprimer `--android-skip-build-dependency-validation`
+- [ ] Nettoyage des fichiers temporaires non trackés locaux (`nul`, `s9_np3.png`, `MUDOO_MASTER_PLAN.md`, `problems-report.html`)
+- [ ] Audit/nettoyage du code mort sur `main` (erreurs préexistantes vues dans PR #168 `Validate main`) et workflow `.github/workflows/pr_intelligence.yml` en échec sur PR #170/#171
+- [ ] Décision de merge des PR vertes (#153, #164, #170, #171) par le propriétaire
+
+**Rollback.** `git revert 171617b a227d3d` sur `fix/sqlite-ssot-audit` ; `git revert e1d55ff` sur PR #170 ; `git revert 9c75885` sur PR #171.
+
