@@ -248,7 +248,7 @@ class GemmaChannel(private val context: Context) {
 
     private fun registerDownloadEventChannel(messenger: BinaryMessenger) {
         EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
+            messenger,
             DOWNLOAD_EVENT_CHANNEL,
         ).setStreamHandler(object : EventChannel.StreamHandler {
             override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
