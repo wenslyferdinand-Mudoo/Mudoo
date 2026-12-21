@@ -124,6 +124,26 @@ jobs:
           grep -Fq 'distributionSha256Sum=f397b287023acdba1e9f6fc5ea72d22dd63669d59ed4a289a29b1a76eee151c6' android/gradle/wrapper/gradle-wrapper.properties
           android/gradlew --version
 
+      - name: Diagnose MediaPipe and Protobuf release dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:dependencyInsight \
+            --dependency com.google.protobuf:protobuf-javalite \
+            --configuration releaseRuntimeClasspath 2>&1 | tee protobuf-dependency-insight.log
+          ./gradlew --no-daemon :app:dependencyInsight \
+            --dependency com.google.protobuf:protobuf-java \
+            --configuration releaseRuntimeClasspath 2>&1 | tee -a protobuf-dependency-insight.log
+
+      - name: Upload Protobuf dependency diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: protobuf-release-dependency-diagnostics
+          path: protobuf-dependency-insight.log
+          retention-days: 7
+          if-no-files-found: warn
+
       - name: Run Android JVM unit tests
         run: ./gradlew --no-daemon :app:testDebugUnitTest
         working-directory: android
