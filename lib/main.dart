@@ -122,7 +122,14 @@ StateEngine _initStateEngine(EventBus eventBus) {
 }
 
 class MudooApp extends ConsumerStatefulWidget {
-  const MudooApp({super.key});
+  const MudooApp({
+    super.key,
+    this.initializeAudioService = true,
+    this.homeOverride,
+  });
+
+  final bool initializeAudioService;
+  final Widget? homeOverride;
 
   @override
   ConsumerState<MudooApp> createState() => _MudooAppState();
@@ -136,7 +143,9 @@ class _MudooAppState extends ConsumerState<MudooApp>
   @override
   void initState() {
     super.initState();
-    _initAudioService();
+    if (widget.initializeAudioService) {
+      _initAudioService();
+    }
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -195,6 +204,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
 
   Future<void> _initAudioService() async {
     try {
+      await UnifiedAudioService.initialize();
       // Initialize UnifiedAudioService via AudioService
       // This creates the background service with MediaSession
       _audioService = await audio_service.AudioService.init(
@@ -231,7 +241,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SplashScreen(),
+      home: widget.homeOverride ?? const SplashScreen(),
     );
   }
 }

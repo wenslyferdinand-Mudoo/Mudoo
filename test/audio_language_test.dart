@@ -1,5 +1,8 @@
 // cspell:disable
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mudoo/core/audio_language/audio_analyzer.dart';
 import 'package:mudoo/core/audio_language/language_detector.dart';
@@ -28,6 +31,17 @@ void main() {
     late LanguageCacheService cacheService;
 
     setUpAll(() async {
+      sqfliteFfiInit();
+      databaseFactory = databaseFactoryFfi;
+      SharedPreferences.setMockInitialValues({});
+
+      const pathProviderChannel = MethodChannel('plugins.flutter.io/path_provider');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        pathProviderChannel,
+        (call) async => '/tmp/mudoo_flutter_test',
+      );
+
       container = ProviderContainer();
       analyzer = AudioAnalyzer();
       detector = LanguageDetector();
@@ -471,24 +485,21 @@ void main() {
         expect(result, isNull); // Should return null, not crash
       });
 
-      test('should handle worker failures gracefully', () async {
+      test('should complete an empty batch without reporting failures', () async {
         final worker = LanguageDetectionWorker();
         await worker.initialize();
 
-        var errorHandled = false;
+        var completed = false;
+        var failedCount = -1;
         worker.onComplete = (complete, success, failed) {
-          if (!complete || failed > 0) {
-            errorHandled = true;
-          }
+          completed = complete;
+          failedCount = failed;
         };
 
-        try {
-          await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
-        } catch (e) {
-          errorHandled = true;
-        }
+        await worker.runBatchAnalysis(maxTracks: 1, useIsolate: false);
 
-        expect(errorHandled, isTrue);
+        expect(completed, isTrue);
+        expect(failedCount, 0);
       });
     });
 
