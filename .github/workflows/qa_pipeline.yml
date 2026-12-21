@@ -8,10 +8,12 @@ on:
       - integration/p0-pr128-pr160-consolidation
       - fix/p0-162-d1-d2-hardening
       - fix/p0-162-d1-d2-review-ready
+      - integration/mudoo-android-web-parity
   pull_request:
     branches:
       - main
       - integration/p0-pr128-pr160-consolidation
+      - fix/p0-162-d1-d2-review-ready
 
 permissions:
   contents: read
