@@ -21,6 +21,8 @@ import 'ui/screens/splash_screen.dart';
 import 'localization/app_localizations.dart';
 import 'core_engine/workflows/duplicate_workflow.dart';
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 /// Point d'entrée principal de l'application Mudoo
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -233,6 +235,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
     // MudooMaterialLocalizationsDelegate handles ht→fr fallback internally,
     // so we pass the real locale directly — no Localizations.override needed.
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
       title: 'Mudoo',
       debugShowCheckedModeBanner: false,
       theme: MudooTheme.lightTheme,

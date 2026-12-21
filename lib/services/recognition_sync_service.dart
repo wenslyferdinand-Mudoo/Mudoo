@@ -393,10 +393,10 @@ void _backgroundCallbackDispatcher() {
       await syncService.initialize();
       await syncService.syncNow();
 
-      return Future.value(true);
+      return true;
     } catch (e, st) {
       Logger.error('Background sync task failed', null, e, st);
-      return Future.value(false);
+      return false;
     }
   });
 }

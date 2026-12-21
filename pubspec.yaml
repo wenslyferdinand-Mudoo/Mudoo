@@ -76,6 +76,11 @@ dependencies:
   # Firebase Remote Config pour personnalisation et traductions
   firebase_remote_config: ^5.4.0
 
+  # Microphone capture used by the audio fingerprinting service.
+  record: ^6.2.1
+  # Android/iOS home-screen widget bridge used by HomeWidgetService.
+  home_widget: ^0.9.4
+
   # === AI/ML LANGUAGE DETECTION ===
   # TensorFlow Lite for on-device inference
   # tflite_flutter: ^0.11.0  # DÉSACTIVÉ - Dépendances natives lourdes

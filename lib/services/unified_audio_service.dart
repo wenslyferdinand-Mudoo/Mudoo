@@ -844,6 +844,8 @@ class UnifiedAudioService extends BaseAudioHandler
 
   // Return unmodifiable list of TrackEntity (not MediaItem)
   List<TrackEntity> get trackQueue => List.unmodifiable(_queue);
+  List<TrackEntity> get upcomingQueue =>
+      List.unmodifiable(_queue.skip(_currentIndex + 1));
   int get currentQueueIndex => _currentIndex;
   int get queueLength => _queue.length;
   bool get hasNext =>
