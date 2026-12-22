@@ -1054,92 +1054,81 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
   }
 
-  Widget _buildTop5(BuildContext context, AppLocalizations l10n) {
-    const top5 = [
-      _TopSong('Nouveau Départ', 'Zenglen', 142),
-      _TopSong('Lanmou San Fin', "Kassav'", 98),
-      _TopSong('Merci Jésus', 'Sandra Mbuyi', 87),
-      _TopSong('Ti Mamou', 'Tabou Combo', 76),
-      _TopSong('Loyal', 'Chris Brown', 65),
-    ];
-
+  Widget _buildTop10(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<UserTopTrackStat> tracks,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(
-          context,
-          l10n.top10MostPlayed,
-          Icons.trending_up_rounded,
-        ),
+        _sectionHeader(context, l10n.top10MostPlayed, null),
         const SizedBox(height: 14),
-        ...top5.asMap().entries.map((e) => _top5Row(context, e.key, e.value)),
+        if (tracks.isEmpty)
+          _buildProfileEmptyState(context, 'Aucune écoute enregistrée')
+        else
+          ...tracks.take(10).toList().asMap().entries.map((entry) {
+            return _topTrackRow(context, entry.key + 1, entry.value);
+          }),
       ],
     );
   }
 
-  Widget _top5Row(BuildContext context, int idx, _TopSong song) {
-    final colors = [
-      MudooTheme.warning,
-      MudooTheme.onSurfaceVariant,
-      MudooTheme.tertiaryAccent,
-      MudooTheme.onSurfaceMuted,
-      MudooTheme.onSurfaceMuted,
-    ];
-    final c = colors[idx];
-    final isTop = idx == 0;
+  Widget _topTrackRow(
+    BuildContext context,
+    int rank,
+    UserTopTrackStat track,
+  ) {
+    final rankColor = rank == 1
+        ? MudooTheme.warning
+        : rank == 2
+        ? context.adaptiveMutedText
+        : rank == 3
+        ? MudooTheme.tertiaryAccent
+        : context.adaptiveMutedText;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isTop
-            ? MudooTheme.accent.withValues(alpha: 0.08)
-            : context.adaptiveSurface,
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
         border: Border.all(
-          color: isTop
-              ? MudooTheme.accent.withValues(alpha: 0.3)
-              : context.adaptiveOutline.withValues(alpha: 0.5),
+          color: context.adaptiveOutline.withValues(alpha: 0.5),
         ),
       ),
       child: Row(
         children: [
-          // Rank
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(
-              color: c.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-              border: Border.all(color: c.withValues(alpha: 0.3)),
-            ),
-            child: Center(
-              child: Text(
-                '${idx + 1}',
-                style: TextStyle(
-                  color: c,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
+          SizedBox(
+            width: 28,
+            child: Text(
+              '$rank',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: rankColor,
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
               ),
             ),
           ),
           const SizedBox(width: 12),
-
-          // Song info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  song.title,
+                  track.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: context.adaptiveText,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 Text(
-                  song.artist,
+                  track.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.adaptiveMutedText,
                   ),
@@ -1147,35 +1136,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               ],
             ),
           ),
-
-          // Play count
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: MudooTheme.accent.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-              border: Border.all(
-                color: MudooTheme.accent.withValues(alpha: 0.2),
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.play_arrow_rounded,
-                  size: 12,
-                  color: MudooTheme.accent,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  '${song.plays}',
-                  style: const TextStyle(
-                    color: MudooTheme.accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+          const SizedBox(width: 8),
+          Text(
+            '${track.plays} écoutes',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: MudooTheme.accent,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -1187,17 +1153,65 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   // HISTORY TAB
   // ══════════════════════════════════════════
 
-  Widget _buildHistoryTab(BuildContext context, AppLocalizations l10n) {
-    final items = _recentHistory.isNotEmpty ? _recentHistory : _mockHistory;
+  Widget _buildHistoryTab(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<AudioTrack> tracks,
+  ) {
+    final service = PlayHistoryService();
+    final tracksById = {for (final track in tracks) track.id: track};
 
-    return ListView.builder(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 80),
-      itemCount: items.length + 1,
-      itemBuilder: (ctx, i) {
-        if (i == 0) return _historyHeader(context, l10n, items.length);
-        return _historyItem(ctx, items[i - 1], i - 1);
+    return StreamBuilder<void>(
+      stream: service.changes,
+      builder: (context, snapshot) {
+        final ids = service.recentTrackIds.take(30).toList();
+        if (ids.isEmpty) {
+          return ListView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 80),
+            children: [
+              _historyHeader(context, l10n, 0),
+              _buildProfileEmptyState(
+                context,
+                'Les morceaux écoutés apparaîtront ici.',
+              ),
+            ],
+          );
+        }
+
+        return ListView.builder(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 80),
+          itemCount: ids.length + 1,
+          itemBuilder: (ctx, index) {
+            if (index == 0) return _historyHeader(context, l10n, ids.length);
+            final id = ids[index - 1];
+            final track = tracksById[id];
+            final playedAt = service.getStats(id)?.lastPlayed;
+            final item = AudioTrackHistory(
+              title: track?.displayTitle ?? 'Morceau indisponible',
+              artist: track?.artist ?? '',
+              timeAgo: _formatTimeAgo(playedAt),
+            );
+            return _historyItem(ctx, item, index - 1);
+          },
+        );
       },
+    );
+  }
+
+  Widget _buildProfileEmptyState(BuildContext context, String message) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+      child: Center(
+        child: Text(
+          message,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: context.adaptiveMutedText,
+          ),
+        ),
+      ),
     );
   }
 
@@ -1328,45 +1342,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       ),
     );
   }
-
-  List<AudioTrackHistory> get _mockHistory => const [
-    AudioTrackHistory(
-      title: 'Nouveau Départ',
-      artist: 'Zenglen',
-      timeAgo: 'Il y a 10 min',
-    ),
-    AudioTrackHistory(
-      title: 'Lanmou San Fin',
-      artist: "Kassav'",
-      timeAgo: 'Il y a 2h',
-    ),
-    AudioTrackHistory(
-      title: 'Merci Jésus',
-      artist: 'Sandra Mbuyi',
-      timeAgo: 'Il y a 5h',
-    ),
-    AudioTrackHistory(
-      title: "Pou'w ka konprann",
-      artist: 'Michel Martelly',
-      timeAgo: 'Hier',
-    ),
-    AudioTrackHistory(title: 'Loyal', artist: 'Chris Brown', timeAgo: 'Hier'),
-    AudioTrackHistory(
-      title: 'Ti Mamou',
-      artist: 'Tabou Combo',
-      timeAgo: 'Il y a 2 jours',
-    ),
-    AudioTrackHistory(
-      title: 'Blinding Lights',
-      artist: 'The Weeknd',
-      timeAgo: 'Il y a 3 jours',
-    ),
-    AudioTrackHistory(
-      title: 'Midnight City',
-      artist: 'M83',
-      timeAgo: 'Il y a 4 jours',
-    ),
-  ];
 
   // ══════════════════════════════════════════
   // ACHIEVEMENTS TAB
@@ -1705,7 +1680,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           ),
           child: Container(
             decoration: BoxDecoration(
-              color: MudooTheme.surfaceElevated,
+              color: ctx.adaptiveSurface,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(28),
               ),
@@ -1764,7 +1739,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                               color: MudooTheme.accent,
                               width: 2.5,
                             ),
-                            boxShadow: MudooTheme.glowAccent,
+                            boxShadow: Theme.of(ctx).brightness == Brightness.dark
+                                ? MudooTheme.glowAccent
+                                : const [],
                           ),
                           child: tempAvatar != null
                               ? ClipOval(
@@ -1796,7 +1773,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                               color: MudooTheme.accent,
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: MudooTheme.surfaceElevated,
+                                color: ctx.adaptiveSurface,
                                 width: 2,
                               ),
                             ),
@@ -1974,18 +1951,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   // COMMON HELPERS
   // ══════════════════════════════════════════
 
-  Widget _sectionHeader(BuildContext context, String title, IconData icon) {
+  Widget _sectionHeader(BuildContext context, String title, IconData? icon) {
     return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: MudooTheme.accent.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+        if (icon != null) ...[
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: MudooTheme.accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+            ),
+            child: Icon(icon, color: MudooTheme.accent, size: 16),
           ),
-          child: Icon(icon, color: MudooTheme.accent, size: 16),
-        ),
-        const SizedBox(width: 10),
+          const SizedBox(width: 10),
+        ],
         Text(
           title,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -2092,13 +2071,6 @@ class _GenreData {
   final int percent;
   final Color color;
   const _GenreData(this.name, this.percent, this.color);
-}
-
-class _TopSong {
-  final String title;
-  final String artist;
-  final int plays;
-  const _TopSong(this.title, this.artist, this.plays);
 }
 
 class _BadgeData {
