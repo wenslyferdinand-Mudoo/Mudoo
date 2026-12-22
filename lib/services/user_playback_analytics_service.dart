@@ -124,7 +124,7 @@ class UserPlaybackAnalyticsService {
         final plays = stat.playCount;
 
         final title = track?.displayTitle ?? stat.trackId;
-        final artist = (track?.artist ?? 'Unknown Artist').trim();
+        final artist = (track?.artist ?? '').trim();
         final genre = (track?.genre ?? '').trim();
 
         topTracks.add(
@@ -136,8 +136,10 @@ class UserPlaybackAnalyticsService {
           ),
         );
 
-        final artistKey = artist.isEmpty ? 'Unknown Artist' : artist;
-        artistCounts[artistKey] = (artistCounts[artistKey] ?? 0) + plays;
+        if (artist.isNotEmpty &&
+            artist.toLowerCase() != 'unknown artist') {
+          artistCounts[artist] = (artistCounts[artist] ?? 0) + plays;
+        }
 
         if (genre.isNotEmpty) {
           genreCounts[genre] = (genreCounts[genre] ?? 0) + plays;
