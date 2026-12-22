@@ -114,6 +114,7 @@ class UnifiedAudioService extends BaseAudioHandler
 
   /// ==================== CURRENT TRACK ====================
   final ValueNotifier<TrackEntity?> currentTrack = ValueNotifier(null);
+  String? _pendingHistoryTrackId;
 
   /// ==================== QUEUE ====================
   final List<TrackEntity> _queue = [];
@@ -227,6 +228,15 @@ class UnifiedAudioService extends BaseAudioHandler
       isPlaying.value = playing;
       isBuffering.value = processing == ja.ProcessingState.buffering;
       _setVisualizerRunning(playing);
+
+      // Record a new track only after just_audio confirms active playback.
+      final pendingTrackId = _pendingHistoryTrackId;
+      if (playing && pendingTrackId != null) {
+        _pendingHistoryTrackId = null;
+        unawaited(PlayHistoryService().recordPlayById(pendingTrackId));
+      } else if (!playing && processing == ja.ProcessingState.idle) {
+        _pendingHistoryTrackId = null;
+      }
 
       // Sync to MediaSession
       _syncPlaybackStateToMediaSession();
@@ -585,9 +595,9 @@ class UnifiedAudioService extends BaseAudioHandler
       // with playback state and position streams
       await player.setAudioSource(audioSource);
 
-      // 4. Start playback. Record only after the player accepted the track.
+      // 4. Record intent, then let the player-state stream confirm playback.
+      _pendingHistoryTrackId = track.id;
       await player.play();
-      await PlayHistoryService().recordPlayById(track.id);
 
       // 5. Finalize loading state
       isLoading.value = false;
@@ -595,6 +605,7 @@ class UnifiedAudioService extends BaseAudioHandler
       // 6. Async supplementary data loading (doesn't block playback)
       _onTrackLoaded(track);
     } catch (e) {
+      _pendingHistoryTrackId = null;
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
     }
