@@ -11,6 +11,10 @@ import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/theme_provider.dart';
+import '../../providers/profile_provider.dart';
+import '../../providers/library_provider.dart';
+import '../../services/user_playback_analytics_service.dart';
+import '../../models/audio_track.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
 import 'equalizer_tab.dart';
@@ -47,27 +51,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   final String _memberSince = '2026';
   File? _avatarFile;
 
-  // ── Stats (mock until real service) ───────
-  final int _totalHours = 156;
-  final int _songsPlayed = 2400;
-  final int _favoriteSongs = 48;
-  final int _listeningDays = 247;
-  final int _artistsCount = 84;
-  final int _streakDays = 12;
-
-  // ── Weekly activity (0.0 – 1.0 per day) ──
-  final List<double> _weeklyActivity = [
-    0.55,
-    0.80,
-    0.35,
-    1.0,
-    0.70,
-    0.45,
-    0.90,
-  ];
-
-  // ── History from service ──────────────────
-  List<AudioTrackHistory> _recentHistory = [];
   Timer? _counterStartTimer;
 
   @override
@@ -103,23 +86,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       }
     });
 
-    _loadHistory();
-  }
-
-  void _loadHistory() {
-    final svc = PlayHistoryService();
-    final ids = svc.recentTrackIds;
-    if (ids.isEmpty) return;
-    setState(() {
-      _recentHistory = ids.take(30).map((id) {
-        final stats = svc.getStats(id);
-        return AudioTrackHistory(
-          title: id,
-          artist: '',
-          timeAgo: _formatTimeAgo(stats?.lastPlayed),
-        );
-      }).toList();
-    });
   }
 
   String _formatTimeAgo(DateTime? dt) {
@@ -151,6 +117,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     final l10n = AppLocalizations.of(context);
     final themeMode = ref.watch(themeModeProvider);
     final isDark = themeMode == ThemeMode.dark;
+    final profileStats = ref.watch(profileStatsProvider);
+    final libraryTracks = ref.watch(libraryTracksProvider);
     ref.watch(localeProvider);
 
     return Scaffold(
@@ -159,15 +127,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         physics: const BouncingScrollPhysics(),
         slivers: [
           _buildProfileHeader(context, l10n, isDark),
-          _buildStatsBanner(context, l10n),
+          _buildStatsBanner(context, l10n, profileStats),
           _buildTabBar(context, l10n),
           SliverFillRemaining(
             child: TabBarView(
               controller: _tabController,
               physics: const BouncingScrollPhysics(),
               children: [
-                _buildStatsTab(context, l10n),
-                _buildHistoryTab(context, l10n),
+                _buildStatsTab(context, l10n, profileStats),
+                _buildHistoryTab(context, l10n, libraryTracks),
                 _buildAchievementsTab(context, l10n),
                 const EqualizerTab(),
               ],
@@ -551,21 +519,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   // STATS BANNER — 3 animated counters
   // ══════════════════════════════════════════
 
-  Widget _buildStatsBanner(BuildContext context, AppLocalizations l10n) {
+  Widget _buildStatsBanner(
+    BuildContext context,
+    AppLocalizations l10n,
+    ProfileStatsData stats,
+  ) {
     return SliverToBoxAdapter(
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              MudooTheme.surface,
-              MudooTheme.surfaceElevated,
-              MudooTheme.surface,
-            ],
-          ),
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          border: Border.all(color: MudooTheme.accent.withValues(alpha: 0.15)),
+          border: Border.all(
+            color: context.adaptiveOutline.withValues(alpha: 0.7),
+          ),
           boxShadow: [
             BoxShadow(
               color: MudooTheme.accent.withValues(alpha: 0.06),
@@ -579,7 +547,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           children: [
             _animatedStatItem(
               context,
-              value: _totalHours,
+              value: stats.totalHours,
               suffix: 'h',
               label: l10n.totalTime,
               icon: Icons.headphones_rounded,
@@ -588,7 +556,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             _verticalDivider(),
             _animatedStatItem(
               context,
-              value: _songsPlayed,
+              value: stats.totalPlays,
               label: l10n.songsPlayed,
               icon: Icons.music_note_rounded,
               color: MudooTheme.secondaryAccent,
@@ -596,7 +564,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             _verticalDivider(),
             _animatedStatItem(
               context,
-              value: _favoriteSongs,
+              value: stats.favoritesCount,
               label: l10n.favoriteSongs,
               icon: Icons.favorite_rounded,
               color: MudooTheme.error,
@@ -725,39 +693,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   // STATS TAB
   // ══════════════════════════════════════════
 
-  Widget _buildStatsTab(BuildContext context, AppLocalizations l10n) {
+  Widget _buildStatsTab(
+    BuildContext context,
+    AppLocalizations l10n,
+    ProfileStatsData stats,
+  ) {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 80),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Quick stat cards
-          _buildQuickStatsRow(context, l10n),
+          _buildQuickStatsRow(context, l10n, stats),
           const SizedBox(height: 24),
-
-          // Weekly activity chart
-          _buildWeeklyChart(context),
+          _buildWeeklyChart(context, stats.weeklyActivityLast7Days),
           const SizedBox(height: 24),
-
-          // Genre breakdown
-          _buildTopGenres(context, l10n),
+          _buildTopGenres(context, l10n, stats.topGenres),
           const SizedBox(height: 24),
-
-          // Top 5 most played
-          _buildTop5(context, l10n),
+          _buildTop10(context, l10n, stats.topTracks),
           const SizedBox(height: 8),
         ],
       ),
     );
   }
 
-  Widget _buildQuickStatsRow(BuildContext context, AppLocalizations l10n) {
+  Widget _buildQuickStatsRow(
+    BuildContext context,
+    AppLocalizations l10n,
+    ProfileStatsData stats,
+  ) {
     return Row(
       children: [
         _quickStatCard(
           context,
-          value: '$_listeningDays',
+          value: '${stats.listeningDays}',
           label: l10n.listeningDays,
           icon: Icons.calendar_month_rounded,
           color: MudooTheme.accent,
@@ -765,7 +734,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         const SizedBox(width: 10),
         _quickStatCard(
           context,
-          value: '$_artistsCount',
+          value: '${stats.uniqueArtistsCount}',
           label: 'Artistes',
           icon: Icons.people_rounded,
           color: MudooTheme.secondaryAccent,
@@ -773,7 +742,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         const SizedBox(width: 10),
         _quickStatCard(
           context,
-          value: '$_streakDays🔥',
+          value: '${stats.streakDays}',
           label: 'Série',
           icon: Icons.local_fire_department_rounded,
           color: MudooTheme.warning,
@@ -826,7 +795,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
   }
 
-  Widget _buildWeeklyChart(BuildContext context) {
+  Widget _buildWeeklyChart(BuildContext context, List<double> activity) {
     const days = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
     final today = DateTime.now().weekday - 1;
 
@@ -879,7 +848,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(7, (i) {
                   final isToday = i == today;
-                  final height = _weeklyActivity[i] * _barAnim.value * 72;
+                  final height = activity[i] * _barAnim.value * 72;
                   return Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -943,33 +912,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
   }
 
-  Widget _buildTopGenres(BuildContext context, AppLocalizations l10n) {
-    const genres = [
-      _GenreData('Compas', 45, MudooTheme.accent),
-      _GenreData('Zouk', 25, MudooTheme.secondaryAccent),
-      _GenreData('Gospel', 15, MudooTheme.tertiaryAccent),
-      _GenreData('R&B', 10, MudooTheme.error),
-      _GenreData('Autres', 5, MudooTheme.onSurfaceMuted),
-    ];
-
+  Widget _buildTopGenres(
+    BuildContext context,
+    AppLocalizations l10n,
+    List<UserTopGenreStat> genres,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeader(context, l10n.favoriteGenres, Icons.pie_chart_rounded),
+        _sectionHeader(context, l10n.favoriteGenres, null),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: context.adaptiveSurface,
-            borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-            border: Border.all(
-              color: context.adaptiveOutline.withValues(alpha: 0.5),
+        if (genres.isEmpty)
+          _buildProfileEmptyState(context, 'Aucune donnée de genre disponible')
+        else
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: context.adaptiveSurface,
+              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+              border: Border.all(
+                color: context.adaptiveOutline.withValues(alpha: 0.5),
+              ),
+            ),
+            child: Column(
+              children: genres
+                  .map(
+                    (genre) => _genreRow(
+                      context,
+                      _GenreData(genre.name, genre.percent, MudooTheme.accent),
+                    ),
+                  )
+                  .toList(),
             ),
           ),
-          child: Column(
-            children: genres.map((g) => _genreRow(context, g)).toList(),
-          ),
-        ),
       ],
     );
   }
