@@ -1675,7 +1675,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: MudooTheme.outline,
+                      color: ctx.adaptiveOutline,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
