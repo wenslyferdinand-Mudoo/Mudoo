@@ -422,36 +422,35 @@ void main() {
       expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
     });
 
-    testWidgets('Stat "156" (temps d\'écoute) affichée', (tester) async {
+    testWidgets('Temps d’écoute réel vide affiché à zéro', (tester) async {
       await tester.pumpWidget(profileApp());
-      // Let the counter finish, then scroll until the sliver is actually built
-      // and visible. A fixed drag distance is viewport/device dependent.
       await tester.pump(const Duration(milliseconds: 1800));
       await tester.dragUntilVisible(
-        find.text('156h'),
+        find.text('0h'),
         find.byType(CustomScrollView),
         const Offset(0, -100),
       );
       await tester.pump();
-      expect(find.text('156h'), findsOneWidget);
+      expect(find.text('0h'), findsOneWidget);
     });
 
-    testWidgets('Stat "2.4K" (chansons) affichée', (tester) async {
+    testWidgets('Nombre d’écoutes sans historique réel affiché à zéro', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 1800));
       await tester.dragUntilVisible(
-        find.text('2.4K'),
+        find.text('0h'),
         find.byType(CustomScrollView),
         const Offset(0, -100),
       );
       await tester.pump();
-      expect(find.text('2.4K'), findsOneWidget);
+      expect(find.text('2.4K'), findsNothing);
+      expect(find.text('0'), findsWidgets);
     });
 
-    testWidgets('Série d’écoute affichée dans le header', (tester) async {
+    testWidgets('Série d’écoute réelle vide affichée à zéro dans le header', (tester) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('12 jours'), findsOneWidget);
+      expect(find.text('0 jours'), findsOneWidget);
     });
 
     testWidgets('4 onglets présents (Statistiques/Historique/Paramètres/EQ)', (
@@ -465,17 +464,17 @@ void main() {
       expect(find.text('EQ'), findsOneWidget);
     });
 
-    testWidgets('Onglet Statistiques actif par défaut — stat "247" visible', (
+    testWidgets('Onglet Statistiques actif par défaut — aucune valeur fictive', (
       tester,
     ) async {
       await tester.pumpWidget(profileApp());
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump(const Duration(milliseconds: 1500));
-      // Le compteur de jours d'écoute est animé depuis sa valeur de démonstration.
-      expect(find.text('247'), findsOneWidget);
+      expect(find.text('247'), findsNothing);
+      expect(find.text('0'), findsWidgets);
     });
 
-    testWidgets('Onglet Historique affiche un artiste de l’historique de démonstration (Zenglen)', (
+    testWidgets('Onglet Historique affiche un état vide sans écoute enregistrée', (
       tester,
     ) async {
       await tester.pumpWidget(profileApp());
@@ -483,7 +482,11 @@ void main() {
       await tester.tap(find.text('Historique').first);
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Zenglen'), findsOneWidget);
+      expect(
+        find.text('Les morceaux écoutés apparaîtront ici.'),
+        findsOneWidget,
+      );
+      expect(find.text('Zenglen'), findsNothing);
     });
 
     testWidgets('Onglet EN — labels des tabs en anglais', (tester) async {
