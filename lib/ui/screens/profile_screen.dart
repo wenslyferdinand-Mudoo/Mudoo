@@ -126,7 +126,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       body: CustomScrollView(
         physics: const BouncingScrollPhysics(),
         slivers: [
-          _buildProfileHeader(context, l10n, isDark),
+          _buildProfileHeader(context, l10n, isDark, profileStats),
           _buildStatsBanner(context, l10n, profileStats),
           _buildTabBar(context, l10n),
           SliverFillRemaining(
@@ -154,6 +154,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     BuildContext context,
     AppLocalizations l10n,
     bool isDark,
+    ProfileStatsData stats,
   ) {
     return SliverAppBar(
       backgroundColor: Colors.transparent,
@@ -181,7 +182,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       ],
       flexibleSpace: FlexibleSpaceBar(
         collapseMode: CollapseMode.parallax,
-        background: _buildHeaderBackground(context, l10n, isDark),
+        background: _buildHeaderBackground(context, l10n, isDark, stats.streakDays),
       ),
     );
   }
@@ -190,6 +191,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     BuildContext context,
     AppLocalizations l10n,
     bool isDark,
+    int streakDays,
   ) {
     return Stack(
       fit: StackFit.expand,
@@ -437,7 +439,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     const SizedBox(width: 8),
                     _infoBadge(
                       icon: Icons.local_fire_department_rounded,
-                      label: '$_streakDays jours',
+                      label: '$streakDays jours',
                       color: MudooTheme.warning,
                     ),
                   ],
