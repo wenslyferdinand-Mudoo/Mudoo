@@ -828,3 +828,46 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
 
 **Rollback.** `git revert a958167` sur `fix/sqlite-ssot-audit`.
+
+## MUDOO-LOG-0020 — 2026-12-22 : `fix/sqlite-ssot-audit` — Style plat épuré premium : Accueil + Profil + EQ, zéro glow (`fb15115`)
+
+**Périmètre.** Passe complète « supprimer tout les glow » sur l'Accueil ET le Profil (onglet Égaliseur inclus), alignée Mudoo-Web. `fb15115` (4 fichiers, +231/−754).
+
+**Accueil** (`home_screen.dart`, 30 occurrences glow/bordure/dégradé supprimées) :
+- Header — glassmorphism (BackdropFilter+gradient+bordure accent+ombre) → **simple ligne** : tuile `accent` unie + wordmark + boutons plats.
+- Recherche — BackdropFilter+bordure → pilule `adaptiveSurface` unie.
+- Banner scan — bordure accent retirée ; badge % dégradé+glow → pastille `accent` unie ; « Découverte… » sans bordure.
+- CTA scan — fond dégradé+bordure+glow → `adaptiveSurface` plat, icône cercle `accent` uni.
+- Genre chips / pills humeur — dégradé+glow+bordure sélection → `accent` uni (texte blanc) / `adaptiveSurface`, sans bordure.
+- `_StatCard`, `_QuickActionBtn` (primaire = `accent` uni, plus d'ombre portée), `_FuturisticIconBtn` (actif = teinte accent, plus de border/glow) — plats.
+- Placeholders artwork Récemment écouté / Top écoutées / Recommandé / Favoris — dégradés → `adaptiveSurface` ou teinte `color@0.15` unie (favoris = rouge@0.15 + icône rouge).
+
+**Profil** (`profile_screen.dart`, 52 occurrences) :
+- Header immersif — dégradé profond + blobs radiaux accent/cyan + grille CustomPaint + fondu bas → **fond `adaptiveBackground` uni**.
+- Avatar — anneaux pulsés `_glowAnim` + dégradé + bordure → **cercle `accent` uni** (initiales blanches), badge caméra plat.
+- Nom — `ShaderMask` shimmer → **texte uni** `adaptiveText`.
+- `_glassButton` / `_infoBadge` — bordures+ombres retirées → surface unie.
+- Bannière stats — dégradé triple surface + bordure + ombre → `adaptiveSurface` plat ; indicateur TabBar dégradé+glow → `accent` uni.
+- Quick stats, graphique hebdo (barres dégradé+glow → `accent`/`accent@0.25` unies), genres (points glow → unis, barres dégradé+glow → `color` unie), Top5 (bordures), Historique (bordures + artwork dégradé+glow → teinte unie), XP (dégradé+bordure+badge glow → plats), badges (bordures+ombres) — tous plats.
+- Sheet édition — bordure accent, ShaderMask titre, avatar dégradé+glow, bouton sauvegarde dégradé+glow → plats.
+- `_glowAnim`/`_glowCtrl` et `_GridPatternPainter` **supprimés** (code mort).
+
+**Onglet Égaliseur** (`equalizer_tab.dart` + `equalizer_widgets.dart`) :
+- Chips preset dégradé violet→cyan+glow+bordure → `_kPurple` uni / surface.
+- Containers bandes/réverbe/ampli/courbe — bordures retirées ; remplissage courbe dégradé → `color@0.08` uni.
+- Point header glow pulsé `_pulseAnim`, knobs dégradé+ombre+bordure → plats ; `_pulseCtrl`/`_pulseAnim` **supprimés**.
+
+**Validation.** `flutter analyze` : **0 issue** (4 fichiers) ; tests widget **84/84** ; déployé S9+ (PIDs 20621, 5418). Captures : Accueil clair épuré (header plat, stats sans bordure, Lecture accent uni, pills point+label), Profil (avatar uni, banner stats plate, tab indicateur accent uni, historique/succès plats), Bibliothèque déjà plate.
+
+**Checklist globale de suivi :**
+- [x] Doublons bibliothèque toutes causes corrigées (955 pistes uniques)
+- [x] Bibliothèque SQLite SSOT + MediaStore instantané + requestLegacyExternalStorage + DB v4
+- [x] Bibliothèque plate premium + Now Playing actions réelles + Accueil minimal + sections aplaties
+- [x] **Glow/dégradés/bordures supprimés : Accueil + Profil + EQ** (fb15115, validé visuellement S9+)
+- [x] CI PR #153 verte sur `a958167` (3/3 checks)
+- [ ] Push `fb15115` → re-validation CI
+- [ ] Stockage S9+ presque plein ; jank démarrage résiduel à re-mesurer ; wrapper Gradle 8.11.1 → ≥8.14.0
+- [ ] Now Playing : orb néon/glow restant (hors périmètre demandé — à traiter si voulu)
+- [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + merge PR vertes
+
+**Rollback.** `git revert fb15115` sur `fix/sqlite-ssot-audit`.
