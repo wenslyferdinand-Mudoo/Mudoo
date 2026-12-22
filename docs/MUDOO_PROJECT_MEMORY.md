@@ -794,3 +794,37 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
 
 **Rollback.** `git revert 379b01a` sur `fix/sqlite-ssot-audit`.
+
+## MUDOO-LOG-0019 — 2026-12-22 : `fix/sqlite-ssot-audit` — Sections Accueil aplaties premium alignées Mudoo-Web (`a958167`) + push `e9e67d3`/`379b01a`
+
+**Périmètre.** Aplatissement complet des sections de l'Accueil selon la référence `Mudoo-Web` (`HomeScreen.tsx` : items sans container, `TrackRow.tsx` : lignes `py-2.5` sans bordure ni fond). Push des 3 commits sur GitHub + re-validation CI PR #153.
+
+**Commit `a958167`** (home_screen.dart) :
+- **Récemment écouté** — card `adaptiveSurface` + bordure retirées → artwork **aspect-square** (réf web `aspect-square rounded-[6px]`) + `displayTitle` + artiste directement sous l'image ; strip 160→185 px.
+- **Top écoutées / résultats recherche** (`_TrackListTile`) — card + `Border.all` + pilule `N×` retirés → ligne plate façon `TrackRow` : numéro simple (accent sur top 3), artwork 44, sous-titre `artiste · N×` (réf web `artist · N plays`).
+- **Recommandé pour vous** — carousel de cards dégradé+bordure 280 px → **3 lignes plates verticales** (artwork 44 dégradé accent + titre + artiste), puce « Basé sur vos goûts » sparkle retirée (le web la place en sous-titre de section).
+- **Listes rapides** — cards colorées+bordures → lignes plates tuile icône 44 `color@0.16` + nom (réf web `w-14 rounded` tile + label).
+- **Favoris** (`_FavCard`) — bordure rouge + fond card retirés, padding simple.
+
+**Validation.** `flutter analyze` : 0 issue ; déployé S9+ (PID 23322) — captures : artworks carrés sans card « Récemment écouté », lignes plates « Top écoutées » 1-5 et « Listes rapides » (tuiles icônes colorées), lecture effective.
+
+**Push** — `9b31fb8..a958167` sur `fix/sqlite-ssot-audit` (inclut `e9e67d3` refonte Bibliothèque + `379b01a` MediaStore/SSOT/dédup) → CI PR #153 relancée.
+
+**Checklist globale de suivi :**
+- [x] Doublons bibliothèque toutes causes corrigées (955 pistes uniques, 0 doublon)
+- [x] Bibliothèque persistée SQLite SSOT + MediaStore instantané
+- [x] Accès fichiers Android 10 restauré (requestLegacyExternalStorage)
+- [x] DB v4 (language/language_confidence) + FTS5 optionnel
+- [x] Bibliothèque plate premium + Now Playing actions réelles + Accueil minimal
+- [x] **Sections Accueil aplaties** (Récemment écouté, Recommandé, Top écoutées, Listes rapides, Favoris — zéro card/bordure)
+- [x] Commits `e9e67d3` + `379b01a` + `a958167` poussés sur GitHub
+- [x] CI PR #153 relancée (Structure Guard ✅, sqlite-open-failure ✅ au premier passage)
+- [ ] Résultat final job « Flutter tests, analysis and Android debug build » (en cours)
+- [ ] Stockage S9+ presque plein (INSTALL_FAILED_INSUFFICIENT_STORAGE)
+- [ ] Jank démarrage résiduel à re-mesurer post-SSOT
+- [ ] Wrapper Gradle 8.11.1 → ≥ 8.14.0
+- [ ] Fichiers temporaires non trackés (s9_*.png, .tmp_webref/, nul)
+- [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + code mort main (PR #168)
+- [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
+
+**Rollback.** `git revert a958167` sur `fix/sqlite-ssot-audit`.
