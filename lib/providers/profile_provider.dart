@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/achievement_service.dart';
 import '../models/user_model.dart';
 import '../services/user_playback_analytics_service.dart';
+import 'library_provider.dart';
 
 /// ============================================================
 /// PROFILE STATS DATA — Aggregated view for ProfileScreen
@@ -86,7 +87,8 @@ final profileStatsProvider = Provider<ProfileStatsData>((ref) {
   ref.watch(_achievementChangesProvider);
 
   final analytics = UserPlaybackAnalyticsService();
-  final snapshot = analytics.snapshot();
+  final tracks = ref.watch(libraryTracksProvider);
+  final snapshot = analytics.snapshot(tracks: tracks);
 
   // Trigger achievement evaluation (fire-and-forget; safe in provider build)
   AchievementService().evaluate().ignore();

@@ -3,6 +3,7 @@ import '../../services/database_service.dart';
 import '../../services/hive_database_service.dart';
 import '../../services/media_library_service.dart';
 import '../../services/unified_audio_service.dart';
+import '../../services/dashboard_service.dart';
 import '../engines/duplicate_detector.dart';
 import 'bluetooth_audio_service.dart';
 import 'equalizer_service.dart';
@@ -109,6 +110,11 @@ class InitializationManager {
     // 10. Unified Audio Service (must be initialized before UI)
     await _runStep('Service Audio', () async {
       await UnifiedAudioService.initialize();
+    });
+
+    // 10.1 Dashboard analytics (depends on the initialized audio service)
+    await _runStep('Statistiques d’écoute', () async {
+      await DashboardService().initialize();
     });
 
     // 11. WorkManager (tâches en arrière-plan)

@@ -3,7 +3,7 @@ import 'dart:async';
 
 import '../core/logger.dart';
 import '../core/services/play_history_service.dart';
-import 'audio_library_manager.dart';
+import '../models/audio_track.dart';
 import 'dashboard_service.dart';
 
 class UserTopGenreStat {
@@ -86,7 +86,6 @@ class UserPlaybackAnalyticsService {
 
   final DashboardService _dashboard = DashboardService();
   final PlayHistoryService _history = PlayHistoryService();
-  final AudioLibraryManager _library = AudioLibraryManager();
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   Stream<void> get changes => _changes.stream;
@@ -99,6 +98,8 @@ class UserPlaybackAnalyticsService {
     if (_initialized) return;
 
     try {
+      await _history.initialize();
+      await _dashboard.initialize();
       _dashboardSub = _dashboard.changes.listen((_) => _notifyChange());
       _historySub = _history.changes.listen((_) => _notifyChange());
       _initialized = true;
@@ -108,11 +109,13 @@ class UserPlaybackAnalyticsService {
     }
   }
 
-  UserPlaybackAnalyticsSnapshot snapshot() {
+  UserPlaybackAnalyticsSnapshot snapshot({List<AudioTrack> tracks = const []}) {
     try {
-      final mostPlayed = _history.getMostPlayed(limit: 200);
+      final mostPlayed = _history.getMostPlayed(
+        limit: _history.uniqueTracksPlayed,
+      );
       final favoriteIds = _history.favoriteTrackIds;
-      final trackMap = {for (final t in _library.library) t.id: t};
+      final trackMap = {for (final track in tracks) track.id: track};
 
       final artistCounts = <String, int>{};
       final genreCounts = <String, int>{};
@@ -123,7 +126,7 @@ class UserPlaybackAnalyticsService {
         final plays = stat.playCount;
 
         final title = track?.displayTitle ?? stat.trackId;
-        final artist = (track?.artist ?? 'Unknown Artist').trim();
+        final artist = (track?.artist ?? '').trim();
         final genre = (track?.genre ?? '').trim();
 
         topTracks.add(
@@ -135,8 +138,10 @@ class UserPlaybackAnalyticsService {
           ),
         );
 
-        final artistKey = artist.isEmpty ? 'Unknown Artist' : artist;
-        artistCounts[artistKey] = (artistCounts[artistKey] ?? 0) + plays;
+        if (artist.isNotEmpty &&
+            artist.toLowerCase() != 'unknown artist') {
+          artistCounts[artist] = (artistCounts[artist] ?? 0) + plays;
+        }
 
         if (genre.isNotEmpty) {
           genreCounts[genre] = (genreCounts[genre] ?? 0) + plays;
