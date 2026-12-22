@@ -863,7 +863,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     children: [
                       Container(
                         width: 30,
-                        height: math.max(4, height),
+                        height: math.max(4.0, height).toDouble(),
                         decoration: BoxDecoration(
                           gradient: isToday
                               ? MudooTheme.accentGradient
