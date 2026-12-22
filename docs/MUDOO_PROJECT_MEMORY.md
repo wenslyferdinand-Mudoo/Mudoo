@@ -871,3 +871,27 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + merge PR vertes
 
 **Rollback.** `git revert fb15115` sur `fix/sqlite-ssot-audit`.
+
+## MUDOO-LOG-0021 — 2026-12-22 : `fix/sqlite-ssot-audit` — Thème clair Now Playing + 2 bugs thème (`9bf8ff3`)
+
+**Périmètre.** Conversion complète de `futurist_now_playing_screen.dart` (2975 lignes, 100 % dark-only) en tokens adaptatifs — ~150 couleurs codées en dur remplacées (fond `0xFF0D0D1A`/`0xFF1A1A2E`, `Colors.white.withAlpha` partout). Style plat conservé, icônes sur fonds mood/accent restées blanches.
+
+**Conversions** : fond principal → `adaptiveBackground` ; particules/halo → couleurs adaptatives ; boutons neumorph/glass → `adaptiveSurface` plat ; disque visualiseur → `adaptiveSurface` ; titre/badges → `adaptiveText`/`adaptiveMutedText` ; action bar (actif = teinte mood) ; sheets playlist/create-dialog/menu/minuteur/vitesse → `adaptiveSurfaceElevated` + chips `adaptiveSurface` ; overlays karaoke/queue/mode → adaptatifs ; peintres `_ParticleFieldPainter`/`_WaveformProgressPainter` → couleurs passées en paramètre (pas de context dans CustomPainter).
+
+**2 bugs découverts et corrigés** :
+- `profile_screen.dart` `_ProfileTabBarDelegate.shouldRebuild => false` — le header épinglé gardait les couleurs du 1er build : strip clair en dark / strip noir en light. → `true`.
+- `track_overflow_menu.dart` — `albumArtPath != null` sans check `isNotEmpty` → `File('')` = PathNotFoundException sur pistes sans artwork. → garde ajoutée.
+
+**Validation.** `flutter analyze` **0 issue** ; `flutter test` **187/187** ; S9+ (PID 7982) vérifié visuellement **clair ET sombre** : Now Playing (disque, waveform, contrôles, chips mood), menu ⋮, sheet Sleep Timer, Accueil, Bibliothèque (+cartes groupe Style), Profil (tab strip suit le thème — fix confirmé), Settings.
+
+**Checklist globale de suivi :**
+- [x] Doublons bibliothèque (955 uniques) + SQLite SSOT + MediaStore + DB v4
+- [x] Flat premium : Accueil + Profil + EQ + Bibliothèque + sections Accueil
+- [x] **Now Playing adaptatif clair/sombre** + bugs thème-switch (tab strip, FileImage) corrigés — validé les 2 thèmes
+- [x] CI PR #153 verte sur `a958167` ; push `fb15115`+`9bf8ff3` → CI en cours
+- [ ] Résultat CI final sur `9bf8ff3`
+- [ ] Stockage S9+ presque plein (62,7/64 Go) ; jank démarrage à re-mesurer ; wrapper Gradle 8.11.1 → ≥8.14.0
+- [ ] Sleep timer sheet light non vérifiée visuellement (tokens identiques aux autres sheets validés)
+- [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + merge PR vertes
+
+**Rollback.** `git revert 9bf8ff3` sur `fix/sqlite-ssot-audit`.
