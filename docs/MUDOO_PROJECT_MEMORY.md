@@ -753,3 +753,44 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
 
 **Rollback.** `git revert e9e67d3` sur `fix/sqlite-ssot-audit`.
+
+## MUDOO-LOG-0018 — 2026-12-22 : `fix/sqlite-ssot-audit` — Accès fichiers restauré (requestLegacyExternalStorage), scan MediaStore natif, persistance SQLite SSOT & déduplication insensible à la casse (`379b01a`)
+
+**Périmètre.** Poursuite du correctif critique « bibliothèque non persistée » (LOG-0017). Investigation de pourquoi le scan « fonctionnait parfaitement avant » : régression manifest identifiée, scan repensé sur l'index MediaStore Android, bibliothèque enfin persistée en SQLite, dernier verrou des doublons levé (casse `/Music` vs `/music`). Validé sur S9+ (`SM_G965U`, Android 10, API 29).
+
+**Causes racine cumulées (3 bugs distincts, tous corrigés).**
+1. **Régression manifest (la plus grave)** — le commit `8d1b672` (« M7 scope legacy storage and bluetooth permissions ») avait supprimé `android:requestLegacyExternalStorage="true"`. Avec `targetSdk = 36` sur Android 10 (API 29), l'app passait en scoped storage : `File.list()`/`open()` → EACCES, scan vide **et lecture ExoPlayer impossible** (`EACCES` sur `/storage/emulated/0/...`). Drapeau restauré → `PRIVATE_FLAG_REQUEST_LEGACY_EXTERNAL_STORAGE` actif, accès fichiers + lecture OK. (Ignoré sans effet sur Android 11+, donc sûr.)
+2. **Schéma SQLite vs DAO** — `TrackDao._toRow` écrivait `language`/`language_confidence` mais la table `tracks` (v3) n'avait pas ces colonnes → `insertAll` échouait en `SQLITE_ERROR` à chaque insert. **DB v4** : colonnes ajoutées à `CREATE_TABLE_TRACKS` + migration `_onUpgrade` `ALTER TABLE` idempotente.
+3. **Doublons résiduels : la casse** — MediaStore retourne `DATA` sous `/storage/emulated/0/music/...` alors que le filesystem expose `/Music/` ; le FUSE/sdcardfs est insensible à la casse mais `path TEXT UNIQUE` non. `canonicalScanPath` lowercase désormais tout le chemin → même clé de dedupe partout.
+
+**Commit `379b01a` sur `fix/sqlite-ssot-audit`** (9 fichiers, +442/-50) :
+- `AndroidManifest.xml` — `requestLegacyExternalStorage="true"` restauré.
+- `MainActivity.kt` — canal `com.mudoo.player/mediastore` (`queryAudio`) : `_ID, TITLE, ARTIST, ALBUM, DURATION, DATA, DATE_MODIFIED, TRACK, YEAR, SIZE`.
+- `mediastore_scanner_service.dart` (nouveau) — convertit les lignes MediaStore en `AudioTrack` (`<unknown>` → Unknown, titre ← nom de fichier).
+- `music_scanner_service.dart` — **MediaStore d'abord** (709 pistes en ~2 s), filesystem seulement pour les non-indexés ; `canonicalScanPath` public + lowercase.
+- `media_library_service.dart` — **SQLite SSOT** : `getAllSongs` lit la base persistée (instantané au boot) ; `_persistScanResults` canonicalise + régénère l'id (`id = hash(path)`) avant insert, supprime les lignes alias/casse obsolètes ; `_dedupePersisted` nettoie les doublons historiques au chargement (winner = ligne canonique, FK préservés).
+- `database_schema.dart`/`database_service.dart` — v4 + FTS5 toujours optionnel (module absent du SQLite du S9+, LIKE en secours).
+- `library_provider.dart` — dedupe centralisée sur `canonicalScanPath` + **recherche home dédupliquée** (`searchLibrary` filtrait les lignes SQL brutes → doublons visibles).
+- Test : cas `/music` vs `/Music` ajouté — **18/18** helpers, suite complète OK.
+
+**Résultat mesuré sur S9+ :** base `1560 → 955` lignes uniques, **0 groupe dupliqué canonique**, 0 chemin non-canonique ; compteur Accueil « 955 Morceaux / 74.4 h » ; lecture effective (mini-player `artiste · pos/dur`, Now Playing premium). Scan système ~2 s vs 10-25 min précédemment.
+
+**Validation.** `flutter analyze` : 0 issue fichiers modifiés ; tests 18/18 + SQLite SSOT 5/5 ; déploiements PIDs 3745/7025/19383 ; captures home/bibliothèque/now-playing confirmées.
+
+**Checklist globale de suivi :**
+- [x] Mini-lecteur docké + `artiste · pos/dur`, recherche, Smart Mix, durées, i18n
+- [x] Doublons bibliothèque — **toutes causes corrigées** (alias symlink + casse + recherche non dédupliquée) : 955 pistes uniques
+- [x] **Bibliothèque persistée SQLite (SSOT)** — plus de rescan complet au boot ; MediaStore instantané + delta filesystem
+- [x] Accès fichiers Android 10 restauré (`requestLegacyExternalStorage`)
+- [x] Schéma DB v4 (language/language_confidence) + FTS5 optionnel
+- [x] Titres nettoyés, Bibliothèque plate premium, Now Playing réel, Accueil minimal Mudoo-Web
+- [x] PR #153, #170, #171 : CI 100 % verte
+- [ ] Push `e9e67d3` + `379b01a` → re-validation CI PR #153
+- [ ] Stockage S9+ presque plein (`INSTALL_FAILED_INSUFFICIENT_STORAGE`) — informer le propriétaire
+- [ ] Jank démarrage résiduel (`Skipped ~97-143 frames`) à re-mesurer post-SSOT (le scan ne tourne plus au boot → amélioration attendue)
+- [ ] Wrapper Gradle `8.11.1` → `>= 8.14.0`
+- [ ] Nettoyage fichiers temporaires non trackés (`s9_*.png`, `.tmp_webref/`, `nul`, `MUDOO_MASTER_PLAN.md`)
+- [ ] Workflows `pr_intelligence.yml`/`qa_pipeline.yml` en échec (pré-existant) + code mort `main` (PR #168)
+- [ ] Décision de merge des PR vertes (#153, #164, #170, #171)
+
+**Rollback.** `git revert 379b01a` sur `fix/sqlite-ssot-audit`.
