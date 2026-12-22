@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 // Services
 import 'services/unified_audio_service.dart';
+import 'services/app_event_service.dart';
+import 'services/persistence_engine.dart';
 import 'core/services/initialization_manager.dart';
 
 // Core Engine - Event-driven workflow orchestrator & State Intelligence
@@ -38,6 +40,7 @@ void main() async {
   // Initialiser tous les services de façon sécurisée — jamais de crash
   await InitializationManager().initialize();
   await _initializeAudioBackgroundService();
+  _initializePersistenceServices();
 
   // Initialize and start the workflow orchestrator
   final orchestrator = _initOrchestrator();
@@ -56,6 +59,23 @@ void main() async {
       child: const MudooApp(),
     ),
   );
+}
+
+/// Initialize the application event bus and its persistence subscriber.
+/// This must run after UnifiedAudioService has completed initialization.
+void _initializePersistenceServices() {
+  try {
+    AppEventService.instance.initialize();
+    PersistenceEngine.instance.initialize();
+    if (!PersistenceEngine.instance.isInitialized) {
+      debugPrint(
+        'PersistenceEngine initialization was skipped; persistence events are not subscribed.',
+      );
+    }
+  } catch (error, stackTrace) {
+    debugPrint('Persistence services initialization failed: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
 }
 
 /// Bind the already initialized singleton to the native audio_service host.
