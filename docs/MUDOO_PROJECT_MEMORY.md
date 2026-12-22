@@ -913,3 +913,49 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Reste : stockage S9+, jank démarrage, Gradle ≥8.14.0, workflows, merges
 
 **Rollback.** `git revert 233f792`.
+
+## MUDOO-LOG-0023 — 2026-12-22 : `fix/sqlite-ssot-audit` — Suppression totale glow/dégradés + icône AI (`e877fee`, poussé)
+
+**Périmètre.** Demande utilisateur : « supprimer les glow et dégradés dans l'application et dans le now playing, supprime également l'icône devant AI Recommendation ». Pass plat complet sur **tous les fichiers UI encore vivants** (+83/−650, 14 fichiers).
+
+**Now Playing (`futurist_now_playing_screen.dart`)**
+- Breathing ambient glow (RadialGradient animée) + bottom fade gradient : **supprimés**.
+- Outer glow ring (bass-réactif) : supprimé ; disque `boxShadow` : supprimé.
+- Cœur central : RadialGradient+glow → `_moodColors[0]` **uni**.
+- Bouton Play : SweepGradient rotatif + double BoxShadow glow → cercle `_moodColors[0]` uni.
+- Controllers morts supprimés : `_glowPulseController`, `_breathingController` (champ+init+dispose+merge).
+- **Icône `auto_awesome` devant « AI Recommendation » : supprimée** ; tuile icône gradient → uni ; leading queue gradient → uni.
+- `_WaveformRingPainter` : SweepGradient shader → `moodColors[0]` uni ; halo drag indicator : supprimé.
+- Sheet « Listening Mode » : gradient fade → `adaptiveBackground` uni.
+
+**Autres fichiers vivants aplatis**
+- `settings_screen` (29 occurrences) : appbar BackdropFilter+gradient → `adaptiveBackground` ; toggle thème, cartes thème (`Gradient`→`Color`), tuiles langue, badges sleep/local/version, box privacy, bouton logout, sections (icône+carte+iconBox), dialog rescan, picker → tous plats sans bordure/ombre ; `dart:ui` import retiré.
+- `splash_screen` : logo tile accent uni (×2 glow BoxShadow retirés), fill progression accent uni, dots décoratifs sans glow, `_glowAnimation` supprimée.
+- `main_screen` (mini-player) : `shadowLg`+glow accent+bordure → `adaptiveSurfaceElevated` plat ; cover + bouton play `accentGradient` → `accent` uni, icônes blanches.
+- `about_screen` : appbar gradient 3-couleurs → `accent` uni ; tuile logo sans bordure ; slogan gradient → uni.
+- `music_details_screen`, `search_screen`, `statistics_screen`, `section_header_widget`, `track_artwork_widget` : `MudooTheme.accentGradient` → `MudooTheme.accent` (+icônes blanches sur accent).
+- `widget_settings_screen` : cartes preview gradient/grid overlay/blur fade → plats ; bouton Ajouter sans glow ; bordure seulement si ajouté.
+- `quick_actions_widget` : container néon (gradient+2 glow) → `MudooTheme.surface` ; badge MUDOO uni ; icon circles sans bordure/glow ; `_kCyan` mort supprimé.
+- `music_player_widget` (widget bureau) : disque glow+bordure → `MudooTheme.surface` ; play gradient+glow → uni ; containers cards néon → plats ; `_kCyan` supprimé.
+- `profile_screen` : commentaire stale mis à jour.
+
+**Fichiers morts volontairement ignorés** (0 référence hors eux-mêmes / non routés) : `futurist_main.dart`, `widgets/futurist_widgets.dart`, `widgets/mudoo_widgets.dart`, `player_screen.dart`, `playlists_screen.dart`, `playlist_detail_screen.dart`, `language_library_screen.dart`, `common/mini_player_widget.dart`, `common/music_card_widget.dart`, `common/empty_state_widget.dart`, `common/track_overflow_menu.dart`, `widgets/mini_player*.dart`, `widgets/audio_card*.dart`, `multi_select_toolbar.dart`, `audio_waveform_visualizer.dart`. Tokens `accentGradient`/`glowAccent`/`shadowLg` conservés (référencés par ce code mort).
+
+**Référence PR.** PR #167 « Interface plate et polish UI Mudoo » (draft, plan seul) — décisions validées identiques : suppression dégradés/glows/ombres, orbe aplat + anneau fin, pochettes unies+initiales, tokens uniques. **Notre branche implémente déjà la partie visuelle** de ce plan (B2 orbe/B4 pochettes faits ; B1 fusion thèmes et B5 accessibilité restent chez #167).
+
+**Validation.** `flutter analyze lib/` : 0 issue sur fichiers touchés (restes = infos pré-existants dans code mort) ; `flutter test` **187/187** ; S9+ (PID 8433) **vérifié visuellement les deux thèmes** : Now Playing clair (fond plat, disque uni, play cyan uni, chip Chill Vibes tint, waveform plate, carte AI sans icône) + sombre (idème, accents rose) ; Settings sombre plat ; Accueil sombre plat ; Profil clair plat ; EQ clair plat. Prefs restaurées (`mudoo_locale_v2=fr`, `theme_mode=light`) après taps accidentels.
+
+**Note — splash natif.** L'écran de lancement Android (`drawable*/splash.png`, `android12splash.png`) reste une image raster néon/glow — aplatir nécessite de **regénérer les assets** `flutter_native_splash` depuis un nouveau visuel (hors portée édition code).
+
+**CI.** `e877fee` poussé → SQLite regression ✅, Repo Guard ✅, PR Validation en cours (~9 min). `qa_pipeline.yml` échoue encore instantanément (« workflow file issue » — pré-existant ; `on.push.branches=[main,develop]` ne couvre pas notre branche ; PR #168 ajoute déjà un workflow QA manuel → pas de modif de triggers).
+
+**Checklist globale de suivi :**
+- [x] Doublons bibliothèque (955 uniques) + SQLite SSOT + MediaStore + DB v4 + requestLegacyExternalStorage
+- [x] Flat premium : Accueil + Profil + EQ + Bibliothèque + Now Playing + Settings + Splash + mini-player + widgets bureau + About/Details/Search/Stats
+- [x] Now Playing adaptatif clair/sombre + toasts lisibles + **zéro glow/dégradé restant** + icône AI retirée
+- [x] `233f792` + `e877fee` poussés sur `fix/sqlite-ssot-audit` (PR #153) — CI partielle verte
+- [ ] Résultat CI final sur `e877fee` ; splash natif à regénérer ; fusion tokens `MudooTheme`×2 (B1/#167)
+- [ ] Stockage S9+ presque plein (62,7/64 Go) ; jank démarrage à re-mesurer ; wrapper Gradle 8.11.1 → ≥8.14.0
+- [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + merge PR vertes
+
+**Rollback.** `git revert e877fee` sur `fix/sqlite-ssot-audit`.
