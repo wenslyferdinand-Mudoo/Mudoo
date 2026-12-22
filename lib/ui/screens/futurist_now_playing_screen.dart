@@ -1751,8 +1751,11 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(message),
-          backgroundColor: Theme.of(context).colorScheme.surface,
+          content: Text(
+            message,
+            style: TextStyle(color: context.adaptiveText),
+          ),
+          backgroundColor: context.adaptiveSurfaceElevated,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
           shape: RoundedRectangleBorder(
