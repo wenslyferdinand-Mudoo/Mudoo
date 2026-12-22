@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
+import '../core/services/play_history_service.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -584,8 +585,9 @@ class UnifiedAudioService extends BaseAudioHandler
       // with playback state and position streams
       await player.setAudioSource(audioSource);
 
-      // 4. Start playback
+      // 4. Start playback. Record only after the player accepted the track.
       await player.play();
+      await PlayHistoryService().recordPlayById(track.id);
 
       // 5. Finalize loading state
       isLoading.value = false;
