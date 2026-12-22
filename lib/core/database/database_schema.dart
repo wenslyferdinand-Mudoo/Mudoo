@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 3;
+const int MEDIA_LIBRARY_DB_VERSION = 4;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS tracks (
   podcast_episode_number INTEGER,
   podcast_season_number INTEGER,
   last_metadata_sync INTEGER,
+  language TEXT,
+  language_confidence REAL,
   fingerprint TEXT,
   is_identified INTEGER DEFAULT 0,
   unidentified_fingerprint_data TEXT

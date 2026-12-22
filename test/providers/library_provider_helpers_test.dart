@@ -303,5 +303,15 @@ void main() {
       final result = dedupeLibraryTracks(tracks);
       expect(result.map((t) => t.id), ['1', '2']);
     });
+
+    test('removes MediaStore vs filesystem case duplicates (/Music vs /music)', () {
+      final tracks = [
+        track('ms', '/storage/emulated/0/music/A.mp3'),
+        track('fs', '/storage/emulated/0/Music/A.mp3'),
+      ];
+      final result = dedupeLibraryTracks(tracks);
+      expect(result.length, 1);
+      expect(result.first.id, 'ms');
+    });
   });
 }

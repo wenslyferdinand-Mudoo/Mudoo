@@ -189,9 +189,11 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     final results = await db.searchAll(query);
 
     return {
-      'tracks': (results['tracks'] as List)
-          .map((m) => AudioTrack.fromMap(m as Map<String, dynamic>))
-          .toList(),
+      'tracks': dedupeLibraryTracks(
+        (results['tracks'] as List)
+            .map((m) => AudioTrack.fromMap(m as Map<String, dynamic>))
+            .toList(),
+      ),
       'playlists': results['playlists'] ?? [],
       'albums': results['albums'] ?? [],
       'artists': results['artists'] ?? [],
@@ -224,19 +226,8 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 /// (lien symbolique Android) : on normalise le préfixe puis on déduplique
 /// par chemin normalisé, puis par id, en conservant la première occurrence.
 List<AudioTrack> dedupeLibraryTracks(List<AudioTrack> tracks) {
-  String canonical(String path) {
-    var p = path.replaceAll('\\', '/');
-    // Alias Android du même stockage interne (liens symboliques) :
-    // /sdcard, /mnt/sdcard, /storage/self/primary → /storage/emulated/0
-    const aliases = ['/sdcard', '/mnt/sdcard', '/storage/self/primary'];
-    for (final alias in aliases) {
-      if (p == alias) return '/storage/emulated/0';
-      if (p.startsWith('$alias/')) {
-        return '/storage/emulated/0/${p.substring(alias.length + 1)}';
-      }
-    }
-    return p;
-  }
+  String canonical(String path) =>
+      MusicScannerService.canonicalScanPath(path);
 
   final seenPaths = <String>{};
   final seenIds = <String>{};

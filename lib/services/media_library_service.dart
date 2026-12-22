@@ -1,6 +1,7 @@
 import 'dart:async';
 import '../models/audio_track.dart';
 import '../core/errors/exceptions.dart';
+import '../data/local/db/dao/track_dao.dart';
 import 'music_scanner_service.dart';
 
 /// ============================================
@@ -38,19 +39,117 @@ class MediaLibraryService {
   // SCAN & LECTURE
   // ──────────────────────────────────────────
 
-  /// Retourne toutes les chansons (scan réel via MusicScannerService)
+  /// Retourne toutes les chansons.
+  ///
+  /// SQLite est la source de vérité : au démarrage à froid on lit la
+  /// bibliothèque persistée (instantané) au lieu de rescanner tout le
+  /// système de fichiers. Le scan complet n'a lieu que si la base est
+  /// vide (première installation) ou sur `forceRefresh` explicite ;
+  /// ses résultats sont ensuite persistés pour les lancements suivants.
   Future<List<AudioTrack>> getAllSongs({bool forceRefresh = false}) async {
     if (!forceRefresh && _cachedTracks.isNotEmpty) {
       return List.unmodifiable(_cachedTracks);
     }
 
+    if (!forceRefresh) {
+      try {
+        final persisted = await TrackDao().getAll();
+        if (persisted.isNotEmpty) {
+          _cachedTracks = await _dedupePersisted(persisted);
+          return List.unmodifiable(_cachedTracks);
+        }
+      } catch (_) {}
+    }
+
     try {
-      _cachedTracks = await _scanner.scanAllAudio();
+      final scanned = await _scanner.scanAllAudio();
+      if (scanned.isNotEmpty || _cachedTracks.isEmpty) {
+        _cachedTracks = scanned;
+      }
+      if (scanned.isNotEmpty) {
+        unawaited(_persistScanResults(scanned));
+      }
       _libraryUpdateController.add(null);
       return List.unmodifiable(_cachedTracks);
     } catch (e) {
       return List.unmodifiable(_cachedTracks);
     }
+  }
+
+  /// Persiste les résultats du scan en SQLite et retire les entrées
+  /// dont le fichier a disparu du système de fichiers.
+  ///
+  /// Les chemins sont canonicalisés avant insertion : `/sdcard/...`,
+  /// `/mnt/sdcard/...` et `/storage/self/primary/...` désignent tous
+  /// `/storage/emulated/0/...`. Sans ça, un même fichier scanné via
+  /// deux alias crée deux lignes (`path` UNIQUE ne voit que la chaîne
+  /// brute). Les lignes obsolètes sous un ancien alias sont supprimées.
+  Future<void> _persistScanResults(List<AudioTrack> scanned) async {
+    try {
+      final dao = TrackDao();
+      final canonicalized = <AudioTrack>[];
+      final seenPaths = <String>{};
+      for (final t in scanned) {
+        final canonical = MusicScannerService.canonicalScanPath(t.path);
+        if (!seenPaths.add(canonical)) continue;
+        canonicalized.add(
+          canonical == t.path
+              ? t
+              // l'id dérive du path (hash) — il doit suivre la forme
+              // canonique pour converger vers la ligne existante.
+              : t.copyWith(
+                  id: AudioTrack.generateId(canonical),
+                  path: canonical,
+                ),
+        );
+      }
+      await dao.insertAll(canonicalized);
+
+      final scanPaths = seenPaths;
+      final persisted = await dao.getAll();
+      for (final old in persisted) {
+        final oldCanonical = MusicScannerService.canonicalScanPath(old.path);
+        // Doublon d'alias (la forme canonique vient d'être insérée)
+        // ou fichier disparu du scan → suppression.
+        if (!scanPaths.contains(oldCanonical) || old.path != oldCanonical) {
+          try {
+            await dao.deleteById(old.id);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+  }
+
+  /// Déduplique les lignes persistées dont le chemin canonique est
+  /// identique (`/Music` vs `/music`, alias `/sdcard`, etc.) en
+  /// supprimant les perdants. Le gagnant conserve son id — les
+  /// références FK (playlists, historique) restent intactes.
+  Future<List<AudioTrack>> _dedupePersisted(List<AudioTrack> rows) async {
+    final groups = <String, List<AudioTrack>>{};
+    for (final t in rows) {
+      groups.putIfAbsent(MusicScannerService.canonicalScanPath(t.path), () => []).add(t);
+    }
+    final dao = TrackDao();
+    final result = <AudioTrack>[];
+    for (final group in groups.values) {
+      AudioTrack winner = group.first;
+      for (final t in group) {
+        // Préfère la ligne déjà canonique (id stable généré du
+        // chemin canonique, pointée par les nouveaux scans).
+        if (t.path == MusicScannerService.canonicalScanPath(t.path)) {
+          winner = t;
+          break;
+        }
+      }
+      result.add(winner);
+      for (final t in group) {
+        if (identical(t, winner)) continue;
+        try {
+          await dao.deleteById(t.id);
+        } catch (_) {}
+      }
+    }
+    return result;
   }
 
   /// Progression du scan en temps réel

@@ -64,8 +64,25 @@ class MudooDatabase implements RecommendationDataSource {
   }
 
   Future<void> _onCreate(Database db, int version) async {
+    // FTS5 est optionnel : absent sur certains appareils (module
+    // fts5 manquant). Si la création d'un index FTS échoue, ses
+    // triggers doivent aussi être ignorés — sinon chaque insert
+    // échouerait sur la table FTS inexistante. La recherche retombe
+    // alors sur le LIKE de secours ; le reste du schéma reste strict.
+    var ftsAvailable = true;
     for (final sql in ALL_CREATE_TABLES) {
-      await db.execute(sql);
+      final isTrigger = sql.startsWith('CREATE TRIGGER');
+      if (isTrigger && !ftsAvailable) continue;
+      try {
+        await db.execute(sql);
+      } on DatabaseException {
+        if (sql.contains('fts5')) {
+          ftsAvailable = false;
+          continue;
+        }
+        if (isTrigger) continue;
+        rethrow;
+      }
     }
     for (final sql in CREATE_INDEXES) {
       await db.execute(sql);
@@ -123,20 +140,48 @@ class MudooDatabase implements RecommendationDataSource {
       await db.execute('DROP TABLE IF EXISTS lyrics_fts');
       await db.execute('DROP TABLE IF EXISTS playlists_fts');
 
-      await db.execute(CREATE_FTS_INDEX_TRACKS);
-      await db.execute(CREATE_FTS_INDEX_LYRICS);
-      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+      // FTS5 est optionnel : absent sur certains appareils (module
+      // fts5 manquant). La recherche bascule alors sur le LIKE de
+      // secours ; l'échec ne doit pas bloquer la migration.
+      try {
+        await db.execute(CREATE_FTS_INDEX_TRACKS);
+        await db.execute(CREATE_FTS_INDEX_LYRICS);
+        await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
 
-      for (final trigger in CREATE_TRIGGERS_FTS) {
-        await db.execute(trigger);
+        for (final trigger in CREATE_TRIGGERS_FTS) {
+          await db.execute(trigger);
+        }
+
+        await db.execute(
+          "INSERT INTO tracks_fts(tracks_fts) VALUES('rebuild')",
+        );
+        await db.execute(
+          "INSERT INTO lyrics_fts(lyrics_fts) VALUES('rebuild')",
+        );
+        await db.execute(
+          "INSERT INTO playlists_fts(playlists_fts) VALUES('rebuild')",
+        );
+      } on DatabaseException {
+        // module fts5 indisponible — index plein-texte ignoré
       }
-
-      await db.execute("INSERT INTO tracks_fts(tracks_fts) VALUES('rebuild')");
-      await db.execute("INSERT INTO lyrics_fts(lyrics_fts) VALUES('rebuild')");
-      await db.execute("INSERT INTO playlists_fts(playlists_fts) VALUES('rebuild')");
 
       for (final sql in CREATE_INDEXES) {
         await db.execute(sql);
+      }
+    }
+
+    if (oldVersion < 4) {
+      // Migration v4 : détection de langue sur les pistes (TrackDao
+      // écrit language/language_confidence depuis le scan métadonnées).
+      final columns = await db.rawQuery('PRAGMA table_info(tracks)');
+      final columnNames = columns.map((c) => c['name'] as String).toSet();
+      if (!columnNames.contains('language')) {
+        await db.execute('ALTER TABLE tracks ADD COLUMN language TEXT');
+      }
+      if (!columnNames.contains('language_confidence')) {
+        await db.execute(
+          'ALTER TABLE tracks ADD COLUMN language_confidence REAL',
+        );
       }
     }
   }
