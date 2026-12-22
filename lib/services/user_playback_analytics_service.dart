@@ -3,7 +3,7 @@ import 'dart:async';
 
 import '../core/logger.dart';
 import '../core/services/play_history_service.dart';
-import 'audio_library_manager.dart';
+import '../models/audio_track.dart';
 import 'dashboard_service.dart';
 
 class UserTopGenreStat {
@@ -86,7 +86,6 @@ class UserPlaybackAnalyticsService {
 
   final DashboardService _dashboard = DashboardService();
   final PlayHistoryService _history = PlayHistoryService();
-  final AudioLibraryManager _library = AudioLibraryManager();
 
   final StreamController<void> _changes = StreamController<void>.broadcast();
   Stream<void> get changes => _changes.stream;
@@ -99,6 +98,8 @@ class UserPlaybackAnalyticsService {
     if (_initialized) return;
 
     try {
+      await _history.initialize();
+      await _dashboard.initialize();
       _dashboardSub = _dashboard.changes.listen((_) => _notifyChange());
       _historySub = _history.changes.listen((_) => _notifyChange());
       _initialized = true;
@@ -108,11 +109,11 @@ class UserPlaybackAnalyticsService {
     }
   }
 
-  UserPlaybackAnalyticsSnapshot snapshot() {
+  UserPlaybackAnalyticsSnapshot snapshot({List<AudioTrack> tracks = const []}) {
     try {
       final mostPlayed = _history.getMostPlayed(limit: 200);
       final favoriteIds = _history.favoriteTrackIds;
-      final trackMap = {for (final t in _library.library) t.id: t};
+      final trackMap = {for (final track in tracks) track.id: track};
 
       final artistCounts = <String, int>{};
       final genreCounts = <String, int>{};
