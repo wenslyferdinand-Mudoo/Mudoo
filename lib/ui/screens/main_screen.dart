@@ -129,18 +129,6 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         decoration: BoxDecoration(
           color: context.adaptiveSurfaceElevated,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: 0.3),
-            width: 1,
-          ),
-          boxShadow: [
-            ...MudooTheme.shadowLg,
-            BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: 0.1),
-              blurRadius: 20,
-              spreadRadius: 2,
-            ),
-          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -167,12 +155,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      gradient: MudooTheme.accentGradient,
+                      color: MudooTheme.accent,
                       borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                     ),
-                    child: Icon(
+                    child: const Icon(
                       Icons.music_note_rounded,
-                      color: context.adaptiveText,
+                      color: Colors.white,
                       size: 24,
                     ),
                   ),
@@ -222,7 +210,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         width: 44,
                         height: 44,
                         decoration: const BoxDecoration(
-                          gradient: MudooTheme.accentGradient,
+                          color: MudooTheme.accent,
                           shape: BoxShape.circle,
                         ),
                         child: IconButton(
@@ -231,7 +219,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                           ),
-                          color: context.adaptiveText,
+                          color: Colors.white,
                           onPressed: () {
                             HapticService().action();
                             if (isPlaying) {

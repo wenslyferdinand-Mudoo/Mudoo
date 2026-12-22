@@ -10,8 +10,7 @@ import '../../../services/unified_audio_service.dart';
 import '../../screens/futurist_now_playing_screen.dart';
 import '../../../localization/app_localizations.dart';
 
-// ─── Local neon palette ───────────────────────────────────────────────────────
-const Color _kCyan = Color(0xFF00D1FF);
+// ─── Local accent ────────────────────────────────────────────────────────────
 const Color _kPink = Color(0xFFFF6B9D);
 
 /// Variante d'affichage du widget lecteur.
@@ -84,28 +83,9 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
       child: Container(
         width: size,
         height: size,
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [MudooTheme.surface, MudooTheme.surfaceVariant],
-          ),
-          border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: 0.6),
-            width: 2.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: playing ? 0.4 : 0.15),
-              blurRadius: playing ? 20 : 8,
-              spreadRadius: playing ? 3 : 0,
-            ),
-            BoxShadow(
-              color: _kCyan.withValues(alpha: playing ? 0.2 : 0.05),
-              blurRadius: 30,
-            ),
-          ],
+          color: MudooTheme.surface,
         ),
         child: ClipOval(
           child: hasArt
@@ -149,28 +129,11 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
         height: size,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: playing
-              ? MudooTheme.accentGradient
-              : const LinearGradient(
-                  colors: [MudooTheme.surfaceElevated, MudooTheme.surface],
-                ),
-          boxShadow: playing
-              ? [
-                  BoxShadow(
-                    color: MudooTheme.accent.withValues(alpha: 0.5),
-                    blurRadius: 16,
-                    spreadRadius: 2,
-                  ),
-                ]
-              : null,
-          border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: playing ? 0 : 0.5),
-            width: 1.5,
-          ),
+          color: playing ? MudooTheme.accent : MudooTheme.surfaceElevated,
         ),
         child: Icon(
           playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-          color: MudooTheme.onBackground,
+          color: playing ? Colors.white : MudooTheme.onBackground,
           size: size * 0.5,
         ),
       ),
@@ -275,24 +238,7 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusXl),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1A1A28), Color(0xFF0F0F1A)],
-          ),
-          border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: 0.25),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: 0.12),
-              blurRadius: 24,
-              spreadRadius: 0,
-              offset: const Offset(0, 8),
-            ),
-            BoxShadow(color: _kCyan.withValues(alpha: 0.06), blurRadius: 40),
-          ],
+          color: MudooTheme.surface,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -584,21 +530,7 @@ class _MusicPlayerWidgetState extends ConsumerState<MusicPlayerWidget>
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1E1E2E), Color(0xFF12121C)],
-          ),
-          border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: 0.2),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: 0.15),
-              blurRadius: 16,
-            ),
-          ],
+          color: MudooTheme.surface,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

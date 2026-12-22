@@ -6,9 +6,8 @@ import '../../../core/services/haptic_service.dart';
 import '../../screens/futurist_now_playing_screen.dart';
 
 // ─── Local accent for quick actions ──────────────────────────────────────────
-const Color _kCyan = Color(0xFF00D1FF);
-const Color _kGreen = Color(0xFF00C897);
 const Color _kPink = Color(0xFFFF6B9D);
+const Color _kGreen = Color(0xFF00C897);
 const Color _kAmber = Color(0xFFFFB800);
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,23 +26,7 @@ class QuickActionsWidget extends ConsumerWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MudooTheme.radiusXl),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF18182A), Color(0xFF0E0E1A)],
-        ),
-        border: Border.all(color: _kCyan.withValues(alpha: 0.18), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: _kCyan.withValues(alpha: 0.08),
-            blurRadius: 24,
-            spreadRadius: 0,
-          ),
-          BoxShadow(
-            color: MudooTheme.accent.withValues(alpha: 0.08),
-            blurRadius: 40,
-          ),
-        ],
+        color: MudooTheme.surface,
       ),
       child: Padding(
         padding: const EdgeInsets.all(MudooTheme.spaceMd),
@@ -61,9 +44,7 @@ class QuickActionsWidget extends ConsumerWidget {
                   ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(MudooTheme.radiusXs),
-                    gradient: const LinearGradient(
-                      colors: [MudooTheme.accent, _kCyan],
-                    ),
+                    color: MudooTheme.accent,
                   ),
                   child: const Text(
                     'MUDOO',
@@ -327,17 +308,6 @@ class _ActionTile extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: color.withValues(alpha: 0.12),
-                border: Border.all(
-                  color: color.withValues(alpha: 0.4),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: color.withValues(alpha: 0.2),
-                    blurRadius: 12,
-                    spreadRadius: 0,
-                  ),
-                ],
               ),
               child: Icon(icon, color: color, size: 22),
             ),

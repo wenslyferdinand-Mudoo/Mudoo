@@ -31,7 +31,7 @@ class MusicDetailsScreen extends StatelessWidget {
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: const BoxDecoration(
-                  gradient: MudooTheme.accentGradient,
+                  color: MudooTheme.accent,
                 ),
                 child: const Center(
                   child: Icon(

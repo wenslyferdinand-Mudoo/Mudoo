@@ -140,9 +140,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   late AnimationController _playController;
   late AnimationController _rotationController;
   late AnimationController _waveController;
-  late AnimationController _breathingController;
   late AnimationController _particleController;
-  late AnimationController _glowPulseController;
   late AnimationController _morphController;
 
   // State variables
@@ -275,20 +273,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       vsync: this,
     );
 
-    _breathingController = AnimationController(
-      duration: const Duration(milliseconds: 4000),
-      vsync: this,
-    )..repeat(reverse: true);
-
     _particleController = AnimationController(
       duration: const Duration(seconds: 10),
       vsync: this,
     )..repeat();
-
-    _glowPulseController = AnimationController(
-      duration: const Duration(milliseconds: 2000),
-      vsync: this,
-    )..repeat(reverse: true);
 
     _morphController = AnimationController(
       duration: const Duration(milliseconds: 800),
@@ -511,9 +499,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     _playController.dispose();
     _rotationController.dispose();
     _waveController.dispose();
-    _breathingController.dispose();
     _particleController.dispose();
-    _glowPulseController.dispose();
     _morphController.dispose();
     _lyricsController.dispose();
     _lyricsScrollController.dispose();
@@ -619,45 +605,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   },
                 ),
               ),
-
-            // Breathing ambient glow
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _breathingController,
-                builder: (context, child) {
-                  return Container(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0.3, -0.5),
-                        radius: 0.8 + (_breathingController.value * 0.2),
-                        colors: [
-                          _moodColors[0].withAlpha(
-                            (20 + _breathingController.value * 30).round(),
-                          ),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-
-            // Bottom fade to background
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.transparent,
-                      context.adaptiveBackground.withAlpha(180),
-                    ],
-                  ),
-                ),
-              ),
-            ),
 
             SafeArea(
               child: GestureDetector(
@@ -900,17 +847,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      _moodColors[0].withAlpha(60),
-                      _moodColors[1].withAlpha(40),
-                    ],
-                  ),
+                  color: _moodColors[0].withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: _moodColors[0].withAlpha(100),
-                    width: 1,
-                  ),
                 ),
                 child: Text(
                   _getModeLabel(),
@@ -975,7 +913,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     }
   }
 
-  // Neumorphic button with soft shadows
+  // Flat circular button
   Widget _buildNeumorphicButton({
     required VoidCallback onTap,
     required IconData icon,
@@ -1029,33 +967,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         animation: Listenable.merge([
           _rotationController,
           _waveController,
-          _glowPulseController,
         ]),
         builder: (context, _) {
           final t = _waveController.value;
-          final pulseT = _glowPulseController.value;
 
           return Stack(
             alignment: Alignment.center,
             children: [
-              // Outer glow ring with frequency reactivity
-              if (!_motionReduced)
-                Container(
-                  width: 320 + (_bassIntensity * 20),
-                  height: 320 + (_bassIntensity * 20),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        _moodColors[0].withAlpha(
-                          (20 + _bassIntensity * 60 + pulseT * 20).round(),
-                        ),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-
               // Frequency ring visualizer
               if (isPlaying && !_motionReduced)
                 CustomPaint(
@@ -1085,15 +1003,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: context.adaptiveSurface,
-                  boxShadow: [
-                    BoxShadow(
-                      color: _moodColors[0].withAlpha(
-                        (40 + _bassIntensity * 80).round(),
-                      ),
-                      blurRadius: 50 + (_bassIntensity * 30),
-                      spreadRadius: 5 + (_bassIntensity * 10),
-                    ),
-                  ],
                 ),
                 child: ClipOval(
                   child: Transform.rotate(
@@ -1103,25 +1012,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 ),
               ),
 
-              // Center core with pulsing glow
+              // Center core
               AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 width: 60 + (_bassIntensity * 10),
                 height: 60 + (_bassIntensity * 10),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [_moodColors[0], _moodColors[1]],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _moodColors[0].withAlpha(
-                        (100 + _bassIntensity * 100).round(),
-                      ),
-                      blurRadius: 30 + (_bassIntensity * 20),
-                      spreadRadius: 5 + (_bassIntensity * 5),
-                    ),
-                  ],
+                  color: _moodColors[0],
                 ),
                 child: Icon(
                   isPlaying
@@ -1471,7 +1369,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             },
           ),
 
-          // Play/Pause - Primary glowing button
+          // Play/Pause - Primary button
           _buildPrimaryPlayButton(isPlaying),
 
           // Next button (larger)
@@ -1531,50 +1429,21 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         HapticService().action();
         UnifiedAudioService.instance.playPause();
       },
-      child: AnimatedBuilder(
-        animation: _glowPulseController,
-        builder: (context, child) {
-          return Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: SweepGradient(
-                colors: [
-                  _moodColors[0],
-                  _moodColors[1],
-                  _moodColors[2],
-                  _moodColors[0],
-                ],
-                transform: GradientRotation(
-                  _rotationController.value * 2 * math.pi,
-                ),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: _moodColors[0].withAlpha(isPlaying ? 120 : 60),
-                  blurRadius: isPlaying
-                      ? 40 + (_glowPulseController.value * 15)
-                      : 20,
-                  spreadRadius: isPlaying ? 8 : 3,
-                ),
-                BoxShadow(
-                  color: _moodColors[1].withAlpha(80),
-                  blurRadius: 60,
-                  spreadRadius: 10,
-                ),
-              ],
-            ),
-            child: Center(
-              child: AnimatedIcon(
-                icon: AnimatedIcons.play_pause,
-                progress: _playController,
-                color: Colors.white,
-                size: 40,
-              ),
-            ),
-          );
-        },
+      child: Container(
+        width: 80,
+        height: 80,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _moodColors[0],
+        ),
+        child: Center(
+          child: AnimatedIcon(
+            icon: AnimatedIcons.play_pause,
+            progress: _playController,
+            color: Colors.white,
+            size: 40,
+          ),
+        ),
       ),
     );
   }
@@ -1783,8 +1652,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, size: 16, color: _moodColors[0]),
-              const SizedBox(width: 6),
               Text(
                 'AI Recommendation',
                 style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -1801,7 +1668,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: _moodColors.sublist(0, 2)),
+                  color: _moodColors[0],
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -1963,15 +1830,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                context.adaptiveBackground.withAlpha(0),
-                context.adaptiveBackground,
-                context.adaptiveBackground,
-              ],
-            ),
+            color: context.adaptiveBackground,
           ),
           child: SafeArea(
             top: false,
@@ -2202,7 +2061,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: _moodColors.sublist(0, 2)),
+            color: _moodColors[0],
             borderRadius: BorderRadius.circular(8),
           ),
           child: isPlaying
@@ -2670,17 +2529,7 @@ class _WaveformRingPainter extends CustomPainter {
     path.close();
 
     final paint = Paint()
-      ..shader =
-          SweepGradient(
-            colors: moodColors,
-            transform: GradientRotation(animation * 2 * math.pi),
-          ).createShader(
-            Rect.fromCenter(
-              center: center,
-              width: size.width,
-              height: size.height,
-            ),
-          )
+      ..color = moodColors[0]
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
@@ -2805,17 +2654,6 @@ class _WaveformProgressPainter extends CustomPainter {
       isDragging ? 10 : 6,
       indicatorPaint,
     );
-
-    // Glow effect around indicator
-    if (isDragging) {
-      canvas.drawCircle(
-        Offset(progressX, size.height / 2),
-        20,
-        Paint()
-          ..color = moodColors[0].withAlpha(60)
-          ..style = PaintingStyle.fill,
-      );
-    }
   }
 
   @override

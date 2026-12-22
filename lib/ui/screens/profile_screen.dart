@@ -167,7 +167,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   // ══════════════════════════════════════════
-  // HEADER — immersive, glassmorphism, glow avatar
+  // HEADER — flat premium
   // ══════════════════════════════════════════
 
   Widget _buildProfileHeader(

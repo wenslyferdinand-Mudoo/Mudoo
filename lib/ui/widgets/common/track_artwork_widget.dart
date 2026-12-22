@@ -13,7 +13,7 @@ import '../../../data/repositories/artwork_repository.dart';
 /// - Lit depuis ArtworkRepository (cache mémoire + ValueNotifier)
 /// - Déclenche la résolution async si pas encore en cache
 /// - Aucun rebuild global — seul ce widget se met à jour
-/// - Fallback : gradient Mudoo + icône note de musique
+/// - Fallback : tuile violette unie + icône note de musique
 class TrackArtwork extends StatefulWidget {
   final String trackId;
 
@@ -99,11 +99,7 @@ class _TrackArtworkState extends State<TrackArtwork> {
       width: widget.size,
       height: widget.size,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF6C3CF7), Color(0xFFB04CF7)],
-        ),
+        color: const Color(0xFF6C3CF7),
         borderRadius: radius,
       ),
       child: Icon(

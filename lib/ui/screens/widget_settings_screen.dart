@@ -206,21 +206,7 @@ class _WidgetCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MudooTheme.radiusXl),
         color: context.adaptiveSurface,
-        border: Border.all(
-          color: isAdded
-              ? accentColor.withValues(alpha: 0.5)
-              : context.adaptiveOutline,
-          width: isAdded ? 1.5 : 1,
-        ),
-        boxShadow: isAdded
-            ? [
-                BoxShadow(
-                  color: accentColor.withValues(alpha: 0.12),
-                  blurRadius: 24,
-                  spreadRadius: 0,
-                ),
-              ]
-            : MudooTheme.shadowSm,
+        border: isAdded ? Border.all(color: accentColor, width: 1.5) : null,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -232,14 +218,7 @@ class _WidgetCard extends StatelessWidget {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(MudooTheme.radiusXl),
               ),
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  accentColor.withValues(alpha: 0.06),
-                  context.adaptiveBackground,
-                ],
-              ),
+              color: context.adaptiveBackground,
             ),
             child: Stack(
               children: [
@@ -273,19 +252,12 @@ class _WidgetCard extends StatelessWidget {
                   left: 0,
                   right: 0,
                   bottom: 0,
-                  height: 40,
+                  height: 24,
                   child: Container(
                     decoration: BoxDecoration(
+                      color: context.adaptiveSurface,
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(MudooTheme.radiusXl),
-                      ),
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          context.adaptiveSurface.withValues(alpha: 0.9),
-                        ],
                       ),
                     ),
                   ),
@@ -381,21 +353,6 @@ class _AddButton extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
           color: isAdded ? context.adaptiveSurfaceElevated : accentColor,
-          border: Border.all(
-            color: isAdded
-                ? accentColor.withValues(alpha: 0.4)
-                : Colors.transparent,
-            width: 1,
-          ),
-          boxShadow: isAdded
-              ? null
-              : [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: 0.4),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
         ),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),

@@ -37,15 +37,7 @@ class AboutScreen extends StatelessWidget {
             flexibleSpace: FlexibleSpaceBar(
               background: Container(
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF3D1FA3),
-                      MudooTheme.accent,
-                      Color(0xFF0D93D2),
-                    ],
-                  ),
+                  color: MudooTheme.accent,
                 ),
                 child: SafeArea(
                   child: Column(
@@ -60,9 +52,6 @@ class AboutScreen extends StatelessWidget {
                           color: Colors.white.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(
                             MudooTheme.radiusLg,
-                          ),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.3),
                           ),
                         ),
                         child: const Icon(
@@ -194,11 +183,7 @@ class AboutScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(MudooTheme.spaceLg),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [MudooTheme.accent, Color(0xFF0D93D2)],
-                    ),
+                    color: MudooTheme.accent,
                     borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
                   ),
                   child: Column(

@@ -311,12 +311,12 @@ class StatisticsScreen extends ConsumerWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  gradient: MudooTheme.accentGradient,
+                  color: MudooTheme.accent,
                   borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                 ),
-                child: Icon(
+                child: const Icon(
                   Icons.music_note_rounded,
-                  color: context.adaptiveText,
+                  color: Colors.white,
                 ),
               ),
               title: Text(
