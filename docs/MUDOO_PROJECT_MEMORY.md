@@ -895,3 +895,21 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + merge PR vertes
 
 **Rollback.** `git revert 9bf8ff3` sur `fix/sqlite-ssot-audit`.
+
+## MUDOO-LOG-0022 — 2026-12-22 : `fix/sqlite-ssot-audit` — Toast Now Playing lisible en clair (`233f792`)
+
+**Périmètre.** Fix couleur texte des notifications (Sleep Timer / Playback Speed / Accessibility) du Now Playing en thème clair.
+
+**Cause.** `_showFeatureToast` : `backgroundColor: colorScheme.surface` (blanc en clair) + texte héritant `onInverseSurface` (clair) → toast invisible en light theme.
+
+**Fix.** Texte explicite `adaptiveText` sur `adaptiveSurfaceElevated` — lisible dans les deux thèmes.
+
+**Validation.** `flutter analyze` 0 issue ; S9+ (PID 24059) : toasts « Motion reduced mode enabled » et « Full animations restored » visibles en clair (captures à l'appui). Motion reduced laissé OFF.
+
+**Checklist :**
+- [x] Now Playing adaptatif clair/sombre + toasts lisibles
+- [x] Bugs thème-switch corrigés (tab strip, FileImage, SnackBar)
+- [ ] Push `233f792` → CI
+- [ ] Reste : stockage S9+, jank démarrage, Gradle ≥8.14.0, workflows, merges
+
+**Rollback.** `git revert 233f792`.
