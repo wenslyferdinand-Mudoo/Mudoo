@@ -111,7 +111,9 @@ class UserPlaybackAnalyticsService {
 
   UserPlaybackAnalyticsSnapshot snapshot({List<AudioTrack> tracks = const []}) {
     try {
-      final mostPlayed = _history.getMostPlayed(limit: 200);
+      final mostPlayed = _history.getMostPlayed(
+        limit: _history.uniqueTracksPlayed,
+      );
       final favoriteIds = _history.favoriteTrackIds;
       final trackMap = {for (final track in tracks) track.id: track};
 
