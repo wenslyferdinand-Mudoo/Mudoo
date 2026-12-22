@@ -64,33 +64,13 @@ class EqPresetSelector extends StatelessWidget {
           vertical: compact ? 6 : 8,
         ),
         decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  colors: [_kPurple, _kCyan],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                )
-              : null,
-          color: selected ? null : context.adaptiveSurface,
+          color: selected ? _kPurple : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-          border: Border.all(
-            color: selected ? Colors.transparent : context.adaptiveOutline,
-            width: 1,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: _kPurple.withValues(alpha: 0.4),
-                    blurRadius: 8,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : [],
         ),
         child: Text(
           name,
           style: TextStyle(
-            color: selected ? context.adaptiveText : context.adaptiveMutedText,
+            color: selected ? Colors.white : context.adaptiveMutedText,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             fontSize: compact ? 12 : 13,
           ),
@@ -225,7 +205,6 @@ class EqFiveBand extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: context.adaptiveOutline, width: 1),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -433,7 +412,6 @@ class EqReverbDropdown extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: context.adaptiveOutline, width: 1),
       ),
       child: Row(
         children: [
@@ -510,12 +488,6 @@ class EqAmplifierToggle extends StatelessWidget {
             ? _kOrange.withValues(alpha: 0.08)
             : context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: eq.amplifierEnabled
-              ? _kOrange.withValues(alpha: 0.4)
-              : context.adaptiveOutline,
-          width: 1,
-        ),
       ),
       child: Row(
         children: [
@@ -582,7 +554,6 @@ class EqCurveVisualization extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: _kCyan.withValues(alpha: 0.2), width: 1),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
@@ -623,11 +594,8 @@ class _EqCurvePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final fillPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [color.withValues(alpha: 0.3), color.withValues(alpha: 0.05)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+      ..color = color.withValues(alpha: 0.08)
+      ..style = PaintingStyle.fill;
 
     final path = Path();
     final fillPath = Path();
@@ -715,15 +683,6 @@ class EqHeader extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: eq.enabled ? _kCyan : context.adaptiveMutedText,
-            boxShadow: eq.enabled
-                ? [
-                    BoxShadow(
-                      color: _kCyan.withValues(alpha: 0.5),
-                      blurRadius: 8,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : [],
           ),
         ),
         const SizedBox(width: 10),

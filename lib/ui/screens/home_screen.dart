@@ -1,6 +1,4 @@
 // cspell:disable
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -224,9 +222,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
       padding: const EdgeInsets.all(MudooTheme.spaceMd),
       decoration: BoxDecoration(
-        color: MudooTheme.accent.withValues(alpha: 0.1),
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: MudooTheme.accent.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -285,14 +282,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    gradient: MudooTheme.accentGradient,
+                    color: MudooTheme.accent,
                     borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-                    boxShadow: MudooTheme.glowAccent,
                   ),
                   child: Text(
                     '$pctInt %',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: context.adaptiveText,
+                      color: Colors.white,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -305,11 +301,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: MudooTheme.accent.withValues(alpha: 0.2),
+                    color: MudooTheme.accent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-                    border: Border.all(
-                      color: MudooTheme.accent.withValues(alpha: 0.5),
-                    ),
                   ),
                   child: Text(
                     AppLocalizations.of(context).discovering,
@@ -357,30 +350,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       margin: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
       padding: const EdgeInsets.all(MudooTheme.spaceLg),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            MudooTheme.accent.withValues(alpha: 0.15),
-            MudooTheme.secondaryAccent.withValues(alpha: 0.08),
-          ],
-        ),
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-        border: Border.all(color: MudooTheme.accent.withValues(alpha: 0.3)),
       ),
       child: Column(
         children: [
           Container(
             width: 72,
             height: 72,
-            decoration: BoxDecoration(
-              gradient: MudooTheme.accentGradient,
+            decoration: const BoxDecoration(
+              color: MudooTheme.accent,
               shape: BoxShape.circle,
-              boxShadow: MudooTheme.glowAccent,
             ),
-            child: Icon(
+            child: const Icon(
               Icons.library_music_rounded,
-              color: context.adaptiveText,
+              color: Colors.white,
               size: 36,
             ),
           ),
@@ -451,24 +435,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               duration: const Duration(milliseconds: 200),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
-                gradient: selected ? MudooTheme.accentGradient : null,
-                color: selected ? null : context.adaptiveSurface,
+                color: selected ? MudooTheme.accent : context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-                border: Border.all(
-                  color: selected
-                      ? Colors.transparent
-                      : context.adaptiveOutline,
-                ),
-                boxShadow: selected ? MudooTheme.glowAccent : null,
               ),
               child: Center(
                 child: Text(
                   displayLabel,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: selected
-                        ? context.adaptiveText
-                        : context.adaptiveMutedText,
+                    color: selected ? Colors.white : context.adaptiveMutedText,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -673,64 +648,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // ═══════════════════════════════════════════════════════════
 
   Widget _buildFuturisticHeader(AppLocalizations l10n) {
-    return Container(
-      margin: const EdgeInsets.all(MudooTheme.spaceMd),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-          child: Container(
-            padding: const EdgeInsets.all(MudooTheme.spaceMd),
+    return Padding(
+      padding: const EdgeInsets.all(MudooTheme.spaceMd),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  context.adaptiveSurface.withValues(alpha: 0.8),
-                  context.adaptiveSurface.withValues(alpha: 0.4),
-                ],
-              ),
-              borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-              border: Border.all(
-                color: MudooTheme.accent.withValues(alpha: 0.3),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: MudooTheme.accent.withValues(alpha: 0.1),
-                  blurRadius: 20,
-                  spreadRadius: 5,
-                ),
-              ],
+              color: MudooTheme.accent,
+              borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    gradient: const SweepGradient(
-                      colors: [
-                        MudooTheme.accent,
-                        MudooTheme.secondaryAccent,
-                        MudooTheme.accent,
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                    boxShadow: [
-                      BoxShadow(
-                        color: MudooTheme.accent.withValues(alpha: 0.4),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.play_arrow_rounded,
-                    color: context.adaptiveText,
-                    size: 28,
-                  ),
-                ),
+            child: const Icon(
+              Icons.play_arrow_rounded,
+              color: Colors.white,
+              size: 28,
+            ),
+          ),
                 const SizedBox(width: MudooTheme.spaceSm),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -769,16 +703,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     );
                   },
                 ),
-                const SizedBox(width: 8),
-                _FuturisticIconBtn(
-                  icon: Icons.notifications_outlined,
-                  onTap: () => HapticService().tap(),
-                  tooltip: 'Notifications',
-                ),
-              ],
-            ),
+          const SizedBox(width: 8),
+          _FuturisticIconBtn(
+            icon: Icons.notifications_outlined,
+            onTap: () => HapticService().tap(),
+            tooltip: 'Notifications',
           ),
-        ),
+        ],
       ),
     );
   }
@@ -789,62 +720,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         horizontal: MudooTheme.spaceMd,
         vertical: MudooTheme.spaceSm,
       ),
-      child: ClipRRect(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: BoxDecoration(
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            decoration: BoxDecoration(
-              color: context.adaptiveSurface.withValues(alpha: 0.6),
-              borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-              border: Border.all(
-                color: context.adaptiveOutline.withValues(alpha: 0.5),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.search_rounded,
+            color: context.adaptiveMutedText,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              onChanged: (value) {
+                setState(() => _searchQuery = value);
+              },
+              style: TextStyle(color: context.adaptiveText, fontSize: 15),
+              decoration: InputDecoration(
+                hintText: l10n.searchHint,
+                hintStyle: TextStyle(
+                  color: context.adaptiveMutedText,
+                  fontSize: 15,
+                ),
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
               ),
             ),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.search_rounded,
-                  color: context.adaptiveMutedText,
-                  size: 22,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (value) {
-                      setState(() => _searchQuery = value);
-                    },
-                    style: TextStyle(color: context.adaptiveText, fontSize: 15),
-                    decoration: InputDecoration(
-                      hintText: l10n.searchHint,
-                      hintStyle: TextStyle(
-                        color: context.adaptiveMutedText,
-                        fontSize: 15,
-                      ),
-                      border: InputBorder.none,
-                      contentPadding: EdgeInsets.zero,
-                    ),
-                  ),
-                ),
-                if (_searchQuery.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      HapticService().tap();
-                      _searchController.clear();
-                      setState(() => _searchQuery = '');
-                    },
-                    child: Icon(
-                      Icons.close_rounded,
-                      color: context.adaptiveMutedText,
-                      size: 18,
-                    ),
-                  ),
-              ],
-            ),
           ),
-        ),
+          if (_searchQuery.isNotEmpty)
+            GestureDetector(
+              onTap: () {
+                HapticService().tap();
+                _searchController.clear();
+                setState(() => _searchQuery = '');
+              },
+              child: Icon(
+                Icons.close_rounded,
+                color: context.adaptiveMutedText,
+                size: 18,
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -1019,9 +939,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ? color.withValues(alpha: 0.12)
                     : context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                border: Border.all(
-                  color: isSelected ? color : context.adaptiveOutline,
-                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -1076,12 +993,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [
-                          MudooTheme.accent,
-                          MudooTheme.secondaryAccent,
-                        ],
-                      ),
+                      color: MudooTheme.accent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(
                         MudooTheme.radiusSm,
                       ),
@@ -1292,12 +1204,12 @@ class _TrackCard extends StatelessWidget {
               aspectRatio: 1,
               child: Container(
                 decoration: BoxDecoration(
-                  gradient: MudooTheme.accentGradient,
+                  color: context.adaptiveSurface,
                   borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                 ),
                 child: Icon(
                   Icons.music_note_rounded,
-                  color: context.adaptiveText,
+                  color: context.adaptiveMutedText,
                   size: 32,
                 ),
               ),
@@ -1368,12 +1280,12 @@ class _TrackListTile extends StatelessWidget {
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                gradient: MudooTheme.accentGradient,
+                color: context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
               child: Icon(
                 Icons.music_note_rounded,
-                color: context.adaptiveText,
+                color: context.adaptiveMutedText,
                 size: 20,
               ),
             ),
@@ -1435,31 +1347,14 @@ class _FuturisticIconBtn extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            gradient: isActive ? MudooTheme.accentGradient : null,
             color: isActive
-                ? null
-                : context.adaptiveSurface.withValues(alpha: 0.6),
+                ? MudooTheme.accent.withValues(alpha: 0.15)
+                : context.adaptiveSurface,
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            border: Border.all(
-              color: isActive
-                  ? MudooTheme.accent
-                  : context.adaptiveOutline.withValues(alpha: 0.5),
-            ),
-            boxShadow: isActive
-                ? [
-                    BoxShadow(
-                      color: MudooTheme.accent.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : null,
           ),
           child: Icon(
             icon,
-            color: isActive
-                ? context.adaptiveText
-                : context.adaptiveTextOnSurface,
+            color: isActive ? MudooTheme.accent : context.adaptiveTextOnSurface,
             size: 20,
           ),
         ),
@@ -1483,11 +1378,8 @@ class _StatCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
         decoration: BoxDecoration(
-          color: context.adaptiveSurface.withValues(alpha: 0.5),
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(
-            color: context.adaptiveOutline.withValues(alpha: 0.3),
-          ),
         ),
         child: Column(
           children: [
@@ -1532,21 +1424,8 @@ class _QuickActionBtn extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
         decoration: BoxDecoration(
-          gradient: isPrimary ? MudooTheme.accentGradient : null,
-          color: isPrimary ? null : context.adaptiveSurface,
+          color: isPrimary ? MudooTheme.accent : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          border: Border.all(
-            color: isPrimary ? Colors.transparent : context.adaptiveOutline,
-          ),
-          boxShadow: isPrimary
-              ? [
-                  BoxShadow(
-                    color: MudooTheme.accent.withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    spreadRadius: 2,
-                  ),
-                ]
-              : null,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1554,9 +1433,7 @@ class _QuickActionBtn extends StatelessWidget {
             if (icon != null) ...[
               Icon(
                 icon,
-                color: isPrimary
-                    ? context.adaptiveText
-                    : context.adaptiveTextOnSurface,
+                color: isPrimary ? Colors.white : context.adaptiveTextOnSurface,
                 size: 18,
               ),
               const SizedBox(width: 6),
@@ -1566,7 +1443,7 @@ class _QuickActionBtn extends StatelessWidget {
                 label,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
                   color: isPrimary
-                      ? context.adaptiveText
+                      ? Colors.white
                       : context.adaptiveMutedText,
                   fontWeight: isPrimary ? FontWeight.w700 : FontWeight.w600,
                 ),
@@ -1601,14 +1478,12 @@ class _FavCard extends StatelessWidget {
               width: 36,
               height: 36,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [MudooTheme.error, MudooTheme.accent],
-                ),
+                color: MudooTheme.error.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
-              child: Icon(
+              child: const Icon(
                 Icons.favorite_rounded,
-                color: context.adaptiveText,
+                color: MudooTheme.error,
                 size: 16,
               ),
             ),

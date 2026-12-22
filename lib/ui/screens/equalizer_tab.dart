@@ -29,11 +29,8 @@ class EqualizerTab extends StatefulWidget {
   State<EqualizerTab> createState() => _EqualizerTabState();
 }
 
-class _EqualizerTabState extends State<EqualizerTab>
-    with TickerProviderStateMixin {
+class _EqualizerTabState extends State<EqualizerTab> {
   final _eq = EqualizerService();
-  late AnimationController _pulseCtrl;
-  late Animation<double> _pulseAnim;
   bool _loaded = false;
 
   // ─────────────────────────────────────────────
@@ -45,26 +42,12 @@ class _EqualizerTabState extends State<EqualizerTab>
   @override
   void initState() {
     super.initState();
-    _pulseCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
-    _pulseAnim = Tween<double>(
-      begin: 0.5,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
     _loadSettings();
   }
 
   Future<void> _loadSettings() async {
     await _eq.load();
     if (mounted) setState(() => _loaded = true);
-  }
-
-  @override
-  void dispose() {
-    _pulseCtrl.dispose();
-    super.dispose();
   }
 
   void _saveAndRefresh(VoidCallback fn) {
@@ -134,24 +117,12 @@ class _EqualizerTabState extends State<EqualizerTab>
   Widget _buildHeader(BuildContext context, AppLocalizations l10n) {
     return Row(
       children: [
-        AnimatedBuilder(
-          animation: _pulseAnim,
-          builder: (_, __) => Container(
-            width: 10,
-            height: 10,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: _eq.enabled ? _kCyan : context.adaptiveMutedText,
-              boxShadow: _eq.enabled
-                  ? [
-                      BoxShadow(
-                        color: _kCyan.withValues(alpha: _pulseAnim.value),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ]
-                  : [],
-            ),
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: _eq.enabled ? _kCyan : context.adaptiveMutedText,
           ),
         ),
         const SizedBox(width: 10),
@@ -239,18 +210,7 @@ class _RotaryKnob extends StatelessWidget {
           height: 80,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [context.adaptiveSurface, context.adaptiveBackground],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
-                blurRadius: 8,
-                offset: const Offset(2, 4),
-              ),
-            ],
+            color: context.adaptiveSurface,
           ),
           child: Center(
             child: GestureDetector(
@@ -265,15 +225,7 @@ class _RotaryKnob extends StatelessWidget {
               child: Container(
                 width: 70,
                 height: 70,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: enabled
-                        ? color.withValues(alpha: 0.6)
-                        : context.adaptiveOutline,
-                    width: 3,
-                  ),
-                ),
+                decoration: const BoxDecoration(shape: BoxShape.circle),
                 child: CustomPaint(
                   painter: _KnobPainter(
                     value: value,
