@@ -30,8 +30,11 @@ class PersistenceEngine {
   StreamSubscription<MudooEvent>? _subscription;
   Future<void> _pendingEvents = Future<void>.value();
   bool _initialized = false;
+  Object? _lastPersistenceError;
+  StackTrace? _lastPersistenceStackTrace;
 
   bool get isInitialized => _initialized;
+  Object? get lastPersistenceError => _lastPersistenceError;
 
   // ── Lifecycle ─────────────────────────────────────────────
 
@@ -40,9 +43,8 @@ class PersistenceEngine {
 
     if (!AppEventService.instance.isInitialized) {
       Logger.warning(
-        'PersistenceEngine: AppEventService not ready, skipping subscription',
+        'PersistenceEngine: AppEventService not ready; initialization remains retryable',
       );
-      _initialized = true;
       return;
     }
 
@@ -51,6 +53,8 @@ class PersistenceEngine {
         _pendingEvents = _pendingEvents
             .then((_) => _handleEvent(event))
             .catchError((Object error, StackTrace stackTrace) {
+              _lastPersistenceError = error;
+              _lastPersistenceStackTrace = stackTrace;
               Logger.error('PersistenceEngine event queue error: $error');
               Logger.debug(stackTrace.toString());
             });
@@ -77,17 +81,18 @@ class PersistenceEngine {
   // ── Event handler ─────────────────────────────────────────
 
   Future<void> _handleEvent(MudooEvent event) async {
-    try {
-      switch (event.type) {
+    switch (event.type) {
         case EventTypes.songPlayed:
         case EventTypes.playTrack: {
           final trackId = event.payload?['trackId'] as String?;
           if (trackId != null && trackId.isNotEmpty) {
-            await PlayHistoryService().recordPlayById(trackId);
+            // SQLite is the canonical durable write. SharedPreferences remains
+            // a compatibility projection for existing UI consumers.
             await MudooDatabase().recordPlayEvent(
               trackId: trackId,
               durationListenedMs: event.payload?['duration'] as int? ?? 0,
             );
+            await PlayHistoryService().recordPlayById(trackId);
           }
           break;
         }
@@ -95,8 +100,9 @@ class PersistenceEngine {
         case EventTypes.favoriteAdded: {
           final trackId = event.payload?['trackId'] as String?;
           if (trackId != null && trackId.isNotEmpty) {
-            await PlayHistoryService().setFavorite(trackId, favorite: true);
+            // Commit the canonical SQLite state before updating the legacy cache.
             await MudooDatabase().setFavorite(trackId, isFavorite: true);
+            await PlayHistoryService().setFavorite(trackId, favorite: true);
           }
           break;
         }
@@ -104,8 +110,9 @@ class PersistenceEngine {
         case EventTypes.favoriteRemoved: {
           final trackId = event.payload?['trackId'] as String?;
           if (trackId != null && trackId.isNotEmpty) {
-            await PlayHistoryService().setFavorite(trackId, favorite: false);
+            // Commit the canonical SQLite state before updating the legacy cache.
             await MudooDatabase().setFavorite(trackId, isFavorite: false);
+            await PlayHistoryService().setFavorite(trackId, favorite: false);
           }
           break;
         }
@@ -129,10 +136,6 @@ class PersistenceEngine {
           await _flushAll();
           break;
       }
-    } catch (error, stackTrace) {
-      Logger.error('PersistenceEngine failed to persist ${event.type}: $error');
-      Logger.debug(stackTrace.toString());
-    }
   }
 
   /// Flush all services — call on app lifecycle pause/stop.
@@ -144,6 +147,15 @@ class PersistenceEngine {
   /// Public flush for app pause/resume callbacks.
   Future<void> flush() async {
     await _pendingEvents;
+
+    final error = _lastPersistenceError;
+    final stackTrace = _lastPersistenceStackTrace;
+    _lastPersistenceError = null;
+    _lastPersistenceStackTrace = null;
+    if (error != null) {
+      Error.throwWithStackTrace(error, stackTrace ?? StackTrace.current);
+    }
+
     await EqualizerService().save();
     Logger.info('PersistenceEngine: explicit flush complete');
   }
