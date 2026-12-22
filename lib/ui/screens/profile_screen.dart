@@ -86,6 +86,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       }
     });
 
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final library = ref.read(libraryProvider);
+      if (library.isEmpty && !library.isScanning) {
+        await ref.read(libraryProvider.notifier).loadLibrary();
+      }
+    });
   }
 
   String _formatTimeAgo(DateTime? dt) {
