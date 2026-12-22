@@ -599,18 +599,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              const Color(0xFF0D0D1A),
-              const Color(0xFF1A1A2E),
-              _moodColors[1].withAlpha(30),
-              const Color(0xFF16213E),
-            ],
-          ),
-        ),
+        decoration: BoxDecoration(color: context.adaptiveBackground),
         child: Stack(
           children: [
             // Animated background particles - Synchronisé avec état lecture
@@ -624,6 +613,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                         animation: _particleController.value,
                         mood: _detectedMood,
                         isPlaying: isPlaying,
+                        particleColor: context.adaptiveText,
                       ),
                     );
                   },
@@ -653,7 +643,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               ),
             ),
 
-            // Glassmorphism overlay
+            // Bottom fade to background
             Positioned.fill(
               child: Container(
                 decoration: BoxDecoration(
@@ -662,7 +652,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                     end: Alignment.bottomCenter,
                     colors: [
                       Colors.transparent,
-                      const Color(0xFF0D0D1A).withAlpha(180),
+                      context.adaptiveBackground.withAlpha(180),
                     ],
                   ),
                 ),
@@ -997,24 +987,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         width: size,
         height: size,
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF2A2A3E), Color(0xFF1E1E32)],
-          ),
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(size / 2),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withAlpha(100),
-              blurRadius: 10,
-              offset: const Offset(4, 4),
-            ),
-            BoxShadow(
-              color: Colors.white.withAlpha(10),
-              blurRadius: 10,
-              offset: const Offset(-4, -4),
-            ),
-          ],
         ),
         child: Icon(icon, color: context.adaptiveText, size: 24),
       ),
@@ -1034,30 +1008,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         width: size,
         height: size,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withAlpha(isActive ? 40 : 20),
-              Colors.white.withAlpha(isActive ? 20 : 10),
-            ],
-          ),
+          color: isActive
+              ? _moodColors[0].withValues(alpha: 0.15)
+              : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(size / 2),
-          border: Border.all(
-            color: isActive
-                ? _moodColors[0].withAlpha(150)
-                : Colors.white.withAlpha(30),
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: isActive
-                  ? _moodColors[0].withAlpha(60)
-                  : Colors.transparent,
-              blurRadius: 15,
-              spreadRadius: 2,
-            ),
-          ],
         ),
         child: Icon(
           icon,
@@ -1124,20 +1078,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   ),
                 ),
 
-              // Glassmorphic disc container
+              // Disc container
               Container(
                 width: 220,
                 height: 220,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      const Color(0xFF2A2A3E).withAlpha(240),
-                      const Color(0xFF1E1E32).withAlpha(240),
-                    ],
-                  ),
+                  color: context.adaptiveSurface,
                   boxShadow: [
                     BoxShadow(
                       color: _moodColors[0].withAlpha(
@@ -1145,11 +1092,6 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                       ),
                       blurRadius: 50 + (_bassIntensity * 30),
                       spreadRadius: 5 + (_bassIntensity * 10),
-                    ),
-                    BoxShadow(
-                      color: Colors.black.withAlpha(150),
-                      blurRadius: 30,
-                      offset: const Offset(10, 10),
                     ),
                   ],
                 ),
@@ -1200,9 +1142,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     // For now, show a dynamic visualizer instead of static album art
     return Container(
       decoration: BoxDecoration(
-        gradient: RadialGradient(
-          colors: [_moodColors[1].withAlpha(100), const Color(0xFF1A1A2E)],
-        ),
+        color: _moodColors[1].withAlpha(40),
       ),
       child: CustomPaint(
         size: const Size(220, 220),
@@ -1234,12 +1174,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             title,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.bold,
-              color: Colors.white,
+              color: context.adaptiveText,
               fontSize: 24,
               letterSpacing: 0.5,
-              shadows: [
-                Shadow(color: _moodColors[0].withAlpha(100), blurRadius: 20),
-              ],
             ),
             textAlign: TextAlign.center,
             maxLines: 2,
@@ -1363,11 +1300,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Colors.white.withAlpha(20), Colors.white.withAlpha(10)],
-        ),
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withAlpha(30), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1400,30 +1334,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         height: 44,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          gradient: isActive
-              ? LinearGradient(
-                  colors: [
-                    activeColor.withAlpha(60),
-                    activeColor.withAlpha(30),
-                  ],
-                )
-              : null,
-          color: isActive ? null : Colors.white.withAlpha(10),
-          border: Border.all(
-            color: isActive
-                ? activeColor.withAlpha(150)
-                : Colors.white.withAlpha(30),
-            width: 1,
-          ),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: activeColor.withAlpha(80),
-                    blurRadius: 15,
-                    spreadRadius: 2,
-                  ),
-                ]
-              : null,
+          color: isActive
+              ? activeColor.withValues(alpha: 0.15)
+              : context.adaptiveSurface,
         ),
         child: Icon(
           icon,
@@ -1479,6 +1392,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   moodColors: _moodColors,
                   isDragging: _isDragging,
                   bassIntensity: _bassIntensity,
+                  inactiveColor: context.adaptiveMutedText,
                 ),
               ),
             ),
@@ -1597,31 +1511,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         width: size == 32 ? 56 : 48,
         height: size == 32 ? 56 : 48,
         decoration: BoxDecoration(
-          gradient: isActive
-              ? LinearGradient(
-                  colors: [
-                    _moodColors[0].withAlpha(60),
-                    _moodColors[0].withAlpha(30),
-                  ],
-                )
-              : null,
-          color: isActive ? null : Colors.white.withAlpha(15),
           shape: BoxShape.circle,
-          border: Border.all(
-            color: isActive
-                ? _moodColors[0].withAlpha(150)
-                : Colors.white.withAlpha(40),
-            width: 1,
-          ),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: _moodColors[0].withAlpha(60),
-                    blurRadius: 20,
-                    spreadRadius: 3,
-                  ),
-                ]
-              : null,
+          color: isActive
+              ? _moodColors[0].withValues(alpha: 0.15)
+              : context.adaptiveSurface,
         ),
         child: Icon(
           icon,
@@ -1708,13 +1601,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (sheetContext) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: context.adaptiveSurfaceElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           child: Column(
@@ -1725,7 +1614,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
+                  color: context.adaptiveOutline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1733,7 +1622,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               Text(
                 'Add to Playlist',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
+                  color: context.adaptiveText,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1760,13 +1649,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                       itemBuilder: (context, index) {
                         final playlist = playlists[index];
                         return ListTile(
-                          leading: const Icon(
+                          leading: Icon(
                             Icons.queue_music_rounded,
-                            color: Colors.white,
+                            color: context.adaptiveText,
                           ),
                           title: Text(
                             playlist.name,
-                            style: const TextStyle(color: Colors.white),
+                            style: TextStyle(color: context.adaptiveText),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -1792,13 +1681,13 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 },
               ),
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.playlist_add_rounded,
-                  color: Colors.white,
+                  color: context.adaptiveText,
                 ),
-                title: const Text(
+                title: Text(
                   'Nouvelle playlist',
-                  style: TextStyle(color: Colors.white),
+                  style: TextStyle(color: context.adaptiveText),
                 ),
                 onTap: () {
                   Navigator.pop(sheetContext);
@@ -1818,20 +1707,20 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1A2E),
-        title: const Text(
+        backgroundColor: context.adaptiveSurfaceElevated,
+        title: Text(
           'Nouvelle playlist',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: context.adaptiveText),
         ),
         content: TextField(
           controller: controller,
           autofocus: true,
-          style: const TextStyle(color: Colors.white),
+          style: TextStyle(color: context.adaptiveText),
           decoration: InputDecoration(
             hintText: 'Nom de la playlist',
             hintStyle: TextStyle(color: context.adaptiveMutedText),
-            enabledBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.white24),
+            enabledBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: context.adaptiveOutline),
             ),
           ),
         ),
@@ -1883,20 +1772,8 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       margin: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white.withAlpha(15), Colors.white.withAlpha(5)],
-        ),
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _moodColors[0].withAlpha(80), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: _moodColors[0].withAlpha(20),
-            blurRadius: 20,
-            spreadRadius: 2,
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1945,7 +1822,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                     Text(
                       'Similar ${_detectedMood.name} tracks based on your taste',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.white.withAlpha(200),
+                        color: context.adaptiveMutedText,
                         fontWeight: FontWeight.w500,
                       ),
                       maxLines: 1,
@@ -1985,7 +1862,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       child: GestureDetector(
         onTap: () => setState(() => _showLyrics = false),
         child: Container(
-          color: const Color(0xFF0D0D1A).withAlpha(240),
+          color: context.adaptiveBackground.withAlpha(245),
           child: SafeArea(
             child: Column(
               children: [
@@ -1999,7 +1876,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                         'Lyrics',
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
-                              color: Colors.white,
+                              color: context.adaptiveText,
                               fontWeight: FontWeight.bold,
                             ),
                       ),
@@ -2062,7 +1939,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       child: Text(
         _lyricsText,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: Colors.white.withAlpha(200),
+          color: context.adaptiveText,
           height: 2,
           fontSize: 20,
         ),
@@ -2087,9 +1964,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                const Color(0xFF0D0D1A).withAlpha(0),
-                const Color(0xFF0D0D1A),
-                const Color(0xFF0D0D1A),
+                context.adaptiveBackground.withAlpha(0),
+                context.adaptiveBackground,
+                context.adaptiveBackground,
               ],
             ),
           ),
@@ -2104,7 +1981,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                     Text(
                       'Listening Mode',
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: Colors.white,
+                        color: context.adaptiveText,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -2192,19 +2069,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  colors: [modeColor.withAlpha(80), modeColor.withAlpha(40)],
-                )
-              : null,
-          color: isSelected ? null : Colors.white.withAlpha(10),
+          color: isSelected
+              ? modeColor.withValues(alpha: 0.15)
+              : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected
-                ? modeColor.withAlpha(200)
-                : Colors.white.withAlpha(30),
-            width: 1,
-          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2234,7 +2102,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       child: GestureDetector(
         onTap: () => setState(() => _showQueue = false),
         child: Container(
-          color: const Color(0xFF0D0D1A).withAlpha(240),
+          color: context.adaptiveBackground.withAlpha(245),
           child: SafeArea(
             child: Column(
               children: [
@@ -2248,7 +2116,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                         'Up Next',
                         style: Theme.of(context).textTheme.headlineSmall
                             ?.copyWith(
-                              color: Colors.white,
+                              color: context.adaptiveText,
                               fontWeight: FontWeight.bold,
                             ),
                       ),
@@ -2317,22 +2185,10 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       key: ValueKey(item.id),
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        gradient: isPlaying
-            ? LinearGradient(
-                colors: [
-                  _moodColors[0].withAlpha(40),
-                  _moodColors[0].withAlpha(20),
-                ],
-              )
-            : null,
-        color: isPlaying ? null : Colors.white.withAlpha(10),
+        color: isPlaying
+            ? _moodColors[0].withValues(alpha: 0.12)
+            : context.adaptiveSurface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isPlaying
-              ? _moodColors[0].withAlpha(100)
-              : Colors.white.withAlpha(20),
-          width: 1,
-        ),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -2361,7 +2217,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         title: Text(
           item.song.title,
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: Colors.white,
+            color: context.adaptiveText,
             fontWeight: isPlaying ? FontWeight.w600 : FontWeight.normal,
           ),
           maxLines: 1,
@@ -2402,13 +2258,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: context.adaptiveSurfaceElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           child: Column(
@@ -2420,7 +2272,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
+                  color: context.adaptiveOutline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -2527,7 +2379,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       title: Text(
         title,
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: Colors.white,
+          color: context.adaptiveText,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -2557,13 +2409,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       context: context,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: context.adaptiveSurfaceElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           child: Column(
@@ -2574,7 +2422,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
+                  color: context.adaptiveOutline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -2582,7 +2430,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               Text(
                 'Sleep Timer',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
+                  color: context.adaptiveText,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -2621,7 +2469,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         _setSleepTimer(option);
       },
       selectedColor: _moodColors[0],
-      backgroundColor: Colors.white.withAlpha(20),
+      backgroundColor: context.adaptiveSurface,
       labelStyle: TextStyle(
         color: isSelected ? Colors.white : context.adaptiveMutedText,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
@@ -2635,13 +2483,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
       context: context,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A1A2E), Color(0xFF0D0D1A)],
-          ),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: context.adaptiveSurfaceElevated,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           child: Column(
@@ -2652,7 +2496,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.white.withAlpha(30),
+                  color: context.adaptiveOutline,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -2660,7 +2504,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               Text(
                 'Playback Speed',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Colors.white,
+                  color: context.adaptiveText,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -2679,7 +2523,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                       _setPlaybackSpeed(speed);
                     },
                     selectedColor: _moodColors[0],
-                    backgroundColor: Colors.white.withAlpha(20),
+                    backgroundColor: context.adaptiveSurface,
                     labelStyle: TextStyle(
                       color: isSelected
                           ? Colors.white
@@ -2705,18 +2549,18 @@ class _ParticleFieldPainter extends CustomPainter {
   final double animation;
   final MusicMood mood;
   final bool isPlaying;
+  final Color particleColor;
 
   _ParticleFieldPainter({
     required this.animation,
     required this.mood,
     required this.isPlaying,
+    required this.particleColor,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = Colors.white.withAlpha(isPlaying ? 30 : 15)
-      ..style = PaintingStyle.fill;
+    final paint = Paint()..style = PaintingStyle.fill;
 
     // Draw floating particles
     for (int i = 0; i < 20; i++) {
@@ -2725,7 +2569,9 @@ class _ParticleFieldPainter extends CustomPainter {
       final radius = 1.0 + (i % 3);
       final alpha = (20 + (i % 20)).toInt();
 
-      paint.color = Colors.white.withAlpha(isPlaying ? alpha : alpha ~/ 2);
+      paint.color = particleColor.withAlpha(
+        isPlaying ? alpha : alpha ~/ 2,
+      );
       canvas.drawCircle(Offset(x, y), radius, paint);
     }
   }
@@ -2899,6 +2745,7 @@ class _WaveformProgressPainter extends CustomPainter {
   final List<Color> moodColors;
   final bool isDragging;
   final double bassIntensity;
+  final Color inactiveColor;
 
   _WaveformProgressPainter({
     required this.progress,
@@ -2906,6 +2753,7 @@ class _WaveformProgressPainter extends CustomPainter {
     required this.moodColors,
     required this.isDragging,
     required this.bassIntensity,
+    required this.inactiveColor,
   });
 
   @override
@@ -2927,7 +2775,7 @@ class _WaveformProgressPainter extends CustomPainter {
       final paint = Paint()
         ..color = isPlayed
             ? moodColors[0].withAlpha(200)
-            : Colors.white.withAlpha(60)
+            : inactiveColor.withAlpha(60)
         ..style = PaintingStyle.fill;
 
       // Rounded bar

@@ -142,7 +142,8 @@ class _TrackOverflowSheet extends StatelessWidget {
               gradient: MudooTheme.accentGradient,
               borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
             ),
-            child: track.albumArtPath != null
+            child: track.albumArtPath != null &&
+                    track.albumArtPath!.isNotEmpty
                 ? ClipRRect(
                     borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
                     child: Image.file(

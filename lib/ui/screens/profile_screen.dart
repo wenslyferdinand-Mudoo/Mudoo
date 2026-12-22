@@ -1764,7 +1764,7 @@ class _ProfileTabBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   double get minExtent => tabBar.preferredSize.height + 12;
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate _) => false;
+  bool shouldRebuild(covariant _ProfileTabBarDelegate oldDelegate) => true;
 }
 
 // ══════════════════════════════════════════
