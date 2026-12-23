@@ -34,6 +34,7 @@ Current PR run: https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/5129
 ### Screens
 - lib/ui/screens/playlists_screen.dart exists and uses playlistProvider for create/rename/delete/list.
 - lib/ui/screens/playlist_detail_screen.dart exists and also uses playlistProvider, but PlaylistsScreen does not import or construct PlaylistDetailScreen.
+- `lib/ui/screens/main_screen.dart` defines its bottom-navigation `_screens` as HomeScreen, LibraryScreen and ProfileScreen only; PlaylistsScreen is absent from that primary navigation stack.
 - In playlists_screen.dart, the inspected system-playlist tile and user-playlist tile have empty onTap callbacks. Their detail navigation is therefore not wired in this screen.
 - In lib/ui/screens/futurist_now_playing_screen.dart, the visible menu item “Add to Playlist” currently has an onTap that only calls Navigator.pop(context); it does not invoke a repository or show a playlist selection sheet in this code snapshot.
 - This code evidence differs from the owner's observation of a playlist-selection window on the installed build. The installed binary may come from a different commit or a different player entry point; exact app version/SHA and the UI entry path must be captured before attributing that window to this source file.
