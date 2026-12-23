@@ -14,6 +14,7 @@ import '../../services/audio_library_manager.dart';
 import '../../services/unified_audio_service.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../widgets/common/playing_indicator.dart';
 import 'edit_track_screen.dart';
 import 'futurist_now_playing_screen.dart';
 
@@ -1539,7 +1540,7 @@ class _LibraryTrackTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Cover — flat surface, music note
+            // Cover — flat surface; animated bars when this track is playing
             Container(
               width: 48,
               height: 48,
@@ -1547,10 +1548,30 @@ class _LibraryTrackTile extends StatelessWidget {
                 color: context.adaptiveSurface,
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
-              child: Icon(
-                Icons.music_note_rounded,
-                color: context.adaptiveMutedText,
-                size: 22,
+              child: ValueListenableBuilder<TrackEntity?>(
+                valueListenable: UnifiedAudioService.instance.currentTrack,
+                builder: (context, current, _) {
+                  final isCurrent = current?.id == track.id;
+                  if (!isCurrent) {
+                    return Icon(
+                      Icons.music_note_rounded,
+                      color: context.adaptiveMutedText,
+                      size: 22,
+                    );
+                  }
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: UnifiedAudioService.instance.isPlaying,
+                    builder: (context, playing, _) => Center(
+                      child: PlayingBarsIndicator(
+                        color: MudooTheme.accent,
+                        height: 16,
+                        barWidth: 3,
+                        gap: 3,
+                        animate: playing,
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
             const SizedBox(width: 12),

@@ -20,6 +20,7 @@ import '../../models/audio_track.dart';
 import '../../ui/screens/edit_track_screen.dart';
 import 'equalizer_screen.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../widgets/common/playing_indicator.dart';
 
 /// ============================================
 /// FUTURISTIC NOW PLAYING SCREEN - MUDOO 2026
@@ -850,12 +851,33 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   color: _moodColors[0].withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  _getModeLabel(),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: _moodColors[0],
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: UnifiedAudioService.instance.isPlaying,
+                  builder: (context, isPlaying, _) {
+                    final showBars = isPlaying && !_motionReduced;
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (showBars) ...[
+                          PlayingBarsIndicator(
+                            color: _moodColors[0],
+                            height: 10,
+                            barWidth: 2,
+                            gap: 1.5,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                        Text(
+                          _getModeLabel(),
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                color: _moodColors[0],
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
               ],
@@ -2065,10 +2087,17 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             borderRadius: BorderRadius.circular(8),
           ),
           child: isPlaying
-              ? const Icon(
-                  Icons.graphic_eq_rounded,
-                  color: Colors.white,
-                  size: 20,
+              ? Center(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: UnifiedAudioService.instance.isPlaying,
+                    builder: (context, playing, _) => PlayingBarsIndicator(
+                      color: Colors.white,
+                      height: 14,
+                      barWidth: 2.5,
+                      gap: 2,
+                      animate: playing && !_motionReduced,
+                    ),
+                  ),
                 )
               : const Icon(
                   Icons.music_note_rounded,

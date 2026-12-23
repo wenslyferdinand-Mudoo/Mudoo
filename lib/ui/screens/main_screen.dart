@@ -8,6 +8,7 @@ import '../../models/track_entity.dart';
 import '../../services/unified_audio_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
+import '../widgets/common/playing_indicator.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
 import 'futurist_now_playing_screen.dart';
@@ -150,7 +151,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  // Cover miniature
+                  // Cover miniature — animated bars while playing
                   Container(
                     width: 48,
                     height: 48,
@@ -158,11 +159,20 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       color: MudooTheme.accent,
                       borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                     ),
-                    child: const Icon(
-                      Icons.music_note_rounded,
-                      color: Colors.white,
-                      size: 24,
-                    ),
+                    child: isPlaying
+                        ? const Center(
+                            child: PlayingBarsIndicator(
+                              color: Colors.white,
+                              height: 16,
+                              barWidth: 3,
+                              gap: 3,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.music_note_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                   ),
                   const SizedBox(width: 12),
                   // Info
