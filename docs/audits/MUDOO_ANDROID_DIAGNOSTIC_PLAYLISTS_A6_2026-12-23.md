@@ -25,6 +25,7 @@ PR #168 workflow branch ci/manual-android-debug-apk was updated at commit 055087
 - Copy generated merged Debug manifest from Gradle intermediates into the artifact.
 - Generate a manifest audit listing provider authorities, permission and uses-permission declarations, and every literal com.mudoo.player attribute value excluding the ${applicationId} placeholder.
 - Generate APK byte size and SHA-256; upload all evidence with the APK.
+- Baseline artifact `mudoo-diagnostic-debug-apk-19` was downloaded and inspected: APK payload 259,871,694 bytes (~247.9 MiB). Its native libraries occupy approximately 63.9 MiB in arm64-v8a, 39.7 MiB in armeabi-v7a and 52.6 MiB in x86_64. Removing the two non-ARM64 ABI sets should remove about 92.3 MiB (~37% of the old APK) before any other packaging differences; the new exact size remains pending CI.
 - No change to Release applicationId, Release signing config, production Firebase registration, or app source identifiers.
 
 Current PR run: https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51295850855. At the time of this report, the four QA matrix jobs were running; no ARM64 artifact or manifest evidence was yet available. Do not mark build/manifest checks passed until the gated build job completes and its artifact is inspected.
