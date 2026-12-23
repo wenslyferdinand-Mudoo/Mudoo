@@ -992,3 +992,18 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Anomalies à suivre : race `_pendingHistoryTrackId`, `dash_total_ms`, bandeau onglets (déjà corrigé chez nous), `dart format` 4 fichiers
 
 **Rollback.** N/A (aucune modification).
+
+## MUDOO-LOG-0025 — 2026-12-23 : `fix/sqlite-ssot-audit` — Feuille « Informations personnelles » adaptative (`8297678`, poussé)
+
+**Bug découvert** pendant la réinstallation de notre build : la feuille d'édition du profil utilisait `MudooTheme.surfaceElevated` (constante **sombre**) pour son fond alors que le titre utilisait `context.adaptiveText` → **titre sombre sur fond sombre, illisible en thème clair** — le bug précis que la PR #172 corrige sur sa propre branche (confirmé visuellement : la build PR172 rendait la feuille blanche, la nôtre la rendait noire).
+
+**Fix.** `profile_screen.dart:1452` : `color: MudooTheme.surfaceElevated` → `context.adaptiveSurfaceElevated` (+ `const` déplacé sur `BorderRadius.vertical`). 3 lignes.
+
+**Validation.** `flutter analyze` 0 issue ; rebuild debug ; S9+ vérifié — feuille blanche, titre/champs/bouton lisibles en clair (s9_sheetfix.png).
+
+**État final téléphone.** Build `8297678` installée sur le S9+ : Accueil flat premium (952 morceaux dédupliqués vs 2363 sur PR172 — notre pipeline MediaStore+dédupe), prefs `fr`+`light` restaurées, stats réelles de l'utilisateur visibles (série 12 jours).
+
+**Checklist :**
+- [x] Fix feuille profil clair porté sur notre branche (`8297678` poussé)
+- [x] Notre build restaurée sur le téléphone après validation PR172
+- [ ] CI sur `8297678` à surveiller
