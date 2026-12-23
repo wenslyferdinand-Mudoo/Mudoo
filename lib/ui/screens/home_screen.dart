@@ -45,11 +45,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   ];
 
   final List<Map<String, dynamic>> _moods = [
-    {'name': 'Energy', 'color': const Color(0xFFFF4757)},
-    {'name': 'Focus', 'color': const Color(0xFF00D1FF)},
-    {'name': 'Chill', 'color': const Color(0xFF00C897)},
-    {'name': 'Sport', 'color': const Color(0xFFFFB800)},
+    {'id': 'energy', 'name': 'Energy', 'color': const Color(0xFFFF4757)},
+    {'id': 'focus', 'name': 'Focus', 'color': const Color(0xFF00D1FF)},
+    {'id': 'chill', 'name': 'Chill', 'color': const Color(0xFF00C897)},
+    {'id': 'sport', 'name': 'Sport', 'color': const Color(0xFFFFB800)},
   ];
+
+  // Mood → genre keywords (direct port of Mudoo-Web moodMap in buildSmartMix)
+  static const Map<String, List<String>> _moodGenres = {
+    'energy': ['compas', 'afrobeat', 'techno', 'rap', 'salsa', 'dance'],
+    'focus': ['r&b', 'jazz', 'gospel', 'classical', 'ambient'],
+    'chill': ['zouk', 'jazz', 'r&b', 'gospel'],
+    'sport': ['afrobeat', 'techno', 'rap', 'electronic'],
+  };
 
   late AnimationController _headerAnimationController;
   late Animation<double> _headerFadeAnimation;
@@ -138,7 +146,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               SliverToBoxAdapter(child: _buildQuickActions(libState)),
 
               // Mood Selector
-              SliverToBoxAdapter(child: _buildMoodSelector()),
+              SliverToBoxAdapter(child: _buildMoodSelector(libState)),
 
               // Genre Chips
               SliverToBoxAdapter(child: _buildGenreChips(libState)),
@@ -913,61 +921,117 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  Widget _buildMoodSelector() {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: MudooTheme.spaceMd),
-      height: 44,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: MudooTheme.spaceMd),
-        itemCount: _moods.length,
-        itemBuilder: (context, index) {
-          final mood = _moods[index];
-          final color = mood['color'] as Color;
-          final isSelected = _selectedMood == index;
-          return GestureDetector(
-            onTap: () {
-              HapticService().tap();
-              setState(() => _selectedMood = index);
-            },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.only(right: 12),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+  Widget _buildMoodSelector(LibraryState libState) {
+    // Fixed row — pills share the full width equally and cannot be dragged.
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: MudooTheme.spaceMd,
+        vertical: MudooTheme.spaceMd,
+      ),
+      child: Row(
+        children: [
+          for (var index = 0; index < _moods.length; index++) ...[
+            if (index > 0) const SizedBox(width: 8),
+            Expanded(child: _buildMoodPill(index, libState)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMoodPill(int index, LibraryState libState) {
+    final mood = _moods[index];
+    final color = mood['color'] as Color;
+    final isSelected = _selectedMood == index;
+    return GestureDetector(
+      onTap: () => _playMoodMix(index, libState),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? color.withValues(alpha: 0.12)
+              : context.adaptiveSurface,
+          borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
               decoration: BoxDecoration(
-                color: isSelected
-                    ? color.withValues(alpha: 0.12)
-                    : context.adaptiveSurface,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    mood['name'] as String,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: isSelected
-                          ? context.adaptiveText
-                          : context.adaptiveMutedText,
-                      fontWeight: isSelected
-                          ? FontWeight.w600
-                          : FontWeight.w500,
-                    ),
-                  ),
-                ],
+                color: color,
+                shape: BoxShape.circle,
               ),
             ),
-          );
-        },
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                mood['name'] as String,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: isSelected
+                      ? context.adaptiveText
+                      : context.adaptiveMutedText,
+                  fontWeight: isSelected
+                      ? FontWeight.w600
+                      : FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Mood Smart Mix — direct port of Mudoo-Web `buildSmartMix(tracks, stats, mood)`:
+  /// genre-keyword match, fallback to top-played genre blend.
+  void _playMoodMix(int index, LibraryState libState) {
+    HapticService().tap();
+    setState(() => _selectedMood = index);
+    if (libState.tracks.isEmpty) return;
+
+    final mood = _moods[index];
+    final targets = _moodGenres[mood['id'] as String] ?? const [];
+    final musicTracks = libState.tracks
+        .where((t) => !t.path.toLowerCase().contains('whatsapp'))
+        .toList();
+    if (musicTracks.isEmpty) return;
+
+    final matching = musicTracks
+        .where((t) => targets.any(
+            (g) => (t.genre ?? '').toLowerCase().contains(g)))
+        .toList();
+
+    List<AudioTrack> mix;
+    if (matching.isNotEmpty) {
+      mix = matching..shuffle();
+    } else {
+      // Fallback: seed on most-played genre, blend with the rest (web behavior)
+      final byId = {for (final t in musicTracks) t.id: t};
+      final top = PlayHistoryService().getMostPlayed(limit: 1);
+      final seedGenre =
+          (top.isEmpty ? '' : byId[top.first.trackId]?.genre ?? '')
+              .toLowerCase();
+      final sameGenre = musicTracks
+          .where((t) => (t.genre ?? '').toLowerCase() == seedGenre)
+          .toList();
+      final others = musicTracks
+          .where((t) => (t.genre ?? '').toLowerCase() != seedGenre)
+          .toList();
+      mix = [...sameGenre, ...others]..shuffle();
+    }
+
+    if (mix.isEmpty) return;
+    AudioLibraryManager().playTrack(mix.first, queue: mix);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${mood['name']} mix'),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
       ),
     );
   }
