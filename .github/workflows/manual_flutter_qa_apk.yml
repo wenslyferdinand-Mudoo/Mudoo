@@ -343,13 +343,13 @@ jobs:
         run: flutter build apk --release --verbose
 
       - name: Build isolated ARM64 diagnostic debug APK
-        run: flutter build apk --debug --split-per-abi --target-platform android-arm64 --verbose
+        run: flutter build apk --debug --target-platform android-arm64 --verbose
 
       - name: Verify diagnostic APK, ABI, merged manifest and checksum
         shell: bash
         run: |
           set -euo pipefail
-          apk_path="build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          apk_path="build/app/outputs/flutter-apk/app-debug.apk"
           test -s "$apk_path"
 
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -431,7 +431,7 @@ jobs:
         with:
           name: mudoo-diagnostic-arm64-apk-${{ github.run_number }}
           path: |
-            build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
+            build/app/outputs/flutter-apk/app-debug.apk
             apk-metadata.txt
             apk-entries.txt
             apk-integrity.txt
