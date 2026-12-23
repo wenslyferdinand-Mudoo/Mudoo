@@ -39,9 +39,9 @@ class AppEventService {
 
   AppEventService._internal();
 
-  late final EventBus _bus;
-  late final AudioEventBridge _audioBridge;
-  late final DataEventBridge _dataBridge;
+  EventBus? _bus;
+  AudioEventBridge? _audioBridge;
+  DataEventBridge? _dataBridge;
 
   bool _initialized = false;
   bool get isInitialized => _initialized;
@@ -50,15 +50,16 @@ class AppEventService {
   void initialize() {
     if (_initialized) return;
 
-    _bus = EventBus();
+    final bus = EventBus();
+    _bus = bus;
     _audioBridge = AudioEventBridge(
-      eventBus: _bus,
+      eventBus: bus,
       audioService: UnifiedAudioService.instance,
     );
-    _dataBridge = DataEventBridge(eventBus: _bus);
+    _dataBridge = DataEventBridge(eventBus: bus);
 
-    _audioBridge.attach();
-    _dataBridge.activate();
+    _audioBridge!.attach();
+    _dataBridge!.activate();
 
     _initialized = true;
     Logger.info('AppEventService initialized');
@@ -67,37 +68,56 @@ class AppEventService {
   /// Dispose — detach bridges and close the bus.
   void dispose() {
     if (!_initialized) return;
-    _audioBridge.detach();
-    _dataBridge.deactivate();
-    _bus.dispose();
+    _audioBridge?.detach();
+    _dataBridge?.deactivate();
+    _bus?.dispose();
+    _audioBridge = null;
+    _dataBridge = null;
+    _bus = null;
     _initialized = false;
     Logger.info('AppEventService disposed');
   }
 
   // ── Raw access ────────────────────────────────────────────
 
+  EventBus get _activeBus {
+    final bus = _bus;
+    if (!_initialized || bus == null) {
+      throw StateError('AppEventService is not initialized.');
+    }
+    return bus;
+  }
+
+  DataEventBridge get _activeDataBridge {
+    final bridge = _dataBridge;
+    if (!_initialized || bridge == null) {
+      throw StateError('AppEventService is not initialized.');
+    }
+    return bridge;
+  }
+
   /// The underlying EventBus for low-level subscriptions.
-  EventBus get bus => _bus;
+  EventBus get bus => _activeBus;
 
   /// Subscribe to all events on the bus.
-  Stream<MudooEvent> get stream => _bus.stream;
+  Stream<MudooEvent> get stream => _activeBus.stream;
 
   /// Subscribe to a specific event type.
-  Stream<MudooEvent> on(String eventType) => _bus.on(eventType);
+  Stream<MudooEvent> on(String eventType) => _activeBus.on(eventType);
 
   // ── PLAYER EVENTS ─────────────────────────────────────────
 
   /// Emit PLAY_TRACK and trigger Rules Engine side-effects.
   void emitPlayTrack(TrackEntity track) {
     _assertInit();
-    _bus.emit(
+    _activeBus.emit(
       MudooEvent(
         type: EventTypes.playTrack,
         payload: {
           'trackId': track.id,
           'title': track.title,
           'artist': track.artist,
-          'duration': track.duration.inMilliseconds,
+          'trackDurationMs': track.duration.inMilliseconds,
           'path': track.path,
           'timestamp': DateTime.now().millisecondsSinceEpoch,
         },
@@ -113,7 +133,7 @@ class AppEventService {
   /// Emit PAUSE_TRACK.
   void emitPauseTrack({required String trackId, int positionMs = 0}) {
     _assertInit();
-    _bus.emit(
+    _activeBus.emit(
       MudooEvent(
         type: EventTypes.pauseTrack,
         payload: {
@@ -129,7 +149,7 @@ class AppEventService {
   /// Emit NEXT_TRACK.
   void emitNextTrack({String? trackId}) {
     _assertInit();
-    _bus.emit(
+    _activeBus.emit(
       MudooEvent(
         type: EventTypes.nextTrack,
         payload: {
@@ -144,7 +164,7 @@ class AppEventService {
   /// Emit PREVIOUS_TRACK.
   void emitPreviousTrack({String? trackId}) {
     _assertInit();
-    _bus.emit(
+    _activeBus.emit(
       MudooEvent(
         type: EventTypes.previousTrack,
         payload: {
@@ -161,7 +181,7 @@ class AppEventService {
   /// Emit TRACK_ADDED after inserting a track into the DB.
   void emitTrackAdded(String trackId, {String? title, String? artist}) {
     _assertInit();
-    _dataBridge.notifyTrackAdded(
+    _activeDataBridge.notifyTrackAdded(
       trackId: trackId,
       title: title,
       artist: artist,
@@ -172,14 +192,14 @@ class AppEventService {
   /// Emit TRACK_DELETED after removing a track from the DB.
   void emitTrackDeleted(String trackId) {
     _assertInit();
-    _dataBridge.notifyTrackDeleted(trackId);
+    _activeDataBridge.notifyTrackDeleted(trackId);
     _rulesSideEffects(EventTypes.trackDeleted);
   }
 
   /// Emit PLAYLIST_UPDATED after any playlist change.
   void emitPlaylistUpdated(String playlistId, {String? name, String? action}) {
     _assertInit();
-    _dataBridge.notifyPlaylistUpdated(
+    _activeDataBridge.notifyPlaylistUpdated(
       playlistId: playlistId,
       name: name,
       action: action,
@@ -192,14 +212,14 @@ class AppEventService {
   /// Emit PROFILE_UPDATED after user profile data is saved.
   void emitProfileUpdated({String? userId, Map<String, dynamic>? changes}) {
     _assertInit();
-    _dataBridge.notifyProfileUpdated(userId: userId, changes: changes);
+    _activeDataBridge.notifyProfileUpdated(userId: userId, changes: changes);
     Logger.workflow(EventTypes.profileUpdated, userId ?? 'local');
   }
 
   /// Emit SETTINGS_CHANGED after any setting is persisted.
   void emitSettingsChanged(String key, dynamic value) {
     _assertInit();
-    _dataBridge.notifySettingsChanged(key: key, value: value);
+    _activeDataBridge.notifySettingsChanged(key: key, value: value);
     _rulesSideEffects(EventTypes.settingsChanged);
   }
 
@@ -208,19 +228,19 @@ class AppEventService {
   /// Emit MEDIA_SESSION_SYNC to force lock-screen / notification refresh.
   void emitMediaSessionSync({String? trackId, String? title}) {
     _assertInit();
-    _dataBridge.notifyMediaSessionSync(trackId: trackId, title: title);
+    _activeDataBridge.notifyMediaSessionSync(trackId: trackId, title: title);
   }
 
   /// Emit NOTIFICATION_UPDATED to refresh persistent notification.
   void emitNotificationUpdated({String? message, Map<String, dynamic>? data}) {
     _assertInit();
-    _dataBridge.notifyNotificationUpdated(message: message, data: data);
+    _activeDataBridge.notifyNotificationUpdated(message: message, data: data);
   }
 
   /// Emit WIDGET_REFRESH to update Android home-screen widget.
   void emitWidgetRefresh({Map<String, dynamic>? payload}) {
     _assertInit();
-    _dataBridge.notifyWidgetRefresh(payload: payload);
+    _activeDataBridge.notifyWidgetRefresh(payload: payload);
   }
 
   // ── RULES ENGINE ──────────────────────────────────────────
@@ -231,12 +251,12 @@ class AppEventService {
   void _rulesSideEffects(String eventType, {String? trackId, String? title}) {
     // Rule 1: MediaSession sync on any playback change
     if (_isPlaybackEvent(eventType)) {
-      _dataBridge.notifyMediaSessionSync(trackId: trackId, title: title);
+      _activeDataBridge.notifyMediaSessionSync(trackId: trackId, title: title);
     }
 
     // Rule 2: Widget refresh on play/pause/track change
     if (_isPlayerStateEvent(eventType)) {
-      _dataBridge.notifyWidgetRefresh(
+      _activeDataBridge.notifyWidgetRefresh(
         payload: {'event': eventType, if (trackId != null) 'trackId': trackId},
       );
     }

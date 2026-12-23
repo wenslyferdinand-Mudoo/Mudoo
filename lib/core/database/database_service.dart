@@ -457,34 +457,42 @@ class MudooDatabase {
   Future<void> recordPlayEvent({
     required String trackId,
     required int durationListenedMs,
+    int? playedAtMs,
     double? completionPercentage,
     String? context,
     bool shuffleEnabled = false,
     String? repeatMode,
   }) async {
     final db = await database;
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = playedAtMs ?? DateTime.now().millisecondsSinceEpoch;
 
-    await db.insert('listening_history', {
-      'track_id': trackId,
-      'played_at': now,
-      'duration_listened_ms': durationListenedMs,
-      'completion_percentage': completionPercentage,
-      'context': context,
-      'shuffle_enabled': shuffleEnabled ? 1 : 0,
-      'repeat_mode': repeatMode,
+    await db.transaction((txn) async {
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
+
+      // Keep the history row and aggregate counters atomic.
+      final updatedTracks = await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+        ''',
+        [now, trackId],
+      );
+      if (updatedTracks != 1) {
+        throw StateError(
+          'Cannot record listening history: track "$trackId" does not exist.',
+        );
+      }
     });
-
-    // Update track stats
-    await db.rawQuery(
-      '''
-      UPDATE tracks 
-      SET play_count = play_count + 1,
-          last_played = ?
-      WHERE id = ?
-    ''',
-      [now, trackId],
-    );
   }
 
   Future<void> recordSkipEvent(String trackId) async {
@@ -505,6 +513,20 @@ class MudooDatabase {
       WHERE id = ?
     ''',
       [trackId],
+    );
+  }
+
+  /// Set favorite state explicitly; unlike toggleFavorite this is idempotent.
+  Future<int> setFavorite(
+    String trackId, {
+    required bool isFavorite,
+  }) async {
+    final db = await database;
+    return db.update(
+      'tracks',
+      {'is_favorite': isFavorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [trackId],
     );
   }
 
@@ -701,6 +723,11 @@ class MudooDatabase {
       limit: 1,
     );
     return results.isNotEmpty ? results.first['value'] as String? : null;
+  }
+
+  Future<int> deleteSetting(String key) async {
+    final db = await database;
+    return db.delete('settings', where: 'key = ?', whereArgs: [key]);
   }
 
   /// =====================================================

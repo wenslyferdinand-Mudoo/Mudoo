@@ -1,4 +1,5 @@
-﻿// cspell:disable
+import 'dart:async';
+// cspell:disable
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -20,7 +21,11 @@ import 'settings_screen.dart';
 /// ============================================
 
 class ProfileScreen extends ConsumerStatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.animateStats = true});
+
+  /// Render final counter values immediately when animations are disabled.
+  /// The default preserves the production entrance animation.
+  final bool animateStats;
 
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
@@ -67,6 +72,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   // ── History from service ──────────────────
   List<AudioTrackHistory> _recentHistory = [];
+  Timer? _counterStartTimer;
 
   @override
   void initState() {
@@ -94,12 +100,16 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
     _barAnim = CurvedAnimation(parent: _barCtrl, curve: Curves.easeOut);
 
-    Future.delayed(const Duration(milliseconds: 300), () {
-      if (mounted) {
+    if (widget.animateStats) {
+      _counterStartTimer = Timer(const Duration(milliseconds: 300), () {
+        if (!mounted) return;
         _counterCtrl.forward();
         _barCtrl.forward();
-      }
-    });
+      });
+    } else {
+      _counterCtrl.value = 1.0;
+      _barCtrl.value = 1.0;
+    }
 
     _loadHistory();
   }
@@ -132,6 +142,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   @override
   void dispose() {
+    _counterStartTimer?.cancel();
     _tabController.dispose();
     _glowCtrl.dispose();
     _counterCtrl.dispose();
