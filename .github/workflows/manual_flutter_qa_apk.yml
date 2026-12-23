@@ -352,6 +352,7 @@ jobs:
           apk_dir="build/app/outputs/flutter-apk"
           echo "APK output directory contents:"
           find build/app/outputs -maxdepth 4 -type f -name '*.apk' -printf '%p (%s bytes)\\n' || true
+          # Flutter names a single-ABI APK app-debug.apk; discover the actual output instead of assuming a suffix.
           mapfile -t apk_candidates < <(find "$apk_dir" -maxdepth 1 -type f -name '*debug.apk' -print | sort)
           if [[ "${#apk_candidates[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one debug APK in $apk_dir; found ${#apk_candidates[@]}"
