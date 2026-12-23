@@ -1448,9 +1448,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
           child: Container(
-            decoration: const BoxDecoration(
-              color: MudooTheme.surfaceElevated,
-              borderRadius: BorderRadius.vertical(
+            decoration: BoxDecoration(
+              color: context.adaptiveSurfaceElevated,
+              borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(28),
               ),
             ),
