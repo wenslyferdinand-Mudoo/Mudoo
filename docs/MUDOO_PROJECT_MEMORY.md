@@ -988,7 +988,7 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 **Checklist :**
 - [x] Consignes PR #172 exécutées (lecture seule, tests S9+, rapport)
 - [x] Stabilité IDs vérifiée sur appareil (restart → résolution correcte)
-- [ ] Poster le rapport en commentaire PR #172 (attente accord utilisateur)
+- [x] Rapport posté en commentaire PR #172 (comment-8006246974, accord utilisateur)
 - [ ] Anomalies à suivre : race `_pendingHistoryTrackId`, `dash_total_ms`, bandeau onglets (déjà corrigé chez nous), `dart format` 4 fichiers
 
 **Rollback.** N/A (aucune modification).
