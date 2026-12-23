@@ -4,6 +4,9 @@ on:
   pull_request:
     branches:
       - main
+  push:
+    branches:
+      - ci/manual-android-debug-apk
   workflow_dispatch:
 
 permissions:
