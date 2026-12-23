@@ -959,3 +959,36 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [ ] Workflows pr_intelligence/qa_pipeline (pré-existant) + merge PR vertes
 
 **Rollback.** `git revert e877fee` sur `fix/sqlite-ssot-audit`.
+
+## MUDOO-LOG-0024 — 2026-12-23 : Validation appareil PR #172 `fix/profile-stats-history-light-theme` (`e9279a5`, lecture seule)
+
+**Périmètre.** Consignes du commentaire PR : investigation lecture seule + tests S9+ depuis la build de la branche, **aucune modification de fichier**, rapport PASS/FAIL/BLOCKED. Worktree dédié `mudoo-pr172` (detached `e9279a5`) — dépôt principal resté intact sur `fix/sqlite-ssot-audit`.
+
+**CI `e9279a5`.** qa_pipeline `51199517961` SUCCESS 17m22s (Build Release APK PASS, Analyze PASS, Tests PASS ; Maestro + Firebase Distribution skipped). `pr_intelligence.yml` échoue instantanément (pré-existant, même cause que qa_pipeline push). **`dart format` échoue sur 4 fichiers** (user_playback_analytics_service, profile_screen, 2 tests) — case checklist PR non cochée, documenté sans correction.
+
+**Résultats appareil (S9+, build debug installée après `pm trim-caches` +4,19 Go) :**
+
+| Test | Résultat |
+|---|---|
+| « Informations personnelles » thème clair + feuille édition | **PASS** — feuille blanche, titre/champs/bouton Sauvegarder texte foncé lisible |
+| Régression thème sombre | **PASS** |
+| Compteurs réels après lectures | **PASS** — 2 morceaux écoutés, série 1 jour, 0 favori ; zéro donnée démo (états vides réels : « Aucune écoute », « Aucune donnée de genre », activité vide) |
+| Historique métadonnées + date | **PASS** — 2 titres réels résolus + « Il y a 4 min » |
+| Persistance force-stop → relance | **PASS** — stats + historique + série conservés |
+
+**§4 — Stabilité des identifiants.** `AudioTrack.generateId(path) = path.hashCode.toString()` ; `PlayHistoryService` persiste `mudoo_play_stats`/`mudoo_recent_tracks` en SharedPreferences. Après cold restart : les 2 trackIds persistés (`46499755`, `836078805`) **se résolvent en titres corrects** → `String.hashCode` déterministe + chemins de scan stables sur même binaire. **Réserve architecturale** : orphelin possible si le format de chemin change (MediaStore `content://` vs `file://`, variante de casse `/Music` vs `/music` corrigée sur notre branche) ou changement de version Dart — risque faible à l'échelle même-version.
+
+**Anomalies détectées (non corrigées — lecture seule) :**
+1. **Bandeau d'onglets Profil noir après switch de thème en session** — même cause racine `shouldRebuild => false` corrigée sur notre branche (`9bf8ff3`) ; présent sur la base `feature/android-web-parity`. À relancer après re-login en clair, le bandeau redevient clair.
+2. **Enregistrement de lecture flaky** — une lecture réelle de ~16 s n'a PAS produit de `recordPlayById` alors que 2 autres oui. Suspect : course dans le motif `_pendingHistoryTrackId` — l'événement `(playing:false, processing:idle)` émis pendant `setAudioSource` peut être livré APRÈS l'assignation du pending et l'effacer avant le premier `playing:true` (`unified_audio_service.dart:233-239, 599`). Impact : historique/compteurs sous-estimés de façon non déterministe. Recommandation : poser le pending AVANT `setAudioSource` ou ne l'effacer que sur changement de piste.
+3. **`mudoo_dash_total_ms ≈ 1`** — DashboardService n'agrège quasiment pas la durée réelle (session 1, total 1 ms alors que ~1 min d'écoute). `Durée totale 0h` affiché → le champ « durée » reste à instrumenter.
+
+**État post-tests.** Téléphone : build PR172 remplacée par rebuild de `e877fee` (notre branche) en fin de session. Données PR172 (prefs/stats) perdues à la réinstallation — preuves extraites avant (XML prefs + captures s9_pr172_*).
+
+**Checklist :**
+- [x] Consignes PR #172 exécutées (lecture seule, tests S9+, rapport)
+- [x] Stabilité IDs vérifiée sur appareil (restart → résolution correcte)
+- [ ] Poster le rapport en commentaire PR #172 (attente accord utilisateur)
+- [ ] Anomalies à suivre : race `_pendingHistoryTrackId`, `dash_total_ms`, bandeau onglets (déjà corrigé chez nous), `dart format` 4 fichiers
+
+**Rollback.** N/A (aucune modification).
