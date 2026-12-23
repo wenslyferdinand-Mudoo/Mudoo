@@ -8,6 +8,8 @@ import '../core_engine/events/event_types.dart';
 import '../utils/logger.dart';
 import 'app_event_service.dart';
 
+const int playbackSessionMinimumMs = 1000;
+
 /// ============================================================
 /// PERSISTENCE ENGINE — Event-Driven Auto-Save Coordinator
 /// ============================================================
@@ -53,14 +55,17 @@ class PersistenceEngine {
         _pendingEvents = _pendingEvents
             .then((_) => _handleEvent(event))
             .catchError((Object error, StackTrace stackTrace) {
-              _lastPersistenceError = error;
-              _lastPersistenceStackTrace = stackTrace;
+              _lastPersistenceError ??= error;
+              _lastPersistenceStackTrace ??= stackTrace;
               Logger.error('PersistenceEngine event queue error: $error');
               Logger.debug(stackTrace.toString());
             });
       },
-      onError: (Object error) {
+      onError: (Object error, StackTrace stackTrace) {
+        _lastPersistenceError ??= error;
+        _lastPersistenceStackTrace ??= stackTrace;
         Logger.error('PersistenceEngine stream error: $error');
+        Logger.debug(stackTrace.toString());
       },
     );
 
@@ -68,13 +73,15 @@ class PersistenceEngine {
     Logger.info('PersistenceEngine initialized — listening to EventBus');
   }
 
-  void dispose() {
+  Future<void> dispose() async {
     final subscription = _subscription;
     _subscription = null;
-    if (subscription != null) {
-      unawaited(subscription.cancel());
-    }
     _initialized = false;
+    if (subscription != null) {
+      await subscription.cancel();
+    }
+    // Do not abandon writes already accepted by the sequential event queue.
+    await _pendingEvents;
     Logger.info('PersistenceEngine disposed');
   }
 
@@ -82,18 +89,31 @@ class PersistenceEngine {
 
   Future<void> _handleEvent(MudooEvent event) async {
     switch (event.type) {
-        case EventTypes.songPlayed:
-        case EventTypes.playTrack: {
-          final trackId = event.payload?['trackId'] as String?;
-          if (trackId != null && trackId.isNotEmpty) {
-            // SQLite is the canonical durable write. SharedPreferences remains
-            // a compatibility projection for existing UI consumers.
-            await MudooDatabase().recordPlayEvent(
-              trackId: trackId,
-              durationListenedMs: event.payload?['duration'] as int? ?? 0,
-            );
-            await PlayHistoryService().recordPlayById(trackId);
+        case EventTypes.playbackSessionRecorded: {
+          final payload = event.payload;
+          final trackId = payload?['trackId'] as String?;
+          final durationListenedMs = payload?['durationListenedMs'] as int?;
+          final playedAtMs = payload?['playedAtMs'] as int?;
+          if (trackId == null ||
+              trackId.isEmpty ||
+              durationListenedMs == null ||
+              durationListenedMs < playbackSessionMinimumMs) {
+            break;
           }
+
+          // One durable write per measured session. SONG_PLAYED is only a
+          // start signal; PLAY_TRACK is a command and cannot increment counts.
+          await MudooDatabase().recordPlayEvent(
+            trackId: trackId,
+            durationListenedMs: durationListenedMs,
+            playedAtMs: playedAtMs,
+          );
+          await PlayHistoryService().recordPlayByIdStrict(
+            trackId,
+            playedAt: playedAtMs == null
+                ? null
+                : DateTime.fromMillisecondsSinceEpoch(playedAtMs),
+          );
           break;
         }
 
@@ -102,7 +122,7 @@ class PersistenceEngine {
           if (trackId != null && trackId.isNotEmpty) {
             // Commit the canonical SQLite state before updating the legacy cache.
             await MudooDatabase().setFavorite(trackId, isFavorite: true);
-            await PlayHistoryService().setFavorite(trackId, favorite: true);
+            await PlayHistoryService().setFavoriteStrict(trackId, favorite: true);
           }
           break;
         }
@@ -112,7 +132,7 @@ class PersistenceEngine {
           if (trackId != null && trackId.isNotEmpty) {
             // Commit the canonical SQLite state before updating the legacy cache.
             await MudooDatabase().setFavorite(trackId, isFavorite: false);
-            await PlayHistoryService().setFavorite(trackId, favorite: false);
+            await PlayHistoryService().setFavoriteStrict(trackId, favorite: false);
           }
           break;
         }

@@ -457,13 +457,14 @@ class MudooDatabase {
   Future<void> recordPlayEvent({
     required String trackId,
     required int durationListenedMs,
+    int? playedAtMs,
     double? completionPercentage,
     String? context,
     bool shuffleEnabled = false,
     String? repeatMode,
   }) async {
     final db = await database;
-    final now = DateTime.now().millisecondsSinceEpoch;
+    final now = playedAtMs ?? DateTime.now().millisecondsSinceEpoch;
 
     await db.transaction((txn) async {
       await txn.insert('listening_history', {
@@ -477,7 +478,7 @@ class MudooDatabase {
       });
 
       // Keep the history row and aggregate counters atomic.
-      await txn.rawUpdate(
+      final updatedTracks = await txn.rawUpdate(
         '''
         UPDATE tracks
         SET play_count = play_count + 1,
@@ -486,6 +487,11 @@ class MudooDatabase {
         ''',
         [now, trackId],
       );
+      if (updatedTracks != 1) {
+        throw StateError(
+          'Cannot record listening history: track "$trackId" does not exist.',
+        );
+      }
     });
   }
 

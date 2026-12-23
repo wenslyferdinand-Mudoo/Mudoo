@@ -4,15 +4,15 @@ import 'package:mudoo/services/app_event_service.dart';
 import 'package:mudoo/services/persistence_engine.dart';
 
 void main() {
-  setUp(() {
-    PersistenceEngine.instance.dispose();
+  setUp(() async {
+    await PersistenceEngine.instance.dispose();
     if (AppEventService.instance.isInitialized) {
       AppEventService.instance.dispose();
     }
   });
 
-  tearDown(() {
-    PersistenceEngine.instance.dispose();
+  tearDown(() async {
+    await PersistenceEngine.instance.dispose();
     if (AppEventService.instance.isInitialized) {
       AppEventService.instance.dispose();
     }

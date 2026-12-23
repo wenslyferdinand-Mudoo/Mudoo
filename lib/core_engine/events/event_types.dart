@@ -3,6 +3,8 @@
 class EventTypes {
   // ── Playback events ─────────────────────────────────────
   static const songPlayed = 'SONG_PLAYED';
+  /// Emitted once after a measured playback session has ended.
+  static const playbackSessionRecorded = 'PLAYBACK_SESSION_RECORDED';
   static const songPaused = 'SONG_PAUSED';
   static const songResumed = 'SONG_RESUMED';
   static const songSkipped = 'SONG_SKIPPED';
