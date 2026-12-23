@@ -339,13 +339,16 @@ jobs:
       - name: Build production Release APK as Firebase regression check
         run: flutter build apk --release --verbose
 
-      - name: Build isolated diagnostic debug APK
-        run: flutter build apk --debug --verbose
+      - name: Build isolated ARM64 diagnostic debug APK
+        run: flutter build apk --debug --target-platform android-arm64 --verbose
 
-      - name: Verify diagnostic APK package and label
+      - name: Verify diagnostic APK, ABI, merged manifest and checksum
         shell: bash
         run: |
-          apk_path="build/app/outputs/flutter-apk/app-debug.apk"
+          set -euo pipefail
+          apk_path="build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk"
+          test -s "$apk_path"
+
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           if [[ -z "$sdk_root" ]]; then
             echo "::error::Android SDK root is unavailable"
@@ -359,19 +362,75 @@ jobs:
           "$aapt_path" dump badging "$apk_path" > apk-metadata.txt
           grep -F "package: name='com.mudoo.player.diag'" apk-metadata.txt
           grep -F "application-label:'Mudoo Diagnostic'" apk-metadata.txt
+
+          unzip -l "$apk_path" > apk-entries.txt
+          grep -F 'lib/arm64-v8a/' apk-entries.txt
+          if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' apk-entries.txt; then
+            echo "::error::Unexpected non-ARM64 native ABI found in diagnostic APK"
+            exit 1
+          fi
+
+          manifest_path="$(find build/app/intermediates -type f -name AndroidManifest.xml | grep -E '/merged_manifest(s)?/debug/' | head -n 1 || true)"
+          if [[ -z "$manifest_path" ]]; then
+            echo "::error::Merged Debug manifest was not found under build/app/intermediates"
+            find build/app/intermediates -type f -name AndroidManifest.xml -print
+            exit 1
+          fi
+          cp "$manifest_path" diagnostic-merged-manifest.xml
+
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          p = Path("diagnostic-merged-manifest.xml")
+          root = ET.parse(p).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          lines = ["Merged manifest audit", f"Source: {p}", "", "[provider authorities]"]
+          for node in root.iter("provider"):
+              lines.append(
+                  f"name={node.get(android + 'name', '')} "
+                  f"authorities={node.get(android + 'authorities', '')} "
+                  f"exported={node.get(android + 'exported', '')}"
+              )
+          lines += ["", "[permission declarations: permission + uses-permission]"]
+          for node in root.iter():
+              if node.tag in ("permission", "uses-permission", "uses-permission-sdk-23"):
+                  lines.append(f"<{node.tag}> name={node.get(android + 'name', '')}")
+          lines += ["", "[hard-coded com.mudoo.player references excluding ${applicationId}]"]
+          found = False
+          for node in root.iter():
+              for key, value in node.attrib.items():
+                  if "com.mudoo.player" in value and "${applicationId}" not in value:
+                      lines.append(f"<{node.tag}> @{key}={value}")
+                      found = True
+          if not found:
+              lines.append("NONE")
+          Path("diagnostic-manifest-audit.txt").write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+          apk_bytes="$(stat -c '%s' "$apk_path")"
+          apk_sha="$(sha256sum "$apk_path" | awk '{print $1}')"
+          printf 'APK_SIZE_BYTES=%s\nAPK_SHA256=%s\n' "$apk_bytes" "$apk_sha" | tee apk-integrity.txt
           {
-            echo '## Diagnostic APK identity'
+            echo '## ARM64 Diagnostic APK'
             echo '- Package: com.mudoo.player.diag'
             echo '- Launcher label: Mudoo Diagnostic'
-            echo '- Existing production package com.mudoo.player is not replaced.'
+            echo '- Target platform: android-arm64 (arm64-v8a only)'
+            echo "- APK size: $apk_bytes bytes"
+            echo "- APK SHA-256: $apk_sha"
+            echo '- Existing production applicationId/signing configuration was not changed.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload isolated diagnostic APK and metadata
+      - name: Upload isolated ARM64 diagnostic APK and manifest evidence
         uses: actions/upload-artifact@v4
         with:
-          name: mudoo-diagnostic-debug-apk-${{ github.run_number }}
+          name: mudoo-diagnostic-arm64-apk-${{ github.run_number }}
           path: |
-            build/app/outputs/flutter-apk/app-debug.apk
+            build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
             apk-metadata.txt
+            apk-entries.txt
+            apk-integrity.txt
+            diagnostic-merged-manifest.xml
+            diagnostic-manifest-audit.txt
           if-no-files-found: error
           retention-days: 14
