@@ -97,9 +97,9 @@ jobs:
             test_summary_status="not-reported"
           fi
 
-          printf 'Flutter test summary parsed: %s\\n' "${test_summary:-NOT FOUND}"
-          printf 'Flutter test counters: passed=%s failed=%s status=%s\\n' "$tests_passed" "$tests_failed" "$test_summary_status"
-          printf 'Flutter analyze counters: errors=%s issues=%s exit=%s\\n' "$analyze_errors" "$analyze_issues" "$analyze_exit"
+          printf 'Flutter test summary parsed: %s\n' "${test_summary:-NOT FOUND}"
+          printf 'Flutter test counters: passed=%s failed=%s status=%s\n' "$tests_passed" "$tests_failed" "$test_summary_status"
+          printf 'Flutter analyze counters: errors=%s issues=%s exit=%s\n' "$analyze_errors" "$analyze_issues" "$analyze_exit"
 
           {
             echo "analyze_exit=$analyze_exit"
@@ -351,7 +351,7 @@ jobs:
           set -euo pipefail
           apk_dir="build/app/outputs/flutter-apk"
           echo "APK output directory contents:"
-          find build/app/outputs -maxdepth 4 -type f -name '*.apk' -printf '%p (%s bytes)\\n' || true
+          find build/app/outputs -maxdepth 4 -type f -name '*.apk' -printf '%p (%s bytes)\n' || true
           # Flutter names a single-ABI APK app-debug.apk; discover the actual output instead of assuming a suffix.
           mapfile -t apk_candidates < <(find "$apk_dir" -maxdepth 1 -type f -name '*debug.apk' -print | sort)
           if [[ "${#apk_candidates[@]}" -ne 1 ]]; then
@@ -367,10 +367,10 @@ jobs:
             echo "::error::Android SDK build-tools directory is unavailable (ANDROID_HOME/ANDROID_SDK_ROOT)"
             exit 1
           fi
-          aapt_path="$(find "$sdk_root/build-tools" -type f \\( -name aapt2 -o -name aapt \\) | sort -V | tail -n 1)"
+          aapt_path="$(find "$sdk_root/build-tools" -type f \( -name aapt2 -o -name aapt \) | sort -V | tail -n 1)"
           if [[ -z "$aapt_path" ]]; then
             echo "::error::Neither aapt2 nor aapt was found in Android build-tools"
-            find "$sdk_root/build-tools" -maxdepth 2 -type f -printf '%p\\n' | head -n 40
+            find "$sdk_root/build-tools" -maxdepth 2 -type f -printf '%p\n' | head -n 40
             exit 1
           fi
           echo "Using Android manifest tool: $aapt_path"
