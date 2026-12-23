@@ -1007,3 +1007,30 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [x] Fix feuille profil clair porté sur notre branche (`8297678` poussé)
 - [x] Notre build restaurée sur le téléphone après validation PR172
 - [ ] CI sur `8297678` à surveiller
+
+## MUDOO-LOG-0026 — 2026-12-23 : `fix/sqlite-ssot-audit` — Pills humeur fixes + mixes fonctionnels (`b16ca23`, poussé)
+
+**Demande.** Les boutons Energy/Focus/Chill/Sport de l'Accueil devaient être **fixes** (aucun glissement horizontal possible) ET **totalement fonctionnels** (avant : `setState(_selectedMood)` seul, aucune action).
+
+**Référence Mudoo-Web** (`wenslyferdinand-Mudoo/Mudoo-Web`, `src/utils/smartPlaylists.ts`) : `buildSmartMix(tracks, stats, mood)` — `moodMap` genre→mood :
+`energy: compas/afrobeat/techno/rap/salsa/dance` · `focus: r&b/jazz/gospel/classical/ambient` · `chill: zouk/jazz/r&b/gospel` · `sport: afrobeat/techno/rap/electronic`. Match par `genre.toLowerCase().contains(g)` ; fallback = seed genre la plus jouée + autres genres. Le web filtre aussi les pistes WhatsApp (`isWhatsAppAudioTrack`) → reproduit côté Flutter via `path.contains('whatsapp')` (même heuristique que `discovery_engine.dart:357`). Toast « X mix started » → SnackBar équivalent.
+
+**Implémentation** (`home_screen.dart`, +120/−56) :
+- `_buildMoodSelector` : `ListView.builder` horizontal → **`Row` de 4 `Expanded`** (pleine largeur égale, aucune physique de scroll possible). Style visuel conservé (pastille couleur + label, teinte `color@0.12` si sélectionné).
+- `_moods` enrichi d'un `id` (energy/focus/chill/sport) + `_moodGenres` = port direct de `moodMap`.
+- `_playMoodMix(index, libState)` : haptic + sélection + filtre genres → `AudioLibraryManager().playTrack(mix.first, queue: mix)` + SnackBar « X mix » ; fallback seed `PlayHistoryService().getMostPlayed(1)` comme le web.
+- `SmartPlaylistEngine` (existant, `features/smart_playlist/`) non utilisé : son `_byMood` a des clés différentes (`energetic/calm/intense`) et dépend de SQLite — le port web inline est plus fidèle à la référence.
+
+**Validation S9+ (uiautomator bounds réels).** Swipes horizontaux sur la rangée : **pills immobiles** ✅ (Row = pas de scrollable). Taps : Energy → teinte rouge + « Echo Sax End… » joué · Focus → teinte cyan + « Tantric Massage » (ambient ✓ match genre) · Chill → teinte verte + « Stan - Epi w souri » (tag « Chill Vibes » dans Now Playing) · Sport → teinte jaune + « Haitian Praise J… ». Mini-player actif à chaque fois = queues de mix construites.
+
+**Caveat navigation.** L'utilisateur utilisait le téléphone en parallèle (Chrome/AI Studio) — plusieurs taps adb ont atterri hors de Mudoo ; retester posément si comportement étrange. Sélection genre « Classique » changée pendant les tests (interaction utilisateur probable), non corrigée — sans impact sur la bibliothèque.
+
+**CI.** `8297678` : **3/3 verte** ✅. `b16ca23` : Repo Guard ✅ ; PR Validation + SQLite regression en cours ; qa_pipeline/pr_intelligence échec instantané (pré-existant).
+
+**Checklist :**
+- [x] Pills humeur fixes — Row/Expanded, zéro scroll horizontal (`b16ca23`)
+- [x] Taps fonctionnels — mix mood-filtré joué (port web `buildSmartMix`)
+- [x] Vérifié S9+ : 4/4 pills jouent un mix + highlight correct
+- [x] `flutter analyze` 0 issue · `flutter test` 187/187
+- [ ] CI finale sur `b16ca23` à surveiller
+- [ ] Reste : splash natif raster néon (regen `flutter_native_splash`), stockage S9+ ~plein, wrapper Gradle ≥8.14, merge PRs
