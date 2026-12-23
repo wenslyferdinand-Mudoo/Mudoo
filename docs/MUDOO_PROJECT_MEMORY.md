@@ -1034,3 +1034,28 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [x] `flutter analyze` 0 issue · `flutter test` 187/187
 - [ ] CI finale sur `b16ca23` à surveiller
 - [ ] Reste : splash natif raster néon (regen `flutter_native_splash`), stockage S9+ ~plein, wrapper Gradle ≥8.14, merge PRs
+
+## MUDOO-LOG-0027 — 2026-12-23 : `fix/sqlite-ssot-audit` — Barres égaliseur animées « en lecture » (`a7d48d7`, poussé)
+
+**Demande.** Animation « now playing » sur : Bibliothèque, mini player, Now Playing, queue/Up Next.
+
+**Référence Mudoo-Web** (`src/components/AudioEqualizerBars.tsx` + `index.css` `@keyframes mudoo-eq-*`) : 4 barres ancrées en bas, `scaleY` par keyframes propres à chaque barre (durées 0.85/0.65/0.75/0.9 s, easing cubic-bezier(0.4,0,0.2,1) = `Curves.fastOutSlowIn`), usages : TrackRow (remplace index), TrackArtwork `showPlayingOverlay` (overlay noir + palette 'multi'), QueuePanel, gating `isPlaying && !reduceMotion`.
+
+**Implémentation.** Nouveau `lib/ui/widgets/common/playing_indicator.dart` — `PlayingBarsIndicator` : UN `AnimationController` de 994 500 ms (LCM exact des 4 périodes → boucle sans couture), `CustomPainter` calcule `phase = (t/period)%1` puis interpolation par segments `fastOutSlowIn` entre les 5 stops scaleY (barres via `drawLine` caps ronds). Paramètres : `color`, `colors` (palette 'multi'), `height`/`barWidth`/`gap` (xs/sm/md web), `animate=false` → barres gelées aux hauteurs de repos (état pause).
+
+**Intégrations** (source de vérité = `UnifiedAudioService.instance.currentTrack`/`isPlaying`) :
+- **Bibliothèque** (`_LibraryTrackTile`) : cover → `ValueListenableBuilder` imbriqués ; si `current.id == track.id` → barres accent animées (gelées en pause) au lieu de la note.
+- **Mini player** (`main_screen._buildMiniPlayerContent`) : cover accent → barres **blanches** quand `isPlaying`, note sinon.
+- **Now Playing** : chip mode (« Chill Vibes »…) → barres `_moodColors[0]` préfixées, **seulement si** `isPlaying && !_motionReduced` (respecte le toggle Accessibilité).
+- **Queue Up Next** : icône statique `graphic_eq` → `PlayingBarsIndicator` blanc `animate: playing && !_motionReduced` ; badge PLAYING conservé.
+
+**Validation S9+ (dark).** Lecture lancée → Bibliothèque : barres violettes animées sur la tuile en cours, autres tuiles = note ✅ · Mini player : barres blanches ✅ · Now Playing : « ≡ Chill Vibes » dans le chip ✅ · Queue : item courant = barres blanches animées + badge ✅. `flutter analyze` 0 issue · `flutter test` 187/187.
+
+**Notes.** `QueueItem.isPlaying` = « index == currentIndex » (piste courante, pas littéralement en lecture) — d'où le `animate` sur `isPlaying` réel. Tracks qui changent seuls pendant les tests = queue auto-advance (pistes courtes) ou interactions utilisateur simultanées.
+
+**Checklist :**
+- [x] Widget partagé `PlayingBarsIndicator` (port fidèle web) — `a7d48d7`
+- [x] Bibliothèque + mini player + Now Playing + queue vérifiés sur S9+
+- [x] `flutter analyze` 0 issue · `flutter test` 187/187
+- [ ] CI sur `b16ca23`/`a7d48d7` à surveiller
+- [ ] Reste : splash natif raster néon, stockage S9+, wrapper Gradle, merges PRs
