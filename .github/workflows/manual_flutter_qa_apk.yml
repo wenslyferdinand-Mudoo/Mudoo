@@ -340,7 +340,7 @@ jobs:
         run: flutter build apk --release --verbose
 
       - name: Build isolated ARM64 diagnostic debug APK
-        run: flutter build apk --debug --target-platform android-arm64 --verbose
+        run: flutter build apk --debug --split-per-abi --target-platform android-arm64 --verbose
 
       - name: Verify diagnostic APK, ABI, merged manifest and checksum
         shell: bash
@@ -363,9 +363,11 @@ jobs:
           grep -F "package: name='com.mudoo.player.diag'" apk-metadata.txt
           grep -F "application-label:'Mudoo Diagnostic'" apk-metadata.txt
 
-          unzip -l "$apk_path" > apk-entries.txt
-          grep -F 'lib/arm64-v8a/' apk-entries.txt
-          if grep -Eq 'lib/(armeabi-v7a|x86|x86_64)/' apk-entries.txt; then
+          unzip -Z1 "$apk_path" > apk-entries.txt
+          echo "Native library ABI entries:"
+          grep -E '(^|/)lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/' apk-entries.txt || true
+          grep -Eq '(^|/)lib/arm64-v8a/' apk-entries.txt
+          if grep -Eq '(^|/)lib/(armeabi-v7a|x86|x86_64)/' apk-entries.txt; then
             echo "::error::Unexpected non-ARM64 native ABI found in diagnostic APK"
             exit 1
           fi
