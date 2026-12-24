@@ -1345,3 +1345,30 @@ Après le commit workflow `dde7f3ae4205bdb91a530da2496b8ed3516110e6`, le run PR 
 - Les PR UI n'introduisent aucune logique de persistance ni de données.
 - Ordre d'exécution : priorité absolue à la livraison vérifiée de l'APK Diagnostic ; ensuite PR socle, puis UI écran par écran, puis Playlists, nettoyage titres, durée réelle et tests statistiques.
 - Aucune fusion, désinstallation, migration ou suppression de données autorisée.
+
+
+### MUDOO-LOG-0015 — File UI/Playlists/Stats et priorité artefact Diagnostic — 24 décembre 2026
+
+#### File de développement approuvée (aucune PR créée)
+Base commune de toutes les PR UI : HEAD #162 au moment de la création. Toutes les PR restent Draft, petites, isolées, sans fusion implicite.
+
+0. **PR socle UI** — thème unique fusionnant app_theme et mudoo_theme ; tokens plats ; composants partagés (cartes, mini-lecteur, navigation, pochettes unies avec initiales). Aucun accès/écriture de données et aucun changement de persistance.
+1. **PR UI Lecteur / Now Playing** — présentation seulement.
+2. **PR UI Accueil** — présentation seulement.
+3. **PR UI Bibliothèque** — catégories, lignes, navigation et états visuels seulement.
+4. **PR Playlists** — navigation vers PlaylistScreen / PlaylistDetailScreen ; brancher « Add to Playlist » sur playlistProvider ; un seul chemin canonique de persistance ; tests ajout, affichage et persistance après redémarrage. Cette PR n'est pas une PR UI pure : elle doit être séparée des PR UI et dépendre de contrats/persistance préalablement audités ; ne pas ajouter un deuxième writer.
+5. **PR nettoyage des titres** — fonction pure déterministe + tests unitaires, sans mutation du stockage ni changement des IDs historiques.
+6. **PR durée réelle** — #141 : durée d'écoute réelle à partir de TLEN si fiable/disponible, puis durée mesurée par le moteur audio comme source de vérité runtime ; ne pas confondre TLEN (métadonnée de durée de piste) avec durée réellement écoutée. À isoler de « Écoutes ».
+7. **Tests statistiques #172** — writer canonique « Écoutes » déclenché après confirmation playing == true. Ajouter tests de non-duplication : reprise après pause ne doit pas incrémenter à nouveau sans nouveau démarrage comptabilisable selon contrat ; changement rapide de piste ; erreur de lecture avant confirmation playing ; événements répétés/stream state répétés. Ajouter également test interruption/reprise et échec de recordPlayById (appel actuel unawaited) pour préciser retry/idempotence. #127 reste en pause pour futur accumulateur de durée, pas un second writer d'écoutes.
+
+Ordre/dépendances recommandés : 0 → 1/2/3 (parallélisables après socle) ; Playlists séparée après audit du playlistProvider et du chemin de persistance existant ; nettoyage titres indépendant ; durée réelle après définition du contrat #141 ; tests #172 avant consolidation stats. Chaque PR depuis HEAD #162 réactualisé, sauf dépendance explicite documentée. Aucune PR n'a été créée dans cette intervention.
+
+#### #168 — diagnostic du run échoué et nouveau run
+- Run #51520256274 terminé FAILURE. Les builds Release et Debug ont réussi. L'échec réel du contrôle ABI est causé par le fait que la configuration de base dans la merge ref #162 + #166 contient `abiFilters += listOf("arm64-v8a", "armeabi-v7a")`, alors que le gate exige ARM64 exclusivement.
+- Le log prouve la compilation Debug : `build/app/outputs/flutter-apk/app-debug.apk`, 186,428,904 octets. Ce fichier est resté dans le runner éphémère ; il n'a pas été uploadé et ne peut pas être livré. La présence dans le log ne constitue pas un artefact téléchargeable ni une validation ABI/manifest/SHA.
+- Le commit #168 `69d67928ac967594ebc9c738e32e876e7f263889` (`ci: enforce ARM64 diagnostic ABI filter`) ajoute une modification temporaire du fichier Gradle dans le workspace runner uniquement : juste avant le build Diagnostic, il remplace le filtre app `arm64-v8a + armeabi-v7a` par `arm64-v8a` seul, avec vérification qu'un seul marqueur exact est présent. Le Release de contrôle s'exécute avant ce patch temporaire. Le changement ne touche pas le code versionné de #162/#166.
+- Run #51581188711 sur ce nouveau HEAD : in_progress au dernier contrôle ; Repository Guard #51581188773 : success. Le job build/inspection/upload n'avait pas encore commencé au dernier relevé. Aucun artefact APK listé.
+- Critères de remise : run complet ; artifact APK présent ; inspection ABI ne montrant que arm64-v8a ; package diagnostic ; manifest fusionné audité (providers, authorities, permissions) ; taille et SHA-256 enregistrés. Tant que ces preuves ne sont pas toutes disponibles, aucun lien APK ne doit être annoncé.
+- La merge ref reste #162 + #166 (pas un merge réel). La portée de l'artefact doit être explicitée.
+
+Aucune fusion, désinstallation, installation sur appareil, migration, suppression ou publication n'a été effectuée.
