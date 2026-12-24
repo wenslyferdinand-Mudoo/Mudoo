@@ -1277,3 +1277,37 @@ Toutes les PR UI partent du HEAD #162 actuel au moment de leur création et excl
 - Aucun APK validé n'est encore disponible. Prochaine validation requise : ABI exclusivement arm64-v8a, manifest fusionné inspecté, taille, SHA-256, artefact APK uploadé et téléchargement vérifié.
 
 Aucune fusion, désinstallation, migration, suppression de données ou publication n'a été effectuée.
+
+
+### MUDOO-LOG-0015 — File UI/produit et correction finale du diagnostic ARM64 — 24 décembre 2026
+
+#### File de développement validée (sans création ni fusion de PR)
+Base de toutes les nouvelles PR : HEAD #162 au moment de leur création. Les PR UI ne touchent aucune donnée ni logique de persistance.
+
+0. **PR socle UI — préalable obligatoire**
+   - Unifier `app_theme` et `mudoo_theme` en un thème unique ; supprimer les divergences après inventaire des usages.
+   - Tokens plats et cohérents (couleurs, typographie, espacements, rayons, élévations) ; pas de surfaces décoratives/ombres/shapes non voulues.
+   - Composants partagés : cartes, mini-lecteur, navigation, pochettes unies avec initiales.
+   - Aucun changement de modèles, providers de données, services, DAO, SQLite, stockage, ni persistance.
+   - Tests thème/widgets/goldens et vérification des écrans existants avant les PR écran.
+
+1. PR UI Lecteur / Now Playing — depuis #162 après PR socle.
+2. PR UI Accueil — depuis #162 après PR socle.
+3. PR UI Bibliothèque — depuis #162 après PR socle.
+4. PR Playlists — navigation vers `PlaylistsScreen` et `PlaylistDetailScreen`, branchement de « Add to Playlist » sur `playlistProvider`, un seul chemin canonique de persistance, tests ajout/affichage/redémarrage. Auditer le provider et les writers existants avant toute modification pour éviter les doublons. Cette PR n'est pas soumise à l'interdiction de logique métier des PR UI, mais ne doit pas créer de second writer.
+5. PR nettoyage des titres — fonction pure isolée + tests unitaires (idempotence, Unicode, ponctuation, espaces, accents, extensions et cas limites), sans écriture de données implicite.
+6. PR durée réelle — #141 : lire d'abord les métadonnées ID3 TLEN quand valides, puis fallback sur la durée fournie par le moteur audio ; ne jamais traiter TBPM comme une durée. Tests priorité/absence/valeur invalide/valeurs contradictoires.
+7. #172 — ajouter des tests de non-duplication du compteur d'écoutes : reprise après pause (pas un nouveau démarrage si la même session continue), changement rapide de piste (un événement par piste effectivement démarrée), erreur de lecture (aucun événement si le démarrage n'est pas confirmé). Compléter avec interruption/reprise et répétition d'émissions d'état. #172 reste le writer canonique proposé de « Écoutes » ; accumulateur #127 réservé au temps réellement écouté plus tard.
+
+#### #168 — diagnostic du run précédent et correction
+- Run #51520256274 terminé en échec au contrôle ABI, après succès des builds Release et Debug.
+- Le log prouve que le APK debug diagnostic contenait des libs natives arm64-v8a, armeabi-v7a et x86_64. Le contrôle a correctement refusé le livrable car la contrainte est ARM64 exclusivement.
+- Taille intermédiaire du APK debug non validé : 186,428,904 octets. Pas de SHA de livraison, manifest fusionné exploitable ou artifact APK uploadé.
+- Cause technique identifiée : les patterns Gradle JNI exclusions précédents omettaient le préfixe glob récursif attendu.
+- Correction appliquée sur la branche #168 : `.github/workflows/manual_flutter_qa_apk.yml`, patterns remplacés par `**/lib/armeabi-v7a/**`, `**/lib/x86/**`, `**/lib/x86_64/**`.
+- Commit : `dde7f3ae4205bdb91a530da2496b8ed3516110e6`.
+- Nouveau run PR #168 : #51581116594, queued au moment de l'enregistrement. Aucun APK validé disponible à cet instant.
+- À vérifier sur le nouveau run : présence exclusive de `lib/arm64-v8a/`, package/label Diagnostic, manifest fusionné (providers, authorities, permissions), taille, SHA-256 et upload. Si les patterns ne filtrent pas les libs apportées par les plugins, arrêter et corriger au niveau de la configuration ABI de la variante Debug plutôt que d'assouplir le contrôle.
+- Aucune installation, désinstallation ou distribution effectuée.
+
+Aucune fusion ni opération destructive n'a été effectuée.
