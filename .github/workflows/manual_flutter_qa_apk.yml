@@ -345,7 +345,7 @@ jobs:
       # The Release regression build above uses the repository's normal ABI set.
       # Restrict only the subsequent Diagnostic build to ARM64 in this ephemeral
       # runner workspace; do not commit or persist this Gradle mutation.
-      - name: Restrict diagnostic APK ABI filters to ARM64
+      - name: Restrict diagnostic APK native packaging to ARM64
         shell: bash
         run: |
           set -euo pipefail
@@ -354,13 +354,17 @@ jobs:
 
           path = Path("android/app/build.gradle.kts")
           source = path.read_text()
-          marker = '            abiFilters += listOf("arm64-v8a", "armeabi-v7a")'
-          replacement = '''            abiFilters.clear()
-                      abiFilters += "arm64-v8a"'''
+          marker = "        jniLibs {"
+          replacement = '''        jniLibs {
+                      excludes += setOf(
+                          "lib/armeabi-v7a/**",
+                          "lib/x86/**",
+                          "lib/x86_64/**"
+                      )'''
           if source.count(marker) != 1:
-              raise SystemExit("Expected one exact defaultConfig ABI filter; refusing to patch")
+              raise SystemExit("Expected one jniLibs packaging block; refusing to patch")
           path.write_text(source.replace(marker, replacement, 1))
-          print("Applied CI-only ARM64 ABI filter to the Diagnostic build workspace.")
+          print("Applied CI-only non-ARM64 JNI packaging exclusions after the Release regression build.")
           PY
 
       - name: Build isolated ARM64 diagnostic debug APK
