@@ -342,6 +342,36 @@ jobs:
       - name: Build production Release APK as Firebase regression check
         run: flutter build apk --release --verbose
 
+      # Restrict only the diagnostic build's packaged JNI libraries. This is an
+      # ephemeral CI workspace edit after the production Release regression build.
+      - name: Restrict diagnostic APK native libraries to ARM64
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          marker = '''    packaging {
+          jniLibs {
+              pickFirsts += listOf(
+          '''
+          replacement = '''    packaging {
+          jniLibs {
+              excludes += listOf(
+                  "lib/armeabi-v7a/**",
+                  "lib/x86/**",
+                  "lib/x86_64/**"
+              )
+              pickFirsts += listOf(
+          '''
+          if source.count(marker) != 1:
+              raise SystemExit("Expected one exact packaging.jniLibs block; refusing to patch")
+          path.write_text(source.replace(marker, replacement, 1))
+          print("Applied CI-only ARM64 JNI packaging exclusions to the Diagnostic build workspace.")
+          PY
+
       - name: Build isolated ARM64 diagnostic debug APK
         run: flutter build apk --debug --target-platform android-arm64 --verbose
 
