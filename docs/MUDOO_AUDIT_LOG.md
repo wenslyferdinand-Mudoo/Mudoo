@@ -1249,3 +1249,31 @@ Créer trois PR neuves indépendantes, chacune depuis le HEAD #162 courant au mo
 - Aucun APK n'est remis tant que l'artefact et ses preuves n'ont pas été inspectés.
 
 Aucune fusion, désinstallation, migration, suppression ou publication n'a été effectuée.
+
+
+### MUDOO-LOG-0015 — File UI/fonctionnelle et reprise du Diagnostic ARM64 — 24 décembre 2026
+
+#### Décisions de planification confirmées
+Ordre de réalisation à partir de #162, sans fusion automatique :
+0. **PR Socle UI** : thème unique (fusion contrôlée de app_theme/mudoo_theme), tokens plats, composants partagés (cartes, mini-lecteur, navigation, pochettes unies avec initiales). Aucune logique ni modification de données.
+1. **PR UI Lecteur** : écran Now Playing, présentation et interactions de présentation.
+2. **PR UI Accueil** : sections, cartes, empty states, présentation.
+3. **PR UI Bibliothèque** : catégories, navigation et présentation.
+4. **PR Playlists** : navigation vers PlaylistScreen et PlaylistDetailScreen ; connecter « Add to Playlist » à playlistProvider ; un seul chemin de persistance ; tests d'ajout, affichage et persistance après redémarrage.
+5. **PR nettoyage des titres** : fonction pure, déterministe et testée ; aucune écriture de données ou migration implicite.
+6. **PR durée réellement écoutée** : #141 comme référence ; priorité aux métadonnées ID3 TLEN, puis durée du moteur audio comme source de repli/validation selon disponibilité ; ne pas confondre durée totale de piste et durée réellement écoutée. L'accumulateur de sessions de #127 reste en pause jusqu'à cette PR.
+7. **Tests statistiques #172** : non-duplication lors d'une reprise après pause, changement rapide de piste et erreur de lecture ; ajouter aussi tests d'événements d'état répétés et de confirmation de démarrage. #172 reste le writer canonique du compteur « Écoutes » (démarrage confirmé, pas durée).
+
+Toutes les PR UI partent du HEAD #162 actuel au moment de leur création et excluent persistance/DAO/SQLite/migrations. Pour Playlists, un seul writer de persistance doit être retenu ; aucun double chemin callback/provider/DAO.
+
+#### Diagnostic #168 — cause de l'échec et correction
+- Run #51520256274 terminé en échec à l'étape « Verify diagnostic APK, ABI, merged manifest and checksum ».
+- Le build Release de contrôle et le build Debug Diagnostic ont tous deux réussi. Le contrôle a trouvé dans l'APK Debug : arm64-v8a, armeabi-v7a et x86_64.
+- Cause démontrée par le log : `--target-platform android-arm64` limite la cible Flutter mais n'a pas empêché la présence de bibliothèques JNI multi-ABI fournies par les AARs `datastore_shared_counter` et `llm_inference_engine_jni`. Les deux bibliothèques apparaissaient pour armeabi-v7a et x86_64 en plus d'arm64-v8a.
+- Taille du premier APK non validé : 186428904 octets. Pas de SHA-256 ni de manifest inspecté : l'étape s'est arrêtée avant ces opérations.
+- Correction CI-only ajoutée après le build Release : étape « Restrict diagnostic APK native libraries to ARM64 » qui insère des exclusions JNI pour armeabi-v7a, x86 et x86_64 dans le workspace de build, sans modifier le fichier Gradle versionné ni le comportement des builds de production. Puis rebuild Debug ARM64 et contrôle ABI strict.
+- Commit workflow : `ebabbf310bd42e0eb5ef1c059a3959662f1cae5`.
+- Run PR #51581048541 : queued au dernier relevé.
+- Aucun APK validé n'est encore disponible. Prochaine validation requise : ABI exclusivement arm64-v8a, manifest fusionné inspecté, taille, SHA-256, artefact APK uploadé et téléchargement vérifié.
+
+Aucune fusion, désinstallation, migration, suppression de données ou publication n'a été effectuée.
