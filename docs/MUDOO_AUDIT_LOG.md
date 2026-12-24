@@ -1318,3 +1318,30 @@ Au dernier relevé, les quatre jobs de validation (main, fix/l10n, intégration 
 
 ### Addendum MUDOO-LOG-0015-A — nouveau run #168 démarré
 Après le commit workflow `dde7f3ae4205bdb91a530da2496b8ed3516110e6`, le run PR #168 `51581116594` a quitté l'état queued et est `in_progress`. Les jobs QA préalables sont encore en cours ; aucun job build Diagnostic ni artefact n'est encore disponible au dernier relevé. Le résultat du filtre JNI corrigé reste NON VÉRIFIÉ.
+
+
+### MUDOO-LOG-0015 — File UI, Playlists, nettoyage titres et durée audio — 24 décembre 2026
+
+#### Priorité P0 — artefact Diagnostic #168
+- Le run #51520256274 a terminé en échec après build Debug réussi. Le contrôle ABI a trouvé des bibliothèques natives arm64-v8a, armeabi-v7a et x86_64 dans app-debug.apk ; il a correctement refusé l'APK multi-ABI. Exemples exacts : lib/armeabi-v7a/libdatastore_shared_counter.so et lib/armeabi-v7a/libllm_inference_engine_jni.so.
+- Le chemin SDK et aapt fonctionnent. Le défaut se situe dans le filtrage ABI : l'exclusion JNI CI précédente n'a pas supprimé toutes les architectures.
+- Correction sur la branche ci/manual-android-debug-apk : commit 69d67928ac967594ebc9c738e32e876e7f263889. Après le build Release de régression, le workflow modifie temporairement android/app/build.gradle.kts dans le runner pour appliquer abiFilters.clear() puis abiFilters += "arm64-v8a" uniquement au build Diagnostic. Cette mutation n'est pas commitée dans le dépôt et n'affecte pas le build Release antérieur.
+- Nouveau run PR #51581188711 (run 45) en attente/validation des jobs préalables au dernier contrôle. Aucun artefact APK encore listé. Ne pas distribuer tant que le job Diagnostic ne réussit pas et que l'APK/manifest/SHA ne sont pas inspectés.
+- Run précédent #51520256274 : build Release success, build Debug success, étape ABI/manifest/checksum failure, upload skipped. Les métadonnées de l'APK intermédiaire n'ont pas été conservées en artefact ; taille observée dans les logs : 186,428,904 octets, mais cette taille ne qualifie pas un artefact approuvé.
+
+#### File de travail validée — ordre strict
+0. **PR socle UI (préalable obligatoire)** : unifier app_theme / mudoo_theme en thème unique ; tokens plats ; composants partagés pour cartes, mini-lecteur, navigation et pochettes unies avec initiales. Aucun changement de données, persistance, modèle, DAO ou provider d'écriture.
+1. **PR UI Lecteur** : écran Now Playing, présentation et composants visuels seulement.
+2. **PR UI Accueil** : sections, cartes, états vides et composition visuelle seulement.
+3. **PR UI Bibliothèque** : navigation, catégories, lignes et états visuels seulement.
+4. **PR Playlists** : navigation vers PlaylistScreen / PlaylistDetailScreen ; brancher « Add to Playlist » sur playlistProvider ; un seul chemin de persistance canonique ; tests d'ajout, affichage et persistance après redémarrage. Avant implémentation, vérifier les callbacks existants et l'API réelle du provider pour éviter un second writer.
+5. **PR nettoyage des titres** : fonction pure, sans effet de bord ni accès DB/UI ; tests unitaires couvrant espaces, ponctuation, casse, accents, caractères Unicode et chaînes vides ; préserver le titre source.
+6. **PR durée réelle (#141)** : durée TLEN en premier si disponible et valide, sinon durée fournie par le moteur audio ; ne pas utiliser TBPM comme durée. Séparer durée du morceau et temps réellement écouté. Tests métadonnées absentes/invalides et fallback moteur.
+7. **PR statistiques #172** : garder recordPlayById à la confirmation du démarrage comme writer canonique du compteur « Écoutes » ; ajouter tests non-duplication : reprise après pause (pas de nouveau comptage si même session), changement rapide de piste (une écoute par démarrage confirmé), erreur de lecture (aucune écoute si démarrage non confirmé). Le comportement exact pause/resume doit être spécifié par le contrat du compteur avant test. L'accumulateur #127 reste réservé au temps réellement écouté ultérieurement.
+
+#### Règles de découpage
+- Chaque PR neuve part du HEAD #162 actualisé au moment de sa création, en Draft, avec périmètre limité et checklist de preuve.
+- #153 est une référence visuelle uniquement ; ne pas cherry-pick sa logique.
+- Les PR UI n'introduisent aucune logique de persistance ni de données.
+- Ordre d'exécution : priorité absolue à la livraison vérifiée de l'APK Diagnostic ; ensuite PR socle, puis UI écran par écran, puis Playlists, nettoyage titres, durée réelle et tests statistiques.
+- Aucune fusion, désinstallation, migration ou suppression de données autorisée.
