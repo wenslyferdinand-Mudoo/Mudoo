@@ -1315,3 +1315,6 @@ Aucune fusion ni opération destructive n'a été effectuée.
 
 #### MUDOO-LOG-0015 — état actualisé du run #51581048541
 Au dernier relevé, les quatre jobs de validation (main, fix/l10n, intégration #162, merge ref #166) sont en cours. Le job build-diagnostic dépend de la réussite de la validation merge ref #166 et n'a donc pas encore démarré. Aucun nouvel APK, SHA, manifest ou artefact n'est disponible.
+
+### Addendum MUDOO-LOG-0015-A — nouveau run #168 démarré
+Après le commit workflow `dde7f3ae4205bdb91a530da2496b8ed3516110e6`, le run PR #168 `51581116594` a quitté l'état queued et est `in_progress`. Les jobs QA préalables sont encore en cours ; aucun job build Diagnostic ni artefact n'est encore disponible au dernier relevé. Le résultat du filtre JNI corrigé reste NON VÉRIFIÉ.
