@@ -1107,3 +1107,54 @@ Aucun changement de code, main, PR, règles Firebase, secret, migration, suppres
 Le présent rapport ne vaut pas autorisation de fusion ou de correction. Toute migration, opération destructive, merge, déploiement, publication ou distribution exige une approbation explicite du propriétaire.
 
 **Fin du rapport MUDOO-LOG-0012 — 23 décembre 2026.**
+
+
+---
+
+## MUDOO-LOG-0013 — Décisions de consolidation et correction du workflow ABI — 24 décembre 2026
+
+### 1. Décisions du propriétaire
+
+- **#162 est la base de consolidation retenue.** Cette décision remplace les anciennes priorités contradictoires consignées dans les audits précédents.
+- **#127 reste en pause.** Seul l'accumulateur de sessions sera réexaminé ultérieurement comme extraction isolée ; aucun rebase ou merge de #127.
+- **#153 ne doit pas être fusionnée telle quelle.** Toute reprise est limitée à une extraction UI indépendante, sans code scanner, DAO, persistance, schéma, modèles de données ni workflow.
+- Aucune fusion, aucune désinstallation, aucune migration ou suppression de données et aucune publication/distribution APK n'est autorisée.
+
+### 2. État des PR ajoutées à la matrice
+
+| PR | HEAD actuel | Relation à #162 / dépendances | CI observable sur le HEAD | Décision |
+|---|---|---|---|---|
+| #126 | 5ecf70bb1c69cc9eba5c9580de5353bce4cf6e4c | Ancêtre de #162 ; compare #162 ← #126 : 0 commits en avance, 124 en retard côté #126 | Repository Guard #45238229654 success ; QA push #45257439495 et runs antérieurs failure ; PR Intelligence failure | Historique intégré dans la lignée #162 ; ne pas fusionner séparément ; preuve QA ancienne à ne pas réutiliser |
+| #152 | 97119250f731be75b92fd06608c17689b19ecc28 | Divergente : 3 commits propres et 131 commits de retard par rapport à #162 ; 60 fichiers | Repository Guard #49721155200 success ; SQLite preservation #49721155304 success ; QA push #49721151611 failure ; PR Intelligence #49721152900 failure | Ne pas fusionner ; isoler uniquement des changements précis après revue et tests sur #162 |
+| #170 | e1d55ffedce9d106b81eee9e4aefdd6ac5a0a60b | Branche empilée après le suivi #164 ; 5 fichiers directs (Gemma shared FlutterEngine, Kotlin/plugin, ProGuard, workflow) | QA push #50861621951 success ; QA PR #50861635120 success ; 216 tests rapportés, 9 infos | Conserver comme étape dépendante après #162/#164 ; nouvelle preuve nécessaire après réalignement |
+| #171 | 9c758853143adc943765cabde0c98b75e3f3fa24 | Base d35f2468... située 1 commit derrière le HEAD #170 e1d55ffe... ; 3 fichiers directs (workflow, ProGuard, roadmap) | QA push #50861639834 success ; PR Intelligence push en échec ; aucun run QA pull_request retourné | Rebaser sur le HEAD #170 retenu avant validation finale ; documentation seule ne valide pas les changements hérités |
+| #172 | e9279a59f4ac98aaaa883f712b43b7809d6a3c0a | Enfant direct de #171 ; 16 commits au-delà de #171 ; 8 fichiers directs (initialization, analytics, profile, tests, workflow) | QA PR #51199517961 success ; 218 tests rapportés, 9 infos ; PR Intelligence push #51199507895 failure | Garder après #171 ; auditer le wiring d'initialisation et l'unicité du writer statistique avant toute intégration |
+
+### 3. #168 — correction ciblée du SDK Android
+
+- HEAD avant correction : a0ce7e88d567b6bca62e1ac2175b387209800d9d.
+- Fichier modifié : .github/workflows/manual_flutter_qa_apk.yml.
+- Nouveau commit : 43309fac793bb1e199249a5310c79faf5c593179.
+- Le contrôle conserve la validation arm64-v8a exclusive, aapt dump badging, l'extraction du manifest fusionné, l'inventaire des providers/authorities/permissions, la taille et le SHA-256.
+- Correction : priorité à ANDROID_HOME/ANDROID_SDK_ROOT, puis fallback sur le chemin Android SDK at ... retourné par flutter doctor -v ; vérification du dossier et de build-tools ; export des deux variables dans GITHUB_ENV pour la suite du job.
+- Repository Guard #51519621155 : success.
+- Run Manual Flutter QA pull_request #51519621185 : en cours au moment de cet enregistrement. Le run push #51519616839 est cancelled ; il ne constitue pas un échec de build ABI. Aucun APK, SHA-256 ou manifest fusionné n'est encore validé sur ce nouveau HEAD.
+
+### 4. #153 — plan d'extraction UI seulement
+
+La revue du diff confirme que MediaLibraryService._persistScanResults() supprime des lignes absentes du résultat de scan, et que _dedupePersisted() supprime les doublons via dao.deleteById ; les erreurs sont absorbées par catch (_) {}. Le scan n'est pas explicitement distingué comme complet ou partiel et TrackDao.insertAll() absorbe aussi ses erreurs. Le risque de cascade dépend des FK réelles, mais le comportement de suppression est établi.
+
+Plan d'extraction recommandé, sans reprendre la branche #153 en bloc :
+
+1. Créer une branche de travail depuis le HEAD #162, après confirmation du SHA exact.
+2. Faire une sélection fichier/hunk par fichier/hunk ; ne pas cherry-pick les commits globaux de #153.
+3. Candidats de présentation à réévaluer : lib/ui/widgets/common/playing_indicator.dart (nouveau composant), empty_state_widget.dart, section_header_widget.dart, equalizer_widgets.dart, equalizer_tab.dart et changements de style strictement isolés.
+4. Les écrans home_screen.dart, library_screen.dart, futurist_now_playing_screen.dart, profile_screen.dart, settings_screen.dart, main_screen.dart, splash_screen.dart, ainsi que mini_player_widget.dart, music_player_widget.dart et quick_actions_widget.dart, contiennent des changements mêlant présentation, état, navigation ou comportement. Ils ne sont pas « UI-only » par défaut : chaque hunk devra être séparé des appels providers/services, callbacks, chargements de données et changements de contrat.
+5. Interdire dans cette extraction tout changement à MediaLibraryService, MusicScannerService, TrackDao, PlaylistDao, MudooDatabase, DatabaseService, PersistenceEngine, modèles, migrations, FK/cascade, identifiants et historique.
+6. Ajouter des tests widget/golden et interactions sur #162, puis Analyze, tests Flutter, builds Debug/Release CI-only et revue du diff exact. Vérifier que les callbacks et les états vides conservent le comportement existant.
+
+### 5. Séquence de consolidation proposée
+
+#162 (base) → #164 (suivi D1/D2/backup, si toujours nécessaire et validé) → #170 → réalignement de #171 → #172. Réévaluer séparément #126/#152 comme historique ou sources de commits ciblés ; maintenir #127 en pause ; traiter #153 uniquement par extraction UI.
+
+**Statut global : NO-GO MERGE / NO-GO PRODUCTION.** Les statuts CI cités ne remplacent ni l'audit du SHA final, ni la revue indépendante, ni la recette physique. Aucun merge ou changement de données n'a été effectué.
