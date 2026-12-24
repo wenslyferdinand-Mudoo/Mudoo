@@ -1167,3 +1167,11 @@ Plan d'extraction recommandé, sans reprendre la branche #153 en bloc :
 - Le parsing utilise désormais awk pour rechercher la sous-chaîne exacte « Android SDK at » indépendamment du préfixe de présentation, puis conserve les contrôles du répertoire SDK et de build-tools.
 - Le run PR #168 #51520120557 est en attente ; le run push #51520116397 est cancelled par la concurrence des événements push/pull_request sur le même SHA. Le run précédent #51519621185 est toujours en cours au dernier relevé ; aucun résultat ABI/artifact n'est encore disponible.
 - Le commit initial de correction #168 43309fac est donc supersédé pour l'évaluation du fallback par ab40dc0. Les résultats de build restent NON VÉRIFIÉS jusqu'à la fin du nouveau run et à l'inspection de l'artefact.
+
+
+### Addendum MUDOO-LOG-0013-B — sélection correcte de l'outil de badging
+
+- Revue statique supplémentaire : le contrôle utilisait aapt2 ou aapt selon un tri de chemins, puis appelait dump badging. Cette sous-commande est fournie par aapt ; l'interface de dump de aapt2 est différente.
+- Correction ciblée sur la branche #168 : sélectionner explicitement le binaire aapt pour l'inspection package/label. Commit : de4685ee267dded809a29dd00e4a2a68c6d85373.
+- Le HEAD actuel à valider pour l'ensemble du contrôle SDK/ABI/badging est de4685ee267dded809a29dd00e4a2a68c6d85373.
+- Cette correction est statique et non encore validée par un run terminé. APK, taille, SHA-256, ABI et manifest fusionné restent NON VÉRIFIÉS.
