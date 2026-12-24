@@ -722,3 +722,117 @@ Run #50439474224 lancé sur le HEAD `71924e56`, matrice main/C/#162/merge-ref #1
 - main inchangé ; aucune fusion/rebase/déploiement.
 - Aucun APK distribué ou installé automatiquement.
 - Aucun reset/effacement exécuté ; aucune donnée utilisateur modifiée.
+
+
+---
+
+## MUDOO-LOG-0010 — Audit indépendant read-only — 2026-12-23
+
+Périmètre : GitHub Mudoo + Mudoo-Web, Notion (registre global, centre PR, fiches #127 et #159–#169, audit global), inspection statique des branches et lecture des journaux Actions.
+
+Gouvernance : aucune modification de code, aucun changement sur main, aucune fusion, aucune migration, aucune suppression de données, aucun secret consulté ou affiché. La seule écriture de cette intervention est cet ajout documentaire sur la branche docs/mudoo-project-memory-2026-12-11.
+
+### 1. Gouvernance et divergence des priorités
+
+- GitHub retourne 41 PR ouvertes au 2026-12-23, et non 37.
+- Le registre global Notion et l'issue GitHub #121 (https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/121) placent #127 comme priorité active et maintiennent l'issue #13 (https://github.com/wenslyferdinand-Mudoo/Mudoo/issues/13) suspendue.
+- Le centre de contrôle Notion conserve une ancienne séquence #162 → #166. Elle diverge de la gouvernance plus récente. Décision recommandée : suivre #127 comme priorité active et ne pas fusionner #162/#166 avant arbitrage explicite.
+- Le journal Notion signale une ancienne preuve #127 sur SHA 2d10...; le HEAD GitHub actuel est 5a5f1ce742065b1c061ea778b723d7808f017936. L'ancienne preuve est OBSOLÈTE.
+- Le centre Notion indiquait 35 PR ouvertes; la recherche GitHub actuelle en trouve 41. Les PR #170–#172 ne figurent pas dans l'ancien snapshot du centre.
+- #165 et #169 sont fermées sans fusion.
+
+### 2. Graphe d'ascendance vérifié
+
+| Relation | Résultat Git réel | Décision |
+|---|---|---|
+| #126 → #128 | #126 est ancêtre de #128 | #126 est déjà inclus dans la lignée #128 |
+| #128 → #162 | #128 est ancêtre de #162 | Ne pas fusionner #128 séparément si #162 est retenue |
+| #162 → #164 → #170 | Ascendance directe vérifiée à chaque étape | Chaîne cohérente, sous réserve de l'arbitrage #127/#162 |
+| #171 → #172 | Ascendance directe vérifiée | #172 dépend de #171 |
+| #170 actuel → #171 | #171 repose sur l'ancien SHA de base d35f..., pas sur le HEAD actuel #170 e1d55... | Rebaser #171 |
+| #162 actuel → #166 | Divergence : #166 n'est pas descendant du HEAD #162 f75d... malgré sa base déclarée | Rebaser #166 |
+| #162 actuel → #163 | #163 repose sur l'ancien SHA #162 8074...; divergence avec le HEAD actuel | Rebaser ou abandonner |
+| #162 actuel → #167 | Divergence et 0 fichier modifié | Aucun contenu UI intégrable en l'état |
+| #127 actuel → #160 | #160 repose sur l'ancien SHA #127 b113...; divergence avec le HEAD actuel | Rebaser ou porter les seuls changements retenus |
+| #127 actuel → #143 | #143 repose sur un ancien SHA de la lignée #127 a857...; divergence actuelle | Rebaser |
+| #124 actuel → #130/#131 | Les deux branches partent de l'ancien SHA #124 c731...; divergence avec #124 actuel cc4a... | Rebaser |
+| #124 → #134 | Ascendance directe vérifiée | Test FTS5 rattachable à #124 après validation |
+| #129 → #135 | Ascendance directe vérifiée | Test Android rattachable à #129; exécution actuellement bloquée |
+| #139 / #158 | Deux branches indépendantes depuis main; chevauchement sur unified_audio_service.dart | Choisir une seule implémentation |
+| #144 / #145 | Même ensemble de 3 fichiers modifiés | Doublon probable; comparer le patch |
+| #153 / #152 | Branches indépendantes et larges; chevauchements DB, scanner et audio | Ne pas fusionner comme snapshots complets |
+
+### 3. Résultats CI vérifiables
+
+| Vérification | SHA | Run / étape | Résultat et statut |
+|---|---|---|---|
+| Analyse baseline main | 844487ef8e9de981b1d03a7ab37f37fb329ec25a | [#47924167710](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/47924167710), job Flutter Analyze (main baseline) | Exit 1; 84 erreurs, 16 avertissements, 10 informations — ÉCHEC |
+| Tests main | 844487ef8e9de981b1d03a7ab37f37fb329ec25a | Aucun run exact confirmé | NON VÉRIFIÉ; les 54 échecs allégués ne sont pas reproduits |
+| #127 analyse | 5a5f1ce742065b1c061ea778b723d7808f017936 | [#51207274757](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51207274757) | Exit 0; 14 informations, aucune erreur — VALIDÉ |
+| #127 tests | 5a5f1ce742065b1c061ea778b723d7808f017936 | [#51207274757](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51207274757) | 194 tests affichés, mais pipeline sans set -o pipefail; code de sortie réel non démontré — NON VÉRIFIÉ |
+| #127 Release CI | 5a5f1ce742065b1c061ea778b723d7808f017936 | [#51207274757](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51207274757) | Build CI réussi, signature Debug; artefact non distribuable — VALIDÉ (build CI uniquement) |
+| #153 validation | a7d48d79c6b3bafa4a68175d2d9e34cf2e12c204 | [#51433824364](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51433824364) | 187 tests passés, 29 informations, build Debug réussi — VALIDÉ (CI) |
+| #159 analyse/tests | eaebbe8c6601189941226107090086584bf3830e | [#50056934350](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50056934350) | 110 diagnostics; 81 tests passés, 54 échoués — ÉCHEC |
+| #162 validation | f75d8822ab3092de7ec38be8751d938d6ade21c8 | [#50424808837](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50424808837) | 195 tests passés, 9 informations, build Release CI réussi — VALIDÉ (CI uniquement) |
+| #163 Release | 061f0edaf4ba4a2bf39d97f26b25c562c6e548de | [#50185112746](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50185112746) | 216 tests passés; Release échoue à minifyReleaseWithR8 (classes protobuf manquantes) — ÉCHEC |
+| #164 validation | 00cd481a5f418f1a69e7fea1874d754699eee176 | [#50659883630](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50659883630) | 216 tests passés, 9 informations, Release CI 131,4 MB — VALIDÉ (CI uniquement) |
+| #166 HEAD | ecdbda5b8aaa544537eb38b7c0a3e027c7595f77 | [#50440747756](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50440747756) | Run HEAD en échec — ÉCHEC |
+| #166 merge ref | 4a287d5b8a635026905ef8f8719ccec7e51fbdce | [#51316458999](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51316458999) | 196 tests affichés, analyse 9 informations, Release 131,4 MB; parents du merge ref non récupérés — NON VÉRIFIÉ comme preuve de fusion |
+| APK diagnostic | Même run #51316458999 | Étape Verify diagnostic APK, ABI, merged manifest and checksum | Échec : ABI native non ARM64 inattendue; upload ignoré — ÉCHEC |
+| #168 HEAD | a0ce7e88d567b6bca62e1ac2175b387209800d9d | [#51316496724](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51316496724) | Run HEAD en échec — ÉCHEC |
+| #170 | e1d55ffedce9d106b81eee9e4aefdd6ac5a0a60b | [#50861621951](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50861621951) | 216 tests passés, build Release CI réussi — VALIDÉ (CI) |
+| #171 | 9c758853143adc943765cabde0c98b75e3f3fa24 | [#50861639834](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50861639834) | 216 tests passés, build Release CI réussi — VALIDÉ (CI sur son SHA, base obsolète) |
+| #172 | e9279a59f4ac98aaaa883f712b43b7809d6a3c0a | [#51199517961](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51199517961) | 218 tests passés, 9 informations, Release CI 137,2 MB — VALIDÉ (CI uniquement) |
+| #129 règles Firebase | ba7e5ccd319412d83c5547700bfb487b41398c26 | [#47924167710](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/47924167710) | Job Emulator en succès; 15 cas it() dans la source, résumé numérique absent du journal récupéré — NON VÉRIFIÉ |
+| #135 FTS5 Android | b1de47b3d1d9f5a4c4e2d02237bc54f847ee7825 | [#47924374996](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/47924374996), job 146995637973 | Émulateur introuvable / délai de démarrage; test Android non exécuté — BLOQUÉ |
+| Mudoo-Web QA | 6f5eb9b47e4e7f9afc0ab961a4a908070e14ba36 | [#51504405354](https://github.com/wenslyferdinand-Mudoo/Mudoo-Web/actions/runs/51504405354), job 159189232718 | Run en échec; téléchargement du journal retourne 404 BlobNotFound — cause NON VÉRIFIÉE |
+| Mudoo-Web Repository Guard | Même SHA | [#51504405508](https://github.com/wenslyferdinand-Mudoo/Mudoo-Web/actions/runs/51504405508), job 159183090375 | Run en échec; journal 404 BlobNotFound — cause NON VÉRIFIÉE |
+
+### 4. Constats de code à traiter
+
+| ID | Sévérité | Preuve statique | Impact / décision |
+|---|---|---|---|
+| DB-01 | Critique | database_service.dart et sqlite_helper.dart ouvrent chacun mudoo.db dans des répertoires différents; core/database/database_service.dart utilise mudoo_library.db; media_index.dart utilise mudoo_media_index.db | Quatre bases SQLite distinctes; pas de migration unifiée démontrée |
+| DB-02 | Majeur | MudooDatabase possède un constructeur privé et un verrou _databaseOpening; les services legacy n'ont pas de verrou équivalent | L'affirmation « MudooDatabase.internal public et course » est incorrecte pour le core actuel; le risque de course demeure dans les services legacy |
+| DB-03 | Critique | Dans #162, TrackDao._toRow et PlaylistDao._toRow ne correspondent pas au schéma; erreurs capturées et non propagées | Écritures DAO susceptibles d'échouer silencieusement; la branche #153 corrige une partie du mapping |
+| DB-04 | Critique | #153 MediaLibraryService._persistScanResults lance la persistance sans attendre, puis nettoie des lignes; TrackDao.insertAll capture les erreurs | Nettoyage potentiellement exécuté après insertion échouée ou scan partiel |
+| DB-05 | Critique | #153 _dedupePersisted supprime les doublons sans remapper les FK; schéma avec ON DELETE CASCADE | Perte possible de liens de playlists, historique et paroles lors d'une canonicalisation |
+| DB-06 | Majeur | AudioTrack.generateId(path) dérive l'ID du chemin; canonicalisation changeant le chemin peut changer l'ID | Stabilité réelle sur appareil non démontrée; aucun mapping de migration des références observé |
+| PL-01 | Critique | #153 Playlist.toMap() omet tracks; PlaylistService._persist() utilise toMap(); fromMap() reconstruit une liste vide sans cette clé | Ajout de titre non persistant malgré le sélecteur fonctionnel |
+| PL-02 | Majeur | PlaylistsScreen tuiles onTap vides; écran absent de la navigation principale | Détail des playlists inaccessible |
+| ST-01 | Critique | #153/#162 : main.dart et InitializationManager n'initialisent pas AppEventService / PersistenceEngine; PersistenceEngine.initialize() marque _initialized=true si le service événementiel n'est pas prêt | Le compteur PlayHistoryService.totalPlayCount n'a pas de writer de lecture branché sur le chemin de démarrage observé |
+| ST-02 | Majeur | #153 ProfileScreen contient des métriques codées en dur; #172 ajoute un provider analytique, mais totalPlays lit toujours PlayHistoryService | Les valeurs de profil ne prouvent pas une statistique réelle; le streak peut être réel sur #172 mais le total de lectures reste dépendant du writer |
+| AU-01 | Majeur | #139 sérialise les interruptions et suit les subscriptions; #158 a des appels async non sérialisés et des subscriptions non conservées | Préférer une seule implémentation; #139 est la meilleure base statique, mais tests runtime requis |
+| AU-02 | Majeur | UnifiedAudioService affecte le nouveau currentTrack avant que durée/position soient réinitialisées par le player | Durée périmée possible lors d'un changement rapide de piste |
+| MD-01 | Majeur | metadata_service.dart sur main utilise TBPM comme bitrate pour estimer une durée; PR #141 supprime cette estimation incorrecte | Garder la durée inconnue si TLEN/durée fiable absente; ajouter tests de tags |
+| REL-01 | Critique | android/app/build.gradle.kts signe Release avec la configuration Debug si secrets de signature absents; release.yml déclenché par tag v* | Interdire toute release distribuée tant que la signature de production et l'approbation ne sont pas garanties |
+| REL-02 | Majeur | Le manifeste déclare plusieurs permissions sensibles; manifeste fusionné trouvé dans le run diagnostic, mais providers/authorities non audités en détail | Audit Play Store et validation API/permissions encore requis |
+| SEC-01 | Majeur | PR #129 touche 29 fichiers et ne se limite pas aux règles; règles Firestore testées en Emulator, aucun déploiement effectué | Séparer les règles du refactoring DB/CI; vérifier les validations de champs et l'intégrité des compteurs client |
+| UI-01 | Mineur | PR #153 a 70 fichiers/62 commits; PR #167 affiche 0 fichier modifié | L'audit complet U1–U17, Semantics et cibles 48 dp n'est pas exécuté |
+
+### 5. Questions appareil
+
+- La mémoire projet rapporte le build 8297678 installé et 952 titres, mais aucun SHA d'APK, versionCode, versionName ou checksum ne relie ce numéro à un artefact GitHub. Build installé : NON VÉRIFIÉ.
+- Le rapport physique 62/76 avec 14 échecs n'a pas été rejoué pendant cet audit.
+- La série de 12 jours mentionnée dans la mémoire n'est pas une preuve de statistique réelle sur #153 : le ProfileScreen de cette branche contient une valeur codée en dur.
+- Le message « Application non installée » n'est pas expliqué par le seul échec ABI du run #51316458999; aucun adb install, INSTALL_FAILED_* ou journal Package Manager n'a été récupéré.
+- Les identifiants changés après canonicalisation n'ont pas été comptés sur l'appareil.
+
+### 6. Plan priorisé
+
+- P0 : conserver #127 comme seule priorité active; corriger le gate de tests (pipefail), valider le writer d'écoute et vérifier l'incrémentation sur appareil avec sauvegarde des données.
+- P0 : suspendre toute suppression automatique de doublons tant que scan complet, transaction, remappage FK, sauvegarde et rollback ne sont pas garantis.
+- P0 : corriger la sérialisation des morceaux de playlist et rendre l'écran/detail réellement navigables.
+- P0 : bloquer toute release publique signée Debug; mettre en place la signature Release et une approbation protégée.
+- P1 : réconcilier #162/#164/#166 avec la priorité #127; rebaser #166, #163, #171 et les branches issues d'anciens SHA.
+- P1 : consolider #139/#158 en une seule machine d'interruptions et ajouter les tests de cycle de vie.
+- P1 : corriger la durée TLEN/TBPM et réinitialiser position/durée au changement de piste.
+- P2 : exécuter Emulator Suite avec résumé de tests, Android FTS5 sur émulateur fonctionnel, tests DAO réels sqflite_common_ffi, migrations/FK/alias.
+- P2 : auditer les permissions Android, le manifeste fusionné et l'accessibilité U1–U17.
+- P3 : fonctionnalités WhatsApp audio et mini-player après stabilisation P0/P1.
+
+### 7. État final et arrêt
+
+Résultat global : PARTIEL. Audit statique et collecte CI effectués; plusieurs preuves CI valides; plusieurs gates échouent ou restent non vérifiables. Aucun correctif de code, aucune migration, aucune suppression, aucune fusion, aucun déploiement ni test physique n'a été effectué.
+
+STOP : aucun correctif ne démarre sans validation explicite. Les seules modifications autorisées dans cette intervention sont les ajouts documentaires append-only.
