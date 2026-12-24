@@ -342,9 +342,10 @@ jobs:
       - name: Build production Release APK as Firebase regression check
         run: flutter build apk --release --verbose
 
-      # Restrict only the diagnostic build's packaged JNI libraries. This is an
-      # ephemeral CI workspace edit after the production Release regression build.
-      - name: Restrict diagnostic APK native libraries to ARM64
+      # The Release regression build above uses the repository's normal ABI set.
+      # Restrict only the subsequent Diagnostic build to ARM64 in this ephemeral
+      # runner workspace; do not commit or persist this Gradle mutation.
+      - name: Restrict diagnostic APK ABI filters to ARM64
         shell: bash
         run: |
           set -euo pipefail
@@ -353,23 +354,13 @@ jobs:
 
           path = Path("android/app/build.gradle.kts")
           source = path.read_text()
-          marker = '''    packaging {
-          jniLibs {
-              pickFirsts += listOf(
-          '''
-          replacement = '''    packaging {
-          jniLibs {
-              excludes += listOf(
-                  "**/lib/armeabi-v7a/**",
-                  "**/lib/x86/**",
-                  "**/lib/x86_64/**"
-              )
-              pickFirsts += listOf(
-          '''
+          marker = '            abiFilters += listOf("arm64-v8a", "armeabi-v7a")'
+          replacement = '''            abiFilters.clear()
+                      abiFilters += "arm64-v8a"'''
           if source.count(marker) != 1:
-              raise SystemExit("Expected one exact packaging.jniLibs block; refusing to patch")
+              raise SystemExit("Expected one exact defaultConfig ABI filter; refusing to patch")
           path.write_text(source.replace(marker, replacement, 1))
-          print("Applied CI-only ARM64 JNI packaging exclusions to the Diagnostic build workspace.")
+          print("Applied CI-only ARM64 ABI filter to the Diagnostic build workspace.")
           PY
 
       - name: Build isolated ARM64 diagnostic debug APK
