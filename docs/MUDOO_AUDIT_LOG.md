@@ -1190,3 +1190,14 @@ La suppression de tracks par TrackDao.deleteById peut donc effectivement supprim
 ### Addendum MUDOO-LOG-0013-D — foreign_keys activées sur la connexion #153
 
 La vérification runtime statique complémentaire confirme que DatabaseService._onConfigure() exécute PRAGMA foreign_keys = ON sur la connexion mudoo_library.db utilisée par TrackDao. Les trois relations ON DELETE CASCADE de playlist_tracks, listening_history et lyrics sont donc actives sur ce chemin de connexion. La suppression d'un track via TrackDao.deleteById entraîne effectivement la suppression des lignes dépendantes correspondantes. Le risque de perte des liens playlist, historique et paroles est confirmé, pas seulement conditionnel. Aucune suppression réelle n'a été exécutée pendant l'audit.
+
+
+### Addendum MUDOO-LOG-0013-E — statut CI #168 sur le HEAD final courant
+
+- HEAD #168 : de4685ee267dded809a29dd00e4a2a68c6d85373.
+- Repository Guard run #51520256258 : success.
+- Manual Flutter QA run #51520256274 : in_progress.
+- Dans ce run, validation de la branche #162 (SHA f75d8822...) : success ; validation de la merge ref synthétique #162 + #166 (SHA 4a287d5b...) : success.
+- Job Build isolated diagnostic APK : in_progress ; au dernier relevé, Setup JDK 21, Java verification, Flutter setup et flutter pub get sont success ; étape Verify Firebase variant configuration est encore en cours. La compilation Release, la compilation Debug ARM64, la vérification ABI/manifest/SHA et l'upload artifact ne sont pas encore exécutés.
+- Le commit cible de build 4a287d5b8a635026905ef8f8719ccec7e51fbdce porte le message « Merge ecdbda5... into f75d8822... » : l'APK attendu représente le merge de test #162 + #166, pas le seul HEAD #162. Aucun merge réel n'a eu lieu.
+- Aucun APK ou manifest fusionné n'est disponible à remettre au propriétaire à ce stade. Statut du livrable APK : NON VÉRIFIÉ / EN COURS.
