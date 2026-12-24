@@ -1372,3 +1372,39 @@ Ordre/dépendances recommandés : 0 → 1/2/3 (parallélisables après socle) ; 
 - La merge ref reste #162 + #166 (pas un merge réel). La portée de l'artefact doit être explicitée.
 
 Aucune fusion, désinstallation, installation sur appareil, migration, suppression ou publication n'a été effectuée.
+
+
+### MUDOO-LOG-0015 — File UI/produit et diagnostic ARM64 — 24 décembre 2026
+
+#### Priorité absolue : artefact #168
+- Le run #51520256274 est terminé en échec uniquement à l'étape « Verify diagnostic APK, ABI, merged manifest and checksum ». Les étapes Firebase, Release APK regression build et Debug Diagnostic APK build ont réussi.
+- Le SDK est résolu à `/usr/local/lib/android/sdk`; `aapt` 37.0.0 fonctionne. APK identifié : package `com.mudoo.player.diag`, versionName 1.0.4, label Mudoo Diagnostic.
+- La vérification ZIP montre `arm64-v8a`, mais également `armeabi-v7a` et `x86_64` (libdatastore_shared_counter.so et libllm_inference_engine_jni.so). Le gate strict ARM64 a donc correctement échoué. L'upload APK/manifest a été skipped. Les octets et SHA-256 de l'APK n'ont pas été calculés, car l'étape a échoué avant les commandes stat/sha256sum. Aucun APK ne doit être remis sur la base de ce run.
+- Correction CI-only ajoutée sur la branche #168 : commit `56ae0ff23c044adfe3edc2f609d18c34ac1a4f33`. Après le build Release de régression, le job injecte des exclusions de packaging JNI pour `lib/armeabi-v7a/**`, `lib/x86/**`, `lib/x86_64/**` dans le workspace runner, puis construit l'APK Debug Diagnostic. Cela ne modifie pas le fichier Gradle versionné, le build Release, ni la configuration de production. C'est une correction candidate à confirmer par le prochain run, pas encore validée.
+- Run PR #51581759948 (run_number 47) : queued au dernier relevé. Repository Guard #51581759831 : queued.
+- Si le gate passe, collecter le lien artefact, nom, taille ZIP et SHA-256 APK (depuis apk-integrity.txt), vérifier ABI arm64-v8a exclusivement, puis lire diagnostic-merged-manifest.xml et diagnostic-manifest-audit.txt pour providers, authorities, exported et permissions. Le digest de l'archive ZIP GitHub ne remplace pas le SHA-256 du fichier APK.
+- Le workflow build toujours la merge ref synthétique PR166 (#162 + #166), SHA `4a287d5b8a635026905ef8f8719ccec7e51fbdce`; ce n'est pas un build de #162 seul et il n'y a pas eu de merge GitHub.
+
+#### File produit/UI validée — aucune PR créée à ce stade
+Ordre de travail retenu, sans fusion automatique :
+0. **PR socle UI** depuis le HEAD #162 courant : unifier `app_theme` et `mudoo_theme` en un thème canonique ; définir des tokens plats (couleurs, typographie, espacements, rayons, élévations nulles ou minimales selon le système) ; créer les composants partagés cartes, mini-lecteur, navigation et pochettes unies avec initiales. Périmètre présentation uniquement : aucune modification de modèles, providers de données, DAO, SQLite, stockage, services de persistance ou migrations. Ajouter tests de thème/composants, captures golden et vérification accessibilité.
+1. **PR UI Lecteur / Now Playing** depuis le HEAD socle validé.
+2. **PR UI Accueil** depuis le HEAD socle validé.
+3. **PR UI Bibliothèque** depuis le HEAD socle validé.
+   - Chaque écran dans sa propre PR draft, petite et réversible ; #153 sert de référence visuelle, pas de source à cherry-pick. Aucun changement de persistance ou de logique métier dans ces PR.
+4. **PR Playlists** depuis le HEAD #162 validé, séparée des PR purement UI : navigation vers `PlaylistsScreen` et `PlaylistDetailScreen`, connecter « Add to Playlist » à `playlistProvider`, définir un unique chemin canonique de persistance, puis tests d'ajout, affichage, fermeture/réouverture et redémarrage de l'application. Préserver les données existantes ; aucune migration sans audit/sauvegarde/approbation. Vérifier qu'aucun callback ou second writer ne crée de chemin parallèle.
+5. **PR nettoyage des titres** : fonction pure sans effet de bord, comportement déterministe et tests unitaires (espaces, casse, accents, ponctuation, chaînes vides, Unicode, idempotence). Ne pas modifier les titres stockés en base automatiquement ; présentation/normalisation à l'affichage sauf décision ultérieure.
+6. **PR durée réellement écoutée** : traiter #141 comme référence de périmètre ; priorité à la durée fiable du moteur audio, puis fallback sur métadonnée ID3 `TLEN` lorsque pertinente/disponible. Ne pas utiliser `TBPM` comme durée. Séparer durée totale du morceau et temps effectivement écouté par session ; réutiliser l'accumulateur #127 seulement après audit et tests, sans le rendre writer du compteur « Écoutes ».
+
+#### #172 — tests de non-duplication à ajouter
+- reprise après pause : une seule écoute comptée pour le même démarrage logique, pas de nouvel événement juste parce que la lecture reprend ;
+- changement rapide de piste : chaque piste réellement démarrée est comptée une fois, les pending IDs obsolètes ne sont pas attribués à la piste suivante ;
+- erreur de lecture/échec avant playing : aucun événement d'écoute ;
+- ajouter également test de transition répétée `playing == true`, interruption/reprise et comportement en cas d'échec de `recordPlayById` (actuellement lancé via `unawaited`).
+Le contrat reste : #172 writer canonique de « Écoutes » = démarrage confirmé ; accumulateur #127 réservé au temps réellement écouté ultérieurement.
+
+#### Gouvernance
+- #162 demeure la base de consolidation ; #127 en pause.
+- #153 n'est pas fusionnable telle quelle.
+- Aucun PR socle/UI/Playlists/titres/durée n'a été créé dans cette intervention ; il s'agit d'une file de travail validée.
+- Aucune fusion, désinstallation, migration, suppression de données ou publication n'a été effectuée.
