@@ -1158,3 +1158,12 @@ Plan d'extraction recommandé, sans reprendre la branche #153 en bloc :
 #162 (base) → #164 (suivi D1/D2/backup, si toujours nécessaire et validé) → #170 → réalignement de #171 → #172. Réévaluer séparément #126/#152 comme historique ou sources de commits ciblés ; maintenir #127 en pause ; traiter #153 uniquement par extraction UI.
 
 **Statut global : NO-GO MERGE / NO-GO PRODUCTION.** Les statuts CI cités ne remplacent ni l'audit du SHA final, ni la revue indépendante, ni la recette physique. Aucun merge ou changement de données n'a été effectué.
+
+
+### Addendum MUDOO-LOG-0013-A — robust parsing du chemin Flutter SDK
+
+- Une seconde revue du fallback a identifié que la sortie usuelle de flutter doctor -v préfixe le chemin par une puce. Le premier motif sed ne couvrait pas explicitement ce préfixe.
+- Correction complémentaire portée sur la même branche #168 : commit ab40dc0b66b8d14efadf9a3f96a498687dadda2b.
+- Le parsing utilise désormais awk pour rechercher la sous-chaîne exacte « Android SDK at » indépendamment du préfixe de présentation, puis conserve les contrôles du répertoire SDK et de build-tools.
+- Le run PR #168 #51520120557 est en attente ; le run push #51520116397 est cancelled par la concurrence des événements push/pull_request sur le même SHA. Le run précédent #51519621185 est toujours en cours au dernier relevé ; aucun résultat ABI/artifact n'est encore disponible.
+- Le commit initial de correction #168 43309fac est donc supersédé pour l'évaluation du fallback par ab40dc0. Les résultats de build restent NON VÉRIFIÉS jusqu'à la fin du nouveau run et à l'inspection de l'artefact.
