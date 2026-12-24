@@ -1175,3 +1175,13 @@ Plan d'extraction recommandé, sans reprendre la branche #153 en bloc :
 - Correction ciblée sur la branche #168 : sélectionner explicitement le binaire aapt pour l'inspection package/label. Commit : de4685ee267dded809a29dd00e4a2a68c6d85373.
 - Le HEAD actuel à valider pour l'ensemble du contrôle SDK/ABI/badging est de4685ee267dded809a29dd00e4a2a68c6d85373.
 - Cette correction est statique et non encore validée par un run terminé. APK, taille, SHA-256, ABI et manifest fusionné restent NON VÉRIFIÉS.
+
+
+### Addendum MUDOO-LOG-0013-C — confirmation des cascades SQLite de #153
+
+Inspection directe de database_schema.dart sur le HEAD #153 a7d48d79c6b3bafa4a68175d2d9e34cf2e12c204 confirme :
+- playlist_tracks.track_id REFERENCES tracks(id) ON DELETE CASCADE ;
+- listening_history.track_id REFERENCES tracks(id) ON DELETE CASCADE ;
+- lyrics.track_id REFERENCES tracks(id) ON DELETE CASCADE.
+
+La suppression de tracks par TrackDao.deleteById peut donc effectivement supprimer ces relations dépendantes lorsque les clés étrangères sont actives. Le risque n'est plus seulement théorique au niveau du schéma : les clauses CASCADE sont présentes. La perte effective dépend toutefois de l'activation runtime de foreign_keys sur la connexion concernée, à vérifier séparément. Le comportement de suppression automatique dans _persistScanResults et _dedupePersisted est établi. #153 reste bloquée.
