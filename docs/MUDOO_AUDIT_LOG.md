@@ -1185,3 +1185,8 @@ Inspection directe de database_schema.dart sur le HEAD #153 a7d48d79c6b3bafa4a68
 - lyrics.track_id REFERENCES tracks(id) ON DELETE CASCADE.
 
 La suppression de tracks par TrackDao.deleteById peut donc effectivement supprimer ces relations dépendantes lorsque les clés étrangères sont actives. Le risque n'est plus seulement théorique au niveau du schéma : les clauses CASCADE sont présentes. La perte effective dépend toutefois de l'activation runtime de foreign_keys sur la connexion concernée, à vérifier séparément. Le comportement de suppression automatique dans _persistScanResults et _dedupePersisted est établi. #153 reste bloquée.
+
+
+### Addendum MUDOO-LOG-0013-D — foreign_keys activées sur la connexion #153
+
+La vérification runtime statique complémentaire confirme que DatabaseService._onConfigure() exécute PRAGMA foreign_keys = ON sur la connexion mudoo_library.db utilisée par TrackDao. Les trois relations ON DELETE CASCADE de playlist_tracks, listening_history et lyrics sont donc actives sur ce chemin de connexion. La suppression d'un track via TrackDao.deleteById entraîne effectivement la suppression des lignes dépendantes correspondantes. Le risque de perte des liens playlist, historique et paroles est confirmé, pas seulement conditionnel. Aucune suppression réelle n'a été exécutée pendant l'audit.
