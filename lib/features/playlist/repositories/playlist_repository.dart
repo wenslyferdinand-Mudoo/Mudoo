@@ -1,5 +1,6 @@
 import 'package:sqflite/sqflite.dart';
 import '../../../core/database/database_service.dart';
+import '../../../data/local/db/dao/track_dao.dart';
 import '../../../models/playlist_model.dart';
 import '../../../models/audio_track.dart';
 
@@ -80,7 +81,7 @@ class PlaylistRepository {
       ORDER BY pt.position ASC
     ''', [playlistId]);
 
-    return maps.map((m) => AudioTrack.fromMap(m)).toList();
+    return maps.map(TrackDao.rowToTrack).toList();
   }
 
   Future<void> addTrack(String playlistId, String trackId, int position) async {

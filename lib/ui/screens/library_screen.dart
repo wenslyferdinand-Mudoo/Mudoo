@@ -198,6 +198,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   fontSize: 15,
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),
               ),
             ),
@@ -262,9 +267,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 ),
                 border: Border(
                   bottom: BorderSide(
-                    color: isSelected
-                        ? MudooTheme.accent
-                        : Colors.transparent,
+                    color: isSelected ? MudooTheme.accent : Colors.transparent,
                     width: 2,
                   ),
                 ),
@@ -452,47 +455,43 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
-            leading: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-              ),
-              child: Center(
-                child: Text(
-                  _initials(language),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
+                ),
+                child: Center(
+                  child: Text(
+                    _initials(language),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
               ),
-            ),
-            title: Text(
-              language,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: context.adaptiveText,
-                fontWeight: FontWeight.w700,
+              title: Text(
+                language,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: context.adaptiveText,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            subtitle: Text(
-              '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: context.adaptiveMutedText,
+              subtitle: Text(
+                '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: context.adaptiveMutedText,
+                ),
               ),
+              trailing: Icon(Icons.play_arrow_rounded, color: color, size: 22),
+              onTap: () {
+                HapticService().tap();
+                _showLanguageTracks(language, tracks);
+              },
             ),
-            trailing: Icon(
-              Icons.play_arrow_rounded,
-              color: color,
-              size: 22,
-            ),
-            onTap: () {
-              HapticService().tap();
-              _showLanguageTracks(language, tracks);
-            },
-          ),
           ),
         );
       },
@@ -749,46 +748,46 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
             clipBehavior: Clip.antiAlias,
             child: ListTile(
-            leading: Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: MudooTheme.accent,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  _initials(artist),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
+              leading: Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: MudooTheme.accent,
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Text(
+                    _initials(artist),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
                   ),
                 ),
               ),
-            ),
-            title: Text(
-              artist,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: context.adaptiveText,
-                fontWeight: FontWeight.w600,
+              title: Text(
+                artist,
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: context.adaptiveText,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
-            subtitle: Text(
-              '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: context.adaptiveMutedText,
+              subtitle: Text(
+                '${tracks.length} morceau${tracks.length != 1 ? 'x' : ''}',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: context.adaptiveMutedText,
+                ),
               ),
+              trailing: const Icon(
+                Icons.play_arrow_rounded,
+                color: MudooTheme.accent,
+              ),
+              onTap: () {
+                HapticService().tap();
+                if (tracks.isNotEmpty) _play(tracks.first, tracks);
+              },
             ),
-            trailing: const Icon(
-              Icons.play_arrow_rounded,
-              color: MudooTheme.accent,
-            ),
-            onTap: () {
-              HapticService().tap();
-              if (tracks.isNotEmpty) _play(tracks.first, tracks);
-            },
-          ),
           ),
         );
       },
@@ -1257,8 +1256,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                           genre: track.genre ?? 'Unknown',
                           year: track.year ?? 0,
                           trackNumber: track.trackNumber ?? 0,
-                          addedDate:
-                              track.lastModified ?? DateTime.now(),
+                          addedDate: track.lastModified ?? DateTime.now(),
                           lastPlayed: DateTime.now(),
                         ),
                         onSave: (_) {},
@@ -1353,9 +1351,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                           ),
                           subtitle: Text(
                             '${playlist.trackCount} titres',
-                            style: TextStyle(
-                              color: context.adaptiveMutedText,
-                            ),
+                            style: TextStyle(color: context.adaptiveMutedText),
                           ),
                           onTap: () async {
                             Navigator.pop(sheetContext);
@@ -1365,9 +1361,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                             if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text(
-                                  'Ajouté à « ${playlist.name} »',
-                                ),
+                                content: Text('Ajouté à « ${playlist.name} »'),
                                 behavior: SnackBarBehavior.floating,
                                 duration: const Duration(seconds: 2),
                               ),
@@ -1497,7 +1491,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 // WIDGETS RÉUTILISABLES
 // ═══════════════════════════════════════════════════════════════
 
-
 // ============================================================
 // TRACK TILE WIDGET
 // ============================================================
@@ -1575,20 +1568,25 @@ class _LibraryTrackTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            // Info
+            // Info — title turns accent on the currently playing track
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    track.displayTitle,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: context.adaptiveText,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
+                  ValueListenableBuilder<TrackEntity?>(
+                    valueListenable: UnifiedAudioService.instance.currentTrack,
+                    builder: (context, current, _) => Text(
+                      track.displayTitle,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: current?.id == track.id
+                            ? MudooTheme.accent
+                            : context.adaptiveText,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 2),
                   Text(

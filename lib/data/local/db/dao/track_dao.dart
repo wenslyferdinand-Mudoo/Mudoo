@@ -147,7 +147,12 @@ class TrackDao {
     };
   }
 
-  AudioTrack _fromRow(Map<String, dynamic> row) => AudioTrack(
+  AudioTrack _fromRow(Map<String, dynamic> row) => rowToTrack(row);
+
+  /// Conversion ligne SQLite (snake_case) → AudioTrack.
+  /// Public pour les repositories qui joignent `tracks` directement
+  /// (ex. playlist_tracks) — AudioTrack.fromMap attend du camelCase.
+  static AudioTrack rowToTrack(Map<String, dynamic> row) => AudioTrack(
     id: row['id'] as String,
     path: row['path'] as String,
     title: row['title'] as String? ?? 'Unknown',

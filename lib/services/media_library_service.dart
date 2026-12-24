@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/audio_track.dart';
 import '../core/errors/exceptions.dart';
 import '../data/local/db/dao/track_dao.dart';
@@ -64,7 +65,11 @@ class MediaLibraryService {
     try {
       final scanned = await _scanner.scanAllAudio();
       if (scanned.isNotEmpty || _cachedTracks.isEmpty) {
-        _cachedTracks = scanned;
+        // Canonicaliser AVANT mise en cache : l'id dérive du path
+        // (hash). Sans ça, les ids en mémoire (chemin brut) diffèrent
+        // des ids persistés (chemin canonique) et les jointures SQLite
+        // (playlists, historique) ratent — titre ajouté invisible.
+        _cachedTracks = canonicalizeTracks(scanned);
       }
       if (scanned.isNotEmpty) {
         unawaited(_persistScanResults(scanned));
@@ -84,26 +89,49 @@ class MediaLibraryService {
   /// `/storage/emulated/0/...`. Sans ça, un même fichier scanné via
   /// deux alias crée deux lignes (`path` UNIQUE ne voit que la chaîne
   /// brute). Les lignes obsolètes sous un ancien alias sont supprimées.
+  /// Canonicalise les chemins (`/sdcard` → `/storage/emulated/0`, etc.)
+  /// et aligne l'id sur la forme canonique. Les chemins dupliqués
+  /// (même fichier sous deux alias) sont éliminés — premier gagnant.
+  static List<AudioTrack> canonicalizeTracks(List<AudioTrack> tracks) {
+    final canonicalized = <AudioTrack>[];
+    final seenPaths = <String>{};
+    for (final t in tracks) {
+      final canonical = MusicScannerService.canonicalScanPath(t.path);
+      if (!seenPaths.add(canonical)) continue;
+      canonicalized.add(
+        canonical == t.path
+            ? t
+            // l'id dérive du path (hash) — il doit suivre la forme
+            // canonique pour converger vers la ligne existante.
+            : t.copyWith(id: AudioTrack.generateId(canonical), path: canonical),
+      );
+    }
+    return canonicalized;
+  }
+
+  /// Clés SharedPreferences exposées au « Diagnostic du scan ».
+  static const String diagRawCountKey = 'scan_diag_raw_count';
+  static const String diagCanonicalCountKey = 'scan_diag_canonical_count';
+  static const String diagScanAtKey = 'scan_diag_at';
+
   Future<void> _persistScanResults(List<AudioTrack> scanned) async {
     try {
       final dao = TrackDao();
-      final canonicalized = <AudioTrack>[];
-      final seenPaths = <String>{};
-      for (final t in scanned) {
-        final canonical = MusicScannerService.canonicalScanPath(t.path);
-        if (!seenPaths.add(canonical)) continue;
-        canonicalized.add(
-          canonical == t.path
-              ? t
-              // l'id dérive du path (hash) — il doit suivre la forme
-              // canonique pour converger vers la ligne existante.
-              : t.copyWith(
-                  id: AudioTrack.generateId(canonical),
-                  path: canonical,
-                ),
-        );
-      }
+      final canonicalized = canonicalizeTracks(scanned);
+      final seenPaths = canonicalized.map((t) => t.path).toSet();
       await dao.insertAll(canonicalized);
+
+      // Statistiques pour l'écran « Diagnostic du scan » :
+      // alias ignorés = chemins bruts − chemins canoniques uniques.
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt(diagRawCountKey, scanned.length);
+        await prefs.setInt(diagCanonicalCountKey, canonicalized.length);
+        await prefs.setInt(
+          diagScanAtKey,
+          DateTime.now().millisecondsSinceEpoch,
+        );
+      } catch (_) {}
 
       final scanPaths = seenPaths;
       final persisted = await dao.getAll();
@@ -127,7 +155,9 @@ class MediaLibraryService {
   Future<List<AudioTrack>> _dedupePersisted(List<AudioTrack> rows) async {
     final groups = <String, List<AudioTrack>>{};
     for (final t in rows) {
-      groups.putIfAbsent(MusicScannerService.canonicalScanPath(t.path), () => []).add(t);
+      groups
+          .putIfAbsent(MusicScannerService.canonicalScanPath(t.path), () => [])
+          .add(t);
     }
     final dao = TrackDao();
     final result = <AudioTrack>[];

@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
+import '../../services/app_event_service.dart';
+import '../../services/dashboard_service.dart';
 import '../../services/database_service.dart';
 import '../../services/hive_database_service.dart';
 import '../../services/media_library_service.dart';
+import '../../services/persistence_engine.dart';
 import '../../services/unified_audio_service.dart';
 import '../engines/duplicate_detector.dart';
 import 'bluetooth_audio_service.dart';
@@ -109,6 +112,13 @@ class InitializationManager {
     // 10. Unified Audio Service (must be initialized before UI)
     await _runStep('Service Audio', () async {
       await UnifiedAudioService.initialize();
+    });
+
+    // 10.5 Event bus + persistence + dashboard (needs UnifiedAudioService)
+    await _runStep('Bus événements', () async {
+      AppEventService.instance.initialize();
+      PersistenceEngine.instance.initialize();
+      await DashboardService().initialize();
     });
 
     // 11. WorkManager (tâches en arrière-plan)

@@ -8,10 +8,12 @@ import '../../models/track_entity.dart';
 import '../../services/unified_audio_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
+import '../widgets/common/marquee_text.dart';
 import '../widgets/common/playing_indicator.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
 import 'futurist_now_playing_screen.dart';
+import 'playlists_screen.dart';
 import 'profile_screen.dart';
 
 /// ============================================
@@ -33,6 +35,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   final List<Widget> _screens = [
     const HomeScreen(),
     const LibraryScreen(),
+    const PlaylistsScreen(),
     const ProfileScreen(),
   ];
 
@@ -41,6 +44,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     _NavItem(
       icon: Icons.library_music_outlined,
       selectedIcon: Icons.library_music_rounded,
+    ),
+    _NavItem(
+      icon: Icons.queue_music_outlined,
+      selectedIcon: Icons.queue_music_rounded,
     ),
     _NavItem(
       icon: Icons.person_outline_rounded,
@@ -181,15 +188,13 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
+                        MarqueeText(
                           currentTrack.displayTitle,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: context.adaptiveText,
                               ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -261,7 +266,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   Widget _buildBottomNav() {
     final l10n = AppLocalizations.of(context);
-    final labels = [l10n.home, l10n.library, l10n.profile];
+    final labels = [l10n.home, l10n.library, l10n.playlists, l10n.profile];
     return Container(
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
@@ -344,10 +349,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       context,
       PageRouteBuilder(
         pageBuilder: (_, __, ___) => NowPlayingScreen(
-          song: {
-            'title': track.displayTitle,
-            'artist': track.displayArtist,
-          },
+          song: {'title': track.displayTitle, 'artist': track.displayArtist},
         ),
         transitionsBuilder: (_, anim, __, child) => SlideTransition(
           position: Tween(

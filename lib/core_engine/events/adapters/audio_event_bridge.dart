@@ -47,9 +47,11 @@ class AudioEventBridge {
         type: EventTypes.songPlayed,
         payload: {
           'songId': track.id,
+          'trackId': track.id,
           'songTitle': track.title,
           'artist': track.artist,
           'duration': audioService.duration.value.inSeconds,
+          'durationMs': audioService.duration.value.inMilliseconds,
           'path': track.path,
         },
       ),

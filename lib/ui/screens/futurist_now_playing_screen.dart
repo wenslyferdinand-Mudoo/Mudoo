@@ -698,61 +698,70 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                                   // Update visualizer data
                                                   _updateVisualizerData();
 
-                                                  return SingleChildScrollView(
-                                                    physics:
-                                                        const BouncingScrollPhysics(),
-                                                    child: Column(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        // Audio-reactive visualizer core
-                                                        SizedBox(
-                                                          height:
-                                                              MediaQuery.of(
-                                                                context,
-                                                              ).size.height *
-                                                              0.34,
-                                                          child:
-                                                              _buildAudioReactiveVisualizer(
-                                                                isPlaying,
+                                                  return Column(
+                                                    children: [
+                                                      // Scrollable content zone
+                                                      // (web: flex-1 min-h-0 overflow-y-auto)
+                                                      Expanded(
+                                                        child: SingleChildScrollView(
+                                                          physics:
+                                                              const BouncingScrollPhysics(),
+                                                          child: Column(
+                                                            mainAxisSize:
+                                                                MainAxisSize
+                                                                    .min,
+                                                            children: [
+                                                              // Audio-reactive visualizer core
+                                                              SizedBox(
+                                                                height:
+                                                                    MediaQuery.of(
+                                                                      context,
+                                                                    ).size.height *
+                                                                    0.30,
+                                                                child:
+                                                                    _buildAudioReactiveVisualizer(
+                                                                      isPlaying,
+                                                                    ),
                                                               ),
-                                                        ),
 
-                                                        // Enhanced track info with metadata
-                                                        _buildFuturisticTrackInfo(
-                                                          title,
-                                                          artist,
-                                                          album,
-                                                          genre,
-                                                          qualityLabel,
-                                                          isFav,
-                                                          currentTrack,
-                                                        ),
+                                                              // Enhanced track info with metadata
+                                                              _buildFuturisticTrackInfo(
+                                                                title,
+                                                                artist,
+                                                                album,
+                                                                genre,
+                                                                qualityLabel,
+                                                                isFav,
+                                                                currentTrack,
+                                                              ),
 
-                                                        // Interactive waveform progress bar
-                                                        _buildWaveformProgressBar(
-                                                          _dragProgress,
-                                                          posMs,
-                                                          durMs,
+                                                              // AI recommendation preview
+                                                              _buildAiRecommendationCard(
+                                                                currentTrack,
+                                                              ),
+                                                            ],
+                                                          ),
                                                         ),
+                                                      ),
 
-                                                        // Enhanced controls with micro-interactions
-                                                        _buildFuturisticControls(
-                                                          isPlaying,
-                                                          isShuffled,
-                                                          repeatMode,
-                                                        ),
+                                                      // Pinned footer — always
+                                                      // visible (web: <footer
+                                                      // shrink-0>)
+                                                      _buildWaveformProgressBar(
+                                                        _dragProgress,
+                                                        posMs,
+                                                        durMs,
+                                                      ),
 
-                                                        // AI recommendation preview
-                                                        _buildAiRecommendationCard(
-                                                          currentTrack,
-                                                        ),
+                                                      // Enhanced controls with micro-interactions
+                                                      _buildFuturisticControls(
+                                                        isPlaying,
+                                                        isShuffled,
+                                                        repeatMode,
+                                                      ),
 
-                                                        const SizedBox(
-                                                          height: 40,
-                                                        ),
-                                                      ],
-                                                    ),
+                                                      const SizedBox(height: 8),
+                                                    ],
                                                   );
                                                 },
                                               );
@@ -834,52 +843,52 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
               children: [
                 Text(
                   'NOW PLAYING',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: context.adaptiveMutedText,
-                  letterSpacing: 3,
-                  fontWeight: FontWeight.w600,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: context.adaptiveMutedText,
+                    letterSpacing: 3,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              // Context-aware subtitle
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: _moodColors[0].withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ValueListenableBuilder<bool>(
-                  valueListenable: UnifiedAudioService.instance.isPlaying,
-                  builder: (context, isPlaying, _) {
-                    final showBars = isPlaying && !_motionReduced;
-                    return Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (showBars) ...[
-                          PlayingBarsIndicator(
-                            color: _moodColors[0],
-                            height: 10,
-                            barWidth: 2,
-                            gap: 1.5,
+                const SizedBox(height: 4),
+                // Context-aware subtitle
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _moodColors[0].withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: UnifiedAudioService.instance.isPlaying,
+                    builder: (context, isPlaying, _) {
+                      final showBars = isPlaying && !_motionReduced;
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (showBars) ...[
+                            PlayingBarsIndicator(
+                              color: _moodColors[0],
+                              height: 10,
+                              barWidth: 2,
+                              gap: 1.5,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Text(
+                            _getModeLabel(),
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(
+                                  color: _moodColors[0],
+                                  fontWeight: FontWeight.w600,
+                                ),
                           ),
-                          const SizedBox(width: 6),
                         ],
-                        Text(
-                          _getModeLabel(),
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: _moodColors[0],
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                      ],
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
               ],
             ),
           ),
@@ -893,9 +902,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                   HapticService().tap();
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (_) => const EqualizerScreen(),
-                    ),
+                    MaterialPageRoute(builder: (_) => const EqualizerScreen()),
                   );
                 },
                 icon: Icons.equalizer_rounded,
@@ -986,10 +993,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   Widget _buildAudioReactiveVisualizer(bool isPlaying) {
     return Center(
       child: AnimatedBuilder(
-        animation: Listenable.merge([
-          _rotationController,
-          _waveController,
-        ]),
+        animation: Listenable.merge([_rotationController, _waveController]),
         builder: (context, _) {
           final t = _waveController.value;
 
@@ -1061,9 +1065,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
   Widget _buildAlbumArtOrVisualizer(bool isPlaying) {
     // For now, show a dynamic visualizer instead of static album art
     return Container(
-      decoration: BoxDecoration(
-        color: _moodColors[1].withAlpha(40),
-      ),
+      decoration: BoxDecoration(color: _moodColors[1].withAlpha(40)),
       child: CustomPaint(
         size: const Size(220, 220),
         painter: _InternalVisualizerPainter(
@@ -1086,7 +1088,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     TrackEntity? currentTrack,
   ) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
       child: Column(
         children: [
           // Title with animated text
@@ -1367,7 +1369,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     final isRepeat = repeatMode == RepeatMode.all || isRepeatOne;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -1552,18 +1554,14 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                           ),
                           subtitle: Text(
                             '${playlist.trackCount} titres',
-                            style: TextStyle(
-                              color: context.adaptiveMutedText,
-                            ),
+                            style: TextStyle(color: context.adaptiveMutedText),
                           ),
                           onTap: () async {
                             Navigator.pop(sheetContext);
                             await ref
                                 .read(playlistProvider.notifier)
                                 .addTrack(playlist.id, audioTrack);
-                            _showFeatureToast(
-                              'Ajouté à « ${playlist.name} »',
-                            );
+                            _showFeatureToast('Ajouté à « ${playlist.name} »');
                           },
                         );
                       },
@@ -1624,6 +1622,9 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
             onPressed: () async {
               final name = controller.text.trim();
               if (name.isEmpty) return;
+              // Unfocus avant le pop — évite l'assertion framework
+              // « _dependents.isEmpty » (IME encore attaché au champ).
+              FocusManager.instance.primaryFocus?.unfocus();
               Navigator.pop(dialogContext);
               final playlist = await PlaylistService().create(name: name);
               await ref
@@ -1642,10 +1643,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            message,
-            style: TextStyle(color: context.adaptiveText),
-          ),
+          content: Text(message, style: TextStyle(color: context.adaptiveText)),
           backgroundColor: context.adaptiveSurfaceElevated,
           behavior: SnackBarBehavior.floating,
           duration: const Duration(seconds: 2),
@@ -1851,9 +1849,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 300),
           padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: context.adaptiveBackground,
-          ),
+          decoration: BoxDecoration(color: context.adaptiveBackground),
           child: SafeArea(
             top: false,
             child: Column(
@@ -2079,65 +2075,71 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         borderRadius: BorderRadius.circular(12),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
-        leading: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: _moodColors[0],
-            borderRadius: BorderRadius.circular(8),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: _moodColors[0],
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: isPlaying
+                ? Center(
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: UnifiedAudioService.instance.isPlaying,
+                      builder: (context, playing, _) => PlayingBarsIndicator(
+                        color: Colors.white,
+                        height: 14,
+                        barWidth: 2.5,
+                        gap: 2,
+                        animate: playing && !_motionReduced,
+                      ),
+                    ),
+                  )
+                : const Icon(
+                    Icons.music_note_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
           ),
-          child: isPlaying
-              ? Center(
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: UnifiedAudioService.instance.isPlaying,
-                    builder: (context, playing, _) => PlayingBarsIndicator(
-                      color: Colors.white,
-                      height: 14,
-                      barWidth: 2.5,
-                      gap: 2,
-                      animate: playing && !_motionReduced,
+          title: Text(
+            item.song.title,
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+              color: context.adaptiveText,
+              fontWeight: isPlaying ? FontWeight.w600 : FontWeight.normal,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            item.song.artist,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: isPlaying
+              ? Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _moodColors[0].withAlpha(60),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'PLAYING',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: _moodColors[0],
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 )
-              : const Icon(
-                  Icons.music_note_rounded,
-                  color: Colors.white,
-                  size: 20,
+              : Icon(
+                  Icons.drag_handle_rounded,
+                  color: context.adaptiveMutedText,
                 ),
-        ),
-        title: Text(
-          item.song.title,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: context.adaptiveText,
-            fontWeight: isPlaying ? FontWeight.w600 : FontWeight.normal,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          item.song.artist,
-          style: Theme.of(
-            context,
-          ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: isPlaying
-            ? Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _moodColors[0].withAlpha(60),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  'PLAYING',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: _moodColors[0],
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              )
-            : Icon(Icons.drag_handle_rounded, color: context.adaptiveMutedText),
         ),
       ),
     );
@@ -2199,8 +2201,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                 subtitle: 'Save to your collection',
                 onTap: () {
                   Navigator.pop(context);
-                  final track =
-                      UnifiedAudioService.instance.currentTrack.value;
+                  final track = UnifiedAudioService.instance.currentTrack.value;
                   if (track != null) {
                     _showAddToPlaylistPicker(track);
                   }
@@ -2259,28 +2260,28 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     return Material(
       type: MaterialType.transparency,
       child: ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: _moodColors[0].withAlpha(30),
-          borderRadius: BorderRadius.circular(12),
+        leading: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _moodColors[0].withAlpha(30),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: _moodColors[0], size: 22),
         ),
-        child: Icon(icon, color: _moodColors[0], size: 22),
-      ),
-      title: Text(
-        title,
-        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-          color: context.adaptiveText,
-          fontWeight: FontWeight.w600,
+        title: Text(
+          title,
+          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: context.adaptiveText,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
-      ),
-      onTap: onTap,
+        subtitle: Text(
+          subtitle,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: context.adaptiveMutedText),
+        ),
+        onTap: onTap,
       ),
     );
   }
@@ -2460,9 +2461,7 @@ class _ParticleFieldPainter extends CustomPainter {
       final radius = 1.0 + (i % 3);
       final alpha = (20 + (i % 20)).toInt();
 
-      paint.color = particleColor.withAlpha(
-        isPlaying ? alpha : alpha ~/ 2,
-      );
+      paint.color = particleColor.withAlpha(isPlaying ? alpha : alpha ~/ 2);
       canvas.drawCircle(Offset(x, y), radius, paint);
     }
   }

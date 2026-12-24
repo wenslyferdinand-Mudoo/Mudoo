@@ -15,6 +15,7 @@ import '../../providers/theme_provider.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'about_screen.dart';
+import 'scan_diagnostics_screen.dart';
 import 'widget_settings_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -770,6 +771,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             _savePref('s_hidden', v);
           },
         ),
+        _divider(),
+        _neumorphicNavTile(
+          icon: Icons.manage_search_rounded,
+          iconColor: MudooTheme.accent,
+          title: 'Diagnostic du scan',
+          subtitle: 'Compteurs bibliothèque / SQLite / alias',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ScanDiagnosticsScreen(),
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -926,7 +941,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           icon: Icons.analytics_rounded,
           iconColor: MudooTheme.success,
           title: 'Rapports d\'erreurs et d\'utilisation anonymes',
-          subtitle: 'Partager des données de diagnostic anonymes pour améliorer Mudoo (Firebase)',
+          subtitle:
+              'Partager des données de diagnostic anonymes pour améliorer Mudoo (Firebase)',
           value: _analyticsEnabled,
           onChanged: (v) {
             setState(() => _analyticsEnabled = v);
@@ -1292,9 +1308,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         decoration: BoxDecoration(
           color: color,
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          border: selected
-              ? Border.all(color: accentColor, width: 2)
-              : null,
+          border: selected ? Border.all(color: accentColor, width: 2) : null,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1594,71 +1608,73 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.adaptiveOutline,
-                  borderRadius: BorderRadius.circular(2),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context.adaptiveOutline,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                color: context.adaptiveText,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 20),
-            ...options.map((opt) {
-              final isSelected = opt.value == currentValue;
-              return GestureDetector(
-                onTap: () {
-                  HapticService().tap();
-                  onSelected(opt.value);
-                  Navigator.pop(ctx);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
+                const SizedBox(height: 20),
+                Text(
+                  title,
+                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                    color: context.adaptiveText,
+                    fontWeight: FontWeight.bold,
                   ),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? MudooTheme.accent.withValues(alpha: 0.12)
-                        : context.adaptiveSurfaceVariant,
-                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          opt.label,
-                          style: TextStyle(
-                            color: isSelected
-                                ? MudooTheme.accent
-                                : context.adaptiveText,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
+                ),
+                const SizedBox(height: 20),
+                ...options.map((opt) {
+                  final isSelected = opt.value == currentValue;
+                  return GestureDetector(
+                    onTap: () {
+                      HapticService().tap();
+                      onSelected(opt.value);
+                      Navigator.pop(ctx);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? MudooTheme.accent.withValues(alpha: 0.12)
+                            : context.adaptiveSurfaceVariant,
+                        borderRadius: BorderRadius.circular(
+                          MudooTheme.radiusMd,
                         ),
                       ),
-                      if (isSelected)
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: MudooTheme.accent,
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            }),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              opt.label,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? MudooTheme.accent
+                                    : context.adaptiveText,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: MudooTheme.accent,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
               ],
             ),
           ),

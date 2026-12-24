@@ -8,6 +8,7 @@ import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
+import '../../providers/quick_playlists_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
@@ -28,7 +29,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with TickerProviderStateMixin {
   String _selectedGenre = 'Tous';
   String _searchQuery = '';
-  int _selectedMood = 0;
+  int _selectedMood = -1;
   final TextEditingController _searchController = TextEditingController();
 
   final List<String> _staticGenres = [
@@ -101,6 +102,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final libState = ref.watch(libraryProvider);
+    ref.watch(playHistoryStreamProvider);
 
     return Scaffold(
       backgroundColor: context.adaptiveBackground,
@@ -176,10 +178,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
               // Top Played
               SliverToBoxAdapter(
-                child: _buildSectionHeader(
-                  l10n.topPlayed,
-                  onSeeAll: () {},
-                ),
+                child: _buildSectionHeader(l10n.topPlayed, onSeeAll: () {}),
               ),
               SliverToBoxAdapter(child: _buildTopPlayedSection(libState)),
 
@@ -187,10 +186,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
               // Favorites
               SliverToBoxAdapter(
-                child: _buildSectionHeader(
-                  l10n.favorites,
-                  onSeeAll: () {},
-                ),
+                child: _buildSectionHeader(l10n.favorites, onSeeAll: () {}),
               ),
               SliverToBoxAdapter(child: _buildFavoritesSection(libState)),
 
@@ -673,44 +669,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               size: 28,
             ),
           ),
-                const SizedBox(width: MudooTheme.spaceSm),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Image.asset(
-                      'assets/images/mudoo_wordmark.png',
-                      height: 28,
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? Colors.white
-                          : Colors.black,
-                      colorBlendMode: BlendMode.srcIn,
-                      semanticLabel: 'Mudoo',
-                    ),
-                    Text(
-                      AppLocalizations.of(context).yourMusicUniverse,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: context.adaptiveMutedText,
-                      ),
-                    ),
-                  ],
+          const SizedBox(width: MudooTheme.spaceSm),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Image.asset(
+                'assets/images/mudoo_wordmark.png',
+                height: 28,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white
+                    : Colors.black,
+                colorBlendMode: BlendMode.srcIn,
+                semanticLabel: 'Mudoo',
+              ),
+              Text(
+                AppLocalizations.of(context).yourMusicUniverse,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: context.adaptiveMutedText,
                 ),
-                const Spacer(),
-                ValueListenableBuilder<bool>(
-                  valueListenable: BluetoothAudioService().isConnectedNotifier,
-                  builder: (context, isConnected, child) {
-                    return _FuturisticIconBtn(
-                      icon: isConnected
-                          ? Icons.bluetooth_connected_rounded
-                          : Icons.bluetooth_rounded,
-                      onTap: () {
-                        HapticService().tap();
-                        _showBluetoothDevices();
-                      },
-                      isActive: isConnected,
-                      tooltip: 'Bluetooth',
-                    );
-                  },
-                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          ValueListenableBuilder<bool>(
+            valueListenable: BluetoothAudioService().isConnectedNotifier,
+            builder: (context, isConnected, child) {
+              return _FuturisticIconBtn(
+                icon: isConnected
+                    ? Icons.bluetooth_connected_rounded
+                    : Icons.bluetooth_rounded,
+                onTap: () {
+                  HapticService().tap();
+                  _showBluetoothDevices();
+                },
+                isActive: isConnected,
+                tooltip: 'Bluetooth',
+              );
+            },
+          ),
           const SizedBox(width: 8),
           _FuturisticIconBtn(
             icon: Icons.notifications_outlined,
@@ -755,6 +751,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   fontSize: 15,
                 ),
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
                 contentPadding: EdgeInsets.zero,
               ),
             ),
@@ -796,9 +797,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         child: Center(
           child: Text(
             l10n.noResults,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: context.adaptiveMutedText,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: context.adaptiveMutedText),
           ),
         ),
       );
@@ -905,10 +906,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     .whereType<AudioTrack>()
                     .toList();
                 final seenIds = topTracks.map((t) => t.id).toSet();
-                final discovery = libState.tracks
-                    .where((t) => !seenIds.contains(t.id))
-                    .toList()
-                  ..shuffle();
+                final discovery =
+                    libState.tracks
+                        .where((t) => !seenIds.contains(t.id))
+                        .toList()
+                      ..shuffle();
                 final mix = [...topTracks, ...discovery.take(35)]..shuffle();
                 if (mix.isNotEmpty) {
                   AudioLibraryManager().playTrack(mix.first, queue: mix);
@@ -961,10 +963,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             Container(
               width: 8,
               height: 8,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -975,9 +974,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   color: isSelected
                       ? context.adaptiveText
                       : context.adaptiveMutedText,
-                  fontWeight: isSelected
-                      ? FontWeight.w600
-                      : FontWeight.w500,
+                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ),
@@ -1002,8 +999,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (musicTracks.isEmpty) return;
 
     final matching = musicTracks
-        .where((t) => targets.any(
-            (g) => (t.genre ?? '').toLowerCase().contains(g)))
+        .where(
+          (t) => targets.any((g) => (t.genre ?? '').toLowerCase().contains(g)),
+        )
         .toList();
 
     List<AudioTrack> mix;
@@ -1058,9 +1056,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     height: 44,
                     decoration: BoxDecoration(
                       color: MudooTheme.accent.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(
-                        MudooTheme.radiusSm,
-                      ),
+                      borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                     ),
                     child: const Icon(
                       Icons.music_note_rounded,
@@ -1135,9 +1131,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: (playlist['color'] as Color).withValues(
-                      alpha: 0.16,
-                    ),
+                    color: (playlist['color'] as Color).withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                   ),
                   child: Icon(
@@ -1431,10 +1425,7 @@ class _StatCard extends StatelessWidget {
   final String value;
   final String label;
 
-  const _StatCard({
-    required this.value,
-    required this.label,
-  });
+  const _StatCard({required this.value, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -1506,9 +1497,7 @@ class _QuickActionBtn extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: isPrimary
-                      ? Colors.white
-                      : context.adaptiveMutedText,
+                  color: isPrimary ? Colors.white : context.adaptiveMutedText,
                   fontWeight: isPrimary ? FontWeight.w700 : FontWeight.w600,
                 ),
                 overflow: TextOverflow.ellipsis,
@@ -1533,9 +1522,7 @@ class _FavCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: MudooTheme.spaceXs,
-        ),
+        padding: const EdgeInsets.symmetric(vertical: MudooTheme.spaceXs),
         child: Row(
           children: [
             Container(

@@ -188,16 +188,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       ),
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                widget.color.withValues(alpha: 0.35),
-                context.adaptiveBackground,
-              ],
-            ),
-          ),
+          color: context.adaptiveBackground,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -207,21 +198,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 height: 76,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      widget.color,
-                      widget.color.withValues(alpha: 0.65),
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: widget.color.withValues(alpha: 0.4),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  color: widget.color,
                 ),
                 child: Icon(widget.icon, color: Colors.white, size: 34),
               ),

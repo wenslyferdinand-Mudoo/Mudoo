@@ -1,3 +1,4 @@
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.util.Properties
 
 val releaseKeyPropertiesFile = rootProject.file("key.properties")
@@ -74,6 +75,11 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
+            // Variant diagnostique installable aux côtés de l'app normale :
+            // applicationId distinct → deux icônes (« Mudoo » / « Mudoo
+            // Diagnostic »), données séparées, aucune mise à jour conflictuelle.
+            applicationIdSuffix = ".diag"
+            resValue("string", "app_name", "Mudoo Diagnostic")
             isMinifyEnabled = false
             isShrinkResources = false
         }
@@ -131,6 +137,13 @@ tasks.configureEach {
 
 flutter {
     source = "../.."
+}
+
+// La variante debug `.diag` n'a volontairement pas de client Firebase
+// (google-services.json vit dans src/release uniquement) — ne pas
+// échouer le build debug pour l'absence de configuration.
+googleServices {
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
 }
 
 dependencies {
