@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
+import 'interruption_controller.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -105,6 +106,9 @@ class UnifiedAudioService extends BaseAudioHandler
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> duration = ValueNotifier(Duration.zero);
   final ValueNotifier<double> volume = ValueNotifier(1.0);
+
+  /// Audio interruption state machine (calls, ducks, auto-resume).
+  final InterruptionController _interruptions = InterruptionController();
   final ValueNotifier<double> speed = ValueNotifier(1.0);
   final ValueNotifier<String?> error = ValueNotifier(null);
 
@@ -185,18 +189,26 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // Handle interruptions (appels, notifications)
       _session!.interruptionEventStream.listen((event) {
+        final isDuck = event.type == AudioInterruptionType.duck;
         if (event.begin) {
-          switch (event.type) {
-            case AudioInterruptionType.pause:
-            case AudioInterruptionType.duck:
-            case AudioInterruptionType.unknown:
-              pause();
-              break;
+          // Capture the playing state BEFORE any pause is triggered —
+          // reading it after pausing is always false, which made the
+          // old auto-resume dead code.
+          final action = _interruptions.onInterruptionBegin(
+            isPlaying: isPlaying.value,
+            isDuck: isDuck,
+          );
+          if (action == InterruptionAction.pausePlayback) {
+            // Direct player call: no haptic feedback for system-driven
+            // interruptions the user never asked for.
+            player.pause();
           }
+          if (isDuck) _applyEffectiveVolume();
         } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
-            play();
+          final action = _interruptions.onInterruptionEnd(isDuck: isDuck);
+          if (isDuck) _applyEffectiveVolume();
+          if (action == InterruptionAction.resumePlayback) {
+            player.play();
           }
         }
       });
@@ -332,6 +344,9 @@ class UnifiedAudioService extends BaseAudioHandler
   @override
   Future<void> pause() async {
     try {
+      // An explicit pause cancels any pending interruption auto-resume:
+      // the user's choice always wins over automation.
+      _interruptions.onUserPause();
       await player.pause();
       HapticService().tap();
     } catch (e) {
@@ -350,6 +365,7 @@ class UnifiedAudioService extends BaseAudioHandler
   @override
   Future<void> stop() async {
     try {
+      _interruptions.onUserPlaybackReset();
       await player.stop();
       await player.seek(Duration.zero);
       isPlaying.value = false;
@@ -685,7 +701,13 @@ class UnifiedAudioService extends BaseAudioHandler
 
   Future<void> setVolume(double vol) async {
     volume.value = vol.clamp(0.0, 1.0);
-    await player.setVolume(volume.value);
+    await player.setVolume(_interruptions.effectiveVolume(volume.value));
+  }
+
+  /// Applies the volume actually sent to the player: the user's
+  /// volume, attenuated while a duck interruption is active.
+  void _applyEffectiveVolume() {
+    player.setVolume(_interruptions.effectiveVolume(volume.value));
   }
 
   @override
