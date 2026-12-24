@@ -1210,3 +1210,42 @@ Sur le commit documentaire 03c08a205efad5008ddc98040eb210741a6829a5 :
 - QA Pipeline #51520634138 : failure ; fetch_workflow_run_jobs retourne une liste vide.
 - PR Intelligence #51520632572 : failure ; fetch_workflow_run_jobs retourne une liste vide.
 - Étapes/logs et causes des deux échecs : NON VÉRIFIÉS. Le commit ne contient que la mise à jour append-only du journal d'audit ; aucune correction de workflow ou code applicatif n'a été tentée.
+
+
+### MUDOO-LOG-0014 — Décisions statistiques, redondance ProGuard et stratégie UI — 24 décembre 2026
+
+#### Gouvernance confirmée
+- #162 demeure la base de consolidation.
+- #127 reste en pause ; aucune fusion ni désinstallation.
+- #153 ne sera pas fusionnée telle quelle ; aucune logique de persistance ne doit entrer dans les PR UI à créer.
+
+#### Statistiques : séparation des métriques
+- Décision recommandée/acceptée pour la matrice : #172 fournit le writer canonique du compteur « Écoutes » via `PlayHistoryService.recordPlayById(pendingTrackId)`, déclenché lorsque le flux d'état du lecteur confirme `playing == true`.
+- Le code place l'ID dans `_pendingHistoryTrackId` avant `player.play()`; il ne l'enregistre qu'après confirmation du démarrage effectif, puis efface le pending ID. C'est une mesure d'événement/démarrage, pas une durée écoutée.
+- L'accumulateur de sessions #127 est réservé à une extraction ultérieure pour le temps réellement écouté. Ne pas faire de cet accumulateur un second writer de play count.
+- Conditions avant consolidation : tests pour événements répétés, reprise, changement rapide de piste, erreur de chargement, interruption audio et reprise ; idempotence/absence de double comptage à démontrer. Le code actuel utilise `unawaited(recordPlayById)`, donc le comportement d'erreur/retry doit aussi être évalué.
+
+#### #170 / #171 : titres, chevauchement et règles R8
+- Les métadonnées GitHub actuelles ne montrent PAS un titre identique : #170 « [Draft] fix(android): register Gemma on shared FlutterEngine » ; #171 « [Draft] docs(android): establish Web-to-Android parity roadmap ». Le constat de titres identiques n'est donc pas confirmé à la lecture actuelle de GitHub.
+- Le chevauchement est réel sur `android/app/proguard-rules.pro`. Le blob à la base #170 (#164 HEAD 00cd481a) et à la base #171 (d35f2468) est identique `fdde3db...` et ne contient pas les règles Protobuf. Les HEAD #170 et #171 partagent ensuite le même blob `13e523a...` avec les cinq règles Protobuf. Ainsi #171 réintroduit le même bloc -dontwarn que #170 dans sa branche basée sur une base plus ancienne. **Le changement ProGuard de #171 est redondant ; #171 entière ne l'est pas**, car sa roadmap parity et ses diagnostics dependencyInsight sont des apports distincts.
+- Les cinq nouvelles règles sont ciblées sur des symboles Protobuf exacts : `Internal$ProtoMethodMayReturnNull`, `Internal$ProtoNonnullApi`, `ProtoField`, `ProtoPresenceBits`, `ProtoPresenceCheckedField`. Aucune nouvelle règle globale `-dontwarn **` n'est introduite.
+- Nuance : une règle wildcard préexistante `-dontwarn com.ryanheise.just_audio.**` demeure dans le fichier ; elle n'est pas introduite par le bloc Protobuf. Son périmètre mérite une revue séparée, sans la modifier dans cette intervention.
+- Action de consolidation recommandée : réaligner #171 sur le HEAD #170 retenu et retirer du diff tout changement ProGuard déjà hérité. Conserver sa roadmap et le diagnostic de dépendances s'ils passent les contrôles. Aucune modification de branche effectuée.
+
+#### #153 : nouveau découpage UI proposé
+Créer trois PR neuves indépendantes, chacune depuis le HEAD #162 courant au moment de la création :
+1. UI Lecteur / Now Playing : composants de présentation et layout uniquement.
+2. UI Accueil : sections, cartes, empty states et présentation uniquement.
+3. UI Bibliothèque : navigation/présentation des catégories, lignes et états visuels uniquement.
+
+#153 sert de référence visuelle et de catalogue de composants, pas de source à cherry-pick. Chaque PR doit être petite, draft, limitée à un écran, avec widget/golden tests et tests d'interaction. Exclure strictement MediaLibraryService, scanner, DAO, SQLite, modèles de persistance, playlists, historique, lyrics, identifiants, providers qui écrivent les données et migrations. Les callbacks peuvent uniquement appeler des contrats/services existants inchangés ; toute nouvelle logique métier est hors périmètre.
+
+#### #168 — artefact Diagnostic
+- HEAD #168 : `de4685ee267dded809a29dd00e4a2a68c6d85373`.
+- Run PR #51520256274 : toujours `in_progress` au dernier relevé.
+- Job Release regression check : `in_progress`; build Diagnostic ARM64, inspection ABI/manifest/SHA et upload restent en attente.
+- Les artefacts actuellement présents dans ce run sont uniquement les logs QA ; aucun artefact APK n'est listé. Taille APK, SHA-256 APK, ABI observée et manifest fusionné : NON DISPONIBLES / NON VÉRIFIÉS.
+- Le build vise la merge ref de validation #162 + #166 (SHA `4a287d5b8a635026905ef8f8719ccec7e51fbdce`), sans merge GitHub réel.
+- Aucun APK n'est remis tant que l'artefact et ses preuves n'ont pas été inspectés.
+
+Aucune fusion, désinstallation, migration, suppression ou publication n'a été effectuée.
