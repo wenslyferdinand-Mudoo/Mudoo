@@ -366,7 +366,7 @@ jobs:
           # Fall back to Flutter's detected SDK path when both variables are absent.
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           if [[ -z "$sdk_root" ]]; then
-            sdk_root="$(flutter doctor -v 2>&1 | sed -nE 's/^[[:space:]]*Android SDK at (.*)$/\1/p' | head -n 1)"
+            sdk_root="$(flutter doctor -v 2>&1 | awk 'index($0, "Android SDK at ") { sub(/^.*Android SDK at /, ""); print; exit }')"
           fi
           if [[ -z "$sdk_root" || ! -d "$sdk_root" ]]; then
             echo "::error::Could not resolve a valid Android SDK path from ANDROID_HOME, ANDROID_SDK_ROOT, or flutter doctor -v"
