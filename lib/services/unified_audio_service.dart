@@ -95,6 +95,13 @@ class UnifiedAudioService extends BaseAudioHandler
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
   final ValueNotifier<bool> isLoading = ValueNotifier(false);
   final ValueNotifier<bool> isBuffering = ValueNotifier(false);
+
+  /// True only when audio frames are really flowing: the player is
+  /// playing AND its processing state is ready. Unlike [isPlaying],
+  /// this signal drops and rises again on every track switch — even
+  /// during continuous playback — making it the reliable « playback
+  /// actually started » trigger for play counting.
+  final ValueNotifier<bool> playbackReady = ValueNotifier(false);
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> duration = ValueNotifier(Duration.zero);
   final ValueNotifier<double> volume = ValueNotifier(1.0);
@@ -218,6 +225,13 @@ class UnifiedAudioService extends BaseAudioHandler
       isPlaying.value = playing;
       isBuffering.value = processing == ja.ProcessingState.buffering;
 
+      // « Playback actually started » signal: audio frames are really
+      // flowing only when the source is READY and the player is playing.
+      // This transition happens for every track — including continuous
+      // playback across track switches where isPlaying never toggles —
+      // and never happens for a failed load.
+      playbackReady.value = playing && processing == ja.ProcessingState.ready;
+
       // Sync to MediaSession
       _syncPlaybackStateToMediaSession();
 
@@ -227,16 +241,12 @@ class UnifiedAudioService extends BaseAudioHandler
       }
     }, onError: (e) => error.value = 'Player state error: $e');
 
-    // Track index changes (coordinatied with just_audio's internal sequence)
-    player.currentIndexStream.listen((index) {
-      if (index != null && index < _queue.length) {
-        final newTrack = _queue[index];
-        if (newTrack.id != currentTrack.value?.id) {
-          _currentIndex = index;
-          currentTrack.value = newTrack;
-        }
-      }
-    });
+    // NOTE: no currentIndexStream listener here. Playback uses a single
+    // audio source per track, so just_audio's internal index is always 0
+    // and bears no relation to the app-level queue. The queue index is
+    // managed authoritatively by next()/previous()/playTrack(); letting
+    // the player index overwrite it corrupted both navigation and the
+    // identity of the track being counted in the stats.
 
     // Position updates (250ms par défaut)
     _positionSub = player.positionStream.listen((pos) {
@@ -903,6 +913,7 @@ class UnifiedAudioService extends BaseAudioHandler
     isPlaying.dispose();
     isLoading.dispose();
     isBuffering.dispose();
+    playbackReady.dispose();
     position.dispose();
     duration.dispose();
     volume.dispose();

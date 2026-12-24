@@ -75,20 +75,41 @@ class PersistenceEngine {
     try {
       switch (event.type) {
         // ── Playback ──────────────────────────────────────────
+        // SONG_PLAYED is emitted exclusively after playback is confirmed
+        // (see AudioEventBridge/PlaySessionTracker). It measures a
+        // confirmed START — never a listening duration, and never a
+        // failed load.
         case EventTypes.songPlayed:
-        case EventTypes.playTrack:
           final trackId =
               (event.payload?['trackId'] ?? event.payload?['songId'])
                   as String?;
           if (trackId != null) {
             await PlayHistoryService().recordPlayById(trackId);
-            await MudooPersistenceStore.instance.recordPlaybackEvent(
+            await MudooPersistenceStore.instance.recordPlayStart(
               trackId: trackId,
-              durationPlayedMs:
-                  (event.payload?['durationMs'] ?? event.payload?['duration'])
-                      as int? ??
-                  0,
             );
+          }
+
+        // A finished listening session carries the duration ACTUALLY
+        // listened — distinct from the confirmed-start counter above.
+        case EventTypes.listeningSessionEnded:
+          final trackId =
+              (event.payload?['trackId'] ?? event.payload?['songId'])
+                  as String?;
+          final listenedMs = event.payload?['listenedMs'] as int?;
+          if (trackId != null && listenedMs != null) {
+            final inserted = await MudooPersistenceStore.instance
+                .recordListeningSession(
+                  trackId: trackId,
+                  listenedMs: listenedMs,
+                  completionPercentage:
+                      event.payload?['completionPercentage'] as double?,
+                );
+            if (!inserted) {
+              Logger.warning(
+                'Listening session skipped (track absent from SQLite): $trackId',
+              );
+            }
           }
 
         // ── Favorites ─────────────────────────────────────────

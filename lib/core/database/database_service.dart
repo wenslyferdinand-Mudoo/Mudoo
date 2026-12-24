@@ -119,8 +119,6 @@ class MudooDatabase implements RecommendationDataSource {
           );
         }
       }
-
-
     }
 
     if (oldVersion < 3) {
@@ -128,9 +126,15 @@ class MudooDatabase implements RecommendationDataSource {
       // incorrectly used TEXT business identifiers as rowids. Rebuild only the
       // derived search indexes; source tables and user data remain untouched.
       const triggerNames = [
-        'tracks_ai', 'tracks_ad', 'tracks_au',
-        'lyrics_ai', 'lyrics_ad', 'lyrics_au',
-        'playlists_ai', 'playlists_ad', 'playlists_au',
+        'tracks_ai',
+        'tracks_ad',
+        'tracks_au',
+        'lyrics_ai',
+        'lyrics_ad',
+        'lyrics_au',
+        'playlists_ai',
+        'playlists_ad',
+        'playlists_au',
       ];
       for (final name in triggerNames) {
         await db.execute('DROP TRIGGER IF EXISTS $name');
@@ -559,16 +563,12 @@ class MudooDatabase implements RecommendationDataSource {
           resolvedPosition = (result.first['max_pos'] as int? ?? -1) + 1;
         }
 
-        await txn.insert(
-          'playlist_tracks',
-          {
-            'playlist_id': playlistId,
-            'track_id': trackId,
-            'position': resolvedPosition,
-            'date_added': now,
-          },
-          conflictAlgorithm: ConflictAlgorithm.abort,
-        );
+        await txn.insert('playlist_tracks', {
+          'playlist_id': playlistId,
+          'track_id': trackId,
+          'position': resolvedPosition,
+          'date_added': now,
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
       }
 
       await _updatePlaylistStats(txn, playlistId, now);
@@ -632,6 +632,73 @@ class MudooDatabase implements RecommendationDataSource {
   /// LISTENING HISTORY
   /// =====================================================
 
+  /// Records a CONFIRMED playback start for [trackId].
+  ///
+  /// This is the « Écoutes » counter: it measures a confirmed start,
+  /// NOT a listening duration. Call it only once playback actually
+  /// started — never for a load failure. The increment and the
+  /// timestamp update commit atomically.
+  Future<void> recordPlayStart({
+    required String trackId,
+    int? playedAtMs,
+  }) async {
+    final db = await database;
+    final now = playedAtMs ?? DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+      ''',
+        [now, trackId],
+      );
+    });
+  }
+
+  /// Inserts one listening-history row for a finished session.
+  ///
+  /// [durationListenedMs] must be the time actually listened — never
+  /// the file's total duration. The row is skipped (and reported)
+  /// when the track is absent from the tracks table, preserving
+  /// referential integrity instead of failing noisily upstream.
+  ///
+  /// Returns true when the row was inserted.
+  Future<bool> recordListeningSession({
+    required String trackId,
+    required int durationListenedMs,
+    double? completionPercentage,
+    String? context,
+    bool shuffleEnabled = false,
+    String? repeatMode,
+    int? playedAtMs,
+  }) async {
+    final db = await database;
+    final now = playedAtMs ?? DateTime.now().millisecondsSinceEpoch;
+    return db.transaction((txn) async {
+      final exists = await txn.query(
+        'tracks',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [trackId],
+        limit: 1,
+      );
+      if (exists.isEmpty) return false;
+
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
+      return true;
+    });
+  }
+
   Future<void> recordPlayEvent({
     required String trackId,
     required int durationListenedMs,
@@ -643,26 +710,27 @@ class MudooDatabase implements RecommendationDataSource {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    await db.insert('listening_history', {
-      'track_id': trackId,
-      'played_at': now,
-      'duration_listened_ms': durationListenedMs,
-      'completion_percentage': completionPercentage,
-      'context': context,
-      'shuffle_enabled': shuffleEnabled ? 1 : 0,
-      'repeat_mode': repeatMode,
-    });
+    await db.transaction((txn) async {
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
 
-    // Update track stats
-    await db.rawQuery(
-      '''
-      UPDATE tracks 
-      SET play_count = play_count + 1,
-          last_played = ?
-      WHERE id = ?
-    ''',
-      [now, trackId],
-    );
+      await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+      ''',
+        [now, trackId],
+      );
+    });
   }
 
   Future<void> recordSkipEvent(String trackId) async {
@@ -926,10 +994,11 @@ class MudooDatabase implements RecommendationDataSource {
     await db.transaction((txn) async {
       await txn.delete('listening_history');
       await txn.delete('listening_analytics');
-      await txn.update(
-        'tracks',
-        {'play_count': 0, 'skip_count': 0, 'last_played': null},
-      );
+      await txn.update('tracks', {
+        'play_count': 0,
+        'skip_count': 0,
+        'last_played': null,
+      });
     });
   }
 }

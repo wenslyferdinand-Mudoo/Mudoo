@@ -8,6 +8,11 @@ class EventTypes {
   static const songSkipped = 'SONG_SKIPPED';
   static const playlistCompleted = 'PLAYLIST_COMPLETED';
 
+  /// Emitted when a confirmed listening session ends (track switch or
+  /// explicit end), carrying the duration ACTUALLY listened — never the
+  /// file's total duration.
+  static const listeningSessionEnded = 'LISTENING_SESSION_ENDED';
+
   // ── App lifecycle events ─────────────────────────────────
   static const appOpened = 'APP_OPENED';
   static const appClosed = 'APP_CLOSED';

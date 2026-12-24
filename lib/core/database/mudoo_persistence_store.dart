@@ -25,6 +25,25 @@ class MudooPersistenceStore {
     );
   }
 
+  /// Confirmed playback start — increments the SQLite « Écoutes »
+  /// counter atomically. Never call this for a failed load.
+  Future<void> recordPlayStart({required String trackId}) {
+    return _database.recordPlayStart(trackId: trackId);
+  }
+
+  /// Finished listening session with the duration ACTUALLY listened.
+  Future<bool> recordListeningSession({
+    required String trackId,
+    required int listenedMs,
+    double? completionPercentage,
+  }) {
+    return _database.recordListeningSession(
+      trackId: trackId,
+      durationListenedMs: listenedMs,
+      completionPercentage: completionPercentage,
+    );
+  }
+
   Future<void> addFavorite(String trackId) {
     return _database.setFavorite(trackId, favorite: true);
   }
