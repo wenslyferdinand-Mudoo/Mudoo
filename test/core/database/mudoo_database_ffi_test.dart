@@ -1,0 +1,253 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqflite_common/sqlite_api.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:mudoo/core/database/database_schema.dart';
+import 'package:mudoo/core/database/database_service.dart';
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+  });
+
+  group('MudooDatabase — real SQLite (sqflite_common_ffi)', () {
+    late Database db;
+    late MudooDatabase service;
+
+    setUp(() async {
+      db = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: MEDIA_LIBRARY_DB_VERSION,
+          onConfigure: (database) async {
+            await database.execute('PRAGMA foreign_keys = ON');
+          },
+          onCreate: (database, version) async {
+            for (final statement in ALL_CREATE_TABLES) {
+              await database.execute(statement);
+            }
+          },
+        ),
+      );
+      service = MudooDatabase.internal()..setDatabaseForTesting(db);
+    });
+
+    tearDown(() async {
+      await service.close();
+    });
+
+    test('new database creates FTS5 tables and synchronization triggers', () async {
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type IN ('table', 'trigger')",
+      );
+      final names = tables.map((row) => row['name']).toSet();
+      expect(names, containsAll(['tracks_fts', 'lyrics_fts', 'playlists_fts', 'tracks_ai', 'lyrics_ai', 'playlists_ai']));
+    });
+
+    test('FTS5 indexes and searches TEXT ids without numeric coercion', () async {
+      const trackId = 'track:uuid:9f6a2c';
+      const playlistId = 'playlist:uuid:aurora-mix';
+      await db.insert('tracks', _track(trackId, title: 'Aurora Signals'));
+      await db.insert('playlists', {
+        'id': playlistId,
+        'name': 'Aurora Mix',
+        'type': 'manual',
+        'date_created': 1,
+        'date_modified': 1,
+      });
+      await db.insert('lyrics', {
+        'track_id': trackId,
+        'plain_text': 'Aurora lyrics stay searchable',
+      });
+
+      final indexed = await db.rawQuery(
+        'SELECT track_id FROM tracks_fts WHERE tracks_fts MATCH ?',
+        ['Aurora*'],
+      );
+      expect(indexed.single['track_id'], trackId);
+      expect((await service.searchPlaylists('Aurora')).single['id'], playlistId);
+      expect((await service.searchLyrics('Aurora')).single['track_id'], trackId);
+
+      final found = await service.searchTracks('Aurora');
+      expect(found, hasLength(1));
+      expect(found.single['id'], trackId);
+
+      await db.update(
+        'tracks',
+        {'title': 'Nebula Signals'},
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
+      expect(await service.searchTracks('Aurora'), isEmpty);
+      expect((await service.searchTracks('Nebula')).single['id'], trackId);
+
+      await db.delete('tracks', where: 'id = ?', whereArgs: [trackId]);
+      expect(await service.searchTracks('Nebula'), isEmpty);
+    });
+
+    test('upsert updates a track without cascading child rows', () async {
+      const trackId = 'track:uuid:upsert-01';
+      const playlistId = 'playlist:uuid:mix-01';
+
+      await db.insert('tracks', _track(trackId, title: 'Before Update'));
+      await db.insert('playlists', {
+        'id': playlistId,
+        'name': 'Preserved Mix',
+        'type': 'manual',
+        'date_created': 1,
+        'date_modified': 1,
+      });
+      await db.insert('playlist_tracks', {
+        'playlist_id': playlistId,
+        'track_id': trackId,
+        'position': 0,
+        'date_added': 1,
+      });
+      await db.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': 2,
+        'duration_listened_ms': 15000,
+      });
+      await db.insert('lyrics', {
+        'track_id': trackId,
+        'plain_text': 'Preserve these lyrics',
+      });
+
+      await service.upsertTrack({
+        'id': trackId,
+        'title': 'After Update',
+        'is_favorite': 1,
+      });
+      await service.upsertPlaylist({
+        'id': playlistId,
+        'name': 'Preserved Mix Updated',
+      });
+
+      expect((await service.getTrack(trackId))?['title'], 'After Update');
+      expect((await service.searchPlaylists('Updated')).single['id'], playlistId);
+      expect(
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM playlist_tracks WHERE track_id = ?',
+          [trackId],
+        ),
+        1,
+      );
+      expect(
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM listening_history WHERE track_id = ?',
+          [trackId],
+        ),
+        1,
+      );
+      expect(
+        await _count(
+          db,
+          'SELECT COUNT(*) FROM lyrics WHERE track_id = ?',
+          [trackId],
+        ),
+        1,
+      );
+    });
+
+    test('v2 to v3 migration rebuilds FTS indexes and preserves source rows', () async {
+      await service.close();
+      db = await _openVersionTwoDatabase();
+      service = MudooDatabase.internal()..setDatabaseForTesting(db);
+
+      const trackId = 'legacy:track:not-a-number';
+      await db.insert('tracks', _track(trackId, title: 'Legacy Aurora'));
+      const playlistId = 'legacy:playlist:not-a-number';
+      await db.insert('playlists', {
+        'id': playlistId,
+        'name': 'Legacy Aurora Mix',
+        'type': 'manual',
+        'date_created': 1,
+        'date_modified': 1,
+      });
+      await db.insert('lyrics', {
+        'track_id': trackId,
+        'plain_text': 'Legacy Aurora lyric text',
+      });
+      await db.transaction(
+        (txn) => service.upgradeForTesting(
+          txn,
+          oldVersion: 2,
+          newVersion: 3,
+        ),
+      );
+
+      expect((await service.getTrack(trackId))?['title'], 'Legacy Aurora');
+      final found = await service.searchTracks('Legacy');
+      expect(found, hasLength(1));
+      expect(found.single['id'], trackId);
+      expect((await service.searchPlaylists('Legacy')).single['id'], playlistId);
+      expect((await service.searchLyrics('Legacy')).single['track_id'], trackId);
+      expect(
+        await _count(db, 'SELECT COUNT(*) FROM tracks'),
+        1,
+      );
+    });
+  });
+}
+
+Map<String, Object?> _track(String id, {required String title}) => {
+  'id': id,
+  'path': '/music/$id.mp3',
+  'title': title,
+  'artist': 'Mudoo Test Artist',
+  'album': 'Mudoo Test Album',
+  'duration_ms': 180000,
+  'file_hash': 'sha256-$id',
+  'date_added': 1,
+  'date_modified': 1,
+};
+
+Future<Database> _openVersionTwoDatabase() async {
+  final database = await databaseFactoryFfi.openDatabase(
+    inMemoryDatabasePath,
+    options: OpenDatabaseOptions(
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+    ),
+  );
+
+  for (final statement in ALL_CREATE_TABLES) {
+    final normalized = statement.trimLeft();
+    if (normalized.startsWith('CREATE VIRTUAL TABLE') ||
+        normalized.startsWith('CREATE TRIGGER')) {
+      continue;
+    }
+    await database.execute(statement);
+  }
+
+  await database.execute('''
+    CREATE VIRTUAL TABLE tracks_fts USING fts5(
+      title, artist, album, genre, composer,
+      content=tracks, content_rowid=id
+    )
+  ''');
+  await database.execute('''
+    CREATE VIRTUAL TABLE lyrics_fts USING fts5(
+      plain_text, content=lyrics, content_rowid=track_id
+    )
+  ''');
+  await database.execute('''
+    CREATE VIRTUAL TABLE playlists_fts USING fts5(
+      name, description, content=playlists, content_rowid=id
+    )
+  ''');
+
+  return database;
+}
+
+Future<int> _count(
+  DatabaseExecutor database,
+  String sql, [
+  List<Object?>? arguments,
+]) async {
+  final rows = await database.rawQuery(sql, arguments);
+  return rows.single.values.single as int;
+}

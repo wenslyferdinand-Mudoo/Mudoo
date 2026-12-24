@@ -11,11 +11,34 @@ repositories {
     maven { url = uri("https://jitpack.io") }
 }
 
+val releaseSigningValues = listOf(
+    System.getenv("ANDROID_KEYSTORE_PATH"),
+    System.getenv("ANDROID_KEYSTORE_PASSWORD"),
+    System.getenv("ANDROID_KEY_ALIAS"),
+    System.getenv("ANDROID_KEY_PASSWORD")
+)
+val hasAnyReleaseSigningValue = releaseSigningValues.any { !it.isNullOrBlank() }
+val hasCompleteReleaseSigning = releaseSigningValues.all { !it.isNullOrBlank() }
+val allowDebugReleaseSigning = System.getenv("MUDOO_ALLOW_DEBUG_RELEASE_SIGNING") == "true"
+val releaseTaskRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+
+// Keep ordinary Debug builds usable without production signing material.
+// Fail closed only when a Release variant is actually requested.
+if (releaseTaskRequested) {
+    require(!hasAnyReleaseSigningValue || hasCompleteReleaseSigning) {
+        "Incomplete Android release signing environment. Provide all signing values through protected CI secrets."
+    }
+    require(hasCompleteReleaseSigning || allowDebugReleaseSigning) {
+        "Release signing secrets are required. Set MUDOO_ALLOW_DEBUG_RELEASE_SIGNING=true only for non-distribution CI validation."
+    }
+}
+
 android {
     // noinspection SpellCheckingInspection
     namespace = "com.mudoo.player"
     compileSdk = 36
-    // ndkVersion = "27.0.12077973"  // Commenté - utilise le NDK par défaut de Flutter
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -29,19 +52,26 @@ android {
 
     defaultConfig {
         applicationId = "com.mudoo.player"
-        // record 6.2.x requires Android API 23; Android 9+ (API 28+) remains supported.
         // MediaPipe Tasks GenAI requires Android API 28 or newer.
         minSdk = maxOf(flutter.minSdkVersion, 28)
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-
-        // Enable multidex for large app support
         multiDexEnabled = true
 
-        // Configuration optimisée pour Galaxy S9+
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
+    }
+
+    signingConfigs {
+        create("mudooRelease") {
+            if (hasCompleteReleaseSigning) {
+                storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH")!!)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
         }
     }
 
@@ -53,7 +83,13 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            // Debug signing is retained only for non-publishing CI/local builds.
+            // Protected distribution/release jobs must inject the production keystore.
+            signingConfig = if (hasCompleteReleaseSigning) {
+                signingConfigs.getByName("mudooRelease")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
         debug {
             isMinifyEnabled = false
@@ -92,11 +128,10 @@ flutter {
 dependencies {
     implementation("androidx.multidex:multidex:2.0.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
-    
-    // Firebase Authentication
+
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-auth")
 
-    // On-device Gemma inference. Keep the MediaPipe API version pinned.
+    // Keep on-device Gemma inference pinned and local.
     implementation("com.google.mediapipe:tasks-genai:0.10.27")
 }
