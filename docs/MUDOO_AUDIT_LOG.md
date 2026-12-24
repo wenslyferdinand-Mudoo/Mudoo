@@ -1201,3 +1201,12 @@ La vérification runtime statique complémentaire confirme que DatabaseService._
 - Job Build isolated diagnostic APK : in_progress ; au dernier relevé, Setup JDK 21, Java verification, Flutter setup et flutter pub get sont success ; étape Verify Firebase variant configuration est encore en cours. La compilation Release, la compilation Debug ARM64, la vérification ABI/manifest/SHA et l'upload artifact ne sont pas encore exécutés.
 - Le commit cible de build 4a287d5b8a635026905ef8f8719ccec7e51fbdce porte le message « Merge ecdbda5... into f75d8822... » : l'APK attendu représente le merge de test #162 + #166, pas le seul HEAD #162. Aucun merge réel n'a eu lieu.
 - Aucun APK ou manifest fusionné n'est disponible à remettre au propriétaire à ce stade. Statut du livrable APK : NON VÉRIFIÉ / EN COURS.
+
+
+### Addendum MUDOO-LOG-0013-F — CI de la mise à jour documentaire
+
+Sur le commit documentaire 03c08a205efad5008ddc98040eb210741a6829a5 :
+- Repository Guard #51520642227 : success (9 étapes).
+- QA Pipeline #51520634138 : failure ; fetch_workflow_run_jobs retourne une liste vide.
+- PR Intelligence #51520632572 : failure ; fetch_workflow_run_jobs retourne une liste vide.
+- Étapes/logs et causes des deux échecs : NON VÉRIFIÉS. Le commit ne contient que la mise à jour append-only du journal d'audit ; aucune correction de workflow ou code applicatif n'a été tentée.
