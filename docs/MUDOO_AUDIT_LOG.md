@@ -836,3 +836,66 @@ Gouvernance : aucune modification de code, aucun changement sur main, aucune fus
 Résultat global : PARTIEL. Audit statique et collecte CI effectués; plusieurs preuves CI valides; plusieurs gates échouent ou restent non vérifiables. Aucun correctif de code, aucune migration, aucune suppression, aucune fusion, aucun déploiement ni test physique n'a été effectué.
 
 STOP : aucun correctif ne démarre sans validation explicite. Les seules modifications autorisées dans cette intervention sont les ajouts documentaires append-only.
+
+
+## MUDOO-LOG-0011 — Rectification indépendante des preuves et revalidation — 2026-12-23
+
+**Mode :** audit READ-ONLY. Aucun fichier applicatif, workflow, secret, règle Firebase, donnée utilisateur ou branche `main` n'a été modifié. Cette entrée est un ajout append-only destiné à rectifier les références et statuts ci-dessous. Aucun correctif ni merge n'est autorisé par cette entrée.
+
+### 1. Rectifications de preuve
+
+1. **Baseline main — référence corrigée.** Le run exact est [#51295850855](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51295850855), SHA `844487ef8e9de981b1d03a7ab37f37fb329ec25a`, job `Validate main (analyze + tests)` #158480452214. Le journal indique Analyze : **84 erreurs, 110 problèmes, exit 1** ; tests : **81 réussis, 54 échoués, exit 1**. Les getters de localisation manquants sont visibles dans `lib/widgets/multi_select_toolbar.dart:130,139,147`. Le run #47924167710 correspond aux tests Firestore de #129, pas à l'analyse de main. Le build Release de main n'a pas été exécuté dans cette matrice : **NON EXÉCUTÉ**.
+2. **#168 — deux runs à ne pas confondre.** Le run manuel [#51316458999](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51316458999), HEAD `a0ce7e88d567b6bca62e1ac2175b387209800d9d`, valide les commandes Analyze/tests du merge ref `4a287d5b8a635026905ef8f8719ccec7e51fbdce`, puis échoue au contrôle ABI du Diagnostic APK. Le run #51316496724 est un autre run en échec dont les jobs/logs ne sont pas disponibles. Le job du merge ref vérifie le SHA du commit, mais ne journalise pas les deux SHA parents : selon la règle de preuve, le résultat de tests sur ce merge ref reste **NON VÉRIFIÉ** tant que les parents ne sont pas établis.
+3. **Statistiques — correction concernant #172.** Sur le SHA `e9279a59f4ac98aaaa883f712b43b7809d6a3c0a`, `lib/services/unified_audio_service.dart` dans `_setupPlayerListeners` appelle `PlayHistoryService().recordPlayById(pendingTrackId)` lorsque just_audio confirme `playing == true` et qu'un identifiant est en attente. #172 possède donc un writer direct pour le compteur de lectures. Ce mécanisme diffère de #127, qui enregistre une session après accumulation d'écoute (seuil minimal d'une seconde). Il n'y a pas de recette physique ni de preuve d'exécution sur le téléphone. Ne pas affirmer que le writer #172 est absent.
+4. **Playlists — portée de la revue.** Le parcours UI vérifié présente des callbacks vides et le menu « Add to Playlist » se limite à fermer le menu. En revanche, l'affirmation précise selon laquelle `Playlist.toMap()` omet `tracks` n'a pas été revalidée dans ce contre-audit avec un fichier et des lignes identifiés : la conserver **NON VÉRIFIÉE** jusqu'à vérification du modèle exact et de son appelant.
+5. **#153 — persistance du scan.** Sur `a7d48d79c6b3bafa4a68175d2d9e34cf2e12c204`, `lib/services/media_library_service.dart` lance `unawaited(_persistScanResults(scanned))`, puis `_persistScanResults` insère et supprime les lignes absentes/non canoniques. `lib/data/local/db/dao/track_dao.dart` intercepte les erreurs de `insertAll` et ne les propage pas. Le nettoyage peut donc continuer après une insertion partiellement échouée. `_dedupePersisted` supprime les lignes perdantes sans remappage explicite des relations ; le commentaire affirmant que les références restent intactes n'est pas une preuve de remappage. **Risque P0 — ne pas fusionner #153 avant correction et tests de scan partiel, transaction, FK et rollback.**
+6. **Gemma — sauvegarde et blocage fail-closed.** #164 contient bien le mécanisme de backup/rollback Kotlin. Toutefois, `GemmaModelManager.kt:33,38` configure `expectedSha256 = ""` pour E2B et E4B ; le code refuse volontairement téléchargement/promotion/chargement sans empreinte approuvée. `GEMMA.md` indique que l'identité, les URL et les SHA-256 des artefacts restent non vérifiés. Aucun modèle approuvé ni aucune inférence réelle ne sont validés.
+7. **#127 — gate de tests.** `.github/workflows/qa_pipeline.yml` sur `5a5f1ce742065b1c061ea778b723d7808f017936` exécute `flutter test ... | tee flutter-test.log` sans `set -o pipefail`. Les 194 tests affichés ne donnent donc pas le code de sortie réel de Flutter : tests **NON VÉRIFIÉS**. Analyze (14 informations, 0 erreur) et build Release CI-only ont des steps réussis. Le bootstrap #127, lui, attache bien `AudioEventBridge` depuis `AppEventService.initialize()`.
+8. **#151 documentation.** Le HEAD de la branche documentaire avant cet ajout est `7578487e681c7260983bdae9f91870e783449be8`. Les runs #51514202772 et #51514204418 sont en échec avec jobs/logs indisponibles ; cause **NON VÉRIFIÉE**. Le présent ajout ne change pas ces workflows.
+
+### 2. Checklist de preuve — état exact au 2026-12-23
+
+| Vérification | Statut | SHA | Run / étape | Résultat lu |
+|---|---|---|---|---|
+| Main Analyze | ÉCHEC | `844487ef8e9de981b1d03a7ab37f37fb329ec25a` | [#51295850855](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51295850855), job 158480452214, steps 6/8 | 84 erreurs, 110 problèmes, exit 1 |
+| Main Flutter tests | ÉCHEC | même SHA | même run/job, steps 6/8 | 81 réussis, 54 échoués, exit 1 |
+| Main Release build | NON EXÉCUTÉ | même SHA | Aucun build main dans cette matrice | Ne pas conclure « build échoue » sans build réel |
+| #127 Analyze | VALIDÉ | `5a5f1ce742065b1c061ea778b723d7808f017936` | [#51207274757](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51207274757), step Analyze | 14 informations, 0 erreur, exit 0 |
+| #127 Flutter tests | NON VÉRIFIÉ | même SHA | même run, step Run full Flutter test suite | 194 affichés ; absence de pipefail |
+| #127 Release CI-only | VALIDÉ | même SHA | même run, Build Release APK | Step réussi ; signature Debug non distribuable |
+| #162 Analyze + tests | VALIDÉ | `f75d8822ab3092de7ec38be8751d938d6ade21c8` | [#51295850855](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51295850855), job 158480454316, steps 6/8 | 9 informations, 0 erreur ; 195 tests, exit 0 |
+| #164 Analyze + tests + Release CI | VALIDÉ | `00cd481a5f418f1a69e7fea1874d754699eee176` | [#50659883630](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50659883630) | 9 informations ; 216 tests ; pipefail ; Release CI réussi |
+| #153 Analyze + tests + Debug | VALIDÉ | `a7d48d79c6b3bafa4a68175d2d9e34cf2e12c204` | [#51433824364](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51433824364) | 29 informations ; 187 tests ; Debug réussi ; régression SQLite 7 tests |
+| #153 sécurité de persistance du scan | ÉCHEC | même SHA | Revue statique : MediaLibraryService / TrackDao | Insertion asynchrone non attendue, erreurs absorbées, nettoyage destructif |
+| #164 SHA Gemma approuvés | ÉCHEC | même SHA | `GemmaModelManager.kt:33,38` | SHA vides ; téléchargement/chargement fail-closed |
+| #166 merge-ref tests | NON VÉRIFIÉ | `4a287d5b8a635026905ef8f8719ccec7e51fbdce` | [#51316458999](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51316458999), job 158528676145 | 196 tests affichés, 9 informations ; deux parents non vérifiés |
+| #168 Diagnostic ABI | ÉCHEC | `a0ce7e88d567b6bca62e1ac2175b387209800d9d` | [#51316458999](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51316458999), build job, step Verify diagnostic APK/ABI/manifest/checksum | ABI natifs non-ARM64 détectés ; artifact non uploadé |
+| #129 Flutter tests | VALIDÉ | `ba7e5ccd319412d83c5547700bfb487b41398c26` | [#47924167643](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/47924167643), Flutter Tests | 192 tests ; pipefail ; exit 0 |
+| #129 analyse PR | NON EXÉCUTÉ | même SHA | [#47924168022](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/47924168022) | Diagnostic Android échoué ; gate d'analyse PR non produit |
+| #129 Firestore Emulator | NON VÉRIFIÉ | même SHA | [#47924167710](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/47924167710) | Job réussi ; résumé numérique absent du log récupéré |
+| #170 tests + Release CI | VALIDÉ | `e1d55ffedce9d106b81eee9e4aefdd6ac5a0a60b` | [#50861621951](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50861621951) | 216 tests ; 9 informations ; Android JVM et Release CI réussis |
+| #171 tests + Release CI | VALIDÉ | `9c758853143adc943765cabde0c98b75e3f3fa24` | [#50861639834](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/50861639834) | 216 tests ; 9 informations ; Release CI réussi ; base en retard d'un commit sur #170 |
+| #172 tests + Release CI | VALIDÉ | `e9279a59f4ac98aaaa883f712b43b7809d6a3c0a` | [#51199517961](https://github.com/wenslyferdinand-Mudoo/Mudoo/actions/runs/51199517961) | 218 tests ; 9 informations ; Android JVM et Release CI réussis |
+| Mudoo-Web QA / Repository Guard | ÉCHEC | main Web `e489...` | [QA](https://github.com/wenslyferdinand-Mudoo/Mudoo-Web/actions) / [Repository Guard](https://github.com/wenslyferdinand-Mudoo/Mudoo-Web/actions) | Logs BlobNotFound ; cause NON VÉRIFIÉE |
+| Build installé sur Galaxy S9+ | NON VÉRIFIÉ | SHA APK absent | Aucun artifact/versionCode/versionName relié au téléphone | Version et provenance inconnues |
+| Recette physique / compteurs scan | NON EXÉCUTÉ | SHA APK absent | Rapport antérieur seulement | 62/76 et 952 morceaux rapportés ; valeurs des trois compteurs absentes |
+| Playlist.toMap omet tracks | NON VÉRIFIÉ | — | Fichier modèle et lignes non établis dans ce contre-audit | Ne pas traiter comme défaut confirmé |
+| UI U1–U17 / Semantics / 48 dp | NON EXÉCUTÉ | — | Aucun référentiel U1–U17 retrouvé | Audit complet restant |
+
+### 3. Matrice de dépendances et gouvernance
+
+- Inventaire GitHub : **41 PR ouvertes** : #124, #125, #126, #127, #128, #129, #130, #131, #132, #133, #134, #135, #137, #139, #140, #141, #142, #143, #144, #145, #146, #147, #148, #149, #150, #151, #152, #153, #158, #159, #160, #161, #162, #163, #164, #166, #167, #168, #170, #171, #172. #165 et #169 sont fermées. Le registre Notion ne contient pas encore les fiches #170–#172 et ne répertorie pas #165.
+- #128 (48/48 fichiers) et #160 (8/8) sont inclus dans le périmètre de fichiers de #162 ; #159 (6/6) est également repris. Ne pas fusionner ces branches séparément.
+- #127 et #162 sont divergentes, pas une chaîne parent-enfant : comparaison GitHub 124 commits en avance / 62 en retard, base commune `5ecf70...`, 29 fichiers en commun. Issue #121 maintient #127 comme priorité active ; le centre Notion conserve une ancienne séquence #162. Décision propriétaire requise.
+- #164 est enfant direct de #162 (12 commits d'avance, 0 de retard). #170 est enfant direct de #164 (7/0). #171 repose sur une ancienne base #170 et a un commit de retard sur le HEAD #170 actuel. #172 est enfant direct de #171 et descendant de #164 ; il est en retard d'un commit sur #170 actuel. Rebaser et retester avant toute fusion.
+- #153 : 70 fichiers / 62 commits ; recouvrements : 38 fichiers avec #162, 23 avec #127, 6 avec #164, 4 avec #166. Branche concurrente à haut risque ; ne pas fusionner en bloc.
+- #166 cible #162 mais sa branche source diverge de la base. Le merge ref de test ne remplace pas une preuve des deux parents.
+- #129 → #135 et #124 → #134 sont des lignées directes. #130/#131 reposent sur un ancien SHA #124 ; #143 repose sur un ancien SHA #127. #139/#158 et #144/#145 sont des alternatives qui se chevauchent : ne pas fusionner les deux implémentations.
+- #167 n'a aucun fichier modifié ; aucune implémentation UI plate ne peut être déclarée livrée.
+- Le centre de contrôle Notion affiche encore un ancien total de 35 PR ouvertes ; le relevé GitHub est de 41. Les numéros et SHA doivent être réconciliés avant la prochaine décision de merge.
+
+### 4. Décision et arrêt
+
+**NO-GO merge / NO-GO production.** Priorités : corriger les gates et le socle main ; décider formellement #127 vs #162 ; bloquer la suppression scanner de #153 ; garantir la stabilité des IDs ; conserver les sauvegardes SQLite/Gemma ; configurer les SHA-256 officiels Gemma ; corriger la signature Release ; choisir un seul writer de statistiques ; rétablir playlists et tests physiques.
+
+Aucune migration, suppression, fusion, publication, distribution APK ou modification de `main` n'a été effectuée. STOP jusqu'à validation explicite du propriétaire.
