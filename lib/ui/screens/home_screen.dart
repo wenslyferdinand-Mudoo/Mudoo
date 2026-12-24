@@ -8,11 +8,13 @@ import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
 import '../../providers/library_provider.dart';
+import '../../providers/playlist_provider.dart';
 import '../../providers/quick_playlists_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'futurist_now_playing_screen.dart';
+import 'playlist_detail_screen.dart';
 
 /// ============================================
 /// HOME SCREEN - MUDOO
@@ -791,7 +793,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         .take(30)
         .toList();
 
-    if (matches.isEmpty) {
+    // Canonical SQLite-backed playlists — never the legacy
+    // SharedPreferences duplicate. A user's own playlists must be
+    // findable by name from the home search.
+    final playlistMatches = ref
+        .watch(playlistProvider)
+        .where((p) => p.name.toLowerCase().contains(q))
+        .take(10)
+        .toList();
+
+    if (matches.isEmpty && playlistMatches.isEmpty) {
       return Padding(
         padding: const EdgeInsets.all(MudooTheme.spaceLg),
         child: Center(
@@ -806,15 +817,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
 
     return Column(
-      children: matches.asMap().entries.map((e) {
-        final t = e.value;
-        return _TrackListTile(
-          rank: e.key + 1,
-          track: t,
-          playCount: PlayHistoryService().getPlayCount(t.id),
-          onTap: () => _playTrack(t, matches),
-        );
-      }).toList(),
+      children: [
+        ...playlistMatches.map(
+          (p) => ListTile(
+            leading: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: MudooTheme.accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+              ),
+              child: const Icon(
+                Icons.queue_music_rounded,
+                color: MudooTheme.accent,
+              ),
+            ),
+            title: Text(
+              p.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: context.adaptiveText),
+            ),
+            subtitle: Text(
+              l10n.playlistSongsCount(p.trackCount),
+              style: TextStyle(color: context.adaptiveMutedText),
+            ),
+            onTap: () {
+              HapticService().tap();
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => PlaylistDetailScreen(
+                    title: p.name,
+                    icon: Icons.queue_music_rounded,
+                    color: MudooTheme.accent,
+                    tracks: p.tracks,
+                    userPlaylist: p,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        ...matches.asMap().entries.map((e) {
+          final t = e.value;
+          return _TrackListTile(
+            rank: e.key + 1,
+            track: t,
+            playCount: PlayHistoryService().getPlayCount(t.id),
+            onTap: () => _playTrack(t, matches),
+          );
+        }),
+      ],
     );
   }
 

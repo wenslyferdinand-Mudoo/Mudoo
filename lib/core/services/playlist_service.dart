@@ -18,9 +18,22 @@ enum SmartPlaylistType {
   dailyMix,
 }
 
-/// Service CRUD pour les playlists utilisateur Mudoo.
-/// Persistance via SharedPreferences (JSON) + SQLite for smart playlists.
-/// Clé : mudoo_playlists
+/// LEGACY playlist service — DEPRECATED, kept for data preservation only.
+///
+/// This service stores user playlists in a SharedPreferences JSON blob
+/// (`mudoo_playlists`) — a parallel persistence stack that violates the
+/// SQLite single-source-of-truth architecture. The canonical path is
+/// `features/playlist/services/playlist_service.dart` backed by the
+/// `playlists`/`playlist_tracks` SQLite tables.
+///
+/// Nothing here is deleted: existing user data in SharedPreferences
+/// remains intact and readable until a validated migration (lots C/E)
+/// merges it into SQLite with backup, integrity checks and rollback.
+/// Do not write new playlists through this class.
+@Deprecated(
+  'Use features/playlist/services/playlist_service.dart (SQLite SSOT). '
+  'This legacy class is preserved read-only for existing user data.',
+)
 class PlaylistService {
   PlaylistService._();
 

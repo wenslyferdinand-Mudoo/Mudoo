@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/search_result.dart';
-import '../models/playlist_model.dart';
 import '../services/search_engine.dart';
-import '../core/services/playlist_service.dart';
 import 'library_provider.dart';
+import 'playlist_provider.dart';
 
 // ── State ─────────────────────────────────────────────────────
 
@@ -50,6 +49,10 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   Future<void> _init() async {
     await SearchEngine.instance.initialize();
+    // Force canonical playlist provider instantiation NOW — otherwise its
+    // first lazy read during a search would return the not-yet-loaded
+    // empty state and playlist results would silently vanish.
+    _ref.read(playlistProvider);
     final tracks = _ref.read(libraryProvider).tracks;
     state = state.copyWith(
       recentSearches: SearchEngine.instance.recentSearches,
@@ -74,7 +77,10 @@ class SearchNotifier extends StateNotifier<SearchState> {
 
   void _runSearch(String query) {
     final tracks = _ref.read(libraryProvider).tracks;
-    final playlists = _loadedPlaylists;
+    // Canonical source: the SQLite-backed playlist provider — never the
+    // legacy SharedPreferences duplicate (which made playlist search
+    // return stale or empty results).
+    final playlists = _ref.read(playlistProvider);
     final results = SearchEngine.instance.search(
       query,
       tracks: tracks,
@@ -109,14 +115,6 @@ class SearchNotifier extends StateNotifier<SearchState> {
     state = state.copyWith(
       suggestions: SearchEngine.instance.dynamicSuggestions(tracks),
     );
-  }
-
-  // ── Helpers ───────────────────────────────────────────────
-
-  static List<Playlist> _loadedPlaylists = [];
-
-  static Future<void> preloadPlaylists() async {
-    _loadedPlaylists = await PlaylistService.loadAll();
   }
 
   @override
