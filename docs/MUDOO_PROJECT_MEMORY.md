@@ -1059,3 +1059,39 @@ Digest MD5 identique à `md5.convert(readAsBytes)` : les `file_hash` existants r
 - [x] `flutter analyze` 0 issue · `flutter test` 187/187
 - [ ] CI sur `b16ca23`/`a7d48d7` à surveiller
 - [ ] Reste : splash natif raster néon, stockage S9+, wrapper Gradle, merges PRs
+
+## MUDOO-LOG-0028 — 2026-12-24 : `fix/sqlite-ssot-audit` — Rapport de recette : 14 échecs corrigés + demandes UI (`3663f31`, poussé)
+
+**Contexte.** Rapport de recette utilisateur « Mudoo Diagnostic » : 62/76 validés, 14 échecs (§2, §5, §8, §9, §10, §11, §12). Plus 3 demandes UI : couleur du titre en lecture, marquee mini player, reset pill humeur au lancement.
+
+### Correctifs rapport (tous validés sur S9+ `com.mudoo.player.diag`)
+
+- **§2 APK Diagnostic** — `applicationIdSuffix = ".diag"` sur debug + `resValue app_name "Mudoo Diagnostic"` + label manifest `@string/app_name` → **deux icônes distinctes** « Mudoo »/« Mudoo Diagnostic » installées côte à côte, données isolées. Firebase : `google-services.json` déplacé dans `src/release/` + `missingGoogleServicesStrategy IGNORE` (évite le crash de conflit des builds debug).
+- **§5 Diagnostic du scan** — nouvel écran Settings → Bibliyotèk → « Diagnostic du scan » (`scan_diagnostics_screen.dart`). Vérifié on-device : fichiers trouvés **953**, chemins canoniques **953**, alias ignorés **0**, pistes mémoire **953**, lignes SQLite **953**, **chemins résolus ≠ bruts = 0** (exigence exacte du rapport), dernier scan horodaté.
+- **§8 Playlists** — crash déterministe à la création **corrigé** (pop de la sheet avec TextField focalisé/IME ouvert → assertion `_dependents.isEmpty` ; fix : unfocus + post-frame pop + disposal différé des controllers, dans `playlists_screen` et `futurist_now_playing_screen`). Flux complet validé : créer « ZoukTest » ✓ → ajouter « 1da Banton » via Now Playing ⋮ → Add to Playlist ✓ → titre visible dans le détail avec durée 02:28 ✓ → **1 chante persiste après kill+relaunch** ✓. « love » (2 titres) intacte.
+- **§9 Compteurs** — init `AppEventService`/`PersistenceEngine`/`DashboardService` câblée dans `initialization_manager` (étape « Bus événements » après UnifiedAudioService) + clés payload `songPlayed` alignées (`trackId`/`songId`/`durationMs`). Vérifié : « Jwe » 20 → **21** après lectures.
+- **§10 Commandes Now Playing** — visibles sans défilement (contrôles hors du scroll, paddings compressés). Vérifié portrait + paysage.
+- **§11 Rotation** — `user_rotation 1` forcé : playlist detail ET Now Playing en paysage **sans crash ni overflow**. Rotation auto restaurée.
+- **§12 Persistance** — kill + relance : ZoukTest 1 chante, love 2 titres, favoris 1, historique 11, stats 953/74.2h/21, lecture restaurée. **App normale `com.mudoo.player` : favori « 528Hz » rouge intact** ✅ — les deux apps coexistent sans se polluer (prefs séparées : normale fr+clair, diag ht+sombre).
+
+### Demandes UI (même commit)
+
+- Titre piste en lecture → **couleur accent** dans Bibliothèque (`ValueListenableBuilder` sur `currentTrack`).
+- **MarqueeText** nouveau widget (`lib/ui/widgets/common/marquee_text.dart`) — défilement droite→gauche en boucle si le titre déborde, intégré au mini player. **Bug trouvé en test** : `OverflowBox` en hauteur non bornée → « BOTTOM OVERFLOWED BY Infinity » ; fix = hauteur bornée à celle du texte, couvert par `test/widgets/marquee_text_test.dart`. Vérifié on-device (« #1 Sad Songs Playlist » défile en boucle).
+- Pills humeur : `_selectedMood = -1` au lancement (aucune présélection).
+- Barre de recherche Bibliothèque : `InputBorder.none` explicite sur tous les états (un seul contour).
+
+**Validation.** `flutter analyze` 0 erreur (29 infos cosmétiques pré-existants) · `flutter test` **188/188** · `dart format` appliqué aux 15 fichiers touchés.
+
+**Checklist :**
+- [x] §2 deux icônes distinctes Mudoo / Mudoo Diagnostic — vérifié installé
+- [x] §5 compteurs diagnostic remplis + chemins résolus = 0 — capture on-device
+- [x] §8 créer/ajouter/accéder/conserver playlists — crash fixé, flux complet vérifié
+- [x] §9 compteurs Écoutes/Durée incrémentent — Jwe 20→21
+- [x] §10 commandes visibles sans défilement — portrait + paysage
+- [x] §11 rotation sans problème — paysage vérifié sur 2 écrans
+- [x] §12 persistance diag + app normale intacte
+- [x] Marquee mini player + accent titre + reset pill + contour recherche
+- [x] `flutter test` 188/188 · analyze 0 erreur · commit `3663f31` poussé
+- [ ] CI sur `3663f31` à surveiller
+- [ ] Reste : re-scan QA complet utilisateur, splash natif raster néon, merges PRs (#171 roadmap, #168 workflow QA, #166), `dash_total_ms` agrégation faible (follow-up PR172), race `_pendingHistoryTrackId` (follow-up PR172)
