@@ -13,6 +13,7 @@ import '../../providers/quick_playlists_provider.dart';
 import '../../services/audio_library_manager.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../../ui/widgets/common/playing_indicator.dart';
 import 'futurist_now_playing_screen.dart';
 import 'playlist_detail_screen.dart';
 
@@ -827,9 +828,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 color: MudooTheme.accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
               ),
-              child: const Icon(
-                Icons.queue_music_rounded,
+              child: PlaylistMembershipBars(
+                trackIds: p.tracks.map((t) => t.id).toSet(),
                 color: MudooTheme.accent,
+                height: 14,
+                barWidth: 2.5,
+                gap: 2,
+                inactive: const Icon(
+                  Icons.queue_music_rounded,
+                  color: MudooTheme.accent,
+                ),
               ),
             ),
             title: Text(

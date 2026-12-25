@@ -26,6 +26,9 @@ import 'package:mudoo/ui/screens/main_screen.dart';
 import 'package:mudoo/ui/screens/profile_screen.dart';
 import 'package:mudoo/ui/screens/settings_screen.dart';
 import 'package:mudoo/ui/theme/app_theme.dart';
+import 'package:mudoo/models/audio_track.dart';
+import 'package:mudoo/ui/screens/playlist_detail_screen.dart';
+import 'package:mudoo/ui/widgets/common/playing_indicator.dart';
 
 // ════════════════════════════════════════════════════════════
 // HELPER — testable MaterialApp + ProviderScope
@@ -58,6 +61,65 @@ Widget buildTestApp({
 // ════════════════════════════════════════════════════════════
 
 void main() {
+  group('Playlist playback indicators', () {
+    testWidgets('membership keeps its fallback before audio initialization', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const PlaylistMembershipBars(
+            trackIds: {'track-1'},
+            inactive: Text('Playlist inactive'),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Playlist inactive'), findsOneWidget);
+      expect(find.byType(PlayingBarsIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('artwork overlay stays hidden before audio initialization', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          child: const CurrentTrackPlayingOverlay(trackId: 'track-1'),
+        ),
+      );
+      expect(find.byType(PlayingBarsIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('playlist detail renders a track before audio initialization', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestApp(
+          child: PlaylistDetailScreen(
+            title: 'Playlist test',
+            icon: Icons.queue_music,
+            color: Colors.teal,
+            tracks: [
+              AudioTrack(
+                id: 'track-1',
+                path: '/music/track.mp3',
+                title: 'Track test',
+                artist: 'Artist test',
+                album: 'Album test',
+                durationMs: 60000,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Track test'), findsOneWidget);
+      expect(find.byType(PlayingBarsIndicator), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   setUp(() {
     // SharedPreferences vide — évite MissingPluginException dans les notifiers
     SharedPreferences.setMockInitialValues({});
@@ -70,7 +132,14 @@ void main() {
     testWidgets('MudooApp démarre dans ProviderScope sans crash', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false, homeOverride: MainScreen())));
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MudooApp(
+            initializeAudioService: false,
+            homeOverride: MainScreen(),
+          ),
+        ),
+      );
       // Avance les transitions sans attendre les animations périodiques.
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(MaterialApp), findsOneWidget);
@@ -79,7 +148,14 @@ void main() {
     testWidgets('MudooApp affiche MainScreen comme écran principal', (
       tester,
     ) async {
-      await tester.pumpWidget(const ProviderScope(child: MudooApp(initializeAudioService: false, homeOverride: MainScreen())));
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: MudooApp(
+            initializeAudioService: false,
+            homeOverride: MainScreen(),
+          ),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(MainScreen), findsOneWidget);
     });
@@ -475,16 +551,17 @@ void main() {
       expect(find.text('247'), findsOneWidget);
     });
 
-    testWidgets('Onglet Historique affiche un artiste de l’historique de démonstration (Zenglen)', (
-      tester,
-    ) async {
-      await tester.pumpWidget(profileApp());
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('Historique').first);
-      await tester.pump(const Duration(milliseconds: 350));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Zenglen'), findsOneWidget);
-    });
+    testWidgets(
+      'Onglet Historique affiche un artiste de l’historique de démonstration (Zenglen)',
+      (tester) async {
+        await tester.pumpWidget(profileApp());
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(find.text('Historique').first);
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.text('Zenglen'), findsOneWidget);
+      },
+    );
 
     testWidgets('Onglet EN — labels des tabs en anglais', (tester) async {
       await tester.pumpWidget(profileApp(locale: const Locale('en')));
@@ -563,8 +640,20 @@ void main() {
       await tester.tap(find.text('Sauvegarder'));
       await tester.pump(const Duration(milliseconds: 500));
       // Nouveau nom et nouvelles initiales JB attendus
-      expect(find.descendant(of: find.byType(FlexibleSpaceBar), matching: find.text('Jean Baptiste')), findsOneWidget);
-      expect(find.descendant(of: find.byType(FlexibleSpaceBar), matching: find.text('JB')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FlexibleSpaceBar),
+          matching: find.text('Jean Baptiste'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(FlexibleSpaceBar),
+          matching: find.text('JB'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('Modifier la bio met à jour le header', (tester) async {
@@ -583,7 +672,13 @@ void main() {
       await tester.enterText(bioField, 'Nouvelle bio de test');
       await tester.tap(find.text('Sauvegarder'));
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.descendant(of: find.byType(FlexibleSpaceBar), matching: find.text('Nouvelle bio de test')), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(FlexibleSpaceBar),
+          matching: find.text('Nouvelle bio de test'),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets("Taper sur l'icône caméra de l'avatar ouvre le modal", (

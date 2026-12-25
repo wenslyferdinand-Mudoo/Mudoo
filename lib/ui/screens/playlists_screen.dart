@@ -10,6 +10,7 @@ import '../../providers/playlist_provider.dart';
 import '../../providers/quick_playlists_provider.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../../ui/widgets/common/playing_indicator.dart';
 import 'playlist_detail_screen.dart';
 
 // ─── Neon palette ─────────────────────────────────────────────────────────────
@@ -342,6 +343,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                       playlist: sys,
                       color: color,
                       trackCount: tracks.length,
+                      trackIds: tracks.map((t) => t.id).toSet(),
                       onTap: () => _openSystemPlaylist(sys, tracks, color),
                     );
                   }),
@@ -490,12 +492,14 @@ class _SystemPlaylistTile extends StatelessWidget {
   final _SysPlaylist playlist;
   final Color color;
   final int trackCount;
+  final Set<String> trackIds;
   final VoidCallback onTap;
 
   const _SystemPlaylistTile({
     required this.playlist,
     required this.color,
     required this.trackCount,
+    required this.trackIds,
     required this.onTap,
   });
 
@@ -514,7 +518,10 @@ class _SystemPlaylistTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           color: color,
         ),
-        child: Icon(playlist.icon, color: Colors.white, size: 24),
+        child: PlaylistMembershipBars(
+          trackIds: trackIds,
+          inactive: Icon(playlist.icon, color: Colors.white, size: 24),
+        ),
       ),
       title: Text(
         playlist.name,
@@ -619,13 +626,16 @@ class _UserPlaylistTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
           color: tileColors[0],
         ),
-        child: Center(
-          child: Text(
-            playlist.name.isNotEmpty ? playlist.name[0].toUpperCase() : '?',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+        child: PlaylistMembershipBars(
+          trackIds: playlist.tracks.map((t) => t.id).toSet(),
+          inactive: Center(
+            child: Text(
+              playlist.name.isNotEmpty ? playlist.name[0].toUpperCase() : '?',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
