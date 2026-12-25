@@ -612,6 +612,13 @@ class UnifiedAudioService extends BaseAudioHandler
     } catch (e) {
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
+      // Reset playback flags: a failed source (missing file, decode
+      // error) must not leave the UI in a "playing" state — Mudoo-Web
+      // contract: onPlaybackError → setIsPlaying(false).
+      isPlaying.value = false;
+      playbackReady.value = false;
+      isBuffering.value = false;
+      _syncPlaybackStateToMediaSession();
     }
   }
 
