@@ -2,6 +2,7 @@
 import '../../../../core/database/database_service.dart';
 import '../../../../models/audio_track.dart';
 import '../../../../core/logger.dart';
+import '../../../../services/file_availability_service.dart';
 
 /// ============================================================
 /// TRACK DAO — Data Access Object for audio tracks
@@ -107,6 +108,44 @@ class TrackDao {
     }
   }
 
+  // ── File availability (LOT G — non-destructive) ───────────
+  // Updates only `file_availability`. Never deletes rows, never
+  // touches relations, counters or the stored path.
+
+  Future<void> setAvailability(String trackId, FileAvailability status) async {
+    try {
+      final db = await _db.database;
+      await db.update(
+        _table,
+        {'file_availability': status.value},
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
+    } catch (e) {
+      Logger.error('TrackDao.setAvailability error: $e');
+    }
+  }
+
+  Future<FileAvailability> getAvailability(String trackId) async {
+    try {
+      final db = await _db.database;
+      final rows = await db.query(
+        _table,
+        columns: ['file_availability'],
+        where: 'id = ?',
+        whereArgs: [trackId],
+      );
+      if (rows.isEmpty) return FileAvailability.unknown;
+      return FileAvailability.fromDbValue(
+        rows.first['file_availability'] as String?,
+      );
+    } catch (e) {
+      Logger.error('TrackDao.getAvailability error: $e');
+      return FileAvailability.unknown;
+    }
+  }
+
+  /// Deletes all tracks (only used by tests and explicit user wipe).
   Future<void> deleteAll() async {
     try {
       final db = await _db.database;
@@ -174,5 +213,6 @@ class TrackDao {
     lastModified: row['date_modified'] != null
         ? DateTime.fromMillisecondsSinceEpoch(row['date_modified'] as int)
         : null,
+    fileAvailability: row['file_availability'] as String?,
   );
 }

@@ -188,6 +188,20 @@ class MudooDatabase implements RecommendationDataSource {
         );
       }
     }
+
+    if (oldVersion < 5) {
+      // Migration v5 : disponibilité du fichier source (LOT G).
+      // Colonne additive — aucune ligne supprimée, aucune donnée
+      // existante modifiée ; le défaut 'unknown' marque les pistes
+      // jamais vérifiées sans jamais les confondre avec 'missing'.
+      final columns = await db.rawQuery('PRAGMA table_info(tracks)');
+      final columnNames = columns.map((c) => c['name'] as String).toSet();
+      if (!columnNames.contains('file_availability')) {
+        await db.execute(
+          "ALTER TABLE tracks ADD COLUMN file_availability TEXT DEFAULT 'unknown'",
+        );
+      }
+    }
   }
 
   /// Close database connection

@@ -30,6 +30,7 @@ class AudioTrack {
   final double? languageConfidence;
   final String? country;
   final bool hasEmbeddedArt;
+  final String? fileAvailability;
 
   /// Titre affichable pré-calculé pour la performance
   final String displayTitle;
@@ -78,13 +79,13 @@ class AudioTrack {
     this.languageConfidence,
     this.country,
     this.hasEmbeddedArt = false,
-  })  : displayTitle = _computeDisplayTitle(title, path),
-        titleLower = title.toLowerCase(),
-        artistLower = artist.toLowerCase(),
-        albumLower = album.toLowerCase(),
-        genreLower = (genre ?? '').toLowerCase(),
-        searchString =
-            _computeSearchString(title, artist, album, genre, path);
+    this.fileAvailability,
+  }) : displayTitle = _computeDisplayTitle(title, path),
+       titleLower = title.toLowerCase(),
+       artistLower = artist.toLowerCase(),
+       albumLower = album.toLowerCase(),
+       genreLower = (genre ?? '').toLowerCase(),
+       searchString = _computeSearchString(title, artist, album, genre, path);
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -134,10 +135,7 @@ class AudioTrack {
   /// Nettoie un titre issu d'un nom de fichier : les underscores
   /// deviennent des espaces et les espaces multiples sont fusionnés.
   static String cleanDisplayTitle(String value) {
-    return value
-        .replaceAll('_', ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    return value.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   /// Calcule la chaîne de recherche normalisée (interne)

@@ -8,7 +8,7 @@
 library mudoo.database.schema;
 
 /// Media Library Database Version
-const int MEDIA_LIBRARY_DB_VERSION = 4;
+const int MEDIA_LIBRARY_DB_VERSION = 5;
 
 /// =====================================================
 /// TABLE: tracks - Complete media index
@@ -62,7 +62,8 @@ CREATE TABLE IF NOT EXISTS tracks (
   language_confidence REAL,
   fingerprint TEXT,
   is_identified INTEGER DEFAULT 0,
-  unidentified_fingerprint_data TEXT
+  unidentified_fingerprint_data TEXT,
+  file_availability TEXT DEFAULT 'unknown'
 );
 ''';
 
