@@ -342,6 +342,30 @@ jobs:
       - name: Build production Release APK as Firebase regression check
         run: flutter build apk --release --verbose
 
+      # Apply the ABI-filter workaround only in this disposable CI checkout.
+      # The production/default Gradle configuration remains unchanged.
+      - name: Prepare Gradle for split-per-ABI diagnostic build
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          original = """        ndk {
+                      abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                  }"""
+          replacement = """        if (System.getenv("MUDOO_SPLIT_PER_ABI") != "true") {
+                      ndk {
+                          abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+                      }
+                  }"""
+          if source.count(original) != 1:
+              raise SystemExit("Expected exactly one ndk.abiFilters block; refusing an ambiguous CI patch.")
+          path.write_text(source.replace(original, replacement, 1))
+          print("Applied temporary Gradle guard for split-per-ABI build.")
+          PY
+
       # Build the ARM64 split directly. Never rewrite or strip native libraries from a signed APK.
       - name: Build isolated ARM64 diagnostic debug APK
         env:
