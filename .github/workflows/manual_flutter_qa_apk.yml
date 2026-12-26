@@ -357,7 +357,7 @@ jobs:
               '            abiFilters += listOf("arm64-v8a", "armeabi-v7a")\n'
               '        }'
           )
-          guarded = (
+          replacement = (
               '        if (System.getenv("MUDOO_SPLIT_PER_ABI") != "true") {\n'
               '            ndk {\n'
               '                abiFilters += listOf("arm64-v8a", "armeabi-v7a")\n'
