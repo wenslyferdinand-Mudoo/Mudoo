@@ -37,9 +37,12 @@ android {
         // Enable multidex for large app support
         multiDexEnabled = true
 
-        // Configuration optimisée pour Galaxy S9+
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        // Keep the normal APK ABI set. Flutter's --split-per-abi adds its own
+        // ABI filters, so omit ndk.abiFilters only for that dedicated CI build.
+        if (System.getenv("MUDOO_SPLIT_PER_ABI") != "true") {
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
         }
     }
 
