@@ -1,0 +1,508 @@
+name: Manual Flutter QA and Android Debug APK
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - ci/manual-android-debug-apk
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-flutter-qa-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  validate-main-and-c:
+    name: Validate ${{ matrix.ref }} (analyze + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ref: main
+            expected_sha: 844487ef8e9de981b1d03a7ab37f37fb329ec25a
+          - ref: fix/l10n-restore-missing-getters
+            expected_sha: eb0b10399a27e0fdc6e8ccb8b390f2e843f531ee
+          - ref: integration/p0-pr128-pr160-consolidation
+            expected_sha: f75d8822ab3092de7ec38be8751d938d6ade21c8
+    steps:
+      - name: Checkout exact validation ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+
+      - name: Verify checked-out ref and SHA
+        id: checkout_info
+        env:
+          REF_NAME: ${{ matrix.ref }}
+          EXPECTED_SHA: ${{ matrix.expected_sha }}
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          echo "actual_sha=$actual_sha" >> "$GITHUB_OUTPUT"
+          echo "## Checkout identity" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Requested ref: ${REF_NAME}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Expected SHA: ${EXPECTED_SHA}" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Actual SHA: ${actual_sha}" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Checkout SHA mismatch for ${REF_NAME}"
+            exit 1
+          fi
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.0
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Run analyze and tests with real exit codes
+        id: qa
+        if: always()
+        shell: bash
+        run: |
+          set +e
+
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log
+          analyze_exit=${PIPESTATUS[0]}
+          analyze_errors="$(grep -cF 'error •' analyze.log || true)"
+          analyze_errors="${analyze_errors:-0}"
+          analyze_issues="$(grep -Eo '[0-9]+ issues found' analyze.log | tail -n 1 | grep -Eo '^[0-9]+' || true)"
+          analyze_issues="${analyze_issues:-unknown}"
+
+          flutter test 2>&1 | tee test.log
+          test_exit=${PIPESTATUS[0]}
+
+          # Prefer Flutter's final human-readable summary; it is more reliable than
+          # transient progress lines, which vary with terminal/CI output.
+          test_summary="$(grep -Eo '[0-9]+ tests passed(, [0-9]+ failed)?' test.log | tail -n 1 || true)"
+          if [[ -n "$test_summary" ]]; then
+            tests_passed="$(sed -E 's/^([0-9]+) tests passed.*/\1/' <<< "$test_summary")"
+            tests_failed="$(sed -nE 's/^[0-9]+ tests passed, ([0-9]+) failed$/\1/p' <<< "$test_summary")"
+            tests_failed="${tests_failed:-0}"
+            test_summary_status="reported"
+          else
+            tests_passed="unknown"
+            tests_failed="unknown"
+            test_summary_status="not-reported"
+          fi
+
+          printf 'Flutter test summary parsed: %s\n' "${test_summary:-NOT FOUND}"
+          printf 'Flutter test counters: passed=%s failed=%s status=%s\n' "$tests_passed" "$tests_failed" "$test_summary_status"
+          printf 'Flutter analyze counters: errors=%s issues=%s exit=%s\n' "$analyze_errors" "$analyze_issues" "$analyze_exit"
+
+          {
+            echo "analyze_exit=$analyze_exit"
+            echo "analyze_errors=$analyze_errors"
+            echo "analyze_issues=$analyze_issues"
+            echo "test_exit=$test_exit"
+            echo "tests_passed=$tests_passed"
+            echo "tests_failed=$tests_failed"
+            echo "test_summary_status=$test_summary_status"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            printf '%s\n' "## Exact Flutter QA results — ${{ matrix.ref }}"
+            printf '%s\n' "- Checkout SHA: ${{ steps.checkout_info.outputs.actual_sha }}"
+            printf '%s\n' '- Command: `flutter analyze --no-fatal-infos`'
+            printf '%s\n' "- Real exit code (Bash PIPESTATUS[0]): $analyze_exit"
+            printf '%s\n' "- Analyzer error lines: $analyze_errors"
+            printf '%s\n' "- Analyzer total issues: $analyze_issues"
+            printf '%s\n' '- Command: `flutter test`'
+            printf '%s\n' "- Real exit code (Bash PIPESTATUS[0]): $test_exit"
+            if [[ "$test_summary_status" == "reported" ]]; then
+              printf '%s\n' "- Tests passed: $tests_passed"
+              printf '%s\n' "- Tests failed: $tests_failed"
+            else
+              printf '%s\n' '- Tests passed: not reported by Flutter'
+              printf '%s\n' '- Tests failed: not reported by Flutter'
+              printf '%s\n' '  - Inspect the uploaded raw test.log for the failure details.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          # Do not hide failures here; the final gate fails the job after the summary is written.
+          exit 0
+
+      - name: Upload raw QA logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: flutter-qa-logs-${{ matrix.ref == 'main' && 'main' || 'c' }}-${{ github.run_number }}
+          path: |
+            analyze.log
+            test.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Enforce actual command exit codes
+        if: always() && steps.qa.outcome == 'success'
+        env:
+          ANALYZE_EXIT: ${{ steps.qa.outputs.analyze_exit }}
+          TEST_EXIT: ${{ steps.qa.outputs.test_exit }}
+        shell: bash
+        run: |
+          if [[ "$ANALYZE_EXIT" != "0" || "$TEST_EXIT" != "0" ]]; then
+            echo "::error::Flutter QA failed: analyze exit=$ANALYZE_EXIT, test exit=$TEST_EXIT"
+            exit 1
+          fi
+
+  validate-pr166-merge:
+    name: Validate PR 166 merge ref (analyze + tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact PR 166 merge ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: refs/pull/166/merge
+          persist-credentials: false
+
+      - name: Verify checked-out merge SHA
+        env:
+          EXPECTED_SHA: 4a287d5b8a635026905ef8f8719ccec7e51fbdce
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          echo "actual_sha=$actual_sha" >> "$GITHUB_OUTPUT"
+          echo "Expected PR 166 merge SHA: $EXPECTED_SHA"
+          echo "Actual PR 166 merge SHA: $actual_sha"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::PR 166 merge ref SHA mismatch"
+            exit 1
+          fi
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.0
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Run analyze and tests with real exit codes
+        id: qa
+        if: always()
+        env:
+          EXPECTED_SHA: 4a287d5b8a635026905ef8f8719ccec7e51fbdce
+        shell: bash
+        run: |
+          set +e
+          flutter analyze --no-fatal-infos 2>&1 | tee analyze.log
+          analyze_exit=${PIPESTATUS[0]}
+          analyze_errors="$(grep -cF 'error •' analyze.log || true)"
+          analyze_errors="${analyze_errors:-0}"
+          analyze_issues="$(grep -Eo '[0-9]+ issues found' analyze.log | tail -n 1 | grep -Eo '^[0-9]+' || true)"
+          analyze_issues="${analyze_issues:-unknown}"
+
+          flutter test 2>&1 | tee test.log
+          test_exit=${PIPESTATUS[0]}
+          test_summary="$(grep -Eo '[0-9]+ tests passed(, [0-9]+ failed)?' test.log | tail -n 1 || true)"
+          if [[ -n "$test_summary" ]]; then
+            tests_passed="$(sed -E 's/^([0-9]+) tests passed.*/\1/' <<< "$test_summary")"
+            tests_failed="$(sed -nE 's/^[0-9]+ tests passed, ([0-9]+) failed$/\1/p' <<< "$test_summary")"
+            tests_failed="${tests_failed:-0}"
+            test_summary_status="reported"
+          else
+            tests_passed="unknown"
+            tests_failed="unknown"
+            test_summary_status="not-reported"
+          fi
+
+          echo "Flutter test summary parsed: ${test_summary:-NOT FOUND}"
+          echo "Flutter test counters: passed=$tests_passed failed=$tests_failed status=$test_summary_status"
+          echo "Flutter analyze counters: errors=$analyze_errors issues=$analyze_issues exit=$analyze_exit"
+
+          {
+            echo "analyze_exit=$analyze_exit"
+            echo "analyze_errors=$analyze_errors"
+            echo "analyze_issues=$analyze_issues"
+            echo "test_exit=$test_exit"
+            echo "tests_passed=$tests_passed"
+            echo "tests_failed=$tests_failed"
+            echo "test_summary_status=$test_summary_status"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            printf '%s\n' '## PR 166 synthetic merge QA'
+            printf '%s\n' "- Checkout SHA: $EXPECTED_SHA"
+            printf '%s\n' "- Analyze exit: $analyze_exit; errors: $analyze_errors; issues: $analyze_issues"
+            printf '%s\n' "- Test exit: $test_exit; passed: $tests_passed; failed: $tests_failed"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Upload PR 166 merge QA logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr166-merge-qa-logs-${{ github.run_number }}
+          path: |
+            analyze.log
+            test.log
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Enforce PR 166 merge QA exit codes
+        if: always() && steps.qa.outcome == 'success'
+        env:
+          ANALYZE_EXIT: ${{ steps.qa.outputs.analyze_exit }}
+          TEST_EXIT: ${{ steps.qa.outputs.test_exit }}
+        shell: bash
+        run: |
+          if [[ "$ANALYZE_EXIT" != "0" || "$TEST_EXIT" != "0" ]]; then
+            echo "::error::PR 166 merge QA failed: analyze=$ANALYZE_EXIT, tests=$TEST_EXIT"
+            exit 1
+          fi
+
+  build-diagnostic-apk:
+    name: Build isolated diagnostic APK after PR 166 validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    needs: validate-pr166-merge
+    if: needs.validate-pr166-merge.result == 'success'
+    # This job is CI-only and never uploads/distributes a Release APK.
+    # The project requires this explicit opt-in to use debug signing for Release validation.
+    env:
+      MUDOO_ALLOW_DEBUG_RELEASE_SIGNING: 'true'
+    steps:
+      - name: Checkout the exact validated PR 166 merge ref
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: refs/pull/166/merge
+          persist-credentials: false
+
+      - name: Verify diagnostic build SHA
+        env:
+          EXPECTED_SHA: 4a287d5b8a635026905ef8f8719ccec7e51fbdce
+        shell: bash
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          echo "Expected diagnostic SHA: $EXPECTED_SHA"
+          echo "Actual diagnostic SHA: $actual_sha"
+          if [[ "$actual_sha" != "$EXPECTED_SHA" ]]; then
+            echo "::error::Diagnostic build SHA mismatch"
+            exit 1
+          fi
+
+      - name: Set up JDK 21 for Android Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Verify Java runtime
+        run: java -version
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.0
+          cache: true
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Verify Firebase variant configuration
+        shell: bash
+        run: |
+          test -f android/app/src/release/google-services.json
+          if [[ -f android/app/google-services.json ]]; then
+            echo "::error::Root google-services.json must stay absent so the .diag debug variant does not inherit the production Firebase client"
+            exit 1
+          fi
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path("android/app/src/release/google-services.json").read_text())
+          packages = [
+              client.get("client_info", {}).get("android_client_info", {}).get("package_name")
+              for client in config.get("client", [])
+          ]
+          if "com.mudoo.player" not in packages:
+              raise SystemExit("Release Firebase config is missing com.mudoo.player")
+          if "com.mudoo.player.diag" in packages:
+              raise SystemExit("Diagnostic build must not reuse a production Firebase app registration")
+          print("Release Firebase client verified; diagnostic debug variant intentionally has no Firebase client.")
+          PY
+          cd android
+          ./gradlew :app:processReleaseGoogleServices :app:processDebugGoogleServices --stacktrace
+
+      - name: Build production Release APK as Firebase regression check
+        run: flutter build apk --release --verbose
+
+      # Apply the ABI-filter workaround only in this disposable CI checkout.
+      # The production/default Gradle configuration remains unchanged.
+      - name: Prepare Gradle for split-per-ABI diagnostic build
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          original = (
+              '        ndk {\n'
+              '            abiFilters += listOf("arm64-v8a", "armeabi-v7a")\n'
+              '        }'
+          )
+          replacement = (
+              '        if (System.getenv("MUDOO_SPLIT_PER_ABI") != "true") {\n'
+              '            ndk {\n'
+              '                abiFilters += listOf("arm64-v8a", "armeabi-v7a")\n'
+              '            }\n'
+              '        }'
+          )
+          if source.count(original) != 1:
+              raise SystemExit("Expected exactly one ndk.abiFilters block; refusing an ambiguous CI patch.")
+          path.write_text(source.replace(original, replacement, 1))
+          print("Applied temporary Gradle guard for split-per-ABI build.")
+          PY
+
+      # Build the ARM64 split directly. Never rewrite or strip native libraries from a signed APK.
+      - name: Build isolated ARM64 diagnostic debug APK
+        env:
+          MUDOO_SPLIT_PER_ABI: 'true'
+        run: flutter build apk --debug --split-per-abi --target-platform android-arm64 --verbose
+
+      - name: Verify diagnostic APK, ABI, merged manifest and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk_dir="build/app/outputs/flutter-apk"
+          echo "APK output directory contents:"
+          find build/app/outputs -maxdepth 4 -type f -name '*.apk' -printf '%p (%s bytes)\n' || true
+          # Flutter split-per-ABI output for the requested platform has a stable ABI-specific name.
+          apk_path="$apk_dir/app-arm64-v8a-debug.apk"
+          if [[ ! -s "$apk_path" ]]; then
+            echo "::error::Expected ARM64 split APK was not produced: $apk_path"
+            find "$apk_dir" -maxdepth 1 -type f -name '*debug.apk' -printf '%f (%s bytes)\\n' || true
+            exit 1
+          fi
+          echo "Verified APK path: $apk_path"
+
+          # Prefer the Android SDK environment exported by the runner/setup action.
+          # Fall back to Flutter's detected SDK path when both variables are absent.
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          if [[ -z "$sdk_root" ]]; then
+            sdk_root="$(flutter doctor -v 2>&1 | awk 'index($0, "Android SDK at ") { sub(/^.*Android SDK at /, ""); print; exit }')"
+          fi
+          if [[ -z "$sdk_root" || ! -d "$sdk_root" ]]; then
+            echo "::error::Could not resolve a valid Android SDK path from ANDROID_HOME, ANDROID_SDK_ROOT, or flutter doctor -v"
+            flutter doctor -v || true
+            exit 1
+          fi
+          if [[ ! -d "$sdk_root/build-tools" ]]; then
+            echo "::error::Android SDK build-tools directory is missing: $sdk_root/build-tools"
+            find "$sdk_root" -maxdepth 3 -type d -name build-tools -print || true
+            exit 1
+          fi
+          echo "Resolved Android SDK root: $sdk_root"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          # The badging subcommand is provided by aapt; aapt2 has a different dump interface.
+          aapt_path="$(find "$sdk_root/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          if [[ -z "$aapt_path" ]]; then
+            echo "::error::aapt (required for dump badging) was not found in Android build-tools"
+            find "$sdk_root/build-tools" -maxdepth 2 -type f -printf '%p\n' | head -n 40
+            exit 1
+          fi
+          echo "Using Android manifest tool: $aapt_path"
+          "$aapt_path" dump badging "$apk_path" > apk-metadata.txt
+          grep -F "package: name='com.mudoo.player.diag'" apk-metadata.txt
+          grep -F "application-label:'Mudoo Diagnostic'" apk-metadata.txt
+
+          unzip -Z1 "$apk_path" > apk-entries.txt
+          echo "Native library ABI entries:"
+          abi_entries="$(grep -E '(^|/)lib/(arm64-v8a|armeabi-v7a|x86|x86_64)/' apk-entries.txt || true)"
+          printf '%s\\n' "${abi_entries:-NONE}"
+          abi_warning=""
+          if ! grep -Eq '(^|/)lib/arm64-v8a/' apk-entries.txt; then
+            abi_warning="ARM64 native library directory not detected in APK; inspect apk-entries.txt and device compatibility."
+          fi
+          if grep -Eq '(^|/)lib/(armeabi-v7a|x86|x86_64)/' apk-entries.txt; then
+            abi_warning="${abi_warning:+$abi_warning }Additional non-ARM64 native ABI entries detected; informational only."
+          fi
+          if [[ -n "$abi_warning" ]]; then
+            echo "::warning::$abi_warning"
+          else
+            echo "ARM64 ABI inspection: expected ARM64 entries detected; no other listed ABI detected."
+          fi
+
+          manifest_path="$(find build/app/intermediates -type f -name AndroidManifest.xml | grep -E '/merged_manifest(s)?/debug/' | head -n 1 || true)"
+          if [[ -z "$manifest_path" ]]; then
+            echo "::error::Merged Debug manifest was not found under build/app/intermediates"
+            find build/app/intermediates -type f -name AndroidManifest.xml -print
+            exit 1
+          fi
+          cp "$manifest_path" diagnostic-merged-manifest.xml
+
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+          p = Path("diagnostic-merged-manifest.xml")
+          root = ET.parse(p).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          lines = ["Merged manifest audit", f"Source: {p}", "", "[provider authorities]"]
+          for node in root.iter("provider"):
+              lines.append(
+                  f"name={node.get(android + 'name', '')} "
+                  f"authorities={node.get(android + 'authorities', '')} "
+                  f"exported={node.get(android + 'exported', '')}"
+              )
+          lines += ["", "[permission declarations: permission + uses-permission]"]
+          for node in root.iter():
+              if node.tag in ("permission", "uses-permission", "uses-permission-sdk-23"):
+                  lines.append(f"<{node.tag}> name={node.get(android + 'name', '')}")
+          lines += ["", "[hard-coded com.mudoo.player references excluding ${applicationId}]"]
+          found = False
+          for node in root.iter():
+              for key, value in node.attrib.items():
+                  if "com.mudoo.player" in value and "${applicationId}" not in value:
+                      lines.append(f"<{node.tag}> @{key}={value}")
+                      found = True
+          if not found:
+              lines.append("NONE")
+          Path("diagnostic-manifest-audit.txt").write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
+          PY
+
+          apk_bytes="$(stat -c '%s' "$apk_path")"
+          apk_sha="$(sha256sum "$apk_path" | awk '{print $1}')"
+          printf 'APK_SIZE_BYTES=%s\nAPK_SHA256=%s\n' "$apk_bytes" "$apk_sha" | tee apk-integrity.txt
+          {
+            echo '## ARM64 Diagnostic APK'
+            echo '- Package: com.mudoo.player.diag'
+            echo '- Launcher label: Mudoo Diagnostic'
+            echo '- Build flags: --split-per-abi --target-platform android-arm64'
+            echo "- ABI inspection (non-blocking): ${abi_warning:-no ABI warning}"
+            echo "- APK filename: $(basename "$apk_path")"
+            echo "- APK size: $apk_bytes bytes"
+            echo "- APK SHA-256: $apk_sha"
+            echo '- Existing production applicationId/signing configuration was not changed.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload isolated ARM64 diagnostic APK and manifest evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mudoo-diagnostic-arm64-apk-${{ github.run_number }}
+          path: |
+            build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk
+            apk-metadata.txt
+            apk-entries.txt
+            apk-integrity.txt
+            diagnostic-merged-manifest.xml
+            diagnostic-manifest-audit.txt
+          if-no-files-found: error
+          retention-days: 14
