@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/audio_track.dart';
 import '../core/errors/exceptions.dart';
@@ -89,21 +90,28 @@ class MediaLibraryService {
   /// `/storage/emulated/0/...`. Sans ça, un même fichier scanné via
   /// deux alias crée deux lignes (`path` UNIQUE ne voit que la chaîne
   /// brute). Les lignes obsolètes sous un ancien alias sont supprimées.
-  /// Canonicalise les chemins (`/sdcard` → `/storage/emulated/0`, etc.)
-  /// et aligne l'id sur la forme canonique. Les chemins dupliqués
-  /// (même fichier sous deux alias) sont éliminés — premier gagnant.
+  /// Canonicalise les chemins pour la DÉDUPLICATION (comparaison
+  /// insensible à la casse + alias Android) et conserve le chemin
+  /// PHYSIQUE (`physicalScanPath`) tel quel : le stockage partagé est
+  /// sensible à la casse pour les noms de fichiers — écrire la forme
+  /// minuscule rend la piste injouable (ENOENT prouvé sur SM-G965U).
+  /// Les chemins dupliqués (même fichier sous deux alias ou deux
+  /// casses) sont éliminés — premier gagnant.
   static List<AudioTrack> canonicalizeTracks(List<AudioTrack> tracks) {
     final canonicalized = <AudioTrack>[];
     final seenPaths = <String>{};
     for (final t in tracks) {
       final canonical = MusicScannerService.canonicalScanPath(t.path);
       if (!seenPaths.add(canonical)) continue;
+      // Le chemin persisté doit être la forme physique : alias
+      // résolus, casse d'origine préservée.
+      final physical = MusicScannerService.physicalScanPath(t.path);
       canonicalized.add(
-        canonical == t.path
+        physical == t.path
             ? t
-            // l'id dérive du path (hash) — il doit suivre la forme
-            // canonique pour converger vers la ligne existante.
-            : t.copyWith(id: AudioTrack.generateId(canonical), path: canonical),
+            // l'id dérive du path (hash) — il suit le chemin
+            // physique persisté pour rester cohérent avec la ligne.
+            : t.copyWith(id: AudioTrack.generateId(physical), path: physical),
       );
     }
     return canonicalized;
@@ -118,7 +126,12 @@ class MediaLibraryService {
     try {
       final dao = TrackDao();
       final canonicalized = canonicalizeTracks(scanned);
-      final seenPaths = canonicalized.map((t) => t.path).toSet();
+      // Comparaison en forme canonique (casse + alias ignorés) :
+      // les chemins persistés sont physiques et ne sont JAMAIS
+      // comparés en brut à la forme minuscule.
+      final seenPaths = canonicalized
+          .map((t) => MusicScannerService.canonicalScanPath(t.path))
+          .toSet();
       await dao.insertAll(canonicalized);
 
       // Statistiques pour l'écran « Diagnostic du scan » :
@@ -138,8 +151,11 @@ class MediaLibraryService {
       for (final old in persisted) {
         final oldCanonical = MusicScannerService.canonicalScanPath(old.path);
         // Doublon d'alias (la forme canonique vient d'être insérée)
-        // ou fichier disparu du scan → suppression.
-        if (!scanPaths.contains(oldCanonical) || old.path != oldCanonical) {
+        // ou fichier disparu du scan → suppression. La comparaison
+        // "ancien alias" se fait sur la forme PHYSIQUE : une ligne
+        // stockée en casse réelle n'est plus jamais "non canonique".
+        final oldPhysical = MusicScannerService.physicalScanPath(old.path);
+        if (!scanPaths.contains(oldCanonical) || old.path != oldPhysical) {
           try {
             await dao.deleteById(old.id);
           } catch (_) {}
@@ -162,11 +178,12 @@ class MediaLibraryService {
     final dao = TrackDao();
     final result = <AudioTrack>[];
     for (final group in groups.values) {
+      // Gagnant : la variante dont le fichier existe réellement sur
+      // le disque (le stockage est sensible à la casse). À défaut,
+      // la première occurrence — comportement déterministe.
       AudioTrack winner = group.first;
       for (final t in group) {
-        // Préfère la ligne déjà canonique (id stable généré du
-        // chemin canonique, pointée par les nouveaux scans).
-        if (t.path == MusicScannerService.canonicalScanPath(t.path)) {
+        if (File(t.path).existsSync()) {
           winner = t;
           break;
         }

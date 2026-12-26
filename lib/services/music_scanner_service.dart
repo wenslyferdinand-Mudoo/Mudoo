@@ -59,8 +59,8 @@ class MusicScannerService {
       // c'est la source principale, avant toute collecte filesystem.
       _emit(0, 0, 0, 'Lecture de l\'index système…');
 
-      final mediaStoreTracks =
-          await MediaStoreScannerService().queryAudioTracks();
+      final mediaStoreTracks = await MediaStoreScannerService()
+          .queryAudioTracks();
 
       final indexedPaths = <String>{};
       final tracks = <AudioTrack>[];
@@ -378,13 +378,25 @@ class MusicScannerService {
     return result;
   }
 
-  /// Canonicalise un chemin pour la déduplication scan/MediaStore :
-  /// les alias Android (`/sdcard`, `/mnt/sdcard`, `/storage/self/primary`)
-  /// désignent tous `/storage/emulated/0`, et le stockage partagé est
-  /// insensible à la casse (`/Music` et `/music` sont le même dossier,
-  /// vu différemment par MediaStore et le scan filesystem).
+  /// Canonicalise un chemin pour la COMPARAISON uniquement
+  /// (déduplication scan/MediaStore) : les alias Android
+  /// (`/sdcard`, `/mnt/sdcard`, `/storage/self/primary`) désignent tous
+  /// `/storage/emulated/0`, et la comparaison ignore la casse.
+  ///
+  /// ⚠️ Ne JAMAIS utiliser ce résultat comme chemin physique : le
+  /// stockage partagé Android est sensible à la casse pour les noms
+  /// de fichiers (prouvé sur SM-G965U — 16 pistes injouables). Pour le
+  /// chemin à persister, utiliser [physicalScanPath].
   static String canonicalScanPath(String path) {
-    var p = path.replaceAll('\\', '/').toLowerCase();
+    return physicalScanPath(path).toLowerCase();
+  }
+
+  /// Normalise les alias Android SANS toucher à la casse :
+  /// `/sdcard/x`, `/mnt/sdcard/x`, `/storage/self/primary/x` →
+  /// `/storage/emulated/0/x` en conservant la casse d'origine.
+  /// C'est la seule forme sûre à écrire dans `tracks.path`.
+  static String physicalScanPath(String path) {
+    final p = path.replaceAll('\\', '/');
     const aliases = ['/sdcard', '/mnt/sdcard', '/storage/self/primary'];
     for (final alias in aliases) {
       if (p == alias) return '/storage/emulated/0';
