@@ -333,54 +333,38 @@ jobs:
               ? contamination.map(c => `- ${c}`).join('\n')
               : '- ✅ No agent artifacts or sensitive files detected';
 
-            const comment = `## ${emoji} PR Intelligence Report — \`${label}\`
-
-> 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*
-
----
-
-## 📊 Summary
-
-| Category | Files |
-|---|---|
-| **Total changed** | ${totalFiles} |
-| **Flutter/Dart** (\`lib/\`) | ${libCount} |
-| **Tests** (\`test/\`) | ${testCount} |
-| **Android native** (\`android/\`) | ${androidCount} |
-| **CI/CD** (\`\.github/\`) | ${ciCount} |
-
----
-
-## 🏷️ Classification
-
-**\`${label}\` ${emoji}**
-
----
-
-## ⚠️ Risk Analysis
-
-### Architecture Risks
-${riskSection}
-
-### Code Anti-Patterns (Mudoo Forbidden Patterns)
-${antiSection}
-
-### Agent Contamination & Security
-${contamSection}
-
----
-
-## 🔀 Merge Recommendation
-
-${recEmoji} **${recommendation}**
-
-${label === 'SAFE TO MERGE' ? '' : `
-### Suggested actions before merge
-${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}${pubspecRisk ? '- Run `flutter pub get` && `flutter analyze --no-fatal-infos`\n' : ''}${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}
-`}
-
----
-<sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
+            const comment =
+              `## ${emoji} PR Intelligence Report — \`${label}\`\n\n` +
+              `> 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*\n\n` +
+              `---\n\n` +
+              `## 📊 Summary\n\n` +
+              `| Category | Files |\n|---|---|\n` +
+              `| **Total changed** | ${totalFiles} |\n` +
+              `| **Flutter/Dart** (\`lib/\`) | ${libCount} |\n` +
+              `| **Tests** (\`test/\`) | ${testCount} |\n` +
+              `| **Android native** (\`android/\`) | ${androidCount} |\n` +
+              `| **CI/CD** (\`.github/\`) | ${ciCount} |\n\n` +
+              `---\n\n` +
+              `## 🏷️ Classification\n\n` +
+              `**\`${label}\` ${emoji}**\n\n` +
+              `---\n\n` +
+              `## ⚠️ Risk Analysis\n\n` +
+              `### Architecture Risks\n${riskSection}\n\n` +
+              `### Code Anti-Patterns (Mudoo Forbidden Patterns)\n${antiSection}\n\n` +
+              `### Agent Contamination & Security\n${contamSection}\n\n` +
+              `---\n\n` +
+              `## 🔀 Merge Recommendation\n\n` +
+              `${recEmoji} **${recommendation}**\n\n` +
+              (label === 'SAFE TO MERGE' ? '' :
+              `### Suggested actions before merge\n` +
+              `${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}` +
+              `${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}` +
+              `${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}` +
+              `${pubspecRisk ? '- Run \`flutter pub get\` && \`flutter analyze --no-fatal-infos\`\n' : ''}` +
+              `${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}` +
+              `${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}\n\n`) +
+              `---\n\n` +
+              `<sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
 
             // Find and update existing bot comment, or create new one
             const { data: comments } = await github.rest.issues.listComments({
