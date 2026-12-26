@@ -344,6 +344,8 @@ jobs:
 
       # Build the ARM64 split directly. Never rewrite or strip native libraries from a signed APK.
       - name: Build isolated ARM64 diagnostic debug APK
+        env:
+          MUDOO_SPLIT_PER_ABI: 'true'
         run: flutter build apk --debug --split-per-abi --target-platform android-arm64 --verbose
 
       - name: Verify diagnostic APK, ABI, merged manifest and checksum
@@ -456,7 +458,7 @@ jobs:
             echo '- Package: com.mudoo.player.diag'
             echo '- Launcher label: Mudoo Diagnostic'
             echo '- Build flags: --split-per-abi --target-platform android-arm64'
-            echo "- ABI inspection: ${abi_warning:-no ABI warning}"
+            echo "- ABI inspection (non-blocking): ${abi_warning:-no ABI warning}"
             echo "- APK filename: $(basename "$apk_path")"
             echo "- APK size: $apk_bytes bytes"
             echo "- APK SHA-256: $apk_sha"
