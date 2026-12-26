@@ -3,27 +3,44 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'database_schema.dart';
+import 'recommendation_data_source.dart';
+import 'package:uuid/uuid.dart';
 
 /// =====================================================
 /// MUDOO DATABASE SERVICE
 /// Central SQLite database for offline-first architecture
 /// =====================================================
-class MudooDatabase {
+class MudooDatabase implements RecommendationDataSource {
   static final MudooDatabase _instance = MudooDatabase._internal();
+  static MudooDatabase get instance => _instance;
   factory MudooDatabase() => _instance;
   MudooDatabase._internal();
-  MudooDatabase.internal();
 
   Database? _database;
+  Future<Database>? _databaseOpening;
 
-  /// Inject custom database for unit testing
+  /// Inject custom database for unit testing.
   void setDatabaseForTesting(Database? db) {
     _database = db;
+    _databaseOpening = null;
   }
 
+  @override
   Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
+    final current = _database;
+    if (current != null) return current;
+
+    final opening = _databaseOpening ??= _initDatabase();
+    try {
+      final opened = await opening;
+      _database ??= opened;
+      return _database!;
+    } catch (_) {
+      if (identical(_databaseOpening, opening)) {
+        _databaseOpening = null;
+      }
+      rethrow;
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -40,17 +57,41 @@ class MudooDatabase {
   }
 
   Future<void> _onConfigure(Database db) async {
-    await db.execute('PRAGMA journal_mode = WAL');
+    await db.rawQuery('PRAGMA journal_mode = WAL');
     await db.execute('PRAGMA synchronous = NORMAL');
     await db.execute('PRAGMA cache_size = -2000'); // 2MB cache
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
   Future<void> _onCreate(Database db, int version) async {
+    // FTS5 est optionnel : absent sur certains appareils (module
+    // fts5 manquant). Si la création d'un index FTS échoue, ses
+    // triggers doivent aussi être ignorés — sinon chaque insert
+    // échouerait sur la table FTS inexistante. La recherche retombe
+    // alors sur le LIKE de secours ; le reste du schéma reste strict.
+    var ftsAvailable = true;
     for (final sql in ALL_CREATE_TABLES) {
+      final isTrigger = sql.startsWith('CREATE TRIGGER');
+      if (isTrigger && !ftsAvailable) continue;
+      try {
+        await db.execute(sql);
+      } on DatabaseException {
+        if (sql.contains('fts5')) {
+          ftsAvailable = false;
+          continue;
+        }
+        if (isTrigger) continue;
+        rethrow;
+      }
+    }
+    for (final sql in CREATE_INDEXES) {
       await db.execute(sql);
     }
   }
+
+  /// Exposes the production migration path to SQLite integration tests.
+  Future<void> migrateForTesting(Database db, int oldVersion) =>
+      _onUpgrade(db, oldVersion, MEDIA_LIBRARY_DB_VERSION);
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
@@ -78,51 +119,168 @@ class MudooDatabase {
           );
         }
       }
+    }
 
-      // Migration for Version 2: Add FTS indexes and Triggers
-      await db.execute(CREATE_FTS_INDEX_LYRICS);
-      await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
-
-      // Recreate tracks_fts with genre and composer
-      await db.execute('DROP TABLE IF EXISTS tracks_fts');
-      await db.execute(CREATE_FTS_INDEX_TRACKS);
-
-      for (final trigger in CREATE_TRIGGERS_FTS) {
-        await db.execute(trigger);
+    if (oldVersion < 3) {
+      // FTS5 external-content tables require integer rowids. Earlier versions
+      // incorrectly used TEXT business identifiers as rowids. Rebuild only the
+      // derived search indexes; source tables and user data remain untouched.
+      const triggerNames = [
+        'tracks_ai',
+        'tracks_ad',
+        'tracks_au',
+        'lyrics_ai',
+        'lyrics_ad',
+        'lyrics_au',
+        'playlists_ai',
+        'playlists_ad',
+        'playlists_au',
+      ];
+      for (final name in triggerNames) {
+        await db.execute('DROP TRIGGER IF EXISTS $name');
       }
 
-      // Populate new FTS tables with existing data
-      await db.execute(
-        'INSERT OR REPLACE INTO lyrics_fts(rowid, plain_text) SELECT track_id, plain_text FROM lyrics',
-      );
-      await db.execute(
-        'INSERT OR REPLACE INTO playlists_fts(rowid, name, description) SELECT id, name, description FROM playlists',
-      );
+      await db.execute('DROP TABLE IF EXISTS tracks_fts');
+      await db.execute('DROP TABLE IF EXISTS lyrics_fts');
+      await db.execute('DROP TABLE IF EXISTS playlists_fts');
 
-      // Populate tracks_fts
-      await db.execute(
-        'INSERT OR REPLACE INTO tracks_fts(rowid, title, artist, album, genre, composer) SELECT id, title, artist, album, genre, composer FROM tracks',
-      );
+      // FTS5 est optionnel : absent sur certains appareils (module
+      // fts5 manquant). La recherche bascule alors sur le LIKE de
+      // secours ; l'échec ne doit pas bloquer la migration.
+      try {
+        await db.execute(CREATE_FTS_INDEX_TRACKS);
+        await db.execute(CREATE_FTS_INDEX_LYRICS);
+        await db.execute(CREATE_FTS_INDEX_PLAYLISTS);
+
+        for (final trigger in CREATE_TRIGGERS_FTS) {
+          await db.execute(trigger);
+        }
+
+        await db.execute(
+          "INSERT INTO tracks_fts(tracks_fts) VALUES('rebuild')",
+        );
+        await db.execute(
+          "INSERT INTO lyrics_fts(lyrics_fts) VALUES('rebuild')",
+        );
+        await db.execute(
+          "INSERT INTO playlists_fts(playlists_fts) VALUES('rebuild')",
+        );
+      } on DatabaseException {
+        // module fts5 indisponible — index plein-texte ignoré
+      }
+
+      for (final sql in CREATE_INDEXES) {
+        await db.execute(sql);
+      }
+    }
+
+    if (oldVersion < 4) {
+      // Migration v4 : détection de langue sur les pistes (TrackDao
+      // écrit language/language_confidence depuis le scan métadonnées).
+      final columns = await db.rawQuery('PRAGMA table_info(tracks)');
+      final columnNames = columns.map((c) => c['name'] as String).toSet();
+      if (!columnNames.contains('language')) {
+        await db.execute('ALTER TABLE tracks ADD COLUMN language TEXT');
+      }
+      if (!columnNames.contains('language_confidence')) {
+        await db.execute(
+          'ALTER TABLE tracks ADD COLUMN language_confidence REAL',
+        );
+      }
+    }
+
+    if (oldVersion < 5) {
+      // Migration v5 : disponibilité du fichier source (LOT G).
+      // Colonne additive — aucune ligne supprimée, aucune donnée
+      // existante modifiée ; le défaut 'unknown' marque les pistes
+      // jamais vérifiées sans jamais les confondre avec 'missing'.
+      final columns = await db.rawQuery('PRAGMA table_info(tracks)');
+      final columnNames = columns.map((c) => c['name'] as String).toSet();
+      if (!columnNames.contains('file_availability')) {
+        await db.execute(
+          "ALTER TABLE tracks ADD COLUMN file_availability TEXT DEFAULT 'unknown'",
+        );
+      }
     }
   }
 
   /// Close database connection
   Future<void> close() async {
+    final opening = _databaseOpening;
+    if (opening != null) {
+      try {
+        await opening;
+      } catch (_) {
+        // Preserve close semantics when an in-flight open failed.
+      }
+    }
     await _database?.close();
     _database = null;
+    _databaseOpening = null;
   }
 
   /// =====================================================
   /// CRUD OPERATIONS FOR TRACKS
   /// =====================================================
 
+  /// Inserts a track or updates the existing row with the same id.
+  ///
+  /// Deliberately avoids SQLite REPLACE: REPLACE deletes the conflicting row
+  /// before inserting, which can activate ON DELETE CASCADE on dependent data.
+  /// A path collision owned by a different id is rejected rather than
+  /// destructively replacing that track.
   Future<int> insertTrack(Map<String, dynamic> track) async {
     final db = await database;
-    return await db.insert(
-      'tracks',
-      track,
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    return db.transaction((txn) async {
+      final id = track['id'];
+      final path = track['path'];
+
+      final existingById = await txn.query(
+        'tracks',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [id],
+        limit: 1,
+      );
+
+      if (existingById.isNotEmpty) {
+        final updateValues = Map<String, dynamic>.from(track)
+          ..remove('date_added')
+          ..removeWhere((key, value) => value == null);
+        // TrackDao uses an empty sentinel when it has no content digest.
+        // Preserve a previously computed digest rather than erasing it.
+        if (updateValues['file_hash'] == '') {
+          updateValues.remove('file_hash');
+        }
+        return txn.update(
+          'tracks',
+          updateValues,
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+
+      final existingByPath = await txn.query(
+        'tracks',
+        columns: ['id'],
+        where: 'path = ?',
+        whereArgs: [path],
+        limit: 1,
+      );
+
+      if (existingByPath.isNotEmpty) {
+        throw StateError(
+          'Track path is already assigned to a different track id; '
+          'refusing a destructive replacement.',
+        );
+      }
+
+      return txn.insert(
+        'tracks',
+        track,
+        conflictAlgorithm: ConflictAlgorithm.abort,
+      );
+    });
   }
 
   Future<int> updateTrack(String id, Map<String, dynamic> track) async {
@@ -135,6 +293,7 @@ class MudooDatabase {
     return await db.delete('tracks', where: 'id = ?', whereArgs: [id]);
   }
 
+  @override
   Future<Map<String, dynamic>?> getTrack(String id) async {
     final db = await database;
     final results = await db.query(
@@ -157,6 +316,7 @@ class MudooDatabase {
     return results.isNotEmpty ? results.first : null;
   }
 
+  @override
   Future<List<Map<String, dynamic>>> getAllTracks({
     String? orderBy,
     int? limit,
@@ -171,74 +331,98 @@ class MudooDatabase {
     );
   }
 
+  String _ftsQuery(String query) {
+    return query
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty)
+        .map((term) => '"${term.replaceAll('"', '""')}"*')
+        .join(' AND ');
+  }
+
+  String _likePattern(String query) {
+    final escape = String.fromCharCode(92);
+    final escaped = query
+        .replaceAll(escape, '$escape$escape')
+        .replaceAll('%', '$escape%')
+        .replaceAll('_', '${escape}_');
+    return '%$escaped%';
+  }
+
   Future<List<Map<String, dynamic>>> searchTracks(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return [];
     final db = await database;
-    // Use FTS if available, fallback to LIKE
+    final ftsQuery = _ftsQuery(normalized);
     try {
       return await db.rawQuery(
         '''
         SELECT t.* FROM tracks t
-        JOIN tracks_fts fts ON t.id = fts.rowid
+        JOIN tracks_fts fts ON t.rowid = fts.rowid
         WHERE tracks_fts MATCH ?
         ORDER BY rank
       ''',
-        ['$query*'],
+        [ftsQuery],
       );
-    } catch (e) {
-      // Fallback to LIKE search
-      final searchTerm = '%$query%';
-      return await db.query(
-        'tracks',
-        where: 'title LIKE ? OR artist LIKE ? OR album LIKE ? OR genre LIKE ?',
-        whereArgs: [searchTerm, searchTerm, searchTerm, searchTerm],
-        orderBy: 'title',
+    } on DatabaseException {
+      final searchTerm = _likePattern(normalized);
+      return db.rawQuery(
+        r"SELECT * FROM tracks WHERE title LIKE ? ESCAPE char(92) "
+        r"OR artist LIKE ? ESCAPE char(92) OR album LIKE ? ESCAPE char(92) "
+        r"OR genre LIKE ? ESCAPE char(92) ORDER BY title",
+        [searchTerm, searchTerm, searchTerm, searchTerm],
       );
     }
   }
 
   Future<List<Map<String, dynamic>>> searchPlaylists(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return [];
     final db = await database;
+    final ftsQuery = _ftsQuery(normalized);
     try {
       return await db.rawQuery(
         '''
         SELECT p.* FROM playlists p
-        JOIN playlists_fts fts ON p.id = fts.rowid
+        JOIN playlists_fts fts ON p.rowid = fts.rowid
         WHERE playlists_fts MATCH ?
         ORDER BY rank
       ''',
-        ['$query*'],
+        [ftsQuery],
       );
-    } catch (e) {
-      final searchTerm = '%$query%';
-      return await db.query(
-        'playlists',
-        where: 'name LIKE ? OR description LIKE ?',
-        whereArgs: [searchTerm, searchTerm],
-        orderBy: 'name',
+    } on DatabaseException {
+      final searchTerm = _likePattern(normalized);
+      return db.rawQuery(
+        r"SELECT * FROM playlists WHERE name LIKE ? ESCAPE char(92) "
+        r"OR description LIKE ? ESCAPE char(92) ORDER BY name",
+        [searchTerm, searchTerm],
       );
     }
   }
 
   Future<List<Map<String, dynamic>>> searchLyrics(String query) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return [];
     final db = await database;
+    final ftsQuery = _ftsQuery(normalized);
     try {
       return await db.rawQuery(
         '''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        JOIN lyrics_fts fts ON l.track_id = fts.rowid
+        JOIN lyrics_fts fts ON l.id = fts.rowid
         WHERE lyrics_fts MATCH ?
         ORDER BY rank
       ''',
-        ['$query*'],
+        [ftsQuery],
       );
-    } catch (e) {
-      final searchTerm = '%$query%';
-      return await db.rawQuery(
-        '''
+    } on DatabaseException {
+      final searchTerm = _likePattern(normalized);
+      return db.rawQuery(
+        r'''
         SELECT l.*, t.title, t.artist FROM lyrics l
         JOIN tracks t ON l.track_id = t.id
-        WHERE l.plain_text LIKE ?
+        WHERE l.plain_text LIKE ? ESCAPE char(92)
         ''',
         [searchTerm],
       );
@@ -299,16 +483,11 @@ class MudooDatabase {
   /// =====================================================
 
   Future<void> insertTracksBatch(List<Map<String, dynamic>> tracks) async {
-    final db = await database;
-    final batch = db.batch();
+    // Keep every track write on the non-destructive upsert path. A batch of
+    // REPLACE statements could cascade-delete dependent records.
     for (final track in tracks) {
-      batch.insert(
-        'tracks',
-        track,
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await insertTrack(track);
     }
-    await batch.commit(noResult: true);
   }
 
   /// =====================================================
@@ -333,7 +512,7 @@ class MudooDatabase {
     final db = await database;
     return await db.rawQuery('''
       SELECT * FROM tracks
-      WHERE file_hash IN (
+      WHERE file_hash IS NOT NULL AND file_hash <> '' AND file_hash IN (
         SELECT file_hash FROM tracks
         WHERE file_hash IS NOT NULL
         GROUP BY file_hash
@@ -354,7 +533,7 @@ class MudooDatabase {
     String? filterCriteria,
   }) async {
     final db = await database;
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final id = const Uuid().v4();
     final now = DateTime.now().millisecondsSinceEpoch;
 
     await db.insert('playlists', {
@@ -365,7 +544,7 @@ class MudooDatabase {
       'filter_criteria': filterCriteria,
       'date_created': now,
       'date_modified': now,
-    });
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
 
     return id;
   }
@@ -378,46 +557,59 @@ class MudooDatabase {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    // Get max position if not specified
-    if (position == null) {
-      final result = await db.rawQuery(
-        '''
-        SELECT MAX(position) as max_pos FROM playlist_tracks WHERE playlist_id = ?
-      ''',
-        [playlistId],
+    await db.transaction((txn) async {
+      final existingLink = await txn.query(
+        'playlist_tracks',
+        columns: ['id'],
+        where: 'playlist_id = ? AND track_id = ?',
+        whereArgs: [playlistId, trackId],
+        limit: 1,
       );
-      position = (result.first['max_pos'] as int? ?? -1) + 1;
-    }
 
-    await db.insert('playlist_tracks', {
-      'playlist_id': playlistId,
-      'track_id': trackId,
-      'position': position,
-      'date_added': now,
-    }, conflictAlgorithm: ConflictAlgorithm.ignore);
+      if (existingLink.isEmpty) {
+        var resolvedPosition = position;
+        if (resolvedPosition == null) {
+          final result = await txn.rawQuery(
+            'SELECT MAX(position) AS max_pos FROM playlist_tracks '
+            'WHERE playlist_id = ?',
+            [playlistId],
+          );
+          resolvedPosition = (result.first['max_pos'] as int? ?? -1) + 1;
+        }
 
-    // Update playlist stats
-    await _updatePlaylistStats(playlistId);
+        await txn.insert('playlist_tracks', {
+          'playlist_id': playlistId,
+          'track_id': trackId,
+          'position': resolvedPosition,
+          'date_added': now,
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
+      }
+
+      await _updatePlaylistStats(txn, playlistId, now);
+    });
   }
 
-  Future<void> _updatePlaylistStats(String playlistId) async {
-    final db = await database;
-    await db.rawQuery(
+  Future<void> _updatePlaylistStats(
+    DatabaseExecutor executor,
+    String playlistId,
+    int modifiedAt,
+  ) async {
+    await executor.rawUpdate(
       '''
-      UPDATE playlists 
-      SET track_count = (SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?),
-          duration_ms = (SELECT SUM(t.duration_ms) FROM playlist_tracks pt 
-                         JOIN tracks t ON pt.track_id = t.id 
-                         WHERE pt.playlist_id = ?),
+      UPDATE playlists
+      SET track_count = (
+            SELECT COUNT(*) FROM playlist_tracks WHERE playlist_id = ?
+          ),
+          duration_ms = (
+            SELECT COALESCE(SUM(t.duration_ms), 0)
+            FROM playlist_tracks pt
+            JOIN tracks t ON pt.track_id = t.id
+            WHERE pt.playlist_id = ?
+          ),
           date_modified = ?
       WHERE id = ?
-    ''',
-      [
-        playlistId,
-        playlistId,
-        DateTime.now().millisecondsSinceEpoch,
-        playlistId,
-      ],
+      ''',
+      [playlistId, playlistId, modifiedAt, playlistId],
     );
   }
 
@@ -454,6 +646,73 @@ class MudooDatabase {
   /// LISTENING HISTORY
   /// =====================================================
 
+  /// Records a CONFIRMED playback start for [trackId].
+  ///
+  /// This is the « Écoutes » counter: it measures a confirmed start,
+  /// NOT a listening duration. Call it only once playback actually
+  /// started — never for a load failure. The increment and the
+  /// timestamp update commit atomically.
+  Future<void> recordPlayStart({
+    required String trackId,
+    int? playedAtMs,
+  }) async {
+    final db = await database;
+    final now = playedAtMs ?? DateTime.now().millisecondsSinceEpoch;
+    await db.transaction((txn) async {
+      await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+      ''',
+        [now, trackId],
+      );
+    });
+  }
+
+  /// Inserts one listening-history row for a finished session.
+  ///
+  /// [durationListenedMs] must be the time actually listened — never
+  /// the file's total duration. The row is skipped (and reported)
+  /// when the track is absent from the tracks table, preserving
+  /// referential integrity instead of failing noisily upstream.
+  ///
+  /// Returns true when the row was inserted.
+  Future<bool> recordListeningSession({
+    required String trackId,
+    required int durationListenedMs,
+    double? completionPercentage,
+    String? context,
+    bool shuffleEnabled = false,
+    String? repeatMode,
+    int? playedAtMs,
+  }) async {
+    final db = await database;
+    final now = playedAtMs ?? DateTime.now().millisecondsSinceEpoch;
+    return db.transaction((txn) async {
+      final exists = await txn.query(
+        'tracks',
+        columns: ['id'],
+        where: 'id = ?',
+        whereArgs: [trackId],
+        limit: 1,
+      );
+      if (exists.isEmpty) return false;
+
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
+      return true;
+    });
+  }
+
   Future<void> recordPlayEvent({
     required String trackId,
     required int durationListenedMs,
@@ -465,26 +724,27 @@ class MudooDatabase {
     final db = await database;
     final now = DateTime.now().millisecondsSinceEpoch;
 
-    await db.insert('listening_history', {
-      'track_id': trackId,
-      'played_at': now,
-      'duration_listened_ms': durationListenedMs,
-      'completion_percentage': completionPercentage,
-      'context': context,
-      'shuffle_enabled': shuffleEnabled ? 1 : 0,
-      'repeat_mode': repeatMode,
-    });
+    await db.transaction((txn) async {
+      await txn.insert('listening_history', {
+        'track_id': trackId,
+        'played_at': now,
+        'duration_listened_ms': durationListenedMs,
+        'completion_percentage': completionPercentage,
+        'context': context,
+        'shuffle_enabled': shuffleEnabled ? 1 : 0,
+        'repeat_mode': repeatMode,
+      });
 
-    // Update track stats
-    await db.rawQuery(
-      '''
-      UPDATE tracks 
-      SET play_count = play_count + 1,
-          last_played = ?
-      WHERE id = ?
-    ''',
-      [now, trackId],
-    );
+      await txn.rawUpdate(
+        '''
+        UPDATE tracks
+        SET play_count = play_count + 1,
+            last_played = ?
+        WHERE id = ?
+      ''',
+        [now, trackId],
+      );
+    });
   }
 
   Future<void> recordSkipEvent(String trackId) async {
@@ -494,6 +754,16 @@ class MudooDatabase {
       UPDATE tracks SET skip_count = skip_count + 1 WHERE id = ?
     ''',
       [trackId],
+    );
+  }
+
+  Future<void> setFavorite(String trackId, {required bool favorite}) async {
+    final db = await database;
+    await db.update(
+      'tracks',
+      {'is_favorite': favorite ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [trackId],
     );
   }
 
@@ -692,6 +962,11 @@ class MudooDatabase {
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  Future<int> deleteSetting(String key) async {
+    final db = await database;
+    return db.delete('settings', where: 'key = ?', whereArgs: [key]);
+  }
+
   Future<String?> getSetting(String key) async {
     final db = await database;
     final results = await db.query(
@@ -733,10 +1008,11 @@ class MudooDatabase {
     await db.transaction((txn) async {
       await txn.delete('listening_history');
       await txn.delete('listening_analytics');
-      await txn.update(
-        'tracks',
-        {'play_count': 0, 'skip_count': 0, 'last_played': null},
-      );
+      await txn.update('tracks', {
+        'play_count': 0,
+        'skip_count': 0,
+        'last_played': null,
+      });
     });
   }
 }

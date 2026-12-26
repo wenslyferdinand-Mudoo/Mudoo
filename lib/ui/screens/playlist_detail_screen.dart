@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/haptic_service.dart';
 import '../../localization/app_localizations.dart';
 import '../../models/audio_track.dart';
+import '../../models/track_entity.dart';
 import '../../models/playlist_model.dart';
 import '../../providers/playlist_provider.dart';
+import '../../services/unified_audio_service.dart';
 import '../../ui/navigation/playback_navigation.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../../ui/widgets/common/playing_indicator.dart';
 import '../../ui/widgets/common/track_artwork_widget.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -188,16 +191,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       ),
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                widget.color.withValues(alpha: 0.35),
-                context.adaptiveBackground,
-              ],
-            ),
-          ),
+          color: context.adaptiveBackground,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -207,21 +201,7 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
                 height: 76,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      widget.color,
-                      widget.color.withValues(alpha: 0.65),
-                    ],
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: widget.color.withValues(alpha: 0.4),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+                  color: widget.color,
                 ),
                 child: Icon(widget.icon, color: Colors.white, size: 34),
               ),
@@ -327,31 +307,42 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
         horizontal: MudooTheme.spaceMd,
         vertical: 4,
       ),
-      leading: TrackArtwork(
-        trackId: track.id,
-        albumArtPath: track.albumArtPath,
-        size: 46,
-        borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-        placeholder: Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-            color: widget.color.withValues(alpha: 0.15),
+      leading: SizedBox(
+        width: 46,
+        height: 46,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              TrackArtwork(
+                trackId: track.id,
+                albumArtPath: track.albumArtPath,
+                size: 46,
+                borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
+                placeholder: Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: widget.color.withValues(alpha: 0.15),
+                  ),
+                  child: _iconFallback(),
+                ),
+              ),
+              // Animated bars over the artwork while this track is the
+              // one playing — same contract as the library tiles.
+              CurrentTrackPlayingOverlay(trackId: track.id),
+            ],
           ),
-          child: _iconFallback(),
         ),
       ),
-      title: Text(
-        track.displayTitle,
-        style: TextStyle(
-          color: context.adaptiveText,
-          fontWeight: FontWeight.w600,
-          fontSize: 14,
-        ),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: UnifiedAudioService.isInitialized
+          ? ValueListenableBuilder<TrackEntity?>(
+              valueListenable: UnifiedAudioService.instance.currentTrack,
+              builder: (context, current, _) =>
+                  _trackTitle(context, track, current?.id == track.id),
+            )
+          : _trackTitle(context, track, false),
       subtitle: Text(
         '${track.artist} \u2022 ${track.formattedDuration}',
         style: TextStyle(color: context.adaptiveMutedText, fontSize: 12),
@@ -374,6 +365,18 @@ class _PlaylistDetailScreenState extends ConsumerState<PlaylistDetailScreen> {
       onTap: () => _playTrack(track),
     );
   }
+
+  Widget _trackTitle(BuildContext context, AudioTrack track, bool current) =>
+      Text(
+        track.displayTitle,
+        style: TextStyle(
+          color: current ? widget.color : context.adaptiveText,
+          fontWeight: FontWeight.w600,
+          fontSize: 14,
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
 
   Widget _iconFallback() =>
       Icon(Icons.music_note_rounded, color: widget.color, size: 22);

@@ -64,7 +64,7 @@ class SectionHeader extends StatelessWidget {
                         width: 40,
                         height: 3,
                         decoration: BoxDecoration(
-                          gradient: MudooTheme.accentGradient,
+                          color: MudooTheme.accent,
                           borderRadius: BorderRadius.circular(1.5),
                         ),
                       ),

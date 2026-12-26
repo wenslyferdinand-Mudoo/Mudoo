@@ -20,11 +20,30 @@ class PlaylistDao {
   Future<void> upsertPlaylist(Playlist playlist) async {
     try {
       final db = await _db.database;
-      await db.insert(
-        _table,
-        _toRow(playlist),
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      final row = _toRow(playlist);
+      await db.transaction((txn) async {
+        final existing = await txn.query(
+          _table,
+          columns: ['id'],
+          where: 'id = ?',
+          whereArgs: [playlist.id],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          await txn.update(
+            _table,
+            row,
+            where: 'id = ?',
+            whereArgs: [playlist.id],
+          );
+        } else {
+          await txn.insert(
+            _table,
+            row,
+            conflictAlgorithm: ConflictAlgorithm.abort,
+          );
+        }
+      });
     } catch (e) {
       Logger.error('PlaylistDao.upsertPlaylist error: $e');
     }
@@ -35,7 +54,7 @@ class PlaylistDao {
   Future<List<Map<String, dynamic>>> getAllRaw() async {
     try {
       final db = await _db.database;
-      return await db.query(_table, orderBy: 'created_at DESC');
+      return await db.query(_table, orderBy: 'date_created DESC');
     } catch (e) {
       Logger.error('PlaylistDao.getAllRaw error: $e');
       return [];
@@ -70,15 +89,27 @@ class PlaylistDao {
   Future<void> addTrackLink(String playlistId, AudioTrack track, int position) async {
     try {
       final db = await _db.database;
-      await db.insert(
-        _pivotTable,
-        {
-          'playlist_id': playlistId,
-          'track_id': track.id,
-          'position': position,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await db.transaction((txn) async {
+        final existing = await txn.query(
+          _pivotTable,
+          columns: ['id'],
+          where: 'playlist_id = ? AND track_id = ?',
+          whereArgs: [playlistId, track.id],
+          limit: 1,
+        );
+        if (existing.isEmpty) {
+          await txn.insert(
+            _pivotTable,
+            {
+              'playlist_id': playlistId,
+              'track_id': track.id,
+              'position': position,
+              'date_added': DateTime.now().millisecondsSinceEpoch,
+            },
+            conflictAlgorithm: ConflictAlgorithm.abort,
+          );
+        }
+      });
     } catch (e) {
       Logger.error('PlaylistDao.addTrackLink error: $e');
     }
@@ -99,13 +130,5 @@ class PlaylistDao {
 
   // ── Serialization ─────────────────────────────────────────
 
-  Map<String, dynamic> _toRow(Playlist p) => {
-    'id': p.id,
-    'name': p.name,
-    'description': p.description,
-    'cover_url': p.coverUrl,
-    'is_system': p.isSystemPlaylist ? 1 : 0,
-    'created_at': p.createdAt.millisecondsSinceEpoch,
-    'updated_at': p.updatedAt.millisecondsSinceEpoch,
-  };
+  Map<String, dynamic> _toRow(Playlist p) => p.toMap();
 }

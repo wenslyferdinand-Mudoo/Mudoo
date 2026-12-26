@@ -3,7 +3,7 @@ import '../core_engine/events/event.dart';
 import '../core_engine/events/event_types.dart';
 import '../utils/logger.dart';
 import 'app_event_service.dart';
-import 'database_service.dart';
+import '../core/database/mudoo_persistence_store.dart';
 import '../core/services/play_history_service.dart';
 import '../core/services/equalizer_service.dart';
 
@@ -17,9 +17,9 @@ import '../core/services/equalizer_service.dart';
 ///
 ///  SONG_PLAYED       → PlayHistoryService.recordPlayById()
 ///  FAVORITE_ADDED    → PlayHistoryService.setFavorite(true)
-///                      + DatabaseService.addFavorite()
+///                      + MudooPersistenceStore.addFavorite()
 ///  FAVORITE_REMOVED  → PlayHistoryService.setFavorite(false)
-///                      + DatabaseService.removeFavorite()
+///                      + MudooPersistenceStore.removeFavorite()
 ///  PROFILE_UPDATED   → UserProfileService fields auto-saved
 ///  SETTINGS_CHANGED  → UserSettingsService fields auto-saved
 ///  PLAYLIST_UPDATED  → PlaylistService already persists
@@ -71,53 +71,88 @@ class PersistenceEngine {
 
   // ── Event handler ─────────────────────────────────────────
 
-  void _handleEvent(MudooEvent event) {
-    switch (event.type) {
-      // ── Playback ──────────────────────────────────────────
-      case EventTypes.songPlayed:
-      case EventTypes.playTrack:
-        final trackId = event.payload?['trackId'] as String?;
-        if (trackId != null) {
-          PlayHistoryService().recordPlayById(trackId);
-          DatabaseService().recordPlaybackEvent(
-            trackId: trackId,
-            durationPlayedMs: event.payload?['duration'] as int? ?? 0,
-          );
-        }
+  Future<void> _handleEvent(MudooEvent event) async {
+    try {
+      switch (event.type) {
+        // ── Playback ──────────────────────────────────────────
+        // SONG_PLAYED is emitted exclusively after playback is confirmed
+        // (see AudioEventBridge/PlaySessionTracker). It measures a
+        // confirmed START — never a listening duration, and never a
+        // failed load.
+        case EventTypes.songPlayed:
+          final trackId =
+              (event.payload?['trackId'] ?? event.payload?['songId'])
+                  as String?;
+          if (trackId != null) {
+            await PlayHistoryService().recordPlayById(trackId);
+            await MudooPersistenceStore.instance.recordPlayStart(
+              trackId: trackId,
+            );
+          }
 
-      // ── Favorites ─────────────────────────────────────────
-      case EventTypes.favoriteAdded:
-        final trackId = event.payload?['trackId'] as String?;
-        if (trackId != null) {
-          PlayHistoryService().setFavorite(trackId, favorite: true);
-          DatabaseService().addFavorite(trackId);
-        }
+        // A finished listening session carries the duration ACTUALLY
+        // listened — distinct from the confirmed-start counter above.
+        case EventTypes.listeningSessionEnded:
+          final trackId =
+              (event.payload?['trackId'] ?? event.payload?['songId'])
+                  as String?;
+          final listenedMs = event.payload?['listenedMs'] as int?;
+          if (trackId != null && listenedMs != null) {
+            final inserted = await MudooPersistenceStore.instance
+                .recordListeningSession(
+                  trackId: trackId,
+                  listenedMs: listenedMs,
+                  completionPercentage:
+                      event.payload?['completionPercentage'] as double?,
+                );
+            if (!inserted) {
+              Logger.warning(
+                'Listening session skipped (track absent from SQLite): $trackId',
+              );
+            }
+          }
 
-      case EventTypes.favoriteRemoved:
-        final trackId = event.payload?['trackId'] as String?;
-        if (trackId != null) {
-          PlayHistoryService().setFavorite(trackId, favorite: false);
-          DatabaseService().removeFavorite(trackId);
-        }
+        // ── Favorites ─────────────────────────────────────────
+        case EventTypes.favoriteAdded:
+          final trackId = event.payload?['trackId'] as String?;
+          if (trackId != null) {
+            await PlayHistoryService().setFavorite(trackId, favorite: true);
+            await MudooPersistenceStore.instance.addFavorite(trackId);
+          }
 
-      // ── Settings ──────────────────────────────────────────
-      case EventTypes.settingsChanged:
-        final key = event.payload?['key'] as String?;
-        final value = event.payload?['value'];
-        if (key != null && value != null) {
-          DatabaseService().setDbPreference(key, value);
-        }
+        case EventTypes.favoriteRemoved:
+          final trackId = event.payload?['trackId'] as String?;
+          if (trackId != null) {
+            await PlayHistoryService().setFavorite(trackId, favorite: false);
+            await MudooPersistenceStore.instance.removeFavorite(trackId);
+          }
 
-      // ── Profile ───────────────────────────────────────────
-      case EventTypes.profileUpdated:
-        // UserProfileService.setProfile() already auto-saves to SQLite.
-        // Nothing additional needed here.
-        Logger.debug('PersistenceEngine: PROFILE_UPDATED acknowledged');
+        // ── Settings ──────────────────────────────────────────
+        case EventTypes.settingsChanged:
+          final key = event.payload?['key'] as String?;
+          final value = event.payload?['value'];
+          if (key != null && value != null) {
+            await MudooPersistenceStore.instance.setDbPreference(
+              key,
+              value as Object,
+            );
+          }
 
-      // ── App lifecycle — flush everything ──────────────────
-      case EventTypes.appClosed:
-      case EventTypes.sessionEnded:
-        _flushAll();
+        // ── Profile ───────────────────────────────────────────
+        case EventTypes.profileUpdated:
+          // UserProfileService.setProfile() already auto-saves to SQLite.
+          // Nothing additional needed here.
+          Logger.debug('PersistenceEngine: PROFILE_UPDATED acknowledged');
+
+        // ── App lifecycle — flush everything ──────────────────
+        case EventTypes.appClosed:
+        case EventTypes.sessionEnded:
+          _flushAll();
+      }
+    } catch (error) {
+      Logger.error(
+        'PersistenceEngine failed to persist event ${event.type}: $error',
+      );
     }
   }
 

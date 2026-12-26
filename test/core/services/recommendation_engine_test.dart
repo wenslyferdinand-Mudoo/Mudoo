@@ -1,11 +1,16 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mudoo/core/services/recommendation_engine.dart';
-import 'package:mudoo/core/database/database_service.dart';
+import 'package:mudoo/core/database/recommendation_data_source.dart';
+import 'package:sqflite/sqflite.dart';
 
-class MockMudooDatabase extends MudooDatabase {
+class FakeRecommendationDataSource implements RecommendationDataSource {
   final Map<String, Map<String, dynamic>> tracks;
 
-  MockMudooDatabase(this.tracks) : super.internal();
+  FakeRecommendationDataSource(this.tracks);
+
+  @override
+  Future<Database> get database =>
+      throw UnimplementedError('Raw database not used by getSimilarTracks');
 
   @override
   Future<Map<String, dynamic>?> getTrack(String id) async {
@@ -30,7 +35,7 @@ void main() {
   group('RecommendationEngine - getSimilarTracks Optimization', () {
     late RecommendationEngine engine;
     late Map<String, Map<String, dynamic>> mockTracksData;
-    late MockMudooDatabase mockDb;
+    late FakeRecommendationDataSource fakeDataSource;
 
     setUp(() {
       engine = RecommendationEngine();
@@ -91,8 +96,8 @@ void main() {
         },
       };
 
-      mockDb = MockMudooDatabase(mockTracksData);
-      engine.setDatabaseForTesting(mockDb);
+      fakeDataSource = FakeRecommendationDataSource(mockTracksData);
+      engine.setDatabaseForTesting(fakeDataSource);
     });
 
     test('should return empty list if seed track not found', () async {

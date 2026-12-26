@@ -1,4 +1,5 @@
 ﻿// cspell:disable
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -32,10 +33,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   late TabController _tabController;
 
   // ── Animations ────────────────────────────
-  late AnimationController _glowCtrl;
   late AnimationController _counterCtrl;
   late AnimationController _barCtrl;
-  late Animation<double> _glowAnim;
   late Animation<double> _counterAnim;
   late Animation<double> _barAnim;
 
@@ -67,20 +66,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   // ── History from service ──────────────────
   List<AudioTrackHistory> _recentHistory = [];
+  Timer? _animStartTimer;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
-
-    _glowCtrl = AnimationController(
-      duration: const Duration(milliseconds: 2400),
-      vsync: this,
-    )..repeat(reverse: true);
-    _glowAnim = Tween<double>(
-      begin: 0.6,
-      end: 1.0,
-    ).animate(CurvedAnimation(parent: _glowCtrl, curve: Curves.easeInOut));
 
     _counterCtrl = AnimationController(
       duration: const Duration(milliseconds: 1400),
@@ -94,7 +85,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     );
     _barAnim = CurvedAnimation(parent: _barCtrl, curve: Curves.easeOut);
 
-    Future.delayed(const Duration(milliseconds: 300), () {
+    _animStartTimer = Timer(const Duration(milliseconds: 300), () {
       if (mounted) {
         _counterCtrl.forward();
         _barCtrl.forward();
@@ -132,8 +123,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
 
   @override
   void dispose() {
+    _animStartTimer?.cancel();
     _tabController.dispose();
-    _glowCtrl.dispose();
     _counterCtrl.dispose();
     _barCtrl.dispose();
     super.dispose();
@@ -176,7 +167,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   }
 
   // ══════════════════════════════════════════
-  // HEADER — immersive, glassmorphism, glow avatar
+  // HEADER — flat premium
   // ══════════════════════════════════════════
 
   Widget _buildProfileHeader(
@@ -223,83 +214,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Deep gradient backdrop
-        Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? const [
-                      Color(0xFF0D0D1A),
-                      Color(0xFF141420),
-                      Color(0xFF1A1A2E),
-                    ]
-                  : [context.adaptiveSurface, context.adaptiveBackground],
-            ),
-          ),
-        ),
-
-        // Accent blob top-right
-        Positioned(
-          top: -60,
-          right: -60,
-          child: Container(
-            width: 220,
-            height: 220,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  MudooTheme.accent.withValues(alpha: 0.18),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Cyan blob bottom-left
-        Positioned(
-          bottom: 20,
-          left: -40,
-          child: Container(
-            width: 160,
-            height: 160,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [
-                  MudooTheme.secondaryAccent.withValues(alpha: 0.10),
-                  Colors.transparent,
-                ],
-              ),
-            ),
-          ),
-        ),
-
-        // Subtle grid pattern
-        Positioned.fill(child: CustomPaint(painter: _GridPatternPainter())),
-
-        // Bottom fade to background
-        Positioned(
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 60,
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  context.adaptiveBackground.withValues(alpha: 0.95),
-                ],
-              ),
-            ),
-          ),
-        ),
+        // Flat backdrop
+        Container(color: context.adaptiveBackground),
 
         // Content
         SafeArea(
@@ -308,131 +224,80 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                // Avatar with pulsing glow rings
-                AnimatedBuilder(
-                  animation: _glowAnim,
-                  builder: (_, __) => Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Outer pulse ring
-                      Container(
-                        width: 120 + (_glowAnim.value * 10),
-                        height: 120 + (_glowAnim.value * 10),
+                // Avatar
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    GestureDetector(
+                      onTap: _editProfile,
+                      child: Container(
+                        width: 96,
+                        height: 96,
                         decoration: BoxDecoration(
+                          color: _avatarFile == null
+                              ? MudooTheme.accent
+                              : Colors.transparent,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: MudooTheme.accent.withValues(
-                              alpha: 0.15 * _glowAnim.value,
-                            ),
-                            width: 2,
-                          ),
                         ),
-                      ),
-                      // Mid glow ring
-                      Container(
-                        width: 108,
-                        height: 108,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: MudooTheme.accent.withValues(
-                                alpha: 0.35 * _glowAnim.value,
+                        child: _avatarFile != null
+                            ? ClipOval(
+                                child: Image.file(
+                                  _avatarFile!,
+                                  fit: BoxFit.cover,
+                                  width: 96,
+                                  height: 96,
+                                ),
+                              )
+                            : Center(
+                                child: Text(
+                                  _userInitials,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .headlineMedium
+                                      ?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                ),
                               ),
-                              blurRadius: 24,
-                              spreadRadius: 4,
-                            ),
-                          ],
-                        ),
                       ),
-                      // Avatar
-                      GestureDetector(
+                    ),
+                    // Camera badge
+                    Positioned(
+                      bottom: 2,
+                      right: 2,
+                      child: GestureDetector(
                         onTap: _editProfile,
                         child: Container(
-                          width: 96,
-                          height: 96,
+                          width: 26,
+                          height: 26,
                           decoration: BoxDecoration(
-                            gradient: _avatarFile == null
-                                ? MudooTheme.accentGradient
-                                : null,
+                            color: MudooTheme.accent,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: MudooTheme.accent.withValues(alpha: 0.8),
-                              width: 2.5,
+                              color: context.adaptiveBackground,
+                              width: 2,
                             ),
                           ),
-                          child: _avatarFile != null
-                              ? ClipOval(
-                                  child: Image.file(
-                                    _avatarFile!,
-                                    fit: BoxFit.cover,
-                                    width: 96,
-                                    height: 96,
-                                  ),
-                                )
-                              : Center(
-                                  child: Text(
-                                    _userInitials,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineMedium
-                                        ?.copyWith(
-                                          color: context.adaptiveText,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                  ),
-                                ),
-                        ),
-                      ),
-                      // Camera badge
-                      Positioned(
-                        bottom: 2,
-                        right: 2,
-                        child: GestureDetector(
-                          onTap: _editProfile,
-                          child: Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: MudooTheme.accent,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: context.adaptiveBackground,
-                                width: 2,
-                              ),
-                            ),
-                            child: Icon(
-                              Icons.camera_alt_rounded,
-                              size: 13,
-                              color: context.adaptiveText,
-                            ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 13,
+                            color: Colors.white,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
 
                 const SizedBox(height: 14),
 
-                // Name with gradient shimmer effect - Violet in light mode, White in dark mode
-                ShaderMask(
-                  shaderCallback: (bounds) => LinearGradient(
-                    colors: isDark
-                        ? [Colors.white, const Color(0xFFD4C5FF), Colors.white]
-                        : [
-                            MudooTheme.accent,
-                            const Color(0xFF8B5CF6),
-                            MudooTheme.accent,
-                          ],
-                  ).createShader(bounds),
-                  child: Text(
-                    _userName,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: context.adaptiveText,
-                      letterSpacing: 0.3,
-                    ),
+                Text(
+                  _userName,
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: context.adaptiveText,
+                    letterSpacing: 0.3,
                   ),
                 ),
 
@@ -494,16 +359,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         height: 38,
         margin: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
-          color: context.adaptiveText.withValues(alpha: 0.08),
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-          border: Border.all(color: (color ?? context.adaptiveOutline)),
-          boxShadow: [
-            BoxShadow(
-              color: context.adaptiveText.withValues(alpha: 0.15),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
         ),
         child: Icon(
           icon,
@@ -524,7 +381,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -554,22 +410,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              MudooTheme.surface,
-              MudooTheme.surfaceElevated,
-              MudooTheme.surface,
-            ],
-          ),
+          color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          border: Border.all(color: MudooTheme.accent.withValues(alpha: 0.15)),
-          boxShadow: [
-            BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: 0.06),
-              blurRadius: 20,
-              spreadRadius: 2,
-            ),
-          ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -672,15 +514,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         TabBar(
           controller: _tabController,
           indicator: BoxDecoration(
-            gradient: MudooTheme.accentGradient,
+            color: MudooTheme.accent,
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            boxShadow: [
-              BoxShadow(
-                color: MudooTheme.accent.withValues(alpha: 0.4),
-                blurRadius: 8,
-                spreadRadius: 1,
-              ),
-            ],
           ),
           indicatorSize: TabBarIndicatorSize.tab,
           dividerColor: Colors.transparent,
@@ -770,7 +605,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         const SizedBox(width: 10),
         _quickStatCard(
           context,
-          value: '$_streakDays🔥',
+          value: '$_streakDays',
           label: 'Série',
           icon: Icons.local_fire_department_rounded,
           color: MudooTheme.warning,
@@ -792,10 +627,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         decoration: BoxDecoration(
           color: context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
-          boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.05), blurRadius: 12),
-          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -832,9 +663,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-        border: Border.all(
-          color: context.adaptiveOutline.withValues(alpha: 0.5),
-        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -845,7 +673,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 width: 4,
                 height: 16,
                 decoration: BoxDecoration(
-                  gradient: MudooTheme.accentGradient,
+                  color: MudooTheme.accent,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -884,28 +712,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                         width: 30,
                         height: math.max(4, height),
                         decoration: BoxDecoration(
-                          gradient: isToday
-                              ? MudooTheme.accentGradient
-                              : LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [
-                                    MudooTheme.accent.withValues(alpha: 0.5),
-                                    MudooTheme.accent.withValues(alpha: 0.2),
-                                  ],
-                                ),
+                          color: isToday
+                              ? MudooTheme.accent
+                              : MudooTheme.accent.withValues(alpha: 0.25),
                           borderRadius: BorderRadius.circular(6),
-                          boxShadow: isToday
-                              ? [
-                                  BoxShadow(
-                                    color: MudooTheme.accent.withValues(
-                                      alpha: 0.4,
-                                    ),
-                                    blurRadius: 8,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : null,
                         ),
                       ),
                     ],
@@ -959,9 +769,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           decoration: BoxDecoration(
             color: context.adaptiveSurface,
             borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-            border: Border.all(
-              color: context.adaptiveOutline.withValues(alpha: 0.5),
-            ),
           ),
           child: Column(
             children: genres.map((g) => _genreRow(context, g)).toList(),
@@ -984,13 +791,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 decoration: BoxDecoration(
                   color: g.color,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: g.color.withValues(alpha: 0.6),
-                      blurRadius: 6,
-                      spreadRadius: 1,
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(width: 10),
@@ -1030,16 +830,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     height: 5,
                     width: (g.percent / 100) * c.maxWidth * _barAnim.value,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [g.color, g.color.withValues(alpha: 0.5)],
-                      ),
+                      color: g.color,
                       borderRadius: BorderRadius.circular(3),
-                      boxShadow: [
-                        BoxShadow(
-                          color: g.color.withValues(alpha: 0.4),
-                          blurRadius: 4,
-                        ),
-                      ],
                     ),
                   ),
                 ],
@@ -1093,11 +885,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             ? MudooTheme.accent.withValues(alpha: 0.08)
             : context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: isTop
-              ? MudooTheme.accent.withValues(alpha: 0.3)
-              : context.adaptiveOutline.withValues(alpha: 0.5),
-        ),
       ),
       child: Row(
         children: [
@@ -1108,7 +895,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             decoration: BoxDecoration(
               color: c.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-              border: Border.all(color: c.withValues(alpha: 0.3)),
             ),
             child: Center(
               child: Text(
@@ -1130,6 +916,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               children: [
                 Text(
                   song.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: context.adaptiveText,
                     fontWeight: FontWeight.w600,
@@ -1137,6 +925,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 ),
                 Text(
                   song.artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: context.adaptiveMutedText,
                   ),
@@ -1151,9 +941,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             decoration: BoxDecoration(
               color: MudooTheme.accent.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-              border: Border.all(
-                color: MudooTheme.accent.withValues(alpha: 0.2),
-              ),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1248,11 +1035,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             ? MudooTheme.accent.withValues(alpha: 0.07)
             : context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: isFirst
-              ? MudooTheme.accent.withValues(alpha: 0.25)
-              : context.adaptiveOutline.withValues(alpha: 0.5),
-        ),
       ),
       child: Row(
         children: [
@@ -1261,22 +1043,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  color.withValues(alpha: 0.8),
-                  color.withValues(alpha: 0.4),
-                ],
-              ),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
-              boxShadow: [
-                BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 8),
-              ],
             ),
-            child: Icon(
-              Icons.music_note_rounded,
-              color: context.adaptiveText,
-              size: 20,
-            ),
+            child: Icon(Icons.music_note_rounded, color: color, size: 20),
           ),
           const SizedBox(width: 14),
 
@@ -1403,14 +1173,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            MudooTheme.accent.withValues(alpha: 0.15),
-            MudooTheme.secondaryAccent.withValues(alpha: 0.08),
-          ],
-        ),
+        color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-        border: Border.all(color: MudooTheme.accent.withValues(alpha: 0.25)),
       ),
       child: Column(
         children: [
@@ -1420,16 +1184,15 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               Container(
                 width: 50,
                 height: 50,
-                decoration: BoxDecoration(
-                  gradient: MudooTheme.accentGradient,
+                decoration: const BoxDecoration(
+                  color: MudooTheme.accent,
                   shape: BoxShape.circle,
-                  boxShadow: MudooTheme.glowAccent,
                 ),
-                child: Center(
+                child: const Center(
                   child: Text(
                     '7',
                     style: TextStyle(
-                      color: context.adaptiveText,
+                      color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1479,16 +1242,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                             child: Container(
                               height: 8,
                               decoration: BoxDecoration(
-                                gradient: MudooTheme.accentGradient,
+                                color: MudooTheme.accent,
                                 borderRadius: BorderRadius.circular(4),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: MudooTheme.accent.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                    blurRadius: 6,
-                                  ),
-                                ],
                               ),
                             ),
                           ),
@@ -1605,14 +1360,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
             ? context.adaptiveSurface
             : context.adaptiveSurfaceVariant.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: unlocked
-              ? b.color.withValues(alpha: 0.35)
-              : context.adaptiveOutline.withValues(alpha: 0.4),
-        ),
-        boxShadow: unlocked
-            ? [BoxShadow(color: context.adaptiveOutline, blurRadius: 10)]
-            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1702,12 +1449,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
           ),
           child: Container(
             decoration: BoxDecoration(
-              color: MudooTheme.surfaceElevated,
+              color: context.adaptiveSurfaceElevated,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(28),
-              ),
-              border: Border.all(
-                color: MudooTheme.accent.withValues(alpha: 0.2),
               ),
             ),
             padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
@@ -1727,15 +1471,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                   const SizedBox(height: 20),
 
                   // Title
-                  ShaderMask(
-                    shaderCallback: (b) =>
-                        MudooTheme.accentGradient.createShader(b),
-                    child: Text(
-                      AppLocalizations.of(ctx).personalInfo,
-                      style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                        color: context.adaptiveText,
-                        fontWeight: FontWeight.w800,
-                      ),
+                  Text(
+                    AppLocalizations.of(ctx).personalInfo,
+                    style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                      color: context.adaptiveText,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -1753,15 +1493,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                           width: 84,
                           height: 84,
                           decoration: BoxDecoration(
-                            gradient: tempAvatar == null
-                                ? MudooTheme.accentGradient
-                                : null,
+                            color: tempAvatar == null
+                                ? MudooTheme.accent
+                                : Colors.transparent,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: MudooTheme.accent,
-                              width: 2.5,
-                            ),
-                            boxShadow: MudooTheme.glowAccent,
                           ),
                           child: tempAvatar != null
                               ? ClipOval(
@@ -1777,7 +1512,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                                     _userInitials,
                                     style: Theme.of(ctx).textTheme.headlineSmall
                                         ?.copyWith(
-                                          color: context.adaptiveText,
+                                          color: Colors.white,
                                           fontWeight: FontWeight.w800,
                                         ),
                                   ),
@@ -1789,18 +1524,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                           child: Container(
                             width: 28,
                             height: 28,
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               color: MudooTheme.accent,
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: MudooTheme.surfaceElevated,
-                                width: 2,
-                              ),
                             ),
-                            child: Icon(
+                            child: const Icon(
                               Icons.camera_alt_rounded,
                               size: 14,
-                              color: context.adaptiveText,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -1851,65 +1582,56 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                   SizedBox(
                     width: double.infinity,
                     height: 50,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: MudooTheme.accentGradient,
-                        borderRadius: BorderRadius.circular(
-                          MudooTheme.radiusLg,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: MudooTheme.accent,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            MudooTheme.radiusLg,
+                          ),
                         ),
-                        boxShadow: MudooTheme.glowAccent,
                       ),
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              MudooTheme.radiusLg,
+                      onPressed: () {
+                        final trimmed = nameCtrl.text.trim();
+                        if (trimmed.isNotEmpty) {
+                          final parts = trimmed.split(' ');
+                          final initials = parts.length >= 2
+                              ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+                              : parts[0][0].toUpperCase();
+                          setState(() {
+                            _userName = trimmed;
+                            _userInitials = initials;
+                            _userBio = bioCtrl.text.trim();
+                            if (tempAvatar != null) _avatarFile = tempAvatar;
+                          });
+                        }
+                        Navigator.pop(ctx);
+                        HapticService().action();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              AppLocalizations.of(context).preferencesSaved,
                             ),
-                          ),
-                        ),
-                        onPressed: () {
-                          final trimmed = nameCtrl.text.trim();
-                          if (trimmed.isNotEmpty) {
-                            final parts = trimmed.split(' ');
-                            final initials = parts.length >= 2
-                                ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
-                                : parts[0][0].toUpperCase();
-                            setState(() {
-                              _userName = trimmed;
-                              _userInitials = initials;
-                              _userBio = bioCtrl.text.trim();
-                              if (tempAvatar != null) _avatarFile = tempAvatar;
-                            });
-                          }
-                          Navigator.pop(ctx);
-                          HapticService().action();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                AppLocalizations.of(context).preferencesSaved,
-                              ),
-                              backgroundColor: MudooTheme.accent.withValues(
-                                alpha: 0.9,
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  MudooTheme.radiusMd,
-                                ),
-                              ),
-                              duration: const Duration(seconds: 2),
+                            backgroundColor: MudooTheme.accent.withValues(
+                              alpha: 0.9,
                             ),
-                          );
-                        },
-                        child: Text(
-                          AppLocalizations.of(ctx).save,
-                          style: TextStyle(
-                            color: context.adaptiveText,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                MudooTheme.radiusMd,
+                              ),
+                            ),
+                            duration: const Duration(seconds: 2),
                           ),
+                        );
+                      },
+                      child: Text(
+                        AppLocalizations.of(ctx).save,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -2042,31 +1764,7 @@ class _ProfileTabBarDelegate extends SliverPersistentHeaderDelegate {
   @override
   double get minExtent => tabBar.preferredSize.height + 12;
   @override
-  bool shouldRebuild(covariant SliverPersistentHeaderDelegate _) => false;
-}
-
-// ══════════════════════════════════════════
-// CUSTOM PAINTER — subtle grid pattern
-// ══════════════════════════════════════════
-
-class _GridPatternPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFF6C5CE7).withValues(alpha: 0.04)
-      ..strokeWidth = 0.5;
-
-    const step = 28.0;
-    for (double x = 0; x < size.width; x += step) {
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-    }
-    for (double y = 0; y < size.height; y += step) {
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter _) => false;
+  bool shouldRebuild(covariant _ProfileTabBarDelegate oldDelegate) => true;
 }
 
 // ══════════════════════════════════════════

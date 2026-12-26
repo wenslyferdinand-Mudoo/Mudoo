@@ -8,9 +8,12 @@ import '../../models/track_entity.dart';
 import '../../services/unified_audio_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_extensions.dart';
+import '../widgets/common/marquee_text.dart';
+import '../widgets/common/playing_indicator.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
 import 'futurist_now_playing_screen.dart';
+import 'playlists_screen.dart';
 import 'profile_screen.dart';
 
 /// ============================================
@@ -32,6 +35,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   final List<Widget> _screens = [
     const HomeScreen(),
     const LibraryScreen(),
+    const PlaylistsScreen(),
     const ProfileScreen(),
   ];
 
@@ -40,6 +44,10 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     _NavItem(
       icon: Icons.library_music_outlined,
       selectedIcon: Icons.library_music_rounded,
+    ),
+    _NavItem(
+      icon: Icons.queue_music_outlined,
+      selectedIcon: Icons.queue_music_rounded,
     ),
     _NavItem(
       icon: Icons.person_outline_rounded,
@@ -55,18 +63,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
           : SystemUiOverlayStyle.dark,
       child: Scaffold(
         backgroundColor: context.adaptiveBackground,
-        body: Stack(
+        body: Column(
           children: [
             // Écran actif
-            IndexedStack(index: _currentIndex, children: _screens),
+            Expanded(
+              child: IndexedStack(index: _currentIndex, children: _screens),
+            ),
 
             // Mini Player (visible uniquement si une chanson est en cours)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 64,
-              child: _buildMiniPlayer(),
-            ),
+            _buildMiniPlayer(),
           ],
         ),
         bottomNavigationBar: _buildBottomNav(),
@@ -102,6 +107,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       currentTrack,
                       isPlaying,
                       progress,
+                      posMs,
+                      durMs,
                     );
                   },
                 );
@@ -117,6 +124,8 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     TrackEntity currentTrack,
     bool isPlaying,
     double progress,
+    int posMs,
+    int durMs,
   ) {
     return GestureDetector(
       onTap: () {
@@ -128,18 +137,6 @@ class _MainScreenState extends ConsumerState<MainScreen> {
         decoration: BoxDecoration(
           color: context.adaptiveSurfaceElevated,
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(
-            color: MudooTheme.accent.withValues(alpha: 0.3),
-            width: 1,
-          ),
-          boxShadow: [
-            ...MudooTheme.shadowLg,
-            BoxShadow(
-              color: MudooTheme.accent.withValues(alpha: 0.1),
-              blurRadius: 20,
-              spreadRadius: 2,
-            ),
-          ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -161,19 +158,28 @@ class _MainScreenState extends ConsumerState<MainScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 children: [
-                  // Cover miniature
+                  // Cover miniature — animated bars while playing
                   Container(
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      gradient: MudooTheme.accentGradient,
+                      color: MudooTheme.accent,
                       borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                     ),
-                    child: Icon(
-                      Icons.music_note_rounded,
-                      color: context.adaptiveText,
-                      size: 24,
-                    ),
+                    child: isPlaying
+                        ? const Center(
+                            child: PlayingBarsIndicator(
+                              color: Colors.white,
+                              height: 16,
+                              barWidth: 3,
+                              gap: 3,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.music_note_rounded,
+                            color: Colors.white,
+                            size: 24,
+                          ),
                   ),
                   const SizedBox(width: 12),
                   // Info
@@ -182,19 +188,19 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          currentTrack.title,
+                        MarqueeText(
+                          currentTrack.displayTitle,
                           style: Theme.of(context).textTheme.bodyLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: context.adaptiveText,
                               ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          currentTrack.artist,
+                          durMs > 0
+                              ? '${currentTrack.displayArtist} · ${_fmtMs(posMs)} / ${_fmtMs(durMs)}'
+                              : currentTrack.displayArtist,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: context.adaptiveMutedText),
                           maxLines: 1,
@@ -219,7 +225,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                         width: 44,
                         height: 44,
                         decoration: const BoxDecoration(
-                          gradient: MudooTheme.accentGradient,
+                          color: MudooTheme.accent,
                           shape: BoxShape.circle,
                         ),
                         child: IconButton(
@@ -228,7 +234,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                           ),
-                          color: context.adaptiveText,
+                          color: Colors.white,
                           onPressed: () {
                             HapticService().action();
                             if (isPlaying) {
@@ -260,7 +266,7 @@ class _MainScreenState extends ConsumerState<MainScreen> {
 
   Widget _buildBottomNav() {
     final l10n = AppLocalizations.of(context);
-    final labels = [l10n.home, l10n.library, l10n.profile];
+    final labels = [l10n.home, l10n.library, l10n.playlists, l10n.profile];
     return Container(
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
@@ -331,12 +337,19 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     );
   }
 
+  String _fmtMs(int ms) {
+    final d = Duration(milliseconds: ms);
+    final m = d.inMinutes;
+    final s = d.inSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
   void _openFullPlayer(TrackEntity track) {
     Navigator.push(
       context,
       PageRouteBuilder(
         pageBuilder: (_, __, ___) => NowPlayingScreen(
-          song: {'title': track.title, 'artist': track.artist},
+          song: {'title': track.displayTitle, 'artist': track.displayArtist},
         ),
         transitionsBuilder: (_, anim, __, child) => SlideTransition(
           position: Tween(

@@ -1,3 +1,13 @@
+import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
+
+val releaseKeyPropertiesFile = rootProject.file("key.properties")
+val releaseKeyProperties = Properties().apply {
+    if (releaseKeyPropertiesFile.isFile) {
+        releaseKeyPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android") version "2.1.0"
@@ -43,6 +53,17 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseKeyPropertiesFile.isFile) {
+                storeFile = releaseKeyProperties.getProperty("storeFile")?.let { file(it) }
+                storePassword = releaseKeyProperties.getProperty("storePassword")
+                keyAlias = releaseKeyProperties.getProperty("keyAlias")
+                keyPassword = releaseKeyProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -51,9 +72,14 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
         debug {
+            // Variant diagnostique installable aux côtés de l'app normale :
+            // applicationId distinct → deux icônes (« Mudoo » / « Mudoo
+            // Diagnostic »), données séparées, aucune mise à jour conflictuelle.
+            applicationIdSuffix = ".diag"
+            resValue("string", "app_name", "Mudoo Diagnostic")
             isMinifyEnabled = false
             isShrinkResources = false
         }
@@ -83,8 +109,41 @@ android {
     }
 }
 
+// A release artifact must never silently fall back to the Android debug key.
+tasks.configureEach {
+    if (name.contains("Release", ignoreCase = true)) {
+        doFirst {
+            if (!releaseKeyPropertiesFile.isFile) {
+                throw GradleException(
+                    "Release signing is not configured. Create android/key.properties " +
+                        "locally; never commit the file or keystore."
+                )
+            }
+            val requiredKeys = listOf(
+                "storeFile", "storePassword", "keyAlias", "keyPassword"
+            )
+            val missingKeys = requiredKeys.filter {
+                releaseKeyProperties.getProperty(it).isNullOrBlank()
+            }
+            if (missingKeys.isNotEmpty()) {
+                throw GradleException(
+                    "Release signing configuration is incomplete: " +
+                        missingKeys.joinToString(", ")
+                )
+            }
+        }
+    }
+}
+
 flutter {
     source = "../.."
+}
+
+// La variante debug `.diag` n'a volontairement pas de client Firebase
+// (google-services.json vit dans src/release uniquement) — ne pas
+// échouer le build debug pour l'absence de configuration.
+googleServices {
+    missingGoogleServicesStrategy = MissingGoogleServicesStrategy.IGNORE
 }
 
 dependencies {
@@ -94,4 +153,7 @@ dependencies {
     // Firebase Authentication
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-auth")
+
+    // MediaPipe LLM Inference (Gemma on-device)
+    implementation("com.google.mediapipe:tasks-genai:0.10.14")
 }

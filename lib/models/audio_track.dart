@@ -30,6 +30,7 @@ class AudioTrack {
   final double? languageConfidence;
   final String? country;
   final bool hasEmbeddedArt;
+  final String? fileAvailability;
 
   /// Titre affichable pré-calculé pour la performance
   final String displayTitle;
@@ -78,13 +79,13 @@ class AudioTrack {
     this.languageConfidence,
     this.country,
     this.hasEmbeddedArt = false,
-  })  : displayTitle = _computeDisplayTitle(title, path),
-        titleLower = title.toLowerCase(),
-        artistLower = artist.toLowerCase(),
-        albumLower = album.toLowerCase(),
-        genreLower = (genre ?? '').toLowerCase(),
-        searchString =
-            _computeSearchString(title, artist, album, genre, path);
+    this.fileAvailability,
+  }) : displayTitle = _computeDisplayTitle(title, path),
+       titleLower = title.toLowerCase(),
+       artistLower = artist.toLowerCase(),
+       albumLower = album.toLowerCase(),
+       genreLower = (genre ?? '').toLowerCase(),
+       searchString = _computeSearchString(title, artist, album, genre, path);
 
   /// Créer un ID unique basé sur le chemin
   static String generateId(String path) {
@@ -114,12 +115,27 @@ class AudioTrack {
   /// Calcule le titre affichable (interne)
   static String _computeDisplayTitle(String title, String path) {
     if (title.isNotEmpty && title != 'Unknown Title') {
-      return title;
+      return cleanDisplayTitle(title);
     }
     // Extraire le nom de fichier sans extension
     final fileName = path.split('/').last.split('\\').last;
     final dotIndex = fileName.lastIndexOf('.');
-    return dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+    final base = dotIndex == -1 ? fileName : fileName.substring(0, dotIndex);
+    // Retirer le préfixe de numéro de piste courant dans les noms de
+    // fichiers (« 01 - Titre », « 01. Titre », « 01 Titre », « 01_Titre »)
+    final withoutTrackNumber = base.replaceFirst(
+      RegExp(r'^\d{1,3}[\s.\-_]+'),
+      '',
+    );
+    return cleanDisplayTitle(
+      withoutTrackNumber.isEmpty ? base : withoutTrackNumber,
+    );
+  }
+
+  /// Nettoie un titre issu d'un nom de fichier : les underscores
+  /// deviennent des espaces et les espaces multiples sont fusionnés.
+  static String cleanDisplayTitle(String value) {
+    return value.replaceAll('_', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   /// Calcule la chaîne de recherche normalisée (interne)

@@ -367,10 +367,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    gradient: MudooTheme.accentGradient,
+                    color: MudooTheme.accent,
                     borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                   ),
-                  child: Icon(Icons.music_note_rounded, color: context.adaptiveText),
+                  child: const Icon(Icons.music_note_rounded, color: Colors.white),
                 ),
                 title: Text(t.displayTitle,
                     style: TextStyle(color: context.adaptiveText, fontWeight: FontWeight.w500),

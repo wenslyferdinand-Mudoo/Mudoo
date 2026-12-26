@@ -6,9 +6,18 @@ import '../../models/audio_track.dart';
 import '../../core/services/playlist_service.dart';
 
 /// ============================================================
-/// PLAYLIST REPOSITORY IMPL — wraps PlaylistService
-/// Playlist.tracks = List<AudioTrack> (no PlaylistTrack layer).
+/// PLAYLIST REPOSITORY IMPL — DEPRECATED, zero live consumers.
+///
+/// Wraps the legacy SharedPreferences-backed PlaylistService.
+/// Dead chain verified: no instantiation anywhere in lib/ or test/;
+/// the only consumer candidate (GetPlaylistsUseCase) is itself
+/// never instantiated. Kept compilable — not deleted — until the
+/// dead-code removal pass (lot F) with documented verification.
 /// ============================================================
+@Deprecated(
+  'Dead code preserved for audit trail — canonical path is '
+  'features/playlist/repositories/playlist_repository.dart',
+)
 class PlaylistRepositoryImpl implements IPlaylistRepository {
   PlaylistRepositoryImpl();
 

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import '../models/audio_track.dart';
+import 'mediastore_scanner_service.dart';
 import 'metadata_service.dart';
 import '../core/logger.dart';
 import '../core/services/notification_service.dart';
@@ -53,7 +54,36 @@ class MusicScannerService {
     _isScanning = true;
 
     try {
-      // ── Phase 1 : Découverte des dossiers et fichiers ────
+      // ── Phase 1 : MediaStore (index système Android) ──────
+      // Titre, artiste, album et durée réelle en quelques secondes —
+      // c'est la source principale, avant toute collecte filesystem.
+      _emit(0, 0, 0, 'Lecture de l\'index système…');
+
+      final mediaStoreTracks = await MediaStoreScannerService()
+          .queryAudioTracks();
+
+      final indexedPaths = <String>{};
+      final tracks = <AudioTrack>[];
+      if (mediaStoreTracks != null) {
+        for (final t in mediaStoreTracks) {
+          if (indexedPaths.add(canonicalScanPath(t.path))) {
+            tracks.add(t);
+          }
+        }
+      }
+      if (tracks.isNotEmpty) {
+        Logger.error(
+          'MusicScannerService: MediaStore a retourné ${tracks.length} pistes',
+        );
+        _emit(
+          tracks.length,
+          tracks.length,
+          tracks.length,
+          '${tracks.length} pistes trouvées dans l\'index système',
+        );
+      }
+
+      // ── Phase 2 : Collecte filesystem (couverture complète) ──
       _emit(0, 0, 0, 'Recherche des dossiers audio sur l\'appareil…');
 
       final allDirs = await _getAllAudioDirectories();
@@ -70,41 +100,60 @@ class MusicScannerService {
       for (final dir in allDirs) {
         final files = await _collectAudioFiles(dir.path);
         for (final f in files) {
-          if (seenPaths.add(f)) filePaths.add(f);
+          if (seenPaths.add(canonicalScanPath(f))) filePaths.add(f);
         }
         if (files.isNotEmpty) {
           _emit(
             filePaths.length,
             0,
-            0,
+            tracks.length,
             'Collecte… ${filePaths.length} fichier${filePaths.length > 1 ? 's' : ''} trouvé${filePaths.length > 1 ? 's' : ''}',
           );
         }
       }
 
-      if (filePaths.isEmpty) {
+      if (filePaths.isEmpty && tracks.isEmpty) {
         _emit(0, 0, 0, 'Aucun fichier audio trouvé sur l\'appareil');
         return [];
       }
 
-      // ── Phase 2 : Extraction des métadonnées ─────────────
-      _emit(
-        0,
-        filePaths.length,
-        0,
-        '${filePaths.length} fichiers trouvés — extraction des métadonnées…',
-      );
-      await NotificationService().showScanProgress(
-        0,
-        message: '0 % — ${filePaths.length} fichiers à analyser',
-        percentage: 0,
-      );
+      // ── Phase 3 : Extraction des fichiers hors index ──────
+      final missingPaths = filePaths
+          .where((p) => !indexedPaths.contains(canonicalScanPath(p)))
+          .toList();
 
-      final List<AudioTrack> tracks;
-      if (useIsolate && filePaths.length > 50) {
-        tracks = await _extractWithIsolate(filePaths);
-      } else {
-        tracks = await _extractNormally(filePaths);
+      if (missingPaths.isNotEmpty) {
+        _emit(
+          0,
+          missingPaths.length,
+          tracks.length,
+          'Extraction de ${missingPaths.length} fichier${missingPaths.length > 1 ? 's' : ''} non indexé${missingPaths.length > 1 ? 's' : ''}…',
+        );
+        await NotificationService().showScanProgress(
+          0,
+          message:
+              '0 % — ${missingPaths.length} fichiers hors index à analyser',
+          percentage: 0,
+        );
+
+        final List<AudioTrack> extra;
+        if (useIsolate && missingPaths.length > 50) {
+          extra = await _extractWithIsolate(missingPaths);
+        } else {
+          extra = await _extractNormally(missingPaths);
+        }
+        for (final t in extra) {
+          if (indexedPaths.add(canonicalScanPath(t.path))) {
+            tracks.add(t);
+          }
+        }
+      } else if (tracks.isNotEmpty) {
+        _emit(
+          tracks.length,
+          tracks.length,
+          tracks.length,
+          'Métadonnées récupérées depuis l\'index système',
+        );
       }
 
       // ── Phase 3 : Terminé ─────────────────────────────────
@@ -301,15 +350,61 @@ class MusicScannerService {
   }
 
   /// Retourne uniquement les dossiers qui existent physiquement.
+  /// Les chemins sont résolus (liens symboliques /sdcard → /storage/emulated/0)
+  /// puis dédupliqués pour éviter de scanner deux fois le même dossier.
   List<Directory> _existingDirs(List<String> paths) {
     final result = <Directory>[];
+    final seenCanonical = <String>{};
     for (final p in paths) {
       try {
         final d = Directory(p);
-        if (d.existsSync()) result.add(d);
+        if (!d.existsSync()) continue;
+        var canonical = d.resolveSymbolicLinksSync();
+        if (canonical.endsWith('/')) {
+          canonical = canonical.substring(0, canonical.length - 1);
+        }
+        // /storage/self/primary et /storage/emulated/0 désignent le même
+        // stockage interne (bind mount) : sans cette normalisation,
+        // /sdcard/Music et /storage/emulated/0/Music sont scannés en double.
+        if (canonical == '/storage/self/primary') {
+          canonical = '/storage/emulated/0';
+        } else if (canonical.startsWith('/storage/self/primary/')) {
+          canonical =
+              '/storage/emulated/0/${canonical.substring('/storage/self/primary/'.length)}';
+        }
+        if (seenCanonical.add(canonical)) result.add(d);
       } catch (_) {}
     }
     return result;
+  }
+
+  /// Canonicalise un chemin pour la COMPARAISON uniquement
+  /// (déduplication scan/MediaStore) : les alias Android
+  /// (`/sdcard`, `/mnt/sdcard`, `/storage/self/primary`) désignent tous
+  /// `/storage/emulated/0`, et la comparaison ignore la casse.
+  ///
+  /// ⚠️ Ne JAMAIS utiliser ce résultat comme chemin physique : le
+  /// stockage partagé Android est sensible à la casse pour les noms
+  /// de fichiers (prouvé sur SM-G965U — 16 pistes injouables). Pour le
+  /// chemin à persister, utiliser [physicalScanPath].
+  static String canonicalScanPath(String path) {
+    return physicalScanPath(path).toLowerCase();
+  }
+
+  /// Normalise les alias Android SANS toucher à la casse :
+  /// `/sdcard/x`, `/mnt/sdcard/x`, `/storage/self/primary/x` →
+  /// `/storage/emulated/0/x` en conservant la casse d'origine.
+  /// C'est la seule forme sûre à écrire dans `tracks.path`.
+  static String physicalScanPath(String path) {
+    final p = path.replaceAll('\\', '/');
+    const aliases = ['/sdcard', '/mnt/sdcard', '/storage/self/primary'];
+    for (final alias in aliases) {
+      if (p == alias) return '/storage/emulated/0';
+      if (p.startsWith('$alias/')) {
+        return '/storage/emulated/0/${p.substring(alias.length + 1)}';
+      }
+    }
+    return p;
   }
 
   // ─────────────────────────────────────────────────────────

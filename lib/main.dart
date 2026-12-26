@@ -21,6 +21,8 @@ import 'ui/screens/splash_screen.dart';
 import 'localization/app_localizations.dart';
 import 'core_engine/workflows/duplicate_workflow.dart';
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 /// Point d'entrée principal de l'application Mudoo
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +30,8 @@ void main() async {
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
+    DeviceOrientation.landscapeLeft,
+    DeviceOrientation.landscapeRight,
   ]);
 
   // L'overlay style sera défini dynamiquement dans MudooApp selon le thème
@@ -122,7 +126,14 @@ StateEngine _initStateEngine(EventBus eventBus) {
 }
 
 class MudooApp extends ConsumerStatefulWidget {
-  const MudooApp({super.key});
+  const MudooApp({
+    super.key,
+    this.initializeAudioService = true,
+    this.homeOverride,
+  });
+
+  final bool initializeAudioService;
+  final Widget? homeOverride;
 
   @override
   ConsumerState<MudooApp> createState() => _MudooAppState();
@@ -136,7 +147,9 @@ class _MudooAppState extends ConsumerState<MudooApp>
   @override
   void initState() {
     super.initState();
-    _initAudioService();
+    if (widget.initializeAudioService) {
+      _initAudioService();
+    }
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -195,6 +208,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
 
   Future<void> _initAudioService() async {
     try {
+      await UnifiedAudioService.initialize();
       // Initialize UnifiedAudioService via AudioService
       // This creates the background service with MediaSession
       _audioService = await audio_service.AudioService.init(
@@ -223,6 +237,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
     // MudooMaterialLocalizationsDelegate handles ht→fr fallback internally,
     // so we pass the real locale directly — no Localizations.override needed.
     return MaterialApp(
+      navigatorKey: rootNavigatorKey,
       title: 'Mudoo',
       debugShowCheckedModeBanner: false,
       theme: MudooTheme.lightTheme,
@@ -231,7 +246,7 @@ class _MudooAppState extends ConsumerState<MudooApp>
       locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: const SplashScreen(),
+      home: widget.homeOverride ?? const SplashScreen(),
     );
   }
 }

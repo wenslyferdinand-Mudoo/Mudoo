@@ -8,6 +8,11 @@ class EventTypes {
   static const songSkipped = 'SONG_SKIPPED';
   static const playlistCompleted = 'PLAYLIST_COMPLETED';
 
+  /// Emitted when a confirmed listening session ends (track switch or
+  /// explicit end), carrying the duration ACTUALLY listened — never the
+  /// file's total duration.
+  static const listeningSessionEnded = 'LISTENING_SESSION_ENDED';
+
   // ── App lifecycle events ─────────────────────────────────
   static const appOpened = 'APP_OPENED';
   static const appClosed = 'APP_CLOSED';
@@ -29,6 +34,20 @@ class EventTypes {
   static const playlistModified = 'PLAYLIST_MODIFIED';
   static const favoriteAdded = 'FAVORITE_ADDED';
   static const favoriteRemoved = 'FAVORITE_REMOVED';
+
+  // ── Compatibility events used by current application services ──
+  static const trackAdded = 'TRACK_ADDED';
+  static const trackDeleted = 'TRACK_DELETED';
+  static const playlistUpdated = 'PLAYLIST_UPDATED';
+  static const profileUpdated = 'PROFILE_UPDATED';
+  static const settingsChanged = 'SETTINGS_CHANGED';
+  static const mediaSessionSync = 'MEDIA_SESSION_SYNC';
+  static const notificationUpdated = 'NOTIFICATION_UPDATED';
+  static const widgetRefresh = 'WIDGET_REFRESH';
+  static const playTrack = 'PLAY_TRACK';
+  static const pauseTrack = 'PAUSE_TRACK';
+  static const nextTrack = 'NEXT_TRACK';
+  static const previousTrack = 'PREVIOUS_TRACK';
 
   // ── Analytics events ─────────────────────────────────────
   static const listeningTimeUpdated = 'LISTENING_TIME_UPDATED';

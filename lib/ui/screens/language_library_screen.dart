@@ -506,7 +506,7 @@ class _TrackListTile extends StatelessWidget {
         ),
       ),
       title: Text(
-        track.title,
+        track.displayTitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -516,9 +516,13 @@ class _TrackListTile extends StatelessWidget {
       ),
       subtitle: Row(
         children: [
-          Text(
-            track.artist,
-            style: TextStyle(color: context.adaptiveMutedText),
+          Flexible(
+            child: Text(
+              track.artist,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: context.adaptiveMutedText),
+            ),
           ),
           const SizedBox(width: 8),
           // Confidence indicator

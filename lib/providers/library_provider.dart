@@ -132,7 +132,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       );
       final tracks = await _library.getAllSongs();
       state = state.copyWith(
-        tracks: tracks.toList(),
+        tracks: dedupeLibraryTracks(tracks.toList()),
         isScanning: false,
         foundCount: 0,
         scanMessage: null,
@@ -158,7 +158,7 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
       );
       final tracks = await _library.getAllSongs(forceRefresh: true);
       state = state.copyWith(
-        tracks: tracks.toList(),
+        tracks: dedupeLibraryTracks(tracks.toList()),
         isScanning: false,
         foundCount: 0,
         scanMessage: null,
@@ -189,9 +189,11 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
     final results = await db.searchAll(query);
 
     return {
-      'tracks': (results['tracks'] as List)
-          .map((m) => AudioTrack.fromMap(m as Map<String, dynamic>))
-          .toList(),
+      'tracks': dedupeLibraryTracks(
+        (results['tracks'] as List)
+            .map((m) => AudioTrack.fromMap(m as Map<String, dynamic>))
+            .toList(),
+      ),
       'playlists': results['playlists'] ?? [],
       'albums': results['albums'] ?? [],
       'artists': results['artists'] ?? [],
@@ -217,6 +219,27 @@ class LibraryNotifier extends StateNotifier<LibraryState> {
 // ============================================================
 // HELPERS
 // ============================================================
+
+/// Déduplique les pistes dont le chemin canonique est identique.
+///
+/// `/sdcard/...` et `/storage/emulated/0/...` désignent les mêmes fichiers
+/// (lien symbolique Android) : on normalise le préfixe puis on déduplique
+/// par chemin normalisé, puis par id, en conservant la première occurrence.
+List<AudioTrack> dedupeLibraryTracks(List<AudioTrack> tracks) {
+  String canonical(String path) =>
+      MusicScannerService.canonicalScanPath(path);
+
+  final seenPaths = <String>{};
+  final seenIds = <String>{};
+  final result = <AudioTrack>[];
+  for (final track in tracks) {
+    final key = canonical(track.path);
+    if (!seenPaths.add(key)) continue;
+    if (!seenIds.add(track.id)) continue;
+    result.add(track);
+  }
+  return result;
+}
 
 /// Normalizes a genre token (trims whitespace, capitalizes, maps aliases).
 ///

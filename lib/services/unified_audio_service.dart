@@ -8,6 +8,7 @@ import 'package:audio_session/audio_session.dart';
 import '../models/audio_model.dart' show Song, PlaybackMode;
 import '../models/track_entity.dart';
 import '../core/services/haptic_service.dart';
+import 'interruption_controller.dart';
 
 /// Repeat mode enum for playback
 enum RepeatMode { off, all, one }
@@ -95,9 +96,19 @@ class UnifiedAudioService extends BaseAudioHandler
   final ValueNotifier<bool> isPlaying = ValueNotifier(false);
   final ValueNotifier<bool> isLoading = ValueNotifier(false);
   final ValueNotifier<bool> isBuffering = ValueNotifier(false);
+
+  /// True only when audio frames are really flowing: the player is
+  /// playing AND its processing state is ready. Unlike [isPlaying],
+  /// this signal drops and rises again on every track switch — even
+  /// during continuous playback — making it the reliable « playback
+  /// actually started » trigger for play counting.
+  final ValueNotifier<bool> playbackReady = ValueNotifier(false);
   final ValueNotifier<Duration> position = ValueNotifier(Duration.zero);
   final ValueNotifier<Duration> duration = ValueNotifier(Duration.zero);
   final ValueNotifier<double> volume = ValueNotifier(1.0);
+
+  /// Audio interruption state machine (calls, ducks, auto-resume).
+  final InterruptionController _interruptions = InterruptionController();
   final ValueNotifier<double> speed = ValueNotifier(1.0);
   final ValueNotifier<String?> error = ValueNotifier(null);
 
@@ -178,18 +189,26 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // Handle interruptions (appels, notifications)
       _session!.interruptionEventStream.listen((event) {
+        final isDuck = event.type == AudioInterruptionType.duck;
         if (event.begin) {
-          switch (event.type) {
-            case AudioInterruptionType.pause:
-            case AudioInterruptionType.duck:
-            case AudioInterruptionType.unknown:
-              pause();
-              break;
+          // Capture the playing state BEFORE any pause is triggered —
+          // reading it after pausing is always false, which made the
+          // old auto-resume dead code.
+          final action = _interruptions.onInterruptionBegin(
+            isPlaying: isPlaying.value,
+            isDuck: isDuck,
+          );
+          if (action == InterruptionAction.pausePlayback) {
+            // Direct player call: no haptic feedback for system-driven
+            // interruptions the user never asked for.
+            player.pause();
           }
+          if (isDuck) _applyEffectiveVolume();
         } else {
-          // Interruption ended
-          if (event.type == AudioInterruptionType.pause && isPlaying.value) {
-            play();
+          final action = _interruptions.onInterruptionEnd(isDuck: isDuck);
+          if (isDuck) _applyEffectiveVolume();
+          if (action == InterruptionAction.resumePlayback) {
+            player.play();
           }
         }
       });
@@ -218,6 +237,13 @@ class UnifiedAudioService extends BaseAudioHandler
       isPlaying.value = playing;
       isBuffering.value = processing == ja.ProcessingState.buffering;
 
+      // « Playback actually started » signal: audio frames are really
+      // flowing only when the source is READY and the player is playing.
+      // This transition happens for every track — including continuous
+      // playback across track switches where isPlaying never toggles —
+      // and never happens for a failed load.
+      playbackReady.value = playing && processing == ja.ProcessingState.ready;
+
       // Sync to MediaSession
       _syncPlaybackStateToMediaSession();
 
@@ -227,16 +253,12 @@ class UnifiedAudioService extends BaseAudioHandler
       }
     }, onError: (e) => error.value = 'Player state error: $e');
 
-    // Track index changes (coordinatied with just_audio's internal sequence)
-    player.currentIndexStream.listen((index) {
-      if (index != null && index < _queue.length) {
-        final newTrack = _queue[index];
-        if (newTrack.id != currentTrack.value?.id) {
-          _currentIndex = index;
-          currentTrack.value = newTrack;
-        }
-      }
-    });
+    // NOTE: no currentIndexStream listener here. Playback uses a single
+    // audio source per track, so just_audio's internal index is always 0
+    // and bears no relation to the app-level queue. The queue index is
+    // managed authoritatively by next()/previous()/playTrack(); letting
+    // the player index overwrite it corrupted both navigation and the
+    // identity of the track being counted in the stats.
 
     // Position updates (250ms par défaut)
     _positionSub = player.positionStream.listen((pos) {
@@ -322,6 +344,9 @@ class UnifiedAudioService extends BaseAudioHandler
   @override
   Future<void> pause() async {
     try {
+      // An explicit pause cancels any pending interruption auto-resume:
+      // the user's choice always wins over automation.
+      _interruptions.onUserPause();
       await player.pause();
       HapticService().tap();
     } catch (e) {
@@ -340,6 +365,7 @@ class UnifiedAudioService extends BaseAudioHandler
   @override
   Future<void> stop() async {
     try {
+      _interruptions.onUserPlaybackReset();
       await player.stop();
       await player.seek(Duration.zero);
       isPlaying.value = false;
@@ -560,11 +586,16 @@ class UnifiedAudioService extends BaseAudioHandler
     error.value = null;
 
     try {
-      // 2. Prepare audio source with metadata tag
-      final audioSource = ja.AudioSource.uri(
-        Uri.parse(track.path),
-        tag: _createMediaItem(track),
-      );
+      // 2. Prepare audio source with metadata tag.
+      // Local filesystem paths may contain '#', '?' or spaces which break
+      // Uri.parse(); AudioSource.file() uses Uri.file() which encodes them.
+      // content:// and http(s):// values are already URIs.
+      final audioSource = track.path.contains('://')
+          ? ja.AudioSource.uri(
+              Uri.parse(track.path),
+              tag: _createMediaItem(track),
+            )
+          : ja.AudioSource.file(track.path, tag: _createMediaItem(track));
 
       // 3. Load audio source - wait for completion to avoid race conditions
       // with playback state and position streams
@@ -578,10 +609,16 @@ class UnifiedAudioService extends BaseAudioHandler
 
       // 6. Async supplementary data loading (doesn't block playback)
       _onTrackLoaded(track);
-
     } catch (e) {
       error.value = 'Failed to load audio: $e';
       isLoading.value = false;
+      // Reset playback flags: a failed source (missing file, decode
+      // error) must not leave the UI in a "playing" state — Mudoo-Web
+      // contract: onPlaybackError → setIsPlaying(false).
+      isPlaying.value = false;
+      playbackReady.value = false;
+      isBuffering.value = false;
+      _syncPlaybackStateToMediaSession();
     }
   }
 
@@ -671,7 +708,13 @@ class UnifiedAudioService extends BaseAudioHandler
 
   Future<void> setVolume(double vol) async {
     volume.value = vol.clamp(0.0, 1.0);
-    await player.setVolume(volume.value);
+    await player.setVolume(_interruptions.effectiveVolume(volume.value));
+  }
+
+  /// Applies the volume actually sent to the player: the user's
+  /// volume, attenuated while a duck interruption is active.
+  void _applyEffectiveVolume() {
+    player.setVolume(_interruptions.effectiveVolume(volume.value));
   }
 
   @override
@@ -797,6 +840,14 @@ class UnifiedAudioService extends BaseAudioHandler
   /// HELPERS
   /// ============================================================
 
+  /// Resolves a media reference that may be a URL (http/content scheme) or a
+  /// raw filesystem path (cached cover art) into a proper [Uri].
+  static Uri? _mediaUri(String? value) {
+    if (value == null || value.isEmpty) return null;
+    if (value.contains('://')) return Uri.tryParse(value);
+    return Uri.file(value);
+  }
+
   MediaItem _createMediaItem(TrackEntity track, [Duration? dur]) {
     return MediaItem(
       id: track.id,
@@ -804,7 +855,7 @@ class UnifiedAudioService extends BaseAudioHandler
       artist: track.artist,
       album: track.album,
       duration: dur ?? track.duration,
-      artUri: track.coverUrl != null ? Uri.parse(track.coverUrl!) : null,
+      artUri: _mediaUri(track.coverUrl),
     );
   }
 
@@ -832,6 +883,8 @@ class UnifiedAudioService extends BaseAudioHandler
 
   // Return unmodifiable list of TrackEntity (not MediaItem)
   List<TrackEntity> get trackQueue => List.unmodifiable(_queue);
+  List<TrackEntity> get upcomingQueue =>
+      List.unmodifiable(_queue.skip(_currentIndex + 1));
   int get currentQueueIndex => _currentIndex;
   int get queueLength => _queue.length;
   bool get hasNext =>
@@ -889,6 +942,7 @@ class UnifiedAudioService extends BaseAudioHandler
     isPlaying.dispose();
     isLoading.dispose();
     isBuffering.dispose();
+    playbackReady.dispose();
     position.dispose();
     duration.dispose();
     volume.dispose();
@@ -928,9 +982,9 @@ extension SongToTrackExtension on Song {
 extension TrackToSongExtension on TrackEntity {
   Song toSong() => Song(
     id: id,
-    title: title,
-    artist: artist,
-    album: album,
+    title: displayTitle,
+    artist: displayArtist,
+    album: displayAlbum,
     albumArt: coverUrl ?? '',
     duration: duration.inMilliseconds,
     filePath: path,

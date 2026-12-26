@@ -26,7 +26,6 @@ class _SplashScreenState extends State<SplashScreen>
   late AnimationController _animationController;
   late Animation<double> _scaleAnimation;
   late Animation<double> _fadeAnimation;
-  late Animation<double> _glowAnimation;
 
   String _statusMessage = '';
 
@@ -64,13 +63,6 @@ class _SplashScreenState extends State<SplashScreen>
       CurvedAnimation(
         parent: _animationController,
         curve: const Interval(0.0, 0.5, curve: Curves.easeOut),
-      ),
-    );
-
-    _glowAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
-      CurvedAnimation(
-        parent: _animationController,
-        curve: const Interval(0.3, 1.0, curve: Curves.easeInOut),
       ),
     );
 
@@ -210,19 +202,10 @@ class _SplashScreenState extends State<SplashScreen>
                       widthFactor: _animationController.value,
                       child: Container(
                         decoration: BoxDecoration(
-                          gradient: MudooTheme.accentGradient,
+                          color: MudooTheme.accent,
                           borderRadius: BorderRadius.circular(
                             MudooTheme.radiusFull,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: MudooTheme.accent.withValues(
-                                alpha: _glowAnimation.value * 0.5,
-                              ),
-                              blurRadius: 8,
-                              spreadRadius: 2,
-                            ),
-                          ],
                         ),
                       ),
                     ),
@@ -241,20 +224,8 @@ class _SplashScreenState extends State<SplashScreen>
       width: 140,
       height: 140,
       decoration: BoxDecoration(
-        gradient: MudooTheme.accentGradient,
+        color: MudooTheme.accent,
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-        boxShadow: [
-          BoxShadow(
-            color: MudooTheme.accent.withValues(alpha: 0.4),
-            blurRadius: 30,
-            spreadRadius: 5,
-          ),
-          BoxShadow(
-            color: MudooTheme.secondaryAccent.withValues(alpha: 0.2),
-            blurRadius: 50,
-            spreadRadius: 10,
-          ),
-        ],
       ),
       child: Center(
         child: Stack(
@@ -269,15 +240,9 @@ class _SplashScreenState extends State<SplashScreen>
               child: Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: MudooTheme.tertiaryAccent,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: MudooTheme.tertiaryAccent.withValues(alpha: 0.6),
-                      blurRadius: 8,
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -287,15 +252,9 @@ class _SplashScreenState extends State<SplashScreen>
               child: Container(
                 width: 6,
                 height: 6,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: MudooTheme.secondaryAccent,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: MudooTheme.secondaryAccent.withValues(alpha: 0.6),
-                      blurRadius: 6,
-                    ),
-                  ],
                 ),
               ),
             ),

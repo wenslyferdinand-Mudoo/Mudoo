@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/services/haptic_service.dart';
+import '../../core/services/play_history_service.dart';
 import '../../localization/app_localizations.dart';
+import '../../models/audio_track.dart';
 import '../../models/playlist_model.dart';
+import '../../providers/library_provider.dart';
 import '../../providers/playlist_provider.dart';
+import '../../providers/quick_playlists_provider.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
+import '../../ui/widgets/common/playing_indicator.dart';
+import 'playlist_detail_screen.dart';
 
 // ─── Neon palette ─────────────────────────────────────────────────────────────
 const Color _kOrange = Color(0xFFFF7043);
@@ -104,6 +110,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
             descHint: l10n.playlistDescHint,
             onConfirm: (name, desc) async {
               if (name.trim().isEmpty) return;
+              // Retirer le focus AVANT le pop : fermer la feuille alors
+              // qu'un TextField garde le focus/IME déclenche l'assertion
+              // framework « _dependents.isEmpty ».
+              FocusManager.instance.primaryFocus?.unfocus();
               await ref
                   .read(playlistProvider.notifier)
                   .create(name, description: desc.isEmpty ? null : desc);
@@ -114,8 +124,12 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
         );
       },
     ).whenComplete(() {
-      nameCtrl.dispose();
-      descCtrl.dispose();
+      // Disposer après la FIN complète de l'animation de sortie —
+      // les champs ne sont alors plus montés.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        nameCtrl.dispose();
+        descCtrl.dispose();
+      });
     });
   }
 
@@ -166,6 +180,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
           descHint: l10n.playlistDescHint,
           onConfirm: (name, desc) async {
             if (name.trim().isEmpty) return;
+            FocusManager.instance.primaryFocus?.unfocus();
             await ref
                 .read(playlistProvider.notifier)
                 .rename(
@@ -227,11 +242,86 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
   //  BUILD
   // ─────────────────────────────────────────────────────────
 
+  // ─── System playlist track resolution ─────────────────────
+
+  /// Résout les pistes de chaque playlist système depuis la
+  /// bibliothèque live + l'historique d'écoute (web :
+  /// buildSystemPlaylists(tracks, stats, recentTrackIds)).
+  Map<String, List<AudioTrack>> _resolveSystemTracks(List<AudioTrack> library) {
+    final history = PlayHistoryService();
+    final byId = {for (final t in library) t.id: t};
+
+    final favorites = library
+        .where((t) => history.isFavorite(t.id))
+        .toList(growable: false);
+
+    final recent = history.recentTrackIds
+        .map((id) => byId[id])
+        .whereType<AudioTrack>()
+        .toList(growable: false);
+
+    final added = List<AudioTrack>.from(library)
+      ..sort((a, b) {
+        final am = a.lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bm = b.lastModified ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bm.compareTo(am);
+      });
+
+    final top = history
+        .getMostPlayed()
+        .map((s) => byId[s.trackId])
+        .whereType<AudioTrack>()
+        .toList(growable: false);
+
+    return {
+      'sys_fav': favorites,
+      'sys_added': added.take(100).toList(growable: false),
+      'sys_recent': recent,
+      'sys_top': top,
+    };
+  }
+
+  void _openSystemPlaylist(
+    _SysPlaylist sys,
+    List<AudioTrack> tracks,
+    Color color,
+  ) {
+    HapticService().tap();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaylistDetailScreen(
+          title: sys.name,
+          icon: sys.icon,
+          color: color,
+          tracks: tracks,
+        ),
+      ),
+    );
+  }
+
+  void _openUserPlaylist(Playlist playlist, Color color) {
+    HapticService().tap();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaylistDetailScreen(
+          title: playlist.name,
+          icon: Icons.queue_music_rounded,
+          color: color,
+          tracks: playlist.tracks,
+          userPlaylist: playlist,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final systemPlaylists = _buildSystemPlaylists(l10n);
     final playlists = ref.watch(playlistProvider);
+    final library = ref.watch(libraryProvider).tracks;
+    ref.watch(playHistoryStreamProvider);
+    final sysTracks = _resolveSystemTracks(library);
     final total = systemPlaylists.length + playlists.length;
 
     return Scaffold(
@@ -246,9 +336,15 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                 children: [
                   // ─ System playlists ─────────────────────
                   ...systemPlaylists.asMap().entries.map((e) {
+                    final sys = e.value;
+                    final color = _kSysGradients[sys.gradientIdx][0];
+                    final tracks = sysTracks[sys.id] ?? const <AudioTrack>[];
                     return _SystemPlaylistTile(
-                      playlist: e.value,
-                      gradientColors: _kSysGradients[e.value.gradientIdx],
+                      playlist: sys,
+                      color: color,
+                      trackCount: tracks.length,
+                      trackIds: tracks.map((t) => t.id).toSet(),
+                      onTap: () => _openSystemPlaylist(sys, tracks, color),
                     );
                   }),
 
@@ -290,10 +386,13 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
                     ),
                     // ─ User playlists ──────────────────────
                     ...playlists.asMap().entries.map((e) {
+                      final color = _UserPlaylistTile
+                          .colors[e.key % _UserPlaylistTile.colors.length][0];
                       return _UserPlaylistTile(
                         playlist: e.value,
                         colorIndex: e.key,
                         onMoreTap: () => _showPlaylistMenu(context, e.value),
+                        onTap: () => _openUserPlaylist(e.value, color),
                       );
                     }),
                   ],
@@ -342,16 +441,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
             child: Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: MudooTheme.accentGradient,
-                boxShadow: [
-                  BoxShadow(
-                    color: MudooTheme.accent.withValues(alpha: 0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                color: MudooTheme.accent,
               ),
               child: const Icon(
                 Icons.add_rounded,
@@ -398,15 +490,22 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen>
 // ─────────────────────────────────────────────────────────────────────────────
 class _SystemPlaylistTile extends StatelessWidget {
   final _SysPlaylist playlist;
-  final List<Color> gradientColors;
+  final Color color;
+  final int trackCount;
+  final Set<String> trackIds;
+  final VoidCallback onTap;
 
   const _SystemPlaylistTile({
     required this.playlist,
-    required this.gradientColors,
+    required this.color,
+    required this.trackCount,
+    required this.trackIds,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(
         horizontal: MudooTheme.spaceMd,
@@ -417,13 +516,12 @@ class _SystemPlaylistTile extends StatelessWidget {
         height: 52,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: gradientColors,
-          ),
+          color: color,
         ),
-        child: Icon(playlist.icon, color: Colors.white, size: 24),
+        child: PlaylistMembershipBars(
+          trackIds: trackIds,
+          inactive: Icon(playlist.icon, color: Colors.white, size: 24),
+        ),
       ),
       title: Text(
         playlist.name,
@@ -434,15 +532,17 @@ class _SystemPlaylistTile extends StatelessWidget {
         ),
       ),
       subtitle: Text(
-        AppLocalizations.of(context).systemPlaylist,
+        trackCount == 0
+            ? l10n.systemPlaylist
+            : l10n.playlistSongsCount(trackCount),
         style: TextStyle(color: context.adaptiveMutedText, fontSize: 12),
       ),
       trailing: Icon(
-        Icons.more_vert_rounded,
+        Icons.chevron_right_rounded,
         color: context.adaptiveMutedText,
         size: 20,
       ),
-      onTap: () {},
+      onTap: onTap,
     );
   }
 }
@@ -468,11 +568,7 @@ class _CreatePlaylistTile extends StatelessWidget {
         height: 52,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_kOrange, Color(0xFFFF3D00)],
-          ),
+          color: _kOrange,
         ),
         child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
       ),
@@ -496,8 +592,9 @@ class _UserPlaylistTile extends StatelessWidget {
   final Playlist playlist;
   final int colorIndex;
   final VoidCallback onMoreTap;
+  final VoidCallback onTap;
 
-  static const List<List<Color>> _colors = [
+  static const List<List<Color>> colors = [
     [MudooTheme.accent, Color(0xFF8B5CF6)],
     [Color(0xFF00D1FF), Color(0xFF0099CC)],
     [Color(0xFFFF6B9D), Color(0xFFE91E8C)],
@@ -509,11 +606,12 @@ class _UserPlaylistTile extends StatelessWidget {
     required this.playlist,
     required this.colorIndex,
     required this.onMoreTap,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colors = _colors[colorIndex % _colors.length];
+    final tileColors = colors[colorIndex % colors.length];
     final count = playlist.trackCount;
 
     return ListTile(
@@ -526,22 +624,18 @@ class _UserPlaylistTile extends StatelessWidget {
         height: 52,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: colors,
-          ),
-          boxShadow: [
-            BoxShadow(color: colors[0].withValues(alpha: 0.3), blurRadius: 8),
-          ],
+          color: tileColors[0],
         ),
-        child: Center(
-          child: Text(
-            playlist.name.isNotEmpty ? playlist.name[0].toUpperCase() : '?',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+        child: PlaylistMembershipBars(
+          trackIds: playlist.tracks.map((t) => t.id).toSet(),
+          inactive: Center(
+            child: Text(
+              playlist.name.isNotEmpty ? playlist.name[0].toUpperCase() : '?',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
         ),
@@ -576,7 +670,7 @@ class _UserPlaylistTile extends StatelessWidget {
           ),
         ),
       ),
-      onTap: () {},
+      onTap: onTap,
     );
   }
 }

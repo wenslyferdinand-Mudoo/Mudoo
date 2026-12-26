@@ -1,6 +1,4 @@
 // cspell:disable
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -17,6 +15,7 @@ import '../../providers/theme_provider.dart';
 import '../../ui/theme/app_theme.dart';
 import '../../ui/theme/theme_extensions.dart';
 import 'about_screen.dart';
+import 'scan_diagnostics_screen.dart';
 import 'widget_settings_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -189,23 +188,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             backgroundColor: Colors.transparent,
             elevation: 0,
             flexibleSpace: FlexibleSpaceBar(
-              background: ClipRRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          MudooTheme.accent.withValues(alpha: 0.15),
-                          context.adaptiveBackground.withValues(alpha: 0.8),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              background: ColoredBox(color: context.adaptiveBackground),
               title: Text(
                 l10n.settings,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
@@ -220,11 +203,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               icon: Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: context.adaptiveSurface.withValues(alpha: 0.6),
+                  color: context.adaptiveSurface,
                   borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                  border: Border.all(
-                    color: context.adaptiveOutline.withValues(alpha: 0.3),
-                  ),
                 ),
                 child: Icon(
                   Icons.arrow_back_rounded,
@@ -249,21 +229,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         duration: const Duration(milliseconds: 300),
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          gradient: isDark
-                              ? LinearGradient(
-                                  colors: [
-                                    Colors.orange.withValues(alpha: 0.3),
-                                    Colors.yellow.withValues(alpha: 0.1),
-                                  ],
-                                )
-                              : LinearGradient(
-                                  colors: [
-                                    MudooTheme.accent.withValues(alpha: 0.2),
-                                    MudooTheme.secondaryAccent.withValues(
-                                      alpha: 0.1,
-                                    ),
-                                  ],
-                                ),
+                          color: isDark
+                              ? Colors.orange.withValues(alpha: 0.15)
+                              : MudooTheme.accent.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(
                             MudooTheme.radiusMd,
                           ),
@@ -370,11 +338,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   label: l10n.darkTheme,
                   icon: Icons.dark_mode_rounded,
                   selected: isDark,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFF1a1a2e), Color(0xFF16213e)],
-                  ),
+                  color: const Color(0xFF1a1a2e),
                   accentColor: MudooTheme.accent,
                   onTap: () {
                     HapticService().tap();
@@ -388,11 +352,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                   label: l10n.lightTheme,
                   icon: Icons.light_mode_rounded,
                   selected: !isDark,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFF5F7FA), Color(0xFFE4E8EC)],
-                  ),
+                  color: const Color(0xFFF5F7FA),
                   accentColor: MudooTheme.accent,
                   onTap: () {
                     HapticService().tap();
@@ -474,13 +434,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(size * 0.15),
-        boxShadow: [
-          BoxShadow(
-            color: language.color.withValues(alpha: 0.4),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.15),
@@ -511,35 +464,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          gradient: isSelected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    language.color.withValues(alpha: 0.15),
-                    language.accentColor.withValues(alpha: 0.08),
-                  ],
-                )
-              : null,
           color: isSelected
-              ? null
+              ? language.color.withValues(alpha: 0.12)
               : context.adaptiveSurface.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-          border: Border.all(
-            color: isSelected
-                ? language.color.withValues(alpha: 0.5)
-                : context.adaptiveOutline.withValues(alpha: 0.3),
-            width: isSelected ? 2 : 1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: language.color.withValues(alpha: 0.2),
-                    blurRadius: 8,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : null,
         ),
         child: Row(
           children: [
@@ -678,16 +606,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        MudooTheme.secondaryAccent.withValues(alpha: 0.3),
-                        MudooTheme.secondaryAccent.withValues(alpha: 0.1),
-                      ],
-                    ),
+                    color: MudooTheme.secondaryAccent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-                    border: Border.all(
-                      color: MudooTheme.secondaryAccent.withValues(alpha: 0.4),
-                    ),
                   ),
                   child: Text(
                     sleepLabel,
@@ -851,6 +771,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             _savePref('s_hidden', v);
           },
         ),
+        _divider(),
+        _neumorphicNavTile(
+          icon: Icons.manage_search_rounded,
+          iconColor: MudooTheme.accent,
+          title: 'Diagnostic du scan',
+          subtitle: 'Compteurs bibliothèque / SQLite / alias',
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ScanDiagnosticsScreen(),
+              ),
+            );
+          },
+        ),
       ],
     );
   }
@@ -906,16 +840,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  MudooTheme.tertiaryAccent.withValues(alpha: 0.2),
-                  MudooTheme.tertiaryAccent.withValues(alpha: 0.05),
-                ],
-              ),
+              color: MudooTheme.tertiaryAccent.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-              border: Border.all(
-                color: MudooTheme.tertiaryAccent.withValues(alpha: 0.3),
-              ),
             ),
             child: const Text(
               'Local uniquement',
@@ -967,18 +893,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                MudooTheme.success.withValues(alpha: 0.15),
-                MudooTheme.success.withValues(alpha: 0.05),
-              ],
-            ),
+            color: MudooTheme.success.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-            border: Border.all(
-              color: MudooTheme.success.withValues(alpha: 0.3),
-            ),
           ),
           child: Row(
             children: [
@@ -1025,7 +941,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           icon: Icons.analytics_rounded,
           iconColor: MudooTheme.success,
           title: 'Rapports d\'erreurs et d\'utilisation anonymes',
-          subtitle: 'Partager des données de diagnostic anonymes pour améliorer Mudoo (Firebase)',
+          subtitle:
+              'Partager des données de diagnostic anonymes pour améliorer Mudoo (Firebase)',
           value: _analyticsEnabled,
           onChanged: (v) {
             setState(() => _analyticsEnabled = v);
@@ -1089,7 +1006,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text(
-                  'Appuyez sur l\'icône ✏️ dans votre profil pour modifier vos informations.',
+                  'Appuyez sur l\'icône de modification dans votre profil pour modifier vos informations.',
                 ),
                 behavior: SnackBarBehavior.floating,
                 duration: Duration(seconds: 3),
@@ -1176,16 +1093,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  MudooTheme.accent.withValues(alpha: 0.15),
-                  MudooTheme.accent.withValues(alpha: 0.05),
-                ],
-              ),
+              color: MudooTheme.accent.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-              border: Border.all(
-                color: MudooTheme.accent.withValues(alpha: 0.3),
-              ),
             ),
             child: Text(
               'v$_appVersion (build $_buildNumber)',
@@ -1204,16 +1113,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
   Widget _buildLogoutButton(AppLocalizations l10n) {
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            MudooTheme.error.withValues(alpha: 0.1),
-            MudooTheme.error.withValues(alpha: 0.05),
-          ],
-        ),
+        color: MudooTheme.error.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-        border: Border.all(color: MudooTheme.error.withValues(alpha: 0.3)),
       ),
       child: SizedBox(
         width: double.infinity,
@@ -1269,12 +1170,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      color.withValues(alpha: 0.2),
-                      color.withValues(alpha: 0.1),
-                    ],
-                  ),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(MudooTheme.radiusSm),
                 ),
                 child: Icon(icon, size: 16, color: color),
@@ -1293,33 +1189,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         ),
         Container(
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                context.adaptiveSurface.withValues(alpha: 0.9),
-                context.adaptiveSurface.withValues(alpha: 0.7),
-              ],
-            ),
+            color: context.adaptiveSurface,
             borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-            border: Border.all(
-              color: context.adaptiveOutline.withValues(alpha: 0.4),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: context.adaptiveBackground.withValues(alpha: 0.8),
-                blurRadius: 20,
-                offset: const Offset(4, 4),
-              ),
-              BoxShadow(
-                color: context.adaptiveSurface.withValues(alpha: 0.5),
-                blurRadius: 20,
-                offset: const Offset(-4, -4),
-              ),
-            ],
           ),
-          child: ClipRRect(
+          child: Material(
+            type: MaterialType.transparency,
             borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
+            clipBehavior: Clip.antiAlias,
             child: Column(children: children),
           ),
         ),
@@ -1411,16 +1287,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: context.adaptiveOutline.withValues(alpha: 0.2),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: context.adaptiveBackground.withValues(alpha: 0.5),
-            blurRadius: 4,
-            offset: const Offset(2, 2),
-          ),
-        ],
       ),
       child: Center(child: child),
     );
@@ -1430,7 +1296,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     required String label,
     required IconData icon,
     required bool selected,
-    required Gradient gradient,
+    required Color color,
     required Color accentColor,
     required VoidCallback onTap,
   }) {
@@ -1440,29 +1306,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.all(MudooTheme.spaceMd),
         decoration: BoxDecoration(
-          gradient: gradient,
+          color: color,
           borderRadius: BorderRadius.circular(MudooTheme.radiusLg),
-          border: Border.all(
-            color: selected
-                ? accentColor.withValues(alpha: 0.8)
-                : context.adaptiveOutline.withValues(alpha: 0.3),
-            width: selected ? 2.5 : 1,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: 0.4),
-                    blurRadius: 16,
-                    spreadRadius: 2,
-                  ),
-                ]
-              : [
-                  BoxShadow(
-                    color: context.adaptiveBackground.withValues(alpha: 0.5),
-                    blurRadius: 8,
-                    offset: const Offset(3, 3),
-                  ),
-                ],
+          border: selected ? Border.all(color: accentColor, width: 2) : null,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1489,12 +1335,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 decoration: BoxDecoration(
                   color: accentColor,
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: accentColor.withValues(alpha: 0.6),
-                      blurRadius: 8,
-                    ),
-                  ],
                 ),
               ),
             ],
@@ -1579,12 +1419,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    MudooTheme.accent.withValues(alpha: 0.2),
-                    MudooTheme.accent.withValues(alpha: 0.1),
-                  ],
-                ),
+                color: MudooTheme.accent.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
               ),
               child: const Icon(
@@ -1593,11 +1428,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
               ),
             ),
             const SizedBox(width: 14),
-            Text(
-              l10n.rescanAudio,
-              style: TextStyle(
-                color: context.adaptiveText,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                l10n.rescanAudio,
+                style: TextStyle(
+                  color: context.adaptiveText,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -1755,92 +1592,92 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (ctx) => Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.8,
+        ),
         decoration: BoxDecoration(
           color: context.adaptiveSurface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.adaptiveOutline,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              title,
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                color: context.adaptiveText,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 20),
-            ...options.map((opt) {
-              final isSelected = opt.value == currentValue;
-              return GestureDetector(
-                onTap: () {
-                  HapticService().tap();
-                  onSelected(opt.value);
-                  Navigator.pop(ctx);
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: isSelected
-                        ? LinearGradient(
-                            colors: [
-                              MudooTheme.accent.withValues(alpha: 0.15),
-                              MudooTheme.accent.withValues(alpha: 0.05),
-                            ],
-                          )
-                        : null,
-                    color: isSelected ? null : context.adaptiveSurfaceVariant,
-                    borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-                    border: Border.all(
-                      color: isSelected
-                          ? MudooTheme.accent.withValues(alpha: 0.4)
-                          : context.adaptiveOutline.withValues(alpha: 0.2),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: context.adaptiveOutline,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          opt.label,
-                          style: TextStyle(
-                            color: isSelected
-                                ? MudooTheme.accent
-                                : context.adaptiveText,
-                            fontWeight: isSelected
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                      if (isSelected)
-                        const Icon(
-                          Icons.check_circle_rounded,
-                          color: MudooTheme.accent,
-                        ),
-                    ],
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  title,
+                  style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                    color: context.adaptiveText,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
-              );
-            }),
-          ],
+                const SizedBox(height: 20),
+                ...options.map((opt) {
+                  final isSelected = opt.value == currentValue;
+                  return GestureDetector(
+                    onTap: () {
+                      HapticService().tap();
+                      onSelected(opt.value);
+                      Navigator.pop(ctx);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? MudooTheme.accent.withValues(alpha: 0.12)
+                            : context.adaptiveSurfaceVariant,
+                        borderRadius: BorderRadius.circular(
+                          MudooTheme.radiusMd,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              opt.label,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? MudooTheme.accent
+                                    : context.adaptiveText,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                          if (isSelected)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: MudooTheme.accent,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
         ),
       ),
     );

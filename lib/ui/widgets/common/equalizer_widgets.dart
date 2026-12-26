@@ -64,33 +64,13 @@ class EqPresetSelector extends StatelessWidget {
           vertical: compact ? 6 : 8,
         ),
         decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  colors: [_kPurple, _kCyan],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                )
-              : null,
-          color: selected ? null : context.adaptiveSurface,
+          color: selected ? _kPurple : context.adaptiveSurface,
           borderRadius: BorderRadius.circular(MudooTheme.radiusFull),
-          border: Border.all(
-            color: selected ? Colors.transparent : context.adaptiveOutline,
-            width: 1,
-          ),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: _kPurple.withValues(alpha: 0.4),
-                    blurRadius: 8,
-                    spreadRadius: 1,
-                  ),
-                ]
-              : [],
         ),
         child: Text(
           name,
           style: TextStyle(
-            color: selected ? context.adaptiveText : context.adaptiveMutedText,
+            color: selected ? Colors.white : context.adaptiveMutedText,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             fontSize: compact ? 12 : 13,
           ),
@@ -126,11 +106,9 @@ class EqBandSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final height = compact ? 120.0 : 150.0;
     final thumbRadius = compact ? 6.0 : 8.0;
 
     return Column(
-      mainAxisSize: MainAxisSize.min,
       children: [
         // Value display
         Container(
@@ -149,32 +127,34 @@ class EqBandSlider extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        // Vertical Slider
-        SizedBox(
-          height: height,
-          width: compact ? 32 : 40,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: compact ? 3 : 4,
-              thumbShape: RoundSliderThumbShape(
-                enabledThumbRadius: thumbRadius,
+        // Vertical Slider — Expanded absorbs the height left by the badge and
+        // label so the column can never overflow its bounded parent.
+        Expanded(
+          child: SizedBox(
+            width: compact ? 32 : 40,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: compact ? 3 : 4,
+                thumbShape: RoundSliderThumbShape(
+                  enabledThumbRadius: thumbRadius,
+                ),
+                overlayShape: RoundSliderOverlayShape(
+                  overlayRadius: thumbRadius * 2,
+                ),
+                trackShape: const RectangularSliderTrackShape(),
               ),
-              overlayShape: RoundSliderOverlayShape(
-                overlayRadius: thumbRadius * 2,
-              ),
-              trackShape: const RectangularSliderTrackShape(),
-            ),
-            child: RotatedBox(
-              quarterTurns: 3,
-              child: Slider(
-                value: gain,
-                min: -15,
-                max: 15,
-                divisions: 30,
-                activeColor: color,
-                inactiveColor: context.adaptiveOutline,
-                onChanged: enabled ? onChanged : null,
-                onChangeEnd: (_) => onChangeEnd?.call(),
+              child: RotatedBox(
+                quarterTurns: 3,
+                child: Slider(
+                  value: gain,
+                  min: -15,
+                  max: 15,
+                  divisions: 30,
+                  activeColor: color,
+                  inactiveColor: context.adaptiveOutline,
+                  onChanged: enabled ? onChanged : null,
+                  onChangeEnd: (_) => onChangeEnd?.call(),
+                ),
               ),
             ),
           ),
@@ -225,7 +205,6 @@ class EqFiveBand extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: context.adaptiveOutline, width: 1),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -433,7 +412,6 @@ class EqReverbDropdown extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: context.adaptiveOutline, width: 1),
       ),
       child: Row(
         children: [
@@ -510,12 +488,6 @@ class EqAmplifierToggle extends StatelessWidget {
             ? _kOrange.withValues(alpha: 0.08)
             : context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(
-          color: eq.amplifierEnabled
-              ? _kOrange.withValues(alpha: 0.4)
-              : context.adaptiveOutline,
-          width: 1,
-        ),
       ),
       child: Row(
         children: [
@@ -582,7 +554,6 @@ class EqCurveVisualization extends StatelessWidget {
       decoration: BoxDecoration(
         color: context.adaptiveSurface,
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
-        border: Border.all(color: _kCyan.withValues(alpha: 0.2), width: 1),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(MudooTheme.radiusMd),
@@ -623,11 +594,8 @@ class _EqCurvePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final fillPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [color.withValues(alpha: 0.3), color.withValues(alpha: 0.05)],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
+      ..color = color.withValues(alpha: 0.08)
+      ..style = PaintingStyle.fill;
 
     final path = Path();
     final fillPath = Path();
@@ -715,15 +683,6 @@ class EqHeader extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: eq.enabled ? _kCyan : context.adaptiveMutedText,
-            boxShadow: eq.enabled
-                ? [
-                    BoxShadow(
-                      color: _kCyan.withValues(alpha: 0.5),
-                      blurRadius: 8,
-                      spreadRadius: 2,
-                    ),
-                  ]
-                : [],
           ),
         ),
         const SizedBox(width: 10),

@@ -185,8 +185,19 @@ class Achievement {
     this.isUnlocked = false,
   });
 
+  static final Map<int, IconData> _knownIcons = <int, IconData>{
+    Icons.play_circle_rounded.codePoint: Icons.play_circle_rounded,
+    Icons.music_note_rounded.codePoint: Icons.music_note_rounded,
+    Icons.headphones_rounded.codePoint: Icons.headphones_rounded,
+    Icons.favorite_rounded.codePoint: Icons.favorite_rounded,
+    Icons.queue_music_rounded.codePoint: Icons.queue_music_rounded,
+    Icons.timer_rounded.codePoint: Icons.timer_rounded,
+    Icons.nights_stay_rounded.codePoint: Icons.nights_stay_rounded,
+    Icons.star.codePoint: Icons.star,
+  };
+
   /// Reconstruit l'IconData depuis le code point
-  IconData get icon => IconData(iconCodePoint, fontFamily: 'MaterialIcons');
+  IconData get icon => _knownIcons[iconCodePoint] ?? Icons.star;
 
   // ── Serialization ────────────────────────────────────────
 

@@ -256,4 +256,62 @@ void main() {
       expect(index['Hip Hop']!.length, 2);
     });
   });
+
+  group('dedupeLibraryTracks', () {
+    AudioTrack track(String id, String path) => AudioTrack(
+      id: id,
+      path: path,
+      title: 'Song',
+      artist: 'Artist',
+      durationMs: 180000,
+    );
+
+    test('removes /sdcard vs /storage/emulated/0 duplicates', () {
+      final tracks = [
+        track('1', '/storage/emulated/0/Music/a.mp3'),
+        track('2', '/sdcard/Music/a.mp3'),
+      ];
+      final result = dedupeLibraryTracks(tracks);
+      expect(result.length, 1);
+      expect(result.first.id, '1');
+    });
+
+    test('removes /mnt/sdcard and /storage/self/primary duplicates', () {
+      final tracks = [
+        track('1', '/storage/emulated/0/Music/a.mp3'),
+        track('2', '/mnt/sdcard/Music/a.mp3'),
+        track('3', '/storage/self/primary/Music/a.mp3'),
+      ];
+      expect(dedupeLibraryTracks(tracks).length, 1);
+    });
+
+    test('keeps genuinely different files', () {
+      final tracks = [
+        track('1', '/storage/emulated/0/Music/a.mp3'),
+        track('2', '/storage/emulated/0/Download/a.mp3'),
+        track('3', '/storage/emulated/0/Music/b.mp3'),
+      ];
+      expect(dedupeLibraryTracks(tracks).length, 3);
+    });
+
+    test('keeps first occurrence order', () {
+      final tracks = [
+        track('1', '/sdcard/Music/a.mp3'),
+        track('2', '/storage/emulated/0/Music/b.mp3'),
+        track('3', '/storage/emulated/0/Music/a.mp3'),
+      ];
+      final result = dedupeLibraryTracks(tracks);
+      expect(result.map((t) => t.id), ['1', '2']);
+    });
+
+    test('removes MediaStore vs filesystem case duplicates (/Music vs /music)', () {
+      final tracks = [
+        track('ms', '/storage/emulated/0/music/A.mp3'),
+        track('fs', '/storage/emulated/0/Music/A.mp3'),
+      ];
+      final result = dedupeLibraryTracks(tracks);
+      expect(result.length, 1);
+      expect(result.first.id, 'ms');
+    });
+  });
 }
