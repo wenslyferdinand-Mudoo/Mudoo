@@ -43,11 +43,11 @@ jobs:
 
           # Count by category
           echo "total=$(wc -l < /tmp/changed_files.txt)" >> $GITHUB_OUTPUT
-          echo "lib_count=$(grep -c '^lib/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "test_count=$(grep -c '^test/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "android_count=$(grep -c '^android/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "ci_count=$(grep -c '^\.github/' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
-          echo "pubspec_changed=$(grep -c 'pubspec\.yaml' /tmp/changed_files.txt || echo 0)" >> $GITHUB_OUTPUT
+          echo "lib_count=$(grep -c '^lib/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "test_count=$(grep -c '^test/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "android_count=$(grep -c '^android/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "ci_count=$(grep -c '^\.github/' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
+          echo "pubspec_changed=$(grep -c 'pubspec\.yaml' /tmp/changed_files.txt || true)" >> $GITHUB_OUTPUT
 
       # ── Detect critical architecture patterns ─────────────────────────────
       - name: Detect architecture risk patterns
@@ -127,11 +127,11 @@ jobs:
           git diff "$BASE"..."${{ github.sha }}" > /tmp/full_diff.txt 2>/dev/null || true
 
           # Anti-patterns from Mudoo checklist
-          AP_ADDLISTENER=$(grep -c 'addListener.*build\|build.*addListener\|\.addListener()' /tmp/full_diff.txt || echo 0)
-          AP_AUDIOSERVICE_INITSTATE=$(grep -c 'AudioService\.init.*initState\|initState.*AudioService\.init' /tmp/full_diff.txt || echo 0)
-          AP_DISPOSE_WIDGET=$(grep -c 'audioService\.dispose\(\)' /tmp/full_diff.txt || echo 0)
-          AP_URI_PARSE=$(grep -c 'Uri\.parse.*localPath\|Uri\.parse.*filePath' /tmp/full_diff.txt || echo 0)
-          AP_HARDCODED_STRING=$(grep -cP '^\+\s+[A-Z][a-z].*["'"'"'][A-Z][a-z ]{5,}["'"'"']' /tmp/full_diff.txt || echo 0)
+          AP_ADDLISTENER=$(grep -c 'addListener.*build\|build.*addListener\|\.addListener()' /tmp/full_diff.txt || true)
+          AP_AUDIOSERVICE_INITSTATE=$(grep -c 'AudioService\.init.*initState\|initState.*AudioService\.init' /tmp/full_diff.txt || true)
+          AP_DISPOSE_WIDGET=$(grep -c 'audioService\.dispose\(\)' /tmp/full_diff.txt || true)
+          AP_URI_PARSE=$(grep -c 'Uri\.parse.*localPath\|Uri\.parse.*filePath' /tmp/full_diff.txt || true)
+          AP_HARDCODED_STRING=$(grep -cP '^\+\s+[A-Z][a-z].*["'"'"'][A-Z][a-z ]{5,}["'"'"']' /tmp/full_diff.txt || true)
 
           echo "ap_addlistener=$AP_ADDLISTENER" >> $GITHUB_OUTPUT
           echo "ap_audioservice=$AP_AUDIOSERVICE_INITSTATE" >> $GITHUB_OUTPUT
@@ -333,54 +333,38 @@ jobs:
               ? contamination.map(c => `- ${c}`).join('\n')
               : '- ✅ No agent artifacts or sensitive files detected';
 
-            const comment = `## ${emoji} PR Intelligence Report — \`${label}\`
-
-> 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*
-
----
-
-## 📊 Summary
-
-| Category | Files |
-|---|---|
-| **Total changed** | ${totalFiles} |
-| **Flutter/Dart** (\`lib/\`) | ${libCount} |
-| **Tests** (\`test/\`) | ${testCount} |
-| **Android native** (\`android/\`) | ${androidCount} |
-| **CI/CD** (\`\.github/\`) | ${ciCount} |
-
----
-
-## 🏷️ Classification
-
-**\`${label}\` ${emoji}**
-
----
-
-## ⚠️ Risk Analysis
-
-### Architecture Risks
-${riskSection}
-
-### Code Anti-Patterns (Mudoo Forbidden Patterns)
-${antiSection}
-
-### Agent Contamination & Security
-${contamSection}
-
----
-
-## 🔀 Merge Recommendation
-
-${recEmoji} **${recommendation}**
-
-${label === 'SAFE TO MERGE' ? '' : `
-### Suggested actions before merge
-${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}${pubspecRisk ? '- Run `flutter pub get` && `flutter analyze --no-fatal-infos`\n' : ''}${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}
-`}
-
----
-<sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
+            const comment =
+              `## ${emoji} PR Intelligence Report — \`${label}\`\n\n` +
+              `> 🤖 *Automated analysis by Mudoo PR Intelligence Gate — merge decision remains human.*\n\n` +
+              `---\n\n` +
+              `## 📊 Summary\n\n` +
+              `| Category | Files |\n|---|---|\n` +
+              `| **Total changed** | ${totalFiles} |\n` +
+              `| **Flutter/Dart** (\`lib/\`) | ${libCount} |\n` +
+              `| **Tests** (\`test/\`) | ${testCount} |\n` +
+              `| **Android native** (\`android/\`) | ${androidCount} |\n` +
+              `| **CI/CD** (\`.github/\`) | ${ciCount} |\n\n` +
+              `---\n\n` +
+              `## 🏷️ Classification\n\n` +
+              `**\`${label}\` ${emoji}**\n\n` +
+              `---\n\n` +
+              `## ⚠️ Risk Analysis\n\n` +
+              `### Architecture Risks\n${riskSection}\n\n` +
+              `### Code Anti-Patterns (Mudoo Forbidden Patterns)\n${antiSection}\n\n` +
+              `### Agent Contamination & Security\n${contamSection}\n\n` +
+              `---\n\n` +
+              `## 🔀 Merge Recommendation\n\n` +
+              `${recEmoji} **${recommendation}**\n\n` +
+              (label === 'SAFE TO MERGE' ? '' :
+              `### Suggested actions before merge\n` +
+              `${risks.length > 0 ? '- Review the architecture risks listed above\n' : ''}` +
+              `${antipatterns.length > 0 ? '- Fix the anti-patterns detected in the diff\n' : ''}` +
+              `${contamination.length > 0 ? '- Remove contaminated files and re-push\n' : ''}` +
+              `${pubspecRisk ? '- Run \`flutter pub get\` && \`flutter analyze --no-fatal-infos\`\n' : ''}` +
+              `${dbRisk ? '- Verify SQLite migration version is incremented\n' : ''}` +
+              `${i18nRisk ? '- Confirm all 4 ARB files (ht/fr/en/es) are updated\n' : ''}\n\n`) +
+              `---\n\n` +
+              `<sub>🔒 Mudoo Repository Intelligence Gate v1.0 | [repo_guard](/.github/workflows/repo_guard.yml) | [pr_intelligence](/.github/workflows/pr_intelligence.yml)</sub>`;
 
             // Find and update existing bot comment, or create new one
             const { data: comments } = await github.rest.issues.listComments({
